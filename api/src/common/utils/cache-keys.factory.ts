@@ -40,10 +40,10 @@ export const CacheKeys = {
   },
 
   accounts: {
-    byId: (accountId: string) => `accounts:id:${accountId}`,
+    byId: (accountId: string) => `accounts:v2:id:${accountId}`,
     listByUserId: (userId: string, includeArchived: boolean = false) =>
-      `accounts:list:user:${userId}:archived:${includeArchived ? '1' : '0'}`,
-    byUserIdAndType: (userId: string, type: AccountType) => `accounts:user:${userId}:type:${type}`,
+      `accounts:v2:list:user:${userId}:archived:${includeArchived ? '1' : '0'}`,
+    byUserIdAndType: (userId: string, type: AccountType) => `accounts:v2:user:${userId}:type:${type}`,
   },
 
   categories: {

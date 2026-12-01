@@ -536,6 +536,7 @@ describe('Fiscal notes PostgreSQL + Redis + HTTP stub integration', () => {
 
   async function seedUserFixtures(suffix: string): Promise<UserFixtures> {
     const userId = randomUUID();
+    const accountTemplateId = randomUUID();
     const accountId = randomUUID();
     const expenseCategoryId = randomUUID();
     const incomeCategoryId = randomUUID();
@@ -545,9 +546,14 @@ describe('Fiscal notes PostgreSQL + Redis + HTTP stub integration', () => {
       [userId, `fiscal-int-${suffix}-${userId}@example.com`, UserStatus.ACTIVE],
     );
     await dataSource!.query(
-      `INSERT INTO "accounts" ("id", "user_id", "account_type", "name", "initial_balance_cents", "is_archived", "is_default")
-       VALUES ($1, $2, $3, $4, 100000, false, true)`,
-      [accountId, userId, AccountType.BANK, `Conta ${suffix}`],
+      `INSERT INTO "account_templates" ("id", "template_type", "owner_user_id", "name", "is_active")
+       VALUES ($1, 'CUSTOM', $2, $3, true)`,
+      [accountTemplateId, userId, `Conta ${suffix}`],
+    );
+    await dataSource!.query(
+      `INSERT INTO "accounts" ("id", "user_id", "template_id", "account_type", "name", "initial_balance_cents", "is_archived", "is_default")
+       VALUES ($1, $2, $3, $4, $5, 100000, false, true)`,
+      [accountId, userId, accountTemplateId, AccountType.BANK, `Conta ${suffix}`],
     );
     await dataSource!.query(
       `INSERT INTO "categories" ("id", "user_id", "name", "display_name", "type", "is_system", "is_archived")

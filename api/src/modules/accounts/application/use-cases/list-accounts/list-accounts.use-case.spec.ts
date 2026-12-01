@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/unbound-method */
-import { AccountType, ColorToken, IconKey } from '@/common/models/enums';
+import { AccountType } from '@/common/models/enums';
 import { toDateOnly } from '@/common/utils/date-only';
 import { Account } from '@/modules/accounts/domain/entities/account.entity';
 import { AccountTemplate } from '@/modules/accounts/domain/entities/account-template.entity';
@@ -23,7 +23,6 @@ describe('ListAccountsUseCase', () => {
       findByIdAndUserId: jest.fn(),
       findByIdsAndUserIdForUpdate: jest.fn(),
       listByUserId: jest.fn(),
-      findWithoutTemplateForUpdate: jest.fn(),
       save: jest.fn(),
       unsetDefaultAccount: jest.fn(),
       userHasDefaultAccount: jest.fn(),
@@ -74,16 +73,17 @@ describe('ListAccountsUseCase', () => {
       ]);
     });
 
-    it('keeps a v0.3 row readable while template_id is still null', async () => {
-      const account = accountFixture(null);
+    it('falls back to initial balance and projected balance when summary row is absent', async () => {
+      const template = institutionalTemplate();
+      const account = accountFixture(template.id);
       accountRepository.listByUserId.mockResolvedValue([account]);
+      templateRepository.findByIdsForRendering.mockResolvedValue([template]);
 
       const projectedUntil = toDateOnly('2026-09-30');
       const [output] = await useCase.execute({ userId, projectedUntil });
 
-      expect(templateRepository.findByIdsForRendering).toHaveBeenCalledWith([], userId);
-      expect(output.template).toBeNull();
-      expect(output.account.color).toBe(ColorToken.PURPLE);
+      expect(templateRepository.findByIdsForRendering).toHaveBeenCalledWith([template.id], userId);
+      expect(output.template).toBe(template);
       expect(output.balance).toEqual({
         accountId: account.id,
         currentCents: 0,
@@ -94,7 +94,7 @@ describe('ListAccountsUseCase', () => {
   });
 });
 
-function accountFixture(templateId: string | null): Account {
+function accountFixture(templateId: string): Account {
   const now = new Date('2026-08-29T00:00:00.000Z');
   return Account.reconstitute(
     {
@@ -103,8 +103,6 @@ function accountFixture(templateId: string | null): Account {
       type: AccountType.BANK,
       initialBalanceCents: 0,
       templateId,
-      color: ColorToken.PURPLE,
-      icon: IconKey.LANDMARK,
       includeInTotal: true,
       isArchived: false,
       isDefault: false,

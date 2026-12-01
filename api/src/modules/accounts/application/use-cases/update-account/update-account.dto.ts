@@ -6,8 +6,6 @@ export interface UpdateAccountPatch {
   template?: AccountTemplateInput;
   name?: Account['name'];
   type?: Account['type'];
-  color?: Account['color'];
-  icon?: Account['icon'];
   includeInTotal?: Account['includeInTotal'];
 }
 

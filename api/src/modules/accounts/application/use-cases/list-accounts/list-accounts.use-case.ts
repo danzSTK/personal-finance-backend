@@ -21,14 +21,14 @@ export class ListAccountsUseCase {
     });
     const balanceByAccountId = new Map(balances.map(balance => [balance.accountId, balance]));
     const templates = await this.accountTemplateRepository.findByIdsForRendering(
-      accounts.flatMap(account => (account.templateId ? [account.templateId] : [])),
+      accounts.map(account => account.templateId),
       data.userId,
     );
     const templateById = new Map(templates.map(template => [template.id, template]));
 
     return accounts.map(account => ({
       account,
-      template: account.templateId ? (templateById.get(account.templateId) ?? null) : null,
+      template: templateById.get(account.templateId) ?? null,
       balance: balanceByAccountId.get(account.id) ?? {
         accountId: account.id,
         currentCents: account.initialBalanceCents,

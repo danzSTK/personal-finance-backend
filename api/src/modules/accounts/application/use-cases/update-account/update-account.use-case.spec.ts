@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/unbound-method */
-import { AccountTemplateInputConflictError, AccountTemplateNotFoundError } from '@/modules/accounts/application/errors';
+import { AccountTemplateNotFoundError, AccountUpdateEmptyError } from '@/modules/accounts/application/errors';
 import { IAccountCacheInvalidator } from '@/modules/accounts/application/ports/account-cache-invalidator.interface';
 import { Account } from '@/modules/accounts/domain/entities/account.entity';
 import { AccountTemplate } from '@/modules/accounts/domain/entities/account-template.entity';
@@ -26,7 +26,6 @@ describe('UpdateAccountUseCase', () => {
       findByIdAndUserId: jest.fn(),
       findByIdsAndUserIdForUpdate: jest.fn(),
       listByUserId: jest.fn(),
-      findWithoutTemplateForUpdate: jest.fn(),
       save: jest.fn((account: Account): Promise<Account> => Promise.resolve(account)),
       unsetDefaultAccount: jest.fn(),
       userHasDefaultAccount: jest.fn(),
@@ -62,7 +61,7 @@ describe('UpdateAccountUseCase', () => {
   });
 
   describe('execute', () => {
-    it('associates an institutional template with a v0.3-compatible legacy color', async () => {
+    it('associates an institutional template directly', async () => {
       const account = customAccount();
       const template = institutionalTemplate();
       accountRepository.findByIdAndUserId.mockResolvedValue(account);
@@ -75,55 +74,10 @@ describe('UpdateAccountUseCase', () => {
       });
 
       expect(output.account.templateId).toBe(template.id);
-      expect(output.account.color).toBe(ColorToken.PURPLE);
-      expect(output.account.icon).toBe(IconKey.LANDMARK);
       expect(output.template.colorToken).toBe('nubank');
     });
 
-    it('materializes a private custom template when a v0.3 visual update replaces an institution', async () => {
-      const account = institutionalAccount();
-      accountRepository.findByIdAndUserId.mockResolvedValue(account);
-      templateRepository.findByIdsForRendering.mockResolvedValue([institutionalTemplate()]);
-
-      const output = await useCase.execute({
-        userId,
-        accountId: account.id,
-        patch: { color: ColorToken.BLUE },
-      });
-
-      expect(templateRepository.save).toHaveBeenCalledWith(
-        expect.objectContaining({
-          type: ACCOUNT_TEMPLATE_TYPE.CUSTOM,
-          ownerUserId: userId,
-          colorToken: ColorToken.BLUE,
-          iconKey: IconKey.LANDMARK,
-        }),
-        { manager },
-      );
-      expect(output.account.templateId).toBe(output.template.id);
-      expect(output.account.color).toBe(ColorToken.BLUE);
-      expect(output.template.type).toBe(ACCOUNT_TEMPLATE_TYPE.CUSTOM);
-    });
-
-    it('detects visual divergence left by a v0.3 writer during an unrelated patch', async () => {
-      const account = institutionalAccount();
-      account.changerColor(ColorToken.GREEN);
-      accountRepository.findByIdAndUserId.mockResolvedValue(account);
-      templateRepository.findByIdsForRendering.mockResolvedValue([institutionalTemplate()]);
-
-      const output = await useCase.execute({
-        userId,
-        accountId: account.id,
-        patch: { name: 'Conta alterada pela imagem nova' },
-      });
-
-      expect(output.template.type).toBe(ACCOUNT_TEMPLATE_TYPE.CUSTOM);
-      expect(output.template.colorToken).toBe(ColorToken.GREEN);
-      expect(output.template.iconKey).toBe(IconKey.LANDMARK);
-      expect(output.account.templateId).toBe(output.template.id);
-    });
-
-    it('creates a backend-classified custom template without carrying institutional fallback fields', async () => {
+    it('creates a backend-classified custom template when switching from institutional to custom', async () => {
       const account = institutionalAccount();
       accountRepository.findByIdAndUserId.mockResolvedValue(account);
       templateRepository.findByIdsForRendering.mockResolvedValue([institutionalTemplate()]);
@@ -137,7 +91,7 @@ describe('UpdateAccountUseCase', () => {
       expect(output.template.type).toBe(ACCOUNT_TEMPLATE_TYPE.CUSTOM);
       expect(output.template.colorToken).toBe(ColorToken.BLUE);
       expect(output.template.iconKey).toBeNull();
-      expect(output.account.icon).toBeNull();
+      expect(output.account.templateId).toBe(output.template.id);
     });
 
     it('preserves omitted custom fields when patching the current custom template', async () => {
@@ -174,6 +128,23 @@ describe('UpdateAccountUseCase', () => {
       expect(templateRepository.save).toHaveBeenCalledWith(current, { manager });
     });
 
+    it('keeps institutional template untouched when renaming an institutional account', async () => {
+      const account = institutionalAccount();
+      const current = institutionalTemplate();
+      accountRepository.findByIdAndUserId.mockResolvedValue(account);
+      templateRepository.findByIdsForRendering.mockResolvedValue([current]);
+
+      const output = await useCase.execute({
+        userId,
+        accountId: account.id,
+        patch: { name: 'Nubank Principal' },
+      });
+
+      expect(output.account.name).toBe('Nubank Principal');
+      expect(output.template).toBe(current);
+      expect(templateRepository.save).not.toHaveBeenCalled();
+    });
+
     it('rejects an institutional input that points to a persisted custom template', async () => {
       const account = institutionalAccount();
       accountRepository.findByIdAndUserId.mockResolvedValue(account);
@@ -192,17 +163,14 @@ describe('UpdateAccountUseCase', () => {
       expect(accountRepository.save).not.toHaveBeenCalled();
     });
 
-    it('rejects a mixed template and legacy patch before opening a transaction', async () => {
+    it('rejects an empty patch before opening a transaction', async () => {
       await expect(
         useCase.execute({
           userId,
           accountId: 'd3109bb3-f226-4eaf-a515-44696f61732e',
-          patch: {
-            template: { type: 'institutional', templateId: '54066cca-075e-4300-923b-f5b36462aa1f' },
-            icon: IconKey.WALLET,
-          },
+          patch: {},
         }),
-      ).rejects.toBeInstanceOf(AccountTemplateInputConflictError);
+      ).rejects.toBeInstanceOf(AccountUpdateEmptyError);
 
       expect(dataSource.transaction).not.toHaveBeenCalled();
     });
@@ -217,8 +185,6 @@ describe('UpdateAccountUseCase', () => {
         type: AccountType.BANK,
         initialBalanceCents: 0,
         templateId: '54066cca-075e-4300-923b-f5b36462aa1f',
-        color: ColorToken.PURPLE,
-        icon: IconKey.LANDMARK,
         includeInTotal: true,
         isArchived: false,
         isDefault: true,
@@ -259,8 +225,6 @@ describe('UpdateAccountUseCase', () => {
         type: AccountType.BANK,
         initialBalanceCents: 0,
         templateId: '0795ab53-402f-4754-a5b3-f7449338a2e9',
-        color: ColorToken.BLUE,
-        icon: IconKey.WALLET,
         includeInTotal: true,
         isArchived: false,
         isDefault: false,

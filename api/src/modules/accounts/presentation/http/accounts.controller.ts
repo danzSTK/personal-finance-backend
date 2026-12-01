@@ -50,8 +50,6 @@ export class AccountsController {
       type: body.type,
       initialBalanceCents: body.initialBalanceCents,
       template: body.template,
-      color: body.color,
-      icon: body.icon,
       includeInTotal: body.includeInTotal,
       isDefault: body.isDefault,
     });

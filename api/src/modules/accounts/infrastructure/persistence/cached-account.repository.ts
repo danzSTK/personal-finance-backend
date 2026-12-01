@@ -1,4 +1,4 @@
-import { AccountType, ColorToken, IconKey } from '@/common/models/enums';
+import { AccountType } from '@/common/models/enums';
 import { IRepositoryOptions } from '@/common/models/interfaces/repository-options.interface';
 import { CacheKeys } from '@/common/utils/cache-keys.factory';
 import { DateOnlyString } from '@/common/utils/date-only';
@@ -15,9 +15,7 @@ interface CachedAccount {
   name: string;
   type: AccountType;
   initialBalanceCents: number;
-  templateId?: string | null;
-  color: ColorToken | null;
-  icon: IconKey | null;
+  templateId: string;
   includeInTotal: boolean;
   isArchived: boolean;
   isDefault: boolean;
@@ -137,10 +135,6 @@ export class CachedAccountRepository implements IAccountRepository, IAccountCach
     return saved;
   }
 
-  async findWithoutTemplateForUpdate(limit: number, options: IRepositoryOptions): Promise<Account[]> {
-    return this.accountRepository.findWithoutTemplateForUpdate(limit, options);
-  }
-
   async unsetDefaultAccount(userId: string, options?: IRepositoryOptions): Promise<void> {
     if (options?.manager) {
       await this.accountRepository.unsetDefaultAccount(userId, options);
@@ -196,8 +190,6 @@ export class CachedAccountRepository implements IAccountRepository, IAccountCach
       type: account.type,
       initialBalanceCents: account.initialBalanceCents,
       templateId: account.templateId,
-      color: account.color,
-      icon: account.icon,
       includeInTotal: account.includeInTotal,
       isArchived: account.isArchived,
       isDefault: account.isDefault,
@@ -213,9 +205,7 @@ export class CachedAccountRepository implements IAccountRepository, IAccountCach
         name: cached.name,
         type: cached.type,
         initialBalanceCents: cached.initialBalanceCents,
-        templateId: cached.templateId ?? null,
-        color: cached.color,
-        icon: cached.icon,
+        templateId: cached.templateId,
         includeInTotal: cached.includeInTotal,
         isArchived: cached.isArchived,
         isDefault: cached.isDefault,
