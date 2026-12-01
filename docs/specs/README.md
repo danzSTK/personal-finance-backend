@@ -54,6 +54,7 @@ As specs registram requisitos, desenho, tarefas e decisões de mudanças relevan
 - [Automação de releases](./platform/release-automation/specs/requirements.md)
 - [Objetos de resposta](./platform/response-objects/specs/requirements.md)
 - [PostgreSQL auto-hospedado](./platform/self-hosted-postgres/specs/requirements.md)
+- [Contracts de compatibilidade da v0.3.0](./platform/v0-3-compatibility-contracts/specs/requirements.md)
 
 ## Transactions
 
@@ -64,6 +65,7 @@ As specs registram requisitos, desenho, tarefas e decisões de mudanças relevan
 ## Users
 
 - [Alteração de username](./users/change-username/specs/requirements.md)
+- [Estado de leitura do changelog](./users/changelog-seen/specs/requirements.md)
 
 ## Processo de manutenção
 
