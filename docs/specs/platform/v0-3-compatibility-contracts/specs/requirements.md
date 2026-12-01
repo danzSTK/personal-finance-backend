@@ -2,6 +2,8 @@
 area: platform
 type: spec-requirements
 status: current
+supersedes:
+  - ../../../accounts/account-templates/specs/requirements.md
 related:
   - ../../../../architecture/compatibility.md
   - ../../../../database/migration-rollout.md
@@ -11,6 +13,9 @@ related:
 ---
 
 # Requirements — Contracts de Compatibilidade da v0.3.0 (`DB-COMPAT-001`, `DB-COMPAT-002` Fase 1, `DB-COMPAT-003`)
+
+> [!NOTE]
+> Esta especificação **substitui** os requisitos temporários de compatibilidade `expand`/`migrate` (`color`/`icon`, `accounts.template_id` nullable e reconciliação) da spec original [`docs/specs/accounts/account-templates/specs/requirements.md`](../../../accounts/account-templates/specs/requirements.md) (marcada como `historical`), além da cláusula transitória do default SQL `DEFAULT 'LEGACY_UNKNOWN'` em [`docs/specs/auth/email-verification/specs/requirements.md`](../../../auth/email-verification/specs/requirements.md).
 
 ## Objetivo
 

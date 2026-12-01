@@ -1,10 +1,12 @@
 ---
 area: accounts
 type: decision
-status: accepted
+status: historical
+superseded_by: ../../specs/platform/v0-3-compatibility-contracts/specs/decisions.md
 issue: 91
 related:
   - ../../specs/accounts/account-templates/specs/design.md
+  - ../../specs/platform/v0-3-compatibility-contracts/specs/decisions.md
   - ../../database/migration-rollout.md
   - ../../architecture/compatibility.md
   - ../../database/schema.md

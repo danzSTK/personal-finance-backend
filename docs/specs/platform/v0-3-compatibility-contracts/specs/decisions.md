@@ -2,14 +2,22 @@
 area: platform
 type: spec-decisions
 status: current
+supersedes:
+  - ../../../accounts/account-templates/specs/decisions.md
+  - ../../../../accounts/decisions/account-template-rollout-preserves-v0-3.md
 related:
   - ./requirements.md
   - ./design.md
   - ../../../../architecture/compatibility.md
   - ../../../../database/migration-rollout.md
+  - ../../../accounts/account-templates/specs/decisions.md
+  - ../../../auth/email-verification/specs/decisions.md
 ---
 
 # Decisions — Contracts de Compatibilidade da v0.3.0
+
+> [!NOTE]
+> Estas decisões **substituem** as decisões temporárias de compatibilidade `expand`/`migrate` (`color`/`icon`, `accounts.template_id` nullable e reconciliação) registradas em [`docs/specs/accounts/account-templates/specs/decisions.md`](../../../accounts/account-templates/specs/decisions.md) e [`docs/accounts/decisions/account-template-rollout-preserves-v0-3.md`](../../../../accounts/decisions/account-template-rollout-preserves-v0-3.md) (marcadas como `historical`), além da cláusula transitória de `DEFAULT 'LEGACY_UNKNOWN'` de [`docs/specs/auth/email-verification/specs/decisions.md`](../../../auth/email-verification/specs/decisions.md).
 
 ## DEC-001 - Dividir o contract de `DB-COMPAT-002` em duas fases para preservar rollback para `v0.2.0`
 
