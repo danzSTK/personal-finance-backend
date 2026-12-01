@@ -19,8 +19,7 @@ Campos principais:
 - `name`: nome exibido ao usuário.
 - `type`: tipo da account.
 - `initialBalanceCents`: saldo inicial usado no cálculo derivado.
-- `templateId`: referência à identidade visual da account.
-- `color` e `icon`: shims legados temporários durante `DB-COMPAT-002`; não são a fonte nova de identidade.
+- `templateId`: referência obrigatória à identidade visual da account (`account_templates.id`).
 - `includeInTotal`: define se entra nos totais agregados.
 - `isArchived`: remove a account da listagem padrão.
 - `isDefault`: account padrão do usuário.
@@ -33,4 +32,4 @@ Todo acesso a account deve ser filtrado por `userId` do usuário autenticado. O 
 
 O usuário deve sempre ter pelo menos uma account ativa no sistema.
 
-A imagem nova associa toda account criada a um `account_template`. `templateId` permanece nullable no banco apenas para que a v0.3 continue elegível para rollback e para que o reconciler alcance escritas legadas.
+A partir da `v0.3.0` (`DB-COMPAT-002` Fase 1), toda account possui `templateId` obrigatório tanto no domínio quanto no PostgreSQL (`NOT NULL`), sem os shims legados `color`/`icon` na aplicação ou no contrato HTTP. As colunas físicas `accounts.color` e `accounts.icon` permanecem `nullable` e não utilizadas no banco apenas até a Fase 2 (`v0.4.0`) para garantir rollback seguro para `v0.2.0`.

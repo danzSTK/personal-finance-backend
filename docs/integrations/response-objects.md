@@ -43,6 +43,7 @@ Valores iniciais:
 | `fiscal_note.list`             | Response raiz paginado de `GET /fiscal-notes`.                                       |
 | `fiscal_note.summary`          | Item leve de listagem em `data[]` de `GET /fiscal-notes` (sem `items[]`/`payments[]`). |
 | `fiscal_note.summary_totals`   | Totais financeiros agregados no campo `summary` de `GET /fiscal-notes`.              |
+| `user.changelog_seen`          | Confirmação de leitura do changelog em `POST /users/me/changelog-seen`.              |
 
 ## Regra Para Consumers
 

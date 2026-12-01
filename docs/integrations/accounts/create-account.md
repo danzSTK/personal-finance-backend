@@ -36,11 +36,9 @@ POST /accounts
 | `name`                | `string`                            |                         sim | Nome exibido ao usuário; mínimo 3 e máximo 255 caracteres                        |
 | `type`                | `BANK \| CREDIT_CARD \| INVESTMENT` |                         sim | Tipo da account criada pelo usuário                                              |
 | `initialBalanceCents` | `number`                            |                         não | Saldo inicial em centavos; default `0` quando omitido; não aceita valor negativo |
-| `template`            | objeto discriminado                 | não durante `DB-COMPAT-002` | Identidade institucional ou customizada descrita abaixo; não aceita `null`       |
-| `color`               | `ColorToken \| null`                |                         não | Deprecated; contrato legado v0.3                                                 |
-| `icon`                | `IconKey \| null`                   |                         não | Deprecated; contrato legado v0.3                                                 |
-| `includeInTotal`      | `boolean`                           |                         não | Default `true`; define se entra em totais agregados                              |
-| `isDefault`           | `boolean`                           |                         não | Quando `true`, torna esta account a default                                      |
+| `template`            | objeto discriminado                 |         não | Identidade institucional ou customizada descrita abaixo; quando omitido, cria template `CUSTOM` privado vazio; não aceita `null` |
+| `includeInTotal`      | `boolean`                           |         não | Default `true`; define se entra em totais agregados                              |
+| `isDefault`           | `boolean`                           |         não | Quando `true`, torna esta account a default                                      |
 
 ### Template institucional
 
@@ -86,8 +84,6 @@ O backend confirma que o ID pertence a um template institucional ativo. O `type`
     "bankCode": 260,
     "ispb": "18236120"
   },
-  "color": "purple",
-  "icon": "landmark",
   "includeInTotal": true,
   "isArchived": false,
   "isDefault": false,
@@ -98,20 +94,19 @@ O backend confirma que o ID pertence a um template institucional ativo. O `type`
 
 ## Regras Para O Frontend
 
-`template.colorToken` usa o token institucional novo. O campo deprecated `color` recebe uma projeção equivalente do enum legado `ColorToken` enquanto a v0.3 permanecer elegível para rollback.
-
 - Não envie `userId`; o backend usa a sessão autenticada.
 - Não use `POST /accounts` para criar `CASH`; a `CASH` default é criada pelo backend no onboarding.
-- Prefira `template`. Não combine `template` com `color` ou `icon` no mesmo request.
-- Durante a compatibilidade, requests v0.3 sem `template` continuam aceitos e materializam um template customizado privado.
+- Envie `template` para definir identidade institucional ou customizada. Quando `template` for omitido, o backend materializa um template `CUSTOM` privado com `colorToken: null` e `iconKey: null`.
+- Não envie campos legados `color` ou `icon` no nível da account: eles foram removidos na `v0.3.0` e são rejeitados com `400 VALIDATION_ERROR`.
+- `templateId` na resposta é sempre não nulo (`string`).
 - Se `isDefault=true`, a nova account vira default e a default anterior deixa de ser default.
 - Se o usuário ainda não tiver default ativa, a nova account pode virar default automaticamente.
 
 ## Respostas
 
-| Status | Quando                       |
-| -----: | ---------------------------- |
-|  `201` | Account criada               |
-|  `400` | Body inválido                |
-|  `401` | Sessão ausente ou inválida   |
-|  `409` | Conflito de regra de negócio |
+| Status | Quando                                            |
+| -----: | ------------------------------------------------- |
+|  `201` | Account criada                                    |
+|  `400` | Body inválido (incluindo campos legados `color`/`icon`) |
+|  `401` | Sessão ausente ou inválida                        |
+|  `409` | Conflito de regra de negócio                      |

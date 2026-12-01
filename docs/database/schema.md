@@ -64,6 +64,7 @@ Representa a identidade principal do usuário. É a raiz que conecta autenticaç
 | `status` | `varchar(50)` | `not null default 'PENDING_PROFILE'` | Estado operacional do usuário: `PENDING_PROFILE`, `PENDING_EMAIL_VERIFICATION`, `ACTIVE` ou `BLOCKED`. |
 | `avatar_asset_id` | `uuid` | `nullable` | Referência ao asset que representa o avatar atual do usuário. |
 | `credential_version` | `integer` | `not null default 1` | Versão durável incluída nos JWTs; seu incremento revoga logicamente todos os tokens anteriores. |
+| `last_changelog_seen_at` | `timestamptz` | `nullable` | Instante UTC da última confirmação de leitura do changelog pelo usuário; `null` enquanto nunca confirmada. |
 | `created_at` | `timestamptz` | `not null default now()` | Quando o usuário foi criado. |
 | `updated_at` | `timestamptz` | `not null default now()` | Última atualização do usuário. |
 
@@ -158,7 +159,7 @@ Representa desafios de confirmação de e-mail. O token em claro nunca é persis
 | `user_id` | `uuid` | `not null` | Usuário dono do challenge. |
 | `email` | `varchar(255)` | `not null` | E-mail que receberá o link de verificação, validado pelas mesmas regras do e-mail principal do usuário. |
 | `purpose` | `varchar(50)` | `not null` | Finalidade do challenge. Inicialmente `EMAIL_VERIFICATION`. |
-| `origin` | `varchar(30)` | `not null default 'LEGACY_UNKNOWN'` | Origem persistida: `AUTOMATIC`, `MANUAL_RESEND` ou `LEGACY_UNKNOWN`; o default temporário preserva code N conforme `DB-COMPAT-001`. |
+| `origin` | `varchar(30)` | `not null` | Origem persistida: `AUTOMATIC`, `MANUAL_RESEND` ou `LEGACY_UNKNOWN`; o default temporário foi removido na `v0.3.0` (`DB-COMPAT-001` `RETIRED`). |
 | `token_hash` | `varchar(64)` | `not null` | SHA-256 hexadecimal do token. |
 | `expires_at` | `timestamptz` | `not null` | Instante em que o token deixa de ser válido. |
 | `consumed_at` | `timestamptz` | `nullable` | Instante de consumo do challenge. |
@@ -171,7 +172,7 @@ Representa desafios de confirmação de e-mail. O token em claro nunca é persis
 | `PK_email_verification_challenges` | primary key | `id` | Garante identidade única do challenge. |
 | `FK_email_verification_challenges_user` | foreign key | `user_id -> users.id ON DELETE CASCADE` | Remove challenges quando o usuário é removido. |
 | `CHK_email_verification_challenges_purpose` | check | `purpose IN ('EMAIL_VERIFICATION')` | Impede finalidades fora do contrato atual. |
-| `CHK_email_verification_challenges_origin` | check | `origin IN ('AUTOMATIC', 'MANUAL_RESEND', 'LEGACY_UNKNOWN')` | Impede origens fora do contrato e preserva valor explícito para o backfill legado. |
+| `CHK_email_verification_challenges_origin` | check | `origin IN ('AUTOMATIC', 'MANUAL_RESEND', 'LEGACY_UNKNOWN')` | Impede origens fora do contrato e preserva valor explícito para linhas históricas. |
 | `CHK_email_verification_challenges_token_hash_length` | check | `length(token_hash) = 64` | Garante formato SHA-256 hexadecimal. |
 | `CHK_email_verification_challenges_expiration` | check | `expires_at > created_at` | Garante challenge com validade futura. |
 | `CHK_email_verification_challenges_consumed_after_created` | check | `consumed_at IS NULL OR consumed_at >= created_at` | Mantém coerência temporal do consumo. |
@@ -188,8 +189,8 @@ Representa desafios de confirmação de e-mail. O token em claro nunca é persis
 
 ### Observações
 
-- Code N+1 declara `AUTOMATIC` ou `MANUAL_RESEND`; `LEGACY_UNKNOWN` representa linhas de backfill ou inserts feitos pela imagem anterior durante rollback.
-- O default `LEGACY_UNKNOWN` é um shim de rollback ativo. Não removê-lo antes do gate e da migration de contract definidos em `docs/architecture/compatibility.md#db-compat-001---default-legado-de-email_verification_challengesorigin`.
+- A aplicação declara explicitamente `AUTOMATIC` ou `MANUAL_RESEND`; inserções sem `origin` são rejeitadas no banco após o contract da `v0.3.0` (`1789100000000-ContractEmailVerificationOriginDefault`, `DB-COMPAT-001` `RETIRED`).
+- O valor `'LEGACY_UNKNOWN'` permanece permitido em `CHK_email_verification_challenges_origin` apenas para preservar eventuais linhas históricas.
 - A tabela representa token, expiração, consumo e auditoria. Cooldown, janela móvel e barreira concorrente são estado operacional no Redis.
 
 ## `password_change_events`
@@ -307,9 +308,9 @@ Representa uma conta financeira do usuário. O saldo não é persistido aqui; el
 | `account_type` | `accounts_account_type_enum` | `not null` | Tipo da account: `CASH`, `BANK`, `CREDIT_CARD` ou `INVESTMENT`. |
 | `name` | `varchar(255)` | `not null` | Nome exibido para o usuário. |
 | `initial_balance_cents` | `bigint` | `not null default 0` | Saldo inicial em centavos usado no cálculo derivado do saldo. |
-| `template_id` | `uuid` | `nullable` | Referência visual nova; nulabilidade temporária durante `DB-COMPAT-002`. |
-| `color` | `varchar(20)` | `nullable` | Shim visual legado para rollback da v0.3; dual-write temporário. |
-| `icon` | `varchar(100)` | `nullable` | Shim visual legado para rollback da v0.3; dual-write temporário. |
+| `template_id` | `uuid` | `not null` | Referência obrigatória ao `account_template` de identidade visual da conta (`SET NOT NULL` na `v0.3.0`). |
+| `color` | `varchar(20)` | `nullable` | Coluna física legada não utilizada pela aplicação; mantida `nullable` para rollback seguro para `v0.2.0` até `DB-COMPAT-002` Fase 2 (`DROP COLUMN` na `v0.4.0`). |
+| `icon` | `varchar(100)` | `nullable` | Coluna física legada não utilizada pela aplicação; mantida `nullable` para rollback seguro para `v0.2.0` até `DB-COMPAT-002` Fase 2 (`DROP COLUMN` na `v0.4.0`). |
 | `include_in_total` | `boolean` | `not null default true` | Define se a conta entra em totais e relatórios agregados. |
 | `is_archived` | `boolean` | `not null default false` | Indica se a account está arquivada. |
 | `is_default` | `boolean` | `not null default false` | Indica a conta default do usuário. |
