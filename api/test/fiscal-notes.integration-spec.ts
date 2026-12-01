@@ -3,6 +3,7 @@ import { CacheKeys } from '@/common/utils/cache-keys.factory';
 import { toDateOnly } from '@/common/utils/date-only';
 import { ENTITIES } from '@/config/entities';
 import {
+  DEFAULT_FISCAL_NOTES_BR_RELAY_TIMEOUT_OVERHEAD_MS,
   DEFAULT_FISCAL_NOTES_CACHE_TTL_SECONDS,
   DEFAULT_FISCAL_NOTES_HTTP_MAX_RESPONSE_BYTES,
   DEFAULT_FISCAL_NOTES_HTTP_TIMEOUT_MS,
@@ -44,8 +45,11 @@ import {
   FiscalNoteSupportedUfs,
   SEFAZ_CE_PARSER_VERSION,
   SEFAZ_CE_PATHS,
+  SEFAZ_PI_CONSULTA_PATH,
+  SEFAZ_PI_PARSER_VERSION,
 } from '@/modules/fiscal-notes/domain/constants/fiscal-notes.constants';
 import { RedisFiscalNoteCache } from '@/modules/fiscal-notes/infrastructure/cache/redis-fiscal-note.cache';
+import { SefazRelayHttpClient } from '@/modules/fiscal-notes/infrastructure/http/sefaz-relay.http-client';
 import { FiscalNoteItemOrmEntity } from '@/modules/fiscal-notes/infrastructure/persistence/fiscal-note-item-orm.entity';
 import { FiscalNoteOrmEntity } from '@/modules/fiscal-notes/infrastructure/persistence/fiscal-note-orm.entity';
 import { FiscalNotePaymentOrmEntity } from '@/modules/fiscal-notes/infrastructure/persistence/fiscal-note-payment-orm.entity';
@@ -54,6 +58,9 @@ import { FiscalNoteProviderRegistry } from '@/modules/fiscal-notes/infrastructur
 import { SefazCeHtmlParser } from '@/modules/fiscal-notes/infrastructure/providers/sefaz-ce/sefaz-ce-html.parser';
 import { SefazCeHttpClient } from '@/modules/fiscal-notes/infrastructure/providers/sefaz-ce/sefaz-ce.http-client';
 import { SefazCeProvider } from '@/modules/fiscal-notes/infrastructure/providers/sefaz-ce/sefaz-ce.provider';
+import { SefazPiHttpClient } from '@/modules/fiscal-notes/infrastructure/providers/sefaz-pi/sefaz-pi.http-client';
+import { SefazPiParser } from '@/modules/fiscal-notes/infrastructure/providers/sefaz-pi/sefaz-pi.parser';
+import { SefazPiProvider } from '@/modules/fiscal-notes/infrastructure/providers/sefaz-pi/sefaz-pi.provider';
 import { RedisFiscalNoteRateLimiter } from '@/modules/fiscal-notes/infrastructure/rate-limit/redis-fiscal-note-rate-limiter';
 import { TransactionFiscalNoteAdapter } from '@/modules/transactions/application/services/transaction-fiscal-note.adapter';
 import { TransactionReferenceValidator } from '@/modules/transactions/application/services/transaction-reference-validator.service';
@@ -91,8 +98,10 @@ import { join } from 'node:path';
 import { DataSource, QueryRunner } from 'typeorm';
 
 const FIXTURES_DIR = join(process.cwd(), 'src/modules/fiscal-notes/infrastructure/providers/sefaz-ce/__fixtures__');
+const PI_FIXTURES_DIR = join(process.cwd(), 'src/modules/fiscal-notes/infrastructure/providers/sefaz-pi/__fixtures__');
 const FIXTURE_CANONICAL_KEY = '23261003539462000250651030000760541443208780';
 const FIXTURE_CANONICAL_KEY_SPACED = '2326 1003 5394 6200 0250 6510 3000 0760 5414 4320 8780';
+const PI_FIXTURE_CANONICAL_KEY = '22261112345678000195650170000488461261148860';
 
 function computeMod11AccessKey(base43: string): string {
   let sum = 0;
@@ -112,6 +121,17 @@ function buildValidCeKey(serialSuffix: string): string {
   const paddedSuffix = serialSuffix.padStart(9, '0').slice(-9);
   const base43 = `2326100353946200025065103${paddedSuffix}144320878`;
   return computeMod11AccessKey(base43);
+}
+
+function buildValidPiKey(serialSuffix: string): string {
+  const paddedSuffix = serialSuffix.padStart(9, '0').slice(-9);
+  const base43 = `2226111234567800019565017${paddedSuffix}126114886`;
+  return computeMod11AccessKey(base43);
+}
+
+function renderPiFixtureForKey(fixtureFile: string, accessKey: string): string {
+  const raw = readFileSync(join(PI_FIXTURES_DIR, fixtureFile), 'utf8');
+  return raw.replaceAll(PI_FIXTURE_CANONICAL_KEY, accessKey);
 }
 
 function renderFixtureForKey(fixtureFile: string, accessKey: string): string {
@@ -200,6 +220,16 @@ describe('Fiscal notes PostgreSQL + Redis + HTTP stub integration', () => {
         baseUrl: stubBaseUrl,
         ...overrides.sefazCe,
       },
+      sefazPi: {
+        baseUrl: stubBaseUrl,
+        ...overrides.sefazPi,
+      },
+      relay: {
+        url: null,
+        secret: null,
+        timeoutOverheadMs: DEFAULT_FISCAL_NOTES_BR_RELAY_TIMEOUT_OVERHEAD_MS,
+        ...overrides.relay,
+      },
       http: {
         timeoutMs: DEFAULT_FISCAL_NOTES_HTTP_TIMEOUT_MS,
         retryBackoffMs: 50,
@@ -228,10 +258,14 @@ describe('Fiscal notes PostgreSQL + Redis + HTTP stub integration', () => {
     const config = createFiscalNotesConfig(configOverrides);
     const cache = new RedisFiscalNoteCache(redisService!, config);
     const rateLimiter = new RedisFiscalNoteRateLimiter(redisService!, config, operationalAlertService);
-    const httpClient = new SefazCeHttpClient(config);
+    const relayClient = new SefazRelayHttpClient(config);
+    const httpClient = new SefazCeHttpClient(config, relayClient);
     const htmlParser = new SefazCeHtmlParser();
     const sefazCeProvider = new SefazCeProvider(httpClient, htmlParser);
-    const providerRegistry = new FiscalNoteProviderRegistry([sefazCeProvider]);
+    const sefazPiHttpClient = new SefazPiHttpClient(config, relayClient);
+    const sefazPiParser = new SefazPiParser();
+    const sefazPiProvider = new SefazPiProvider(sefazPiHttpClient, sefazPiParser);
+    const providerRegistry = new FiscalNoteProviderRegistry([sefazCeProvider, sefazPiProvider]);
 
     const queryService = new FiscalNoteQueryService(
       cache,
@@ -1722,6 +1756,116 @@ describe('Fiscal notes PostgreSQL + Redis + HTTP stub integration', () => {
 
     const listUserB = await stack.listFiscalNotesUseCase.execute({ userId: userB.userId });
     expect(listUserB.items.map(item => item.id)).toEqual([noteUserB]);
+  });
+
+  it('persists a real SEFAZ-PI (UF 22) FiscalNote with source_uf 22 and sefaz-pi-json-v1 in PostgreSQL and strips PI decoy PII', async () => {
+    const user = await seedUserFixtures('pi-import');
+    const stack = buildFiscalNoteStack();
+    const piKey = buildValidPiKey('000048846');
+
+    activeStubHandler = (req, res) => {
+      if (req.url.startsWith(SEFAZ_PI_CONSULTA_PATH)) {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(renderPiFixtureForKey('sefaz-pi-complete.json', piKey));
+        return;
+      }
+
+      res.writeHead(404);
+      res.end();
+    };
+
+    const imported = await stack.importUseCase.execute({
+      userId: user.userId,
+      input: `https://www.sefaz.pi.gov.br/nfce/qrcode?p=${piKey}|2|1|1|HASHPI`,
+      accountId: user.accountId,
+      categoryId: user.expenseCategoryId,
+    });
+
+    expect(stubRequests).toHaveLength(1);
+    expect(stubRequests[0].method).toBe('GET');
+    expect(stubRequests[0].url).toBe(`${SEFAZ_PI_CONSULTA_PATH}?chave=${piKey}&data=&total=`);
+    expect(imported.fiscalNote.sourceUf).toBe(FiscalNoteSupportedUfs.PI);
+    expect(imported.fiscalNote.parserVersion).toBe(SEFAZ_PI_PARSER_VERSION);
+    expect(imported.fiscalNote.xsltVersion).toBeNull();
+    expect(imported.fiscalNote.payableAmountCents).toBe(4672);
+    expect(imported.fiscalNote.items).toHaveLength(2);
+    expect(imported.fiscalNote.payments).toHaveLength(2);
+
+    const [persistedNote] = await dataSource!.query<Array<{ source_uf: string; parser_version: string }>>(
+      `SELECT "source_uf", "parser_version" FROM "fiscal_notes" WHERE "id" = $1`,
+      [imported.fiscalNote.id],
+    );
+    expect(persistedNote).toEqual({
+      source_uf: '22',
+      parser_version: SEFAZ_PI_PARSER_VERSION,
+    });
+
+    const cachedRaw = await redisClient!.get(CacheKeys.fiscalNotes.parsed(piKey));
+    const combined = `${JSON.stringify(imported.fiscalNote)}${cachedRaw ?? ''}`;
+    expect(combined).not.toContain('999.888.777-66');
+    expect(combined).not.toContain('CONSUMIDOR PIAUI PRIVADO');
+    expect(combined).not.toContain('ATENDENTE MARIA SILVANA');
+  });
+
+  it('isolates Redis Circuit Breaker state between UF 22 (PI) and UF 23 (CE)', async () => {
+    const user = await seedUserFixtures('cb-uf-isolation');
+    const stack = buildFiscalNoteStack({
+      http: {
+        timeoutMs: DEFAULT_FISCAL_NOTES_HTTP_TIMEOUT_MS,
+        retryBackoffMs: 10,
+        maxResponseBytes: DEFAULT_FISCAL_NOTES_HTTP_MAX_RESPONSE_BYTES,
+      },
+      circuitBreaker: {
+        failureThreshold: 2,
+        cooldownSeconds: [30, 60],
+      },
+    });
+
+    activeStubHandler = (req, res) => {
+      if (req.url.startsWith(SEFAZ_PI_CONSULTA_PATH)) {
+        res.writeHead(503, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'PI unavailable' }));
+        return;
+      }
+
+      const requestedKey = typeof req.body.chave_acesso === 'string' ? req.body.chave_acesso : FIXTURE_CANONICAL_KEY;
+      const html = renderFixtureForKey('sefaz-ce-complete-with-discount-and-consumer.html', requestedKey);
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ xml: html }));
+    };
+
+    await expect(
+      stack.previewUseCase.execute({ userId: user.userId, input: buildValidPiKey('000050001') }),
+    ).rejects.toBeInstanceOf(SefazTemporarilyUnavailableError);
+    await expect(
+      stack.previewUseCase.execute({ userId: user.userId, input: buildValidPiKey('000050002') }),
+    ).rejects.toBeInstanceOf(SefazTemporarilyUnavailableError);
+
+    const piCbKey = CacheKeys.fiscalNotes.circuitBreaker(FiscalNoteSupportedUfs.PI);
+    const ceCbKey = CacheKeys.fiscalNotes.circuitBreaker(FiscalNoteSupportedUfs.CE);
+
+    const piCbState = JSON.parse((await redisClient!.get(piCbKey))!) as CircuitBreakerStateRecord;
+    expect(piCbState.state).toBe(CircuitBreakerStates.OPEN);
+
+    const stubHitsBeforeFastFail = stubRequests.length;
+    await expect(
+      stack.previewUseCase.execute({ userId: user.userId, input: buildValidPiKey('000050003') }),
+    ).rejects.toBeInstanceOf(SefazTemporarilyUnavailableError);
+    expect(stubRequests).toHaveLength(stubHitsBeforeFastFail);
+
+    const cePreview = await stack.previewUseCase.execute({
+      userId: user.userId,
+      input: buildValidCeKey('000050004'),
+    });
+    expect(cePreview.cacheHit).toBe(false);
+    expect(cePreview.fiscalNote.sourceUf).toBe(FiscalNoteSupportedUfs.CE);
+
+    const ceCbStateRaw = await redisClient!.get(ceCbKey);
+    if (ceCbStateRaw) {
+      const ceCbState = JSON.parse(ceCbStateRaw) as CircuitBreakerStateRecord;
+      expect(ceCbState.state).toBe(CircuitBreakerStates.CLOSED);
+      expect(ceCbState.consecutiveFailures).toBe(0);
+    }
   });
 });
 

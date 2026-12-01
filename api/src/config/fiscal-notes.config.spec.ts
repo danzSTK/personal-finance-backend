@@ -1,5 +1,6 @@
 import Joi from 'joi';
 import fiscalNotesConfig, {
+  DEFAULT_FISCAL_NOTES_BR_RELAY_TIMEOUT_OVERHEAD_MS,
   DEFAULT_FISCAL_NOTES_CACHE_TTL_SECONDS,
   DEFAULT_FISCAL_NOTES_CB_COOLDOWN_SECONDS,
   DEFAULT_FISCAL_NOTES_CB_FAILURE_THRESHOLD,
@@ -10,6 +11,7 @@ import fiscalNotesConfig, {
   DEFAULT_FISCAL_NOTES_RL_USER_PER_HOUR,
   DEFAULT_FISCAL_NOTES_RL_USER_PER_MINUTE,
   DEFAULT_FISCAL_NOTES_SEFAZ_CE_BASE_URL,
+  DEFAULT_FISCAL_NOTES_SEFAZ_PI_BASE_URL,
   fiscalNotesEnvSchema,
   parseFiscalNotesCooldownSecondsCsv,
 } from './fiscal-notes.config';
@@ -21,6 +23,10 @@ describe('fiscalNotesConfig', () => {
     jest.clearAllMocks();
     process.env = { ...originalEnv };
     delete process.env.FISCAL_NOTES_SEFAZ_CE_BASE_URL;
+    delete process.env.FISCAL_NOTES_SEFAZ_PI_BASE_URL;
+    delete process.env.FISCAL_NOTES_BR_RELAY_URL;
+    delete process.env.FISCAL_NOTES_BR_RELAY_SECRET;
+    delete process.env.FISCAL_NOTES_BR_RELAY_TIMEOUT_OVERHEAD_MS;
     delete process.env.FISCAL_NOTES_HTTP_TIMEOUT_MS;
     delete process.env.FISCAL_NOTES_HTTP_RETRY_BACKOFF_MS;
     delete process.env.FISCAL_NOTES_HTTP_MAX_RESPONSE_BYTES;
@@ -43,6 +49,14 @@ describe('fiscalNotesConfig', () => {
       expect(config).toEqual({
         sefazCe: {
           baseUrl: DEFAULT_FISCAL_NOTES_SEFAZ_CE_BASE_URL,
+        },
+        sefazPi: {
+          baseUrl: DEFAULT_FISCAL_NOTES_SEFAZ_PI_BASE_URL,
+        },
+        relay: {
+          url: null,
+          secret: null,
+          timeoutOverheadMs: DEFAULT_FISCAL_NOTES_BR_RELAY_TIMEOUT_OVERHEAD_MS,
         },
         http: {
           timeoutMs: DEFAULT_FISCAL_NOTES_HTTP_TIMEOUT_MS,
@@ -67,7 +81,12 @@ describe('fiscalNotesConfig', () => {
 
   describe('environment values', () => {
     it('reads custom values and normalizes baseUrl and CSV cooldown list', () => {
+      const relaySecret = 'relay-secret-with-at-least-32-chars-ok';
       process.env.FISCAL_NOTES_SEFAZ_CE_BASE_URL = 'https://nfce.sefaz.ce.gov.br///';
+      process.env.FISCAL_NOTES_SEFAZ_PI_BASE_URL = 'https://www.sefaz.pi.gov.br///';
+      process.env.FISCAL_NOTES_BR_RELAY_URL = 'https://danfy-sefaz-relay.vercel.app///';
+      process.env.FISCAL_NOTES_BR_RELAY_SECRET = relaySecret;
+      process.env.FISCAL_NOTES_BR_RELAY_TIMEOUT_OVERHEAD_MS = '2500';
       process.env.FISCAL_NOTES_HTTP_TIMEOUT_MS = '8000';
       process.env.FISCAL_NOTES_HTTP_RETRY_BACKOFF_MS = '500';
       process.env.FISCAL_NOTES_HTTP_MAX_RESPONSE_BYTES = '524288';
@@ -83,6 +102,14 @@ describe('fiscalNotesConfig', () => {
       expect(config).toEqual({
         sefazCe: {
           baseUrl: 'https://nfce.sefaz.ce.gov.br',
+        },
+        sefazPi: {
+          baseUrl: 'https://www.sefaz.pi.gov.br',
+        },
+        relay: {
+          url: 'https://danfy-sefaz-relay.vercel.app',
+          secret: relaySecret,
+          timeoutOverheadMs: 2500,
         },
         http: {
           timeoutMs: 8000,
@@ -150,6 +177,8 @@ describe('fiscalNotesConfig', () => {
       expect(result.error).toBeUndefined();
       expect(result.value).toEqual({
         FISCAL_NOTES_SEFAZ_CE_BASE_URL: DEFAULT_FISCAL_NOTES_SEFAZ_CE_BASE_URL,
+        FISCAL_NOTES_SEFAZ_PI_BASE_URL: DEFAULT_FISCAL_NOTES_SEFAZ_PI_BASE_URL,
+        FISCAL_NOTES_BR_RELAY_TIMEOUT_OVERHEAD_MS: DEFAULT_FISCAL_NOTES_BR_RELAY_TIMEOUT_OVERHEAD_MS,
         FISCAL_NOTES_HTTP_TIMEOUT_MS: DEFAULT_FISCAL_NOTES_HTTP_TIMEOUT_MS,
         FISCAL_NOTES_HTTP_RETRY_BACKOFF_MS: DEFAULT_FISCAL_NOTES_HTTP_RETRY_BACKOFF_MS,
         FISCAL_NOTES_HTTP_MAX_RESPONSE_BYTES: DEFAULT_FISCAL_NOTES_HTTP_MAX_RESPONSE_BYTES,
@@ -199,5 +228,81 @@ describe('fiscalNotesConfig', () => {
         expect(result.error?.details.map(detail => detail.path[0])).toContain('FISCAL_NOTES_HTTP_MAX_RESPONSE_BYTES');
       },
     );
+
+    it('accepts empty strings for both relay URL and secret (direct mode)', () => {
+      const result = schema.validate({
+        FISCAL_NOTES_BR_RELAY_URL: '',
+        FISCAL_NOTES_BR_RELAY_SECRET: '   ',
+      });
+
+      expect(result.error).toBeUndefined();
+      expect(result.value).not.toHaveProperty('FISCAL_NOTES_BR_RELAY_URL');
+      expect(result.value).not.toHaveProperty('FISCAL_NOTES_BR_RELAY_SECRET');
+    });
+
+    it('accepts valid paired relay URL and secret with timeout overhead within bounds', () => {
+      const result = schema.validate({
+        FISCAL_NOTES_SEFAZ_PI_BASE_URL: 'https://www.sefaz.pi.gov.br',
+        FISCAL_NOTES_BR_RELAY_URL: 'https://danfy-sefaz-relay.vercel.app',
+        FISCAL_NOTES_BR_RELAY_SECRET: 'a'.repeat(32),
+        FISCAL_NOTES_BR_RELAY_TIMEOUT_OVERHEAD_MS: '2500',
+      });
+
+      expect(result.error).toBeUndefined();
+    });
+
+    it('rejects FISCAL_NOTES_BR_RELAY_URL when FISCAL_NOTES_BR_RELAY_SECRET is missing or empty', () => {
+      const missingSecret = schema.validate({
+        FISCAL_NOTES_BR_RELAY_URL: 'https://danfy-sefaz-relay.vercel.app',
+      });
+      expect(missingSecret.error?.message).toContain('FISCAL_NOTES_BR_RELAY_SECRET');
+
+      const emptySecret = schema.validate({
+        FISCAL_NOTES_BR_RELAY_URL: 'https://danfy-sefaz-relay.vercel.app',
+        FISCAL_NOTES_BR_RELAY_SECRET: '',
+      });
+      expect(emptySecret.error?.message).toContain('FISCAL_NOTES_BR_RELAY_SECRET');
+    });
+
+    it('rejects FISCAL_NOTES_BR_RELAY_SECRET when FISCAL_NOTES_BR_RELAY_URL is missing or empty', () => {
+      const missingUrl = schema.validate({
+        FISCAL_NOTES_BR_RELAY_SECRET: 'a'.repeat(32),
+      });
+      expect(missingUrl.error?.message).toContain('FISCAL_NOTES_BR_RELAY_URL');
+
+      const emptyUrl = schema.validate({
+        FISCAL_NOTES_BR_RELAY_URL: '   ',
+        FISCAL_NOTES_BR_RELAY_SECRET: 'a'.repeat(32),
+      });
+      expect(emptyUrl.error?.message).toContain('FISCAL_NOTES_BR_RELAY_URL');
+    });
+
+    it('rejects short relay secret, invalid SEFAZ-PI/relay URL schemes, and out-of-range relay timeout overhead', () => {
+      const result = schema.validate(
+        {
+          FISCAL_NOTES_SEFAZ_PI_BASE_URL: 'ftp://www.sefaz.pi.gov.br',
+          FISCAL_NOTES_BR_RELAY_URL: 'ftp://relay.example.com',
+          FISCAL_NOTES_BR_RELAY_SECRET: 'short-secret',
+          FISCAL_NOTES_BR_RELAY_TIMEOUT_OVERHEAD_MS: '499',
+        },
+        { abortEarly: false },
+      );
+
+      expect(result.error?.details.map(detail => detail.path[0])).toEqual(
+        expect.arrayContaining([
+          'FISCAL_NOTES_SEFAZ_PI_BASE_URL',
+          'FISCAL_NOTES_BR_RELAY_URL',
+          'FISCAL_NOTES_BR_RELAY_SECRET',
+          'FISCAL_NOTES_BR_RELAY_TIMEOUT_OVERHEAD_MS',
+        ]),
+      );
+
+      const aboveMax = schema.validate({
+        FISCAL_NOTES_BR_RELAY_TIMEOUT_OVERHEAD_MS: '5001',
+      });
+      expect(aboveMax.error?.details.map(detail => detail.path[0])).toContain(
+        'FISCAL_NOTES_BR_RELAY_TIMEOUT_OVERHEAD_MS',
+      );
+    });
   });
 });

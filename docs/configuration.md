@@ -2,7 +2,7 @@
 area: platform
 type: reference
 status: current
-last_reviewed: 2026-11-26
+last_reviewed: 2026-11-30
 related:
   - ./getting-started.md
   - ./deploy.md
@@ -176,14 +176,18 @@ Use secrets JWT diferentes e aleatórios. Em produção, as callbacks precisam c
 | `THROTTLE_AUTH_SIGNUP_LIMIT`       | Opcional | —       | cadastros permitidos por janela  |
 | `THROTTLE_AUTH_SIGNUP_BLOCKED_TTL` | Opcional | —       | bloqueio após exceder o cadastro |
 
-### Fiscal Notes (NFC-e SEFAZ-CE)
+### Fiscal Notes (NFC-e SEFAZ-CE, SEFAZ-PI e Relay BR)
 
-Configuração definida em `api/src/config/fiscal-notes.config.ts` para consulta à SEFAZ-CE, cache Redis de notas parseadas, rate limiting de cache miss e Circuit Breaker distribuído (todas opcionais com defaults seguros):
+Configuração definida em `api/src/config/fiscal-notes.config.ts` para consulta à SEFAZ-CE (`23`) e à SEFAZ-PI (`22`), roteamento opcional pelo SEFAZ BR Relay, cache Redis de notas parseadas, rate limiting de cache miss e Circuit Breaker distribuído (todas opcionais com defaults seguros):
 
 | Variável                               | Regra   | Default                       | Validação Joi                      | Uso                                                             |
 | -------------------------------------- | ------- | ----------------------------- | ---------------------------------- | --------------------------------------------------------------- |
-| `FISCAL_NOTES_SEFAZ_CE_BASE_URL`       | Default | `http://nfce.sefaz.ce.gov.br` | URI com esquema `http` ou `https`  | URL base allowlisted dos endpoints de NFC-e da SEFAZ-CE         |
-| `FISCAL_NOTES_HTTP_TIMEOUT_MS`         | Default | `7000`                        | inteiro (`1000` a `15000`)         | timeout em ms por tentativa HTTP na SEFAZ-CE                    |
+| `FISCAL_NOTES_SEFAZ_CE_BASE_URL`       | Default | `http://nfce.sefaz.ce.gov.br` | URI com esquema `http` ou `https`  | URL base allowlisted dos endpoints de NFC-e da SEFAZ-CE (modo direto) |
+| `FISCAL_NOTES_SEFAZ_PI_BASE_URL`       | Default | `https://www.sefaz.pi.gov.br` | URI com esquema `http` ou `https`  | URL base allowlisted da SEFAZ-PI (modo direto)                  |
+| `FISCAL_NOTES_BR_RELAY_URL`            | Condicional | —                         | URI `http`/`https`; exige `FISCAL_NOTES_BR_RELAY_SECRET` | URL base do SEFAZ BR Relay (sem path). Com URL e segredo, **todas** as UFs passam pelo relay; sem eles, chamada direta (dev local no Brasil) |
+| `FISCAL_NOTES_BR_RELAY_SECRET`         | Condicional | —                         | string com mínimo de `32` caracteres; exige `FISCAL_NOTES_BR_RELAY_URL` | segredo compartilhado enviado em `X-Relay-Secret`; vem do Bitwarden, nunca é versionado |
+| `FISCAL_NOTES_BR_RELAY_TIMEOUT_OVERHEAD_MS` | Default | `2000`               | inteiro (`500` a `5000`)           | folga somada ao timeout HTTP por tentativa ao chamar o relay    |
+| `FISCAL_NOTES_HTTP_TIMEOUT_MS`         | Default | `7000`                        | inteiro (`1000` a `15000`)         | timeout em ms por tentativa HTTP na SEFAZ (ou base do timeout até o relay) |
 | `FISCAL_NOTES_HTTP_RETRY_BACKOFF_MS`   | Default | `400`                         | inteiro (`50` a `3000`)            | intervalo de espera antes do único retry transitório            |
 | `FISCAL_NOTES_HTTP_MAX_RESPONSE_BYTES` | Default | `1048576`                     | inteiro (`65536` a `1048576`)      | limite máximo do corpo HTTP da SEFAZ (1 MB por padrão)          |
 | `FISCAL_NOTES_CACHE_TTL_SECONDS`       | Default | `1200`                        | inteiro (`60` a `3600`)            | TTL em segundos do cache Redis da nota parseada e sanitizada    |
@@ -194,6 +198,8 @@ Configuração definida em `api/src/config/fiscal-notes.config.ts` para consulta
 | `FISCAL_NOTES_CB_COOLDOWN_SECONDS`     | Default | `60,120,300`                  | CSV de inteiros positivos (`>= 5`) | degraus progressivos de cooldown do Circuit Breaker em segundos |
 
 Consulte [`docs/fiscal-notes/reference/redis-keys-and-limits.md`](./fiscal-notes/reference/redis-keys-and-limits.md) para detalhes operacionais de rate limit, cache e Circuit Breaker.
+
+O relay é ativado **somente** quando `FISCAL_NOTES_BR_RELAY_URL` e `FISCAL_NOTES_BR_RELAY_SECRET` estão definidos; definir apenas um dos dois falha o boot (Joi). Estas variáveis pertencem apenas ao processo `api`. O serviço `sefaz-relay/` tem variáveis próprias (`FISCAL_NOTES_BR_RELAY_SECRET`, `RELAY_UPSTREAM_TIMEOUT_MS`, `VERCEL_REGION`), configuradas na Vercel. Contrato, segredos (Bitwarden) e runbook em [SEFAZ Relay: Contrato e Operação](./fiscal-notes/reference/sefaz-relay-contract-and-operations.md).
 
 ## Somente worker
 

@@ -4,6 +4,8 @@ import Joi from 'joi';
 export const FISCAL_NOTES_CONFIG_KEY = 'fiscalNotes';
 
 export const DEFAULT_FISCAL_NOTES_SEFAZ_CE_BASE_URL = 'http://nfce.sefaz.ce.gov.br';
+export const DEFAULT_FISCAL_NOTES_SEFAZ_PI_BASE_URL = 'https://www.sefaz.pi.gov.br';
+export const DEFAULT_FISCAL_NOTES_BR_RELAY_TIMEOUT_OVERHEAD_MS = 2000;
 export const DEFAULT_FISCAL_NOTES_HTTP_TIMEOUT_MS = 7000;
 export const DEFAULT_FISCAL_NOTES_HTTP_RETRY_BACKOFF_MS = 400;
 export const DEFAULT_FISCAL_NOTES_HTTP_MAX_RESPONSE_BYTES = 1_048_576;
@@ -18,6 +20,14 @@ export const MIN_FISCAL_NOTES_CB_COOLDOWN_SECOND = 5;
 export interface FiscalNotesConfig {
   sefazCe: {
     baseUrl: string;
+  };
+  sefazPi: {
+    baseUrl: string;
+  };
+  relay: {
+    url: string | null;
+    secret: string | null;
+    timeoutOverheadMs: number;
   };
   http: {
     timeoutMs: number;
@@ -92,10 +102,25 @@ const readCooldownSeconds = (): number[] => {
 
 export default registerAs(FISCAL_NOTES_CONFIG_KEY, (): FiscalNotesConfig => {
   const rawBaseUrl = readOptionalString('FISCAL_NOTES_SEFAZ_CE_BASE_URL') ?? DEFAULT_FISCAL_NOTES_SEFAZ_CE_BASE_URL;
+  const rawSefazPiBaseUrl =
+    readOptionalString('FISCAL_NOTES_SEFAZ_PI_BASE_URL') ?? DEFAULT_FISCAL_NOTES_SEFAZ_PI_BASE_URL;
+  const rawRelayUrl = readOptionalString('FISCAL_NOTES_BR_RELAY_URL');
+  const rawRelaySecret = readOptionalString('FISCAL_NOTES_BR_RELAY_SECRET');
 
   return {
     sefazCe: {
       baseUrl: rawBaseUrl.replace(/\/+$/, ''),
+    },
+    sefazPi: {
+      baseUrl: rawSefazPiBaseUrl.replace(/\/+$/, ''),
+    },
+    relay: {
+      url: rawRelayUrl ? rawRelayUrl.replace(/\/+$/, '') : null,
+      secret: rawRelaySecret ?? null,
+      timeoutOverheadMs: readNumber(
+        'FISCAL_NOTES_BR_RELAY_TIMEOUT_OVERHEAD_MS',
+        DEFAULT_FISCAL_NOTES_BR_RELAY_TIMEOUT_OVERHEAD_MS,
+      ),
     },
     http: {
       timeoutMs: readNumber('FISCAL_NOTES_HTTP_TIMEOUT_MS', DEFAULT_FISCAL_NOTES_HTTP_TIMEOUT_MS),
@@ -120,10 +145,52 @@ export default registerAs(FISCAL_NOTES_CONFIG_KEY, (): FiscalNotesConfig => {
   };
 });
 
+const hasNonEmptyEnvValue = (value: unknown): boolean => typeof value === 'string' && value.trim().length > 0;
+
 export const fiscalNotesEnvSchema = {
   FISCAL_NOTES_SEFAZ_CE_BASE_URL: Joi.string()
     .uri({ scheme: ['http', 'https'] })
     .default(DEFAULT_FISCAL_NOTES_SEFAZ_CE_BASE_URL),
+  FISCAL_NOTES_SEFAZ_PI_BASE_URL: Joi.string()
+    .uri({ scheme: ['http', 'https'] })
+    .default(DEFAULT_FISCAL_NOTES_SEFAZ_PI_BASE_URL),
+  FISCAL_NOTES_BR_RELAY_URL: Joi.string()
+    .trim()
+    .empty('')
+    .uri({ scheme: ['http', 'https'] })
+    .optional()
+    .custom((value: string, helpers) => {
+      const ancestors = helpers.state.ancestors as Array<Record<string, unknown> | undefined>;
+      const env = ancestors[0];
+      if (!hasNonEmptyEnvValue(env?.FISCAL_NOTES_BR_RELAY_SECRET)) {
+        return helpers.message({
+          custom: 'FISCAL_NOTES_BR_RELAY_SECRET is required when FISCAL_NOTES_BR_RELAY_URL is configured',
+        });
+      }
+
+      return value;
+    }),
+  FISCAL_NOTES_BR_RELAY_SECRET: Joi.string()
+    .trim()
+    .empty('')
+    .min(32)
+    .optional()
+    .custom((value: string, helpers) => {
+      const ancestors = helpers.state.ancestors as Array<Record<string, unknown> | undefined>;
+      const env = ancestors[0];
+      if (!hasNonEmptyEnvValue(env?.FISCAL_NOTES_BR_RELAY_URL)) {
+        return helpers.message({
+          custom: 'FISCAL_NOTES_BR_RELAY_URL is required when FISCAL_NOTES_BR_RELAY_SECRET is configured',
+        });
+      }
+
+      return value;
+    }),
+  FISCAL_NOTES_BR_RELAY_TIMEOUT_OVERHEAD_MS: Joi.number()
+    .integer()
+    .min(500)
+    .max(5000)
+    .default(DEFAULT_FISCAL_NOTES_BR_RELAY_TIMEOUT_OVERHEAD_MS),
   FISCAL_NOTES_HTTP_TIMEOUT_MS: Joi.number()
     .integer()
     .min(1000)

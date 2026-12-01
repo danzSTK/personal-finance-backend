@@ -5,6 +5,8 @@ status: current
 related:
   - ../flows/preview-and-resilience.md
   - ../flows/import-link-and-lifecycle.md
+  - ./sefaz-relay-contract-and-operations.md
+  - ./uf-support-matrix.md
   - ../../errors/README.md
   - ../../platform/response-objects/response-objects.md
 ---
@@ -77,16 +79,20 @@ Todos os erros seguem o envelope `PlatformErrorResponse` produzido por `AppExcep
 | `INVALID_FISCAL_NOTE` | `400` | `DomainError` (`InvalidFiscalNoteError`) | `details: null` | Violação de invariante de domínio em `FiscalNote`, `FiscalNoteItem` ou `FiscalNotePayment` |
 | `INVALID_TRANSACTION` | `400` | `DomainError` (`InvalidTransactionError`) | `details: null` | `effectiveAmountCents` inválido no `import` (ex.: nota com `payableAmountCents === 0` sem override positivo) |
 | `FISCAL_NOTE_NOT_FOUND` | `404` | `ApplicationError` (`FiscalNoteNotFoundError`) | `details: null` | Nota fiscal inexistente, soft-deletada ou de outro usuário em `GET /fiscal-notes/:id`, ou transação sem nota fiscal ativa no `GET`/`DELETE /transactions/:id/fiscal-note` |
-| `FISCAL_NOTE_SEFAZ_NOT_FOUND` | `404` | `ApplicationError` (`FiscalNoteSefazNotFoundError`) | `details: null` | SEFAZ retornou erro de nota inexistente / QR Code inválido |
+| `FISCAL_NOTE_SEFAZ_NOT_FOUND` | `404` | `ApplicationError` (`FiscalNoteSefazNotFoundError`) | `details: null` | SEFAZ retornou erro de nota inexistente / QR Code inválido (CE: `{ erro }`; PI: `HTTP 404`) |
 | `TRANSACTION_NOT_FOUND` | `404` | `ApplicationError` (`TransactionNotFoundError`) | `details: null` | Transação inexistente, soft-deletada ou pertencente a outro usuário |
 | `FISCAL_NOTE_ALREADY_IMPORTED` | `409` | `ApplicationError` (`FiscalNoteAlreadyImportedError`) | `details: { existingTransactionId, existingFiscalNoteId }` | Usuário já possui `FiscalNote` ativa com a mesma `accessKey` (pré-checagem ou race `23505` em `UQ_fiscal_notes_user_access_key_active`) |
 | `TRANSACTION_ALREADY_HAS_FISCAL_NOTE` | `409` | `ApplicationError` (`TransactionAlreadyHasFiscalNoteError`) | `details: { existingFiscalNoteId }` | Transação já possui `FiscalNote` ativa (pré-checagem ou race `23505` em `UQ_fiscal_notes_transaction_active`) |
 | `TRANSACTION_TYPE_DOES_NOT_SUPPORT_FISCAL_NOTE` | `409` | `DomainError` (`TransactionTypeDoesNotSupportFiscalNoteError`) | `details: null` | Tentativa de vincular nota a transação não-`EXPENSE` ou de mudar `type` de uma transação com nota ativa |
-| `FISCAL_NOTE_UNSUPPORTED_UF` | `422` | `DomainError` (`FiscalNoteUnsupportedUfError`) | `details: null` | UF extraída da chave não possui provedor registrado na V1 (`uf !== '23'`) |
+| `FISCAL_NOTE_UNSUPPORTED_UF` | `422` | `DomainError` (`FiscalNoteUnsupportedUfError`) | `details: null` | UF extraída da chave não possui provedor registrado (`uf` fora de `22` PI e `23` CE; ver [matriz de UFs](./uf-support-matrix.md)); incrementa `fiscal_notes.unsupported_uf.total{uf}` |
 | `FISCAL_NOTE_HOMOLOGATION_NOT_ALLOWED` | `422` | `DomainError` (`FiscalNoteHomologationNotAllowedError`) | `details: null` | Nota emitida em ambiente de homologação (`ambiente = 2` no QR ou banner/erro da SEFAZ) |
-| `FISCAL_NOTE_CANCELLED_OR_DENIED` | `422` | `ApplicationError` (`FiscalNoteCancelledOrDeniedError`) | `details: null` | Nota cancelada ou denegada segundo retorno `{ erro }` ou HTML da SEFAZ |
+| `FISCAL_NOTE_CANCELLED_OR_DENIED` | `422` | `ApplicationError` (`FiscalNoteCancelledOrDeniedError`) | `details: null` | Nota cancelada ou denegada segundo retorno `{ erro }` ou HTML da SEFAZ-CE, ou `cancelado`/evento de cancelamento da SEFAZ-PI |
 | `FISCAL_NOTE_RATE_LIMIT_EXCEEDED` | `429` | `RetryAfterApplicationError` (`FiscalNoteRateLimitExceededError`) | `details: { retryAfterSeconds }` + header `Retry-After` | Usuário excedeu cota SEFAZ em cache miss (`5/1m` ou `30/1h`) |
 | `FISCAL_NOTE_PARSE_FAILED` | `502` | `ApplicationError` (`FiscalNoteParseFailedError`) | `details: null` | JSON inesperado da SEFAZ, HTML vazio, estrutura quebrada ou falha de integridade pós-parsing |
 | `FISCAL_NOTE_RESPONSE_TOO_LARGE` | `502` | `ApplicationError` (`FiscalNoteResponseTooLargeError`) | `details: null` | Resposta HTTP da SEFAZ excedeu o limite rígido de 1 MB (`1_048_576` bytes) |
-| `SEFAZ_TEMPORARILY_UNAVAILABLE` | `503` | `RetryAfterApplicationError` (`SefazTemporarilyUnavailableError`) | `details: { retryAfterSeconds }` + header `Retry-After` | Circuit Breaker `OPEN`, cota global por UF excedida (`40/1m`), erro de rede ou HTTP `5xx` não recuperado |
-| `SEFAZ_TIMEOUT` | `504` | `ApplicationError` (`SefazTimeoutError`) | `details: null` | Timeout HTTP na SEFAZ após tentativa inicial e 1 retry |
+| `SEFAZ_TEMPORARILY_UNAVAILABLE` | `503` | `RetryAfterApplicationError` (`SefazTemporarilyUnavailableError`) | `details: { retryAfterSeconds }` + header `Retry-After` | Circuit Breaker `OPEN`, cota global por UF excedida (`40/1m`), erro de rede ou HTTP `5xx` não recuperado da SEFAZ, falha/indisponibilidade do SEFAZ BR Relay ou relay recusando a requisição (`401`/`400`, misconfiguração alertada como `CRITICAL`; apenas neste caso a resposta `503` **não** traz `Retry-After` nem `details.retryAfterSeconds`, pois não há espera que resolva uma configuração inválida). A origem (`relay` ou `sefaz`) aparece apenas em logs/métricas, nunca no corpo da resposta |
+| `SEFAZ_TIMEOUT` | `504` | `ApplicationError` (`SefazTimeoutError`) | `details: null` | Timeout HTTP na SEFAZ (ou no salto até o relay) após tentativa inicial e 1 retry |
+
+## Origem da Falha (Relay vs SEFAZ)
+
+O contrato HTTP público **não muda** com o SEFAZ BR Relay: os mesmos códigos (`SEFAZ_TEMPORARILY_UNAVAILABLE`, `SEFAZ_TIMEOUT`, `FISCAL_NOTE_RESPONSE_TOO_LARGE`, `FISCAL_NOTE_SEFAZ_NOT_FOUND`) são devolvidos independentemente do transporte, e a causa interna (segredo desalinhado, falha do relay) nunca é exposta ao cliente. Para operação, `failureOrigin` (`relay` | `sefaz`) e `transport` (`relay` | `direct`) aparecem nos logs estruturados, `outcome: 'relay_error'` nas métricas `fiscal_notes.sefaz.query.total` e o alerta `fiscal-notes:relay:misconfigured` cobre `401`/`400` do relay. Detalhes em [SEFAZ Relay: Contrato e Operação](./sefaz-relay-contract-and-operations.md).

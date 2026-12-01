@@ -5,6 +5,7 @@ import {
   FiscalNoteParseFailedError,
   FiscalNoteResponseTooLargeError,
   FiscalNoteSefazNotFoundError,
+  SefazRelayMisconfiguredError,
   SefazTemporarilyUnavailableError,
   SefazTimeoutError,
 } from '@/modules/fiscal-notes/application/errors';
@@ -18,12 +19,16 @@ import {
   FISCAL_NOTE_PROBE_LOCK_SAFETY_BUFFER_SECONDS,
   FiscalNoteAlertKeys,
   FiscalNoteCacheLookupResults,
+  type FiscalNoteFailureOrigin,
+  FiscalNoteFailureOrigins,
   FiscalNoteLogEvents,
   FiscalNoteMetricLabelKeys,
   FiscalNoteMetricNames,
   FiscalNoteQueryOutcome,
   FiscalNoteQueryOutcomes,
+  FiscalNoteTransportModes,
   SEFAZ_CE_MAX_RETRY_ATTEMPTS,
+  SEFAZ_PI_MAX_RETRY_ATTEMPTS,
 } from '@/modules/fiscal-notes/domain/constants/fiscal-notes.constants';
 import {
   FiscalNoteHomologationNotAllowedError,
@@ -64,7 +69,15 @@ export class FiscalNoteQueryService {
   ) {}
 
   async resolve(rawInput: string, userId: string): Promise<ResolvedFiscalNoteQuery> {
-    const input = FiscalNoteInput.parse(rawInput);
+    let input: FiscalNoteInput;
+    try {
+      input = FiscalNoteInput.parse(rawInput);
+    } catch (error: unknown) {
+      if (error instanceof FiscalNoteUnsupportedUfError) {
+        this.recordUnsupportedUfMetric(error.uf);
+      }
+      throw error;
+    }
 
     if (input.unknownQrHost !== null) {
       this.logger.warn({
@@ -110,12 +123,18 @@ export class FiscalNoteQueryService {
 
     const provider = this.providerRegistry.getProvider(input.uf);
     if (!provider) {
+      this.recordUnsupportedUfMetric(input.uf);
       throw new FiscalNoteUnsupportedUfError(input.uf);
     }
 
+    const isRelayEnabled = Boolean(this.config.relay?.url && this.config.relay?.secret);
+    const transport = isRelayEnabled ? FiscalNoteTransportModes.RELAY : FiscalNoteTransportModes.DIRECT;
+    const perAttemptTimeoutMs = isRelayEnabled
+      ? this.config.http.timeoutMs + this.config.relay.timeoutOverheadMs
+      : this.config.http.timeoutMs;
+    const maxRetryAttempts = Math.max(SEFAZ_CE_MAX_RETRY_ATTEMPTS, SEFAZ_PI_MAX_RETRY_ATTEMPTS);
     const maxRequestWindowMs =
-      this.config.http.timeoutMs * (SEFAZ_CE_MAX_RETRY_ATTEMPTS + 1) +
-      this.config.http.retryBackoffMs * SEFAZ_CE_MAX_RETRY_ATTEMPTS;
+      perAttemptTimeoutMs * (maxRetryAttempts + 1) + this.config.http.retryBackoffMs * maxRetryAttempts;
     const probeLockTtlSeconds = Math.ceil(maxRequestWindowMs / 1_000) + FISCAL_NOTE_PROBE_LOCK_SAFETY_BUFFER_SECONDS;
 
     const cbOptions = {
@@ -173,6 +192,40 @@ export class FiscalNoteQueryService {
         throw error;
       }
 
+      if (error instanceof SefazRelayMisconfiguredError) {
+        if (decision.state === CircuitBreakerStates.HALF_OPEN) {
+          await this.circuitBreaker.releaseProbe(cbOptions);
+        }
+
+        this.logger.error({
+          event: FiscalNoteLogEvents.FISCAL_NOTE_RELAY_MISCONFIGURED,
+          uf: input.uf,
+          channel: input.channel,
+          relayStatus: error.relayStatus,
+          failureOrigin: FiscalNoteFailureOrigins.RELAY,
+          transport,
+          accessKeyMasked: input.maskedAccessKey,
+        });
+
+        this.operationalAlertService?.notify({
+          alertKey: FiscalNoteAlertKeys.sefazRelayMisconfigured(),
+          event: FiscalNoteLogEvents.FISCAL_NOTE_RELAY_MISCONFIGURED,
+          severity: OperationalAlertSeverities.CRITICAL,
+          title: 'Configuração inválida no SEFAZ BR Relay',
+          summary:
+            'O SEFAZ BR Relay rejeitou a requisição (401/400). Verifique FISCAL_NOTES_BR_RELAY_SECRET e o contrato.',
+          metadata: {
+            uf: input.uf,
+            channel: input.channel,
+            relayStatus: error.relayStatus,
+            failureOrigin: FiscalNoteFailureOrigins.RELAY,
+          },
+        });
+
+        this.recordQueryMetrics(input, FiscalNoteQueryOutcomes.RELAY_ERROR, durationMs);
+        throw error;
+      }
+
       if (error instanceof FiscalNoteParseFailedError) {
         const cbFailure = await this.circuitBreaker.recordFailure(cbOptions);
 
@@ -180,6 +233,8 @@ export class FiscalNoteQueryService {
           event: FiscalNoteLogEvents.FISCAL_NOTE_SEFAZ_PARSER_FAILURE,
           uf: input.uf,
           channel: input.channel,
+          failureOrigin: FiscalNoteFailureOrigins.SEFAZ,
+          transport,
           accessKeyMasked: input.maskedAccessKey,
           errorMessage: error.message,
         });
@@ -210,6 +265,7 @@ export class FiscalNoteQueryService {
       }
 
       const outcome = this.classifyInfraOutcome(error);
+      const failureOrigin = this.resolveFailureOrigin(error);
       const cbFailure = await this.circuitBreaker.recordFailure(cbOptions);
 
       this.logger.warn({
@@ -217,6 +273,8 @@ export class FiscalNoteQueryService {
         uf: input.uf,
         channel: input.channel,
         outcome,
+        failureOrigin,
+        transport,
         ...(error instanceof SefazTemporarilyUnavailableError && error.httpStatus !== undefined
           ? { httpStatus: error.httpStatus }
           : {}),
@@ -256,6 +314,13 @@ export class FiscalNoteQueryService {
   }
 
   private classifyInfraOutcome(error: unknown): FiscalNoteQueryOutcome {
+    if (
+      (error instanceof SefazTemporarilyUnavailableError || error instanceof SefazTimeoutError) &&
+      error.failureOrigin === FiscalNoteFailureOrigins.RELAY
+    ) {
+      return FiscalNoteQueryOutcomes.RELAY_ERROR;
+    }
+
     if (error instanceof SefazTimeoutError) {
       return FiscalNoteQueryOutcomes.TIMEOUT;
     }
@@ -269,6 +334,23 @@ export class FiscalNoteQueryService {
     }
 
     return FiscalNoteQueryOutcomes.NETWORK_ERROR;
+  }
+
+  private resolveFailureOrigin(error: unknown): FiscalNoteFailureOrigin {
+    if (
+      (error instanceof SefazTemporarilyUnavailableError || error instanceof SefazTimeoutError) &&
+      error.failureOrigin
+    ) {
+      return error.failureOrigin;
+    }
+
+    return FiscalNoteFailureOrigins.SEFAZ;
+  }
+
+  private recordUnsupportedUfMetric(uf: string): void {
+    this.metricsRecorder?.incrementCounter(FiscalNoteMetricNames.UNSUPPORTED_UF_TOTAL, {
+      [FiscalNoteMetricLabelKeys.UF]: uf,
+    });
   }
 
   private notifyCircuitBreakerOpened(

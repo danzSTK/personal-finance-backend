@@ -4,8 +4,8 @@
 
 - Arquivo: `api/test/fiscal-notes.integration-spec.ts`
 - Categoria: integração.
-- Objetivo: validar a persistência e consulta real de `fiscal_notes`, `fiscal_note_items` e `fiscal_note_payments` no PostgreSQL (incluindo migration `up/down/up`, índices parciais únicos e índice composto `idx_fiscal_notes_user_issued_at_active`, listagem paginada com filtros/ordenação/`EXISTS`/`summary`, busca direta por `(id, userId)`, concorrência `23505`, multi-tenancy e soft delete sincronizado com `transactions`), o comportamento real no Redis (cache hit com Circuit Breaker aberto, rate limiter Lua por usuário e global por UF, abertura/cooldown progressivo/recuperação do `CircuitBreakerService`) e o fluxo HTTP completo do `SefazCeProvider` contra servidor HTTP stub local efêmero.
-- Fora de escopo: chamadas reais à SEFAZ-CE na internet, envio real ao Telegram Bot API e processo Worker/BullMQ.
+- Objetivo: validar a persistência e consulta real de `fiscal_notes`, `fiscal_note_items` e `fiscal_note_payments` no PostgreSQL (incluindo migration `up/down/up`, índices parciais únicos e índice composto `idx_fiscal_notes_user_issued_at_active`, listagem paginada com filtros/ordenação/`EXISTS`/`summary`, busca direta por `(id, userId)`, concorrência `23505`, multi-tenancy e soft delete sincronizado com `transactions`), o comportamento real no Redis (cache hit com Circuit Breaker aberto, rate limiter Lua por usuário e global por UF, abertura/cooldown progressivo/recuperação do `CircuitBreakerService`) e o fluxo HTTP completo dos provedores `SefazCeProvider` (UF `23`) e `SefazPiProvider` (UF `22`) contra servidor HTTP stub local efêmero (sempre no modo direto, com `relay.url`/`relay.secret` nulos).
+- Fora de escopo: chamadas reais à SEFAZ-CE/SEFAZ-PI na internet, o `sefaz-relay` real na Vercel (seu contrato é coberto pelos testes unitários de `sefaz-relay/` e de `SefazRelayHttpClient`), envio real ao Telegram Bot API e processo Worker/BullMQ.
 
 ## Comportamentos comprovados
 
@@ -19,7 +19,9 @@
 - `RedisFiscalNoteCache` entrega `cacheHit: true` no Redis real mesmo com `CircuitBreakerService` em estado `OPEN`;
 - `RedisFiscalNoteRateLimiter` aplica scripts Lua reais no Redis (`user 1m/1h` antes de `global UF 1m`);
 - `CircuitBreakerService` abre após `failureThreshold`, aplica cooldown progressivo (`60s -> 120s -> 300s`), permite sonda única em `HALF_OPEN`, fecha em sucesso e garante atomicidade de `recordFailure` sob concorrência real no Redis via script Lua (`5` chamadas concorrentes incrementam `consecutiveFailures` até `5`, abrem o circuito exatamente uma vez e limpam `:probe`);
-- `SefazCeHttpClient` + `SefazCeHtmlParser` consultam servidor HTTP stub local em porta efêmera validando timeout, limite de 1 MB, 1 retry transitório e descarte do bloco `Consumidor`.
+- `SefazCeHttpClient` + `SefazCeHtmlParser` consultam servidor HTTP stub local em porta efêmera validando timeout, limite de 1 MB, 1 retry transitório e descarte do bloco `Consumidor`;
+- `SefazPiHttpClient` + `SefazPiParser` + `ImportFiscalNoteUseCase` persistem em PostgreSQL real uma `FiscalNote` da UF `22` (`source_uf = '22'`, `parser_version = 'sefaz-pi-json-v1'`, `xsltVersion` nulo, itens e pagamentos) a partir de fixture sanitizada servida pelo stub em `GET /nfce/api/consultaInfoChave?chave=<44-digitos>&data=&total=`, e comprovam que dados-isca colocados nas abas ignoradas (CPF, nome de consumidor e de atendente) não aparecem no resultado nem no cache Redis;
+- **isolamento do Circuit Breaker por UF no Redis real:** com `failureThreshold = 2`, duas falhas `503` da SEFAZ-PI abrem apenas `fiscal-notes:cb:v1:22` (a terceira consulta falha rápido sem novo hit no stub) enquanto uma consulta da UF `23` continua funcionando e seu circuito permanece `CLOSED` sem falhas consecutivas.
 
 ## Composição
 
@@ -32,7 +34,7 @@
 | ----------- | ------ | --------------- | ----------- |
 | PostgreSQL | `16-alpine` | Testcontainers, porta efêmera | sim |
 | Redis | `7-alpine` | Testcontainers, porta efêmera | sim |
-| Stub HTTP SEFAZ-CE | — | `node:http` local em `127.0.0.1:0` (porta efêmera) | sim |
+| Stub HTTP SEFAZ-CE e SEFAZ-PI | — | `node:http` local em `127.0.0.1:0` (porta efêmera) | sim |
 | Docker | versão disponível no host/runner | daemon local ou CI | sim |
 
 - Docker: obrigatório via `@testcontainers/postgresql` e `@testcontainers/redis`.
@@ -59,4 +61,4 @@ npm run test:integration
 
 ## Quando atualizar
 
-Atualizar esta página quando mudarem a migration `CreateFiscalNotesTables1789000000000`, índices parciais, chaves Redis, comportamento do `CircuitBreakerService`, cenários do stub HTTP local ou provisionamento de containers.
+Atualizar esta página quando mudarem a migration `CreateFiscalNotesTables1789000000000`, índices parciais, chaves Redis, comportamento do `CircuitBreakerService`, cenários do stub HTTP local (CE/PI), isolamento do Circuit Breaker por UF ou provisionamento de containers.

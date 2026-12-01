@@ -6,6 +6,7 @@ related:
   - ../specs/platform/backend-ci/specs/requirements.md
   - ../specs/platform/backend-ci/specs/design.md
   - ../commands.md
+  - ../../fiscal-notes/reference/sefaz-relay-contract-and-operations.md
 ---
 
 # Integração contínua
@@ -22,7 +23,7 @@ O workflow roda:
 
 Mudanças somente em Markdown não iniciam a execução automática. Uma execução mais nova da mesma referência cancela a anterior.
 
-Os caminhos observados incluem a API, os arquivos Compose, `.env.exemple`, `.github/dependabot.yml` e todos os workflows. Se um novo arquivo passar a influenciar build, teste ou execução, ele também deve entrar nesses filtros.
+Os caminhos observados incluem a API, o micro-serviço `sefaz-relay/`, os arquivos Compose, `.env.exemple`, `.github/dependabot.yml` e todos os workflows. Se um novo arquivo passar a influenciar build, teste ou execução, ele também deve entrar nesses filtros.
 
 Pull requests criadas pelo Dependabot seguem a mesma pipeline. Isso cobre atualizações npm em `api/`, imagens no Dockerfile ou Compose e qualquer Action usada em `.github/workflows/*.yml`. A rotina de triagem está em [Atualizações de dependências](./dependency-updates.md).
 
@@ -31,12 +32,13 @@ Pull requests criadas pelo Dependabot seguem a mesma pipeline. Isso cobre atuali
 ```text
 pull request | push | execução manual
                     |
-       +------------+------------+------------------+
-       |            |            |                  |
-    Quality    Unit + E2E   Integration     Container smoke
+       +------------+------------+------------------+----------------+
+       |            |            |                  |                |
+    Quality   SEFAZ Relay    Unit + E2E       Integration     Container smoke
+              quality
 ```
 
-Os quatro jobs são independentes. Uma falha não esconde o resultado das outras categorias.
+Os cinco jobs são independentes. Uma falha não esconde o resultado das outras categorias.
 
 ## 1. Quality
 
@@ -47,6 +49,16 @@ format:check -> lint:check -> typecheck -> build
 ```
 
 Resultado esperado: código formatado, sem erros de lint ou tipos e compilável pelo NestJS.
+
+## 1b. SEFAZ Relay quality
+
+Job `sefaz-relay-quality` (`SEFAZ Relay quality`), com `working-directory: sefaz-relay`, Node.js 24 e cache em `sefaz-relay/package-lock.json`. Valida o micro-serviço independentemente da API:
+
+```text
+npm ci -> format:check -> lint:check -> typecheck -> build -> test
+```
+
+Resultado esperado: formatação, lint (`scripts/lint-check.mjs`), tipos e build limpos e testes unitários (`node --test`) aprovados: autenticação timing-safe, allowlist/anti-SSRF, timeout, limite de 1 MiB, health e envelopes de erro. Roda sem secrets; o deploy do relay não pertence à CI (ver [Continuous Delivery](./continuous-delivery.md)).
 
 ## 2. Unit and E2E tests
 
@@ -91,6 +103,7 @@ O projeto Compose recebe um nome único por execução e a API usa porta efêmer
 | Job                  | Investigue primeiro                                                               |
 | -------------------- | --------------------------------------------------------------------------------- |
 | Quality              | formatação, regra ESLint, erro TypeScript ou compilação                           |
+| SEFAZ Relay quality  | formatação, lint, tipos, build ou teste unitário em `sefaz-relay/`                |
 | Unit and E2E tests   | suite e cenário indicados pelo Jest                                               |
 | Integration tests    | Docker disponível, startup dos Testcontainers e logs da dependência               |
 | Container smoke test | merge do Compose, build da imagem, migrations, logs de API/worker e health checks |
@@ -128,7 +141,8 @@ Atualize a CI quando:
 - uma nova dependência for necessária ao smoke test;
 - uma suíte E2E ou de integração mudar dependências, provisionamento ou comando;
 - novas variáveis obrigatórias forem adicionadas;
-- novos arquivos passarem a influenciar build ou deploy.
+- novos arquivos passarem a influenciar build ou deploy;
+- scripts ou dependências de `sefaz-relay/package.json` mudarem.
 - um novo manifest monitorado pelo Dependabot for adicionado.
 
 Ao alterar o fluxo:
