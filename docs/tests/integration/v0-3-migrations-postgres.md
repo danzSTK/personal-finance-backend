@@ -23,15 +23,16 @@
   - rejeita `INSERT` com `template_id = NULL` com erro PostgreSQL `23502`;
   - comprova compatibilidade simultânea de escritas/leituras estilo `v0.2.0` (gravando `color`, `icon` e `template_id`) e estilo `v0.3.0` (omitindo `color`/`icon`, que ficam `null`, e gravando `template_id`);
   - executa `down` (`DROP NOT NULL`) e `up` (`SET NOT NULL`) sem falhas.
-- **`1789100200000-AddUserLastChangelogSeenAt`:**
+- **`1789100200000-AddUserLastChangelogSeenAt` e `UserRepository.markChangelogSeen`:**
   - adiciona `users.last_changelog_seen_at` (`timestamp with time zone`, `nullable`) sem alterar usuários existentes (`null`);
   - comprova compatibilidade de `INSERT` estilo `v0.2.0` omitindo `last_changelog_seen_at`;
   - comprova persistência e leitura de `timestamptz` em `v0.3.0`;
-  - executa `down` (`DROP COLUMN`) e `up` (`ADD COLUMN`) sem falhas.
+  - executa `down` (`DROP COLUMN`) e `up` (`ADD COLUMN`) sem falhas;
+  - valida `UserRepository.markChangelogSeen` em PostgreSQL real: atualização atômica `NULL -> T1`, guarda monotônica contra regressão (`T0 < T1` retorna e mantém `T1`, chamadas concorrentes convergem para o maior timestamp), preservação de mutações concorrentes em `first_name` e `avatar_asset_id`, e retorno `null` para usuário inexistente.
 
 ## Composição
 
-- Componentes reais: PostgreSQL 16 (`postgres:16-alpine`), TypeORM `DataSource`/`QueryRunner`, migrations históricas de pré-requisito (`1787616000000` e `1787979500000`) e as três migrations da `v0.3.0` (`1789100000000`, `1789100100000`, `1789100200000`).
+- Componentes reais: PostgreSQL 16 (`postgres:16-alpine`), TypeORM `DataSource`/`QueryRunner`, `UserRepository.markChangelogSeen`, migrations históricas de pré-requisito (`1787616000000` e `1787979500000`) e as três migrations da `v0.3.0` (`1789100000000`, `1789100100000`, `1789100200000`).
 - Componentes mockados: nenhum; usa tabelas-base sintéticas mínimas (`users`, `accounts`, `email_verification_challenges`, `email_messages`) recriadas antes de cada teste.
 
 ## Dependências de execução

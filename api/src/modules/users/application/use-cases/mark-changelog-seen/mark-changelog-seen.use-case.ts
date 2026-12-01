@@ -8,19 +8,13 @@ export class MarkChangelogSeenUseCase {
   constructor(private readonly userRepository: IUserRepository) {}
 
   async execute(input: MarkChangelogSeenInput): Promise<MarkChangelogSeenOutput> {
-    const user = await this.userRepository.findById(input.userId);
+    const seenAt = new Date();
+    const lastChangelogSeenAt = await this.userRepository.markChangelogSeen(input.userId, seenAt);
 
-    if (!user) {
+    if (!lastChangelogSeenAt) {
       throw new UserNotFoundError();
     }
 
-    const seenAt = new Date();
-    user.markChangelogSeen(seenAt);
-
-    const savedUser = await this.userRepository.save(user);
-
-    return {
-      lastChangelogSeenAt: savedUser.lastChangelogSeenAt ?? seenAt,
-    };
+    return { lastChangelogSeenAt };
   }
 }

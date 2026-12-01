@@ -24,12 +24,13 @@ Sincroniza entre dispositivos o instante UTC da última visualização confirmad
 ## Passo a Passo Observável
 
 1. O backend identifica o usuário exclusivamente pela sessão autenticada (`userId`), sem aceitar identificador nem timestamp no body.
-2. O usuário é carregado da persistência (ou do cache `users:id:*`, hidratando `lastChangelogSeenAt` como `null` quando a entrada ainda veio do formato da `v0.2.0`).
-3. O servidor gera o instante atual em UTC (`now()`).
-4. A regra de domínio aplica guarda monotônica:
-   - se `lastChangelogSeenAt` for `null` ou anterior a `seenAt`, atualiza `lastChangelogSeenAt` e `updatedAt` para `seenAt`;
-   - se `seenAt <= lastChangelogSeenAt` atual, mantém o valor já persistido sem retroceder.
-5. A entidade é salva em `users.last_changelog_seen_at` (`timestamptz`) e o cache do usuário (`CachedUserRepository`) é invalidado e atualizado com o novo valor.
+2. O servidor gera o instante atual em UTC (`now()`).
+3. O repositório executa um `UPDATE` atômico e restrito exclusivamente à coluna `users.last_changelog_seen_at` (`timestamptz`) com guarda monotônica e `RETURNING`:
+   - se `last_changelog_seen_at` for `NULL` ou anterior a `seenAt`, atualiza `last_changelog_seen_at` para `seenAt` (além do trigger `trg_users_updated_at`);
+   - se `seenAt <= last_changelog_seen_at` atual, preserva o valor já persistido sem retroceder;
+   - nenhuma outra coluna do usuário (`first_name`, `last_name`, `user_name`, `avatar_asset_id`, `credential_version`, `email`, `status`) é lida ou sobrescrita.
+4. Se nenhuma linha for atualizada, lança `UserNotFoundError` (`404 USER_NOT_FOUND`) sem tocar no cache.
+5. Caso contrário, `CachedUserRepository` invalida a entrada de perfil em cache (`users:id:<userId>`) via `del` (sem reescrever um snapshot completo potencialmente obsoleto), para que a próxima leitura recarregue o estado fresco do banco.
 6. O endpoint responde HTTP `200 OK` com `{ object: "user.changelog_seen", lastChangelogSeenAt }`.
 7. Leituras subsequentes de `GET /users/me` (e demais endpoints que retornam `UserProfileResponseDto`) refletem imediatamente o novo `lastChangelogSeenAt`.
 
@@ -52,5 +53,5 @@ Sincroniza entre dispositivos o instante UTC da última visualização confirmad
 | Sessão ausente, inválida ou expirada | Rejeita na camada de autenticação com `401 UNAUTHORIZED` | Nenhuma escrita no banco ou cache |
 | Usuário com status `PENDING_EMAIL_VERIFICATION` | Rejeita com `403 EMAIL_VERIFICATION_REQUIRED` | Nenhuma escrita no banco ou cache (`GET /users/me` continua legível com `lastChangelogSeenAt: null`) |
 | Usuário autenticado não encontrado na persistência | Lança `UserNotFoundError` e retorna `404 USER_NOT_FOUND` | Nenhuma escrita no banco ou cache |
-| Entrada legada em Redis (`v0.2.0`) sem `lastChangelogSeenAt` | Hidrata o campo ausente como `null` sem erro e prossegue normalmente | Atualiza banco e substitui entrada no cache no formato `v0.3.0` |
-| Chamadas concorrentes em duas abas/dispositivos | Guarda monotônica impede regressão do timestamp; cache é atualizado no save | Estado converge para o instante mais recente |
+| Entrada legada em Redis (`v0.2.0`) sem `lastChangelogSeenAt` | Hidrata o campo ausente como `null` em leituras; `POST /users/me/changelog-seen` invalida a chave antiga | Banco atualizado e cache `users:id:*` invalidado para recarga no formato `v0.3.0` |
+| Chamadas concorrentes em duas abas/dispositivos ou com edição simultânea de perfil/avatar | `UPDATE` atômico por coluna com row lock e guarda monotônica impede regressão e lost updates; cache é invalidado | Estado converge para o instante mais recente sem sobrescrever perfil nem `avatar_asset_id` |

@@ -53,6 +53,18 @@ export class CachedUserRepository implements IUserRepository {
     return this.userRepository.findCredentialVersionById(id, options);
   }
 
+  async markChangelogSeen(userId: string, seenAt: Date, options?: IRepositoryOptions): Promise<Date | null> {
+    const persistedSeenAt = await this.userRepository.markChangelogSeen(userId, seenAt, options);
+
+    if (persistedSeenAt === null) {
+      return null;
+    }
+
+    await this.cache.del(CacheKeys.users.byId(userId));
+
+    return persistedSeenAt;
+  }
+
   async usernameAlreadyExists(userName: UserName, options?: IRepositoryOptions): Promise<boolean> {
     if (options?.manager) {
       return this.userRepository.usernameAlreadyExists(userName, { manager: options.manager });

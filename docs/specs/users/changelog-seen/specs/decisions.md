@@ -22,18 +22,18 @@ Evita construir e manter um mini-CMS ou tabela `user_changelog_reads` no estági
 Impact:
 O backend não precisa conhecer slugs ou versões do changelog do frontend; o frontend compara `publishedAt > max(lastChangelogSeenAt, createdAt)` para controlar badge e modal de novidades.
 
-## DEC-002 - Endpoint `POST /users/me/changelog-seen` sem body com timestamp gerado no servidor
+## DEC-002 - Endpoint `POST /users/me/changelog-seen` sem body com timestamp gerado no servidor e atualização atômica por coluna
 
 Status: accepted
 
 Decision:
-Usar `POST /users/me/changelog-seen` sem body, retornando HTTP `200` com `{ object: "user.changelog_seen", lastChangelogSeenAt }` e gravando `now()` UTC do servidor com guarda monotônica.
+Usar `POST /users/me/changelog-seen` sem body, retornando HTTP `200` com `{ object: "user.changelog_seen", lastChangelogSeenAt }` e executando um `UPDATE` atômico restrito exclusivamente à coluna `users.last_changelog_seen_at` com guarda monotônica (`CASE WHEN last_changelog_seen_at IS NULL OR last_changelog_seen_at < $2 THEN $2 ELSE last_changelog_seen_at END ... RETURNING last_changelog_seen_at`), seguido apenas de invalidação da chave Redis `users:id:*` (sem `findById` nem `save` do agregado inteiro).
 
 Reason:
-Sem body controlável pelo cliente, elimina validações de formato/clock skew e risco de um cliente gravar datas futuras arbitrárias (ex.: `2099-01-01`) que silenciariam todas as novidades futuras. A guarda monotônica impede regressão em requisições concorrentes.
+Sem body controlável pelo cliente, elimina validações de formato/clock skew e risco de um cliente gravar datas futuras arbitrárias (ex.: `2099-01-01`) que silenciariam todas as novidades futuras. Além disso, persistir o agregado inteiro via `findById` + `save` criaria risco de lost update em mutações concorrentes de perfil ou `avatarAssetId` e permitiria que requisições simultâneas gravassem o menor timestamp por último. O `UPDATE ... RETURNING` em `READ COMMITTED` adquire row lock e reavalia a condição monotônica sobre a tupla mais recente, garantindo linearizabilidade e isolamento exclusivo à coluna.
 
 Impact:
-No frontend, cada entrada estática do changelog deve declarar `publishedAt` em UTC igual ou anterior ao horário real de publicação (nunca datas futuras).
+`MarkChangelogSeenUseCase` não carrega nem regrava o agregado `User`; `CachedUserRepository.markChangelogSeen` invalida `users:id:*` via `cache.del` (repopulando na próxima leitura). No frontend, cada entrada estática do changelog deve declarar `publishedAt` em UTC igual ou anterior ao horário real de publicação (nunca datas futuras).
 
 ## DEC-003 - Iniciar `last_changelog_seen_at` como `null` no banco e delegar piso `createdAt` ao cliente
 

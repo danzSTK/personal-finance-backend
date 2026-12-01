@@ -6,10 +6,11 @@ import { IUserCacheInvalidator } from '@/modules/users/application/ports/user-ca
 import { User } from '@/modules/users/domain/entities/user.entity';
 import { CachedUserRepository } from '@/modules/users/infrastructure/persistence/cached-user.repository';
 import { UserRepository } from '@/modules/users/infrastructure/persistence/user.repository';
+import { EntityManager } from 'typeorm';
 
 describe('CachedUserRepository', () => {
   const userId = '7959495d-7c8a-451d-b308-da032c20e615';
-  let userRepository: jest.Mocked<Pick<UserRepository, 'findById' | 'save'>>;
+  let userRepository: jest.Mocked<Pick<UserRepository, 'findById' | 'save' | 'markChangelogSeen'>>;
   let cache: jest.Mocked<Pick<RedisService, 'get' | 'set' | 'del'>>;
   let cacheInvalidator: jest.Mocked<IUserCacheInvalidator>;
   let repository: CachedUserRepository;
@@ -18,6 +19,7 @@ describe('CachedUserRepository', () => {
     userRepository = {
       findById: jest.fn(),
       save: jest.fn(),
+      markChangelogSeen: jest.fn(),
     };
     cache = {
       get: jest.fn(),
@@ -110,5 +112,43 @@ describe('CachedUserRepository', () => {
       }),
       expect.any(Number),
     );
+  });
+
+  describe('markChangelogSeen', () => {
+    it('delegates to userRepository and invalidates users:id cache without rewriting full snapshot', async () => {
+      const seenAt = new Date('2026-09-01T14:30:00.000Z');
+      const persistedAt = new Date('2026-09-01T14:35:00.000Z');
+      userRepository.markChangelogSeen.mockResolvedValue(persistedAt);
+
+      const result = await repository.markChangelogSeen(userId, seenAt);
+
+      expect(result).toEqual(persistedAt);
+      expect(userRepository.markChangelogSeen).toHaveBeenCalledWith(userId, seenAt, undefined);
+      expect(cache.del).toHaveBeenCalledWith(CacheKeys.users.byId(userId));
+      expect(cache.set).not.toHaveBeenCalled();
+    });
+
+    it('returns null and skips cache invalidation when user does not exist', async () => {
+      const seenAt = new Date('2026-09-01T14:30:00.000Z');
+      userRepository.markChangelogSeen.mockResolvedValue(null);
+
+      const result = await repository.markChangelogSeen(userId, seenAt);
+
+      expect(result).toBeNull();
+      expect(cache.del).not.toHaveBeenCalled();
+      expect(cache.set).not.toHaveBeenCalled();
+    });
+
+    it('propagates repository options such as manager to the inner repository', async () => {
+      const seenAt = new Date('2026-09-01T14:30:00.000Z');
+      const manager = {} as EntityManager;
+      userRepository.markChangelogSeen.mockResolvedValue(seenAt);
+
+      const result = await repository.markChangelogSeen(userId, seenAt, { manager });
+
+      expect(result).toEqual(seenAt);
+      expect(userRepository.markChangelogSeen).toHaveBeenCalledWith(userId, seenAt, { manager });
+      expect(cache.del).toHaveBeenCalledWith(CacheKeys.users.byId(userId));
+    });
   });
 });

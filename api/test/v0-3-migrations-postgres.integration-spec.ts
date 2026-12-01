@@ -3,9 +3,11 @@ import { ExpandAccountTemplates1787979500000 } from '@/database/migrations/17879
 import { ContractEmailVerificationOriginDefault1789100000000 } from '@/database/migrations/1789100000000-ContractEmailVerificationOriginDefault';
 import { ContractAccountsTemplateIdNotNull1789100100000 } from '@/database/migrations/1789100100000-ContractAccountsTemplateIdNotNull';
 import { AddUserLastChangelogSeenAt1789100200000 } from '@/database/migrations/1789100200000-AddUserLastChangelogSeenAt';
+import { UserOrmEntity } from '@/modules/users/infrastructure/persistence/user-orm-entity';
+import { UserRepository } from '@/modules/users/infrastructure/persistence/user.repository';
 import { PostgreSqlContainer, StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { randomUUID } from 'node:crypto';
-import { DataSource, QueryRunner } from 'typeorm';
+import { DataSource, QueryRunner, Repository } from 'typeorm';
 
 interface ColumnMetadataRow {
   column_name: string;
@@ -308,6 +310,73 @@ describe('v0.3.0 compatibility contracts and changelog-seen PostgreSQL migration
     expect(await loadColumns('users')).toEqual(
       expect.arrayContaining([expect.objectContaining({ column_name: 'last_changelog_seen_at', is_nullable: 'YES' })]),
     );
+  });
+
+  it('updates users.last_changelog_seen_at atomically and monotonically via UserRepository.markChangelogSeen without overwriting concurrent profile or avatar columns', async () => {
+    await runMigration(qr => addUserLastChangelogSeenAt.up(qr));
+    await dataSource.query(
+      `ALTER TABLE "users" ADD COLUMN "first_name" varchar(255), ADD COLUMN "avatar_asset_id" uuid`,
+    );
+
+    const userId = randomUUID();
+    const initialAvatarId = randomUUID();
+    const updatedAvatarId = randomUUID();
+    await dataSource.query(
+      `INSERT INTO "users" ("id", "email", "first_name", "avatar_asset_id") VALUES ($1, 'atomic@example.com', 'Daniel', $2)`,
+      [userId, initialAvatarId],
+    );
+
+    const userRepository = new UserRepository({} as unknown as Repository<UserOrmEntity>);
+    const t0 = new Date('2026-09-01T14:25:00.000Z');
+    const t1 = new Date('2026-09-01T14:30:00.000Z');
+    const t2 = new Date('2026-09-01T14:35:00.000Z');
+    const t3 = new Date('2026-09-01T14:40:00.000Z');
+    const t4 = new Date('2026-09-01T14:45:00.000Z');
+
+    // NULL -> T1
+    await expect(userRepository.markChangelogSeen(userId, t1, { manager: dataSource.manager })).resolves.toEqual(t1);
+    await expect(
+      dataSource.query(`SELECT "last_changelog_seen_at" FROM "users" WHERE "id" = $1`, [userId]),
+    ).resolves.toEqual([{ last_changelog_seen_at: t1 }]);
+
+    // T0 < T1 must not regress last_changelog_seen_at
+    await expect(userRepository.markChangelogSeen(userId, t0, { manager: dataSource.manager })).resolves.toEqual(t1);
+    await expect(
+      dataSource.query(`SELECT "last_changelog_seen_at" FROM "users" WHERE "id" = $1`, [userId]),
+    ).resolves.toEqual([{ last_changelog_seen_at: t1 }]);
+
+    // Concurrent/interleaved update to profile/avatar columns remains intact
+    await dataSource.query(`UPDATE "users" SET "first_name" = 'Maria', "avatar_asset_id" = $1 WHERE "id" = $2`, [
+      updatedAvatarId,
+      userId,
+    ]);
+    await expect(userRepository.markChangelogSeen(userId, t2, { manager: dataSource.manager })).resolves.toEqual(t2);
+    await expect(
+      dataSource.query(
+        `SELECT "first_name", "avatar_asset_id", "last_changelog_seen_at" FROM "users" WHERE "id" = $1`,
+        [userId],
+      ),
+    ).resolves.toEqual([
+      {
+        first_name: 'Maria',
+        avatar_asset_id: updatedAvatarId,
+        last_changelog_seen_at: t2,
+      },
+    ]);
+
+    // Concurrent calls converge monotonically to the highest timestamp
+    await Promise.all([
+      userRepository.markChangelogSeen(userId, t3, { manager: dataSource.manager }),
+      userRepository.markChangelogSeen(userId, t4, { manager: dataSource.manager }),
+    ]);
+    await expect(
+      dataSource.query(`SELECT "last_changelog_seen_at" FROM "users" WHERE "id" = $1`, [userId]),
+    ).resolves.toEqual([{ last_changelog_seen_at: t4 }]);
+
+    // Non-existent user returns null
+    await expect(
+      userRepository.markChangelogSeen(randomUUID(), t4, { manager: dataSource.manager }),
+    ).resolves.toBeNull();
   });
 
   const runMigration = async (operation: (queryRunner: QueryRunner) => Promise<void>): Promise<void> => {
