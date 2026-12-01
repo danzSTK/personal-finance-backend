@@ -36,7 +36,9 @@ export class UserMapper {
       status: user.status,
       avatarAssetId: user.avatarAssetId,
       credentialVersion: user.credentialVersion,
-      lastChangelogSeenAt: user.lastChangelogSeenAt,
+      // `last_changelog_seen_at` é escrito exclusivamente pelo método atômico monotônico
+      // `UserRepository.markChangelogSeen`: omitir do `save` genérico preserva o valor
+      // persistido em updates concorrentes e usa `DEFAULT NULL` em novos `INSERT`s.
       created_at: user.createdAt,
       updated_at: user.updatedAt,
       authProviders: user.authProviders.map(ap => AuthProviderMapper.toOrm(ap, user.id)) as AuthProviderOrmEntity[],

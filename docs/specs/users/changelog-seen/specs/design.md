@@ -75,7 +75,7 @@ related:
   ```
 - **`mappers/user.mapper.ts`**:
   - `toDomain`: `lastChangelogSeenAt: entity.lastChangelogSeenAt ?? null`
-  - `toOrm`: `lastChangelogSeenAt: user.lastChangelogSeenAt`
+  - `toOrm`: omite `lastChangelogSeenAt` intencionalmente para que saves genéricos (`PATCH /users/me`, avatar, username, etc.) não sobrescrevam o marcador gravado atomicamente por `markChangelogSeen` (e para que novos `INSERT`s usem `DEFAULT NULL`).
 - **`persistence/user.repository.ts`**:
   - Implementar `markChangelogSeen(userId, seenAt, options)` com um único `UPDATE "users" SET "last_changelog_seen_at" = CASE WHEN "last_changelog_seen_at" IS NULL OR "last_changelog_seen_at" < $2 THEN $2 ELSE "last_changelog_seen_at" END WHERE "id" = $1 RETURNING "last_changelog_seen_at"`.
   - Garante atomicidade, isolamento exclusivo à coluna `last_changelog_seen_at` (sem sobrescrever perfil/avatar) e linearizabilidade estrita sob concorrência em `READ COMMITTED` via row lock + EPQ.
@@ -128,6 +128,7 @@ related:
 - **Unitários:**
   - `user-changelog-seen.spec.ts`: `lastChangelogSeenAt` inicia `null`, `markChangelogSeen` atualiza para instante mais recente e não regride para instante mais antigo.
   - `mark-changelog-seen.use-case.spec.ts`: chama `markChangelogSeen` sem `findById`/`save`, preserva timestamp monotônico retornado pelo repositório e lança `UserNotFoundError` quando retorna `null`.
+  - `user.mapper.spec.ts`: valida que `UserMapper.toDomain` mapeia `lastChangelogSeenAt` (`Date` e `null`) e que `UserMapper.toOrm` omite `lastChangelogSeenAt` para preservar monotonicidade contra saves genéricos.
   - `user.repository.spec.ts`: valida `UPDATE ... RETURNING` restrito a `last_changelog_seen_at`, uso de `options.manager` e retorno `null` quando usuário não existe.
   - `cached-user.repository.spec.ts`: hidratação retrocompatível (entrada sem `lastChangelogSeenAt` hidrata como `null`) e `markChangelogSeen` invalidando `users:id:*` sem `cache.set`.
 - **E2E HTTP (`api/test/user-changelog-seen.e2e-spec.ts`):**
