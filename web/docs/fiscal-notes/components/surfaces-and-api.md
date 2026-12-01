@@ -40,8 +40,8 @@ Pages (orquestração de URL, queries e sheets do domínio — sem imports cross
     ├── ApiErrorAlert (shared — contexto 'fiscal-notes.list' + retry)
     ├── FiscalNotesKpiGrid (molecule — carrossel horizontal snap no mobile / grid 4 colunas em xl+: Total pago, Notas fiscais, Descontos, Tributos aprox.)
     ├── FiscalNotesEmptyState (molecule — diferenciado entre conta sem notas e busca/filtros sem resultado)
-    ├── FiscalNotesTable (organism — tabela desktop md+ e cards mobile <md com itemsCount e menu ...)
-    ├── FiscalNotesPagination (molecule — resumo de página/total, seletor 10/20/50, Anterior/Próxima)
+    ├── FiscalNotesTable (organism — tabela desktop md+ com altura limitada, scroll interno e header sticky + cards mobile <md com scroll contido, itemsCount e menu ...)
+    ├── FiscalNotesPagination (molecule — seletor Linhas por página 10/20/50/100, indicador Página X de Y e botões Primeira/Anterior/Próxima/Última)
     ├── FiscalNotesFiltersSheet (organism — presets de data, DateOnlyPicker, faixa de valor CurrencyInput, CNPJ mascarado, UF)
     ├── FiscalNoteDetailsSheet (organism — lazy via detailQuery: loading/skeleton, erro/retry, itens, totais, pagamentos, metadados, Ver despesa e Desvincular)
     └── FiscalNoteUnlinkDialog (organism — AlertDialog de confirmação de desvínculo isolado)
@@ -70,14 +70,14 @@ Organisms (orquestração local, hooks e RHF)
 │   ├── FiscalNotePaymentsList (molecule)
 │   ├── FiscalNoteMetadataBlock (molecule — emitente, CNPJ, endereço, protocolo, chave copiável)
 │   └── [rodapé opcional] (onRequestUnlink + onViewTransaction + Fechar)
-├── FiscalNotesTable (listagem responsiva desktop/mobile com menu contextual Ver lista / Ver despesa vinculada / Desvincular)
+├── FiscalNotesTable (listagem responsiva desktop/mobile com scroll vertical contido, cabeçalho sticky no desktop e menu contextual Ver lista / Ver despesa vinculada / Desvincular)
 ├── FiscalNotesFiltersSheet (drawer responsivo de filtros avançados com validação local)
 └── FiscalNoteUnlinkDialog (AlertDialog de confirmação de desvínculo isolado)
 
 Molecules (sem TanStack Query ou imports externos)
 ├── FiscalNotesKpiGrid (4 cards com .numeric e tokens semânticos)
 ├── FiscalNotesActiveFiltersBar (chips removíveis para período, faixa de valor, CNPJ e UF)
-├── FiscalNotesPagination (barra de paginação com seletor 10/20/50)
+├── FiscalNotesPagination (barra de paginação padronizada com seletor 10/20/50/100 e controles Primeira/Anterior/Próxima/Última)
 ├── FiscalNotesEmptyState (estado vazio com/sem filtros)
 ├── FiscalNotesSkeleton (skeleton estável da listagem)
 ├── FiscalNoteAccessKeyField (input URL/payload/chave 44d)
@@ -104,7 +104,7 @@ Atoms
   - `FiscalNoteSummaryCard`: recorta os 3 primeiros itens (`FISCAL_NOTE_PREVIEW_ITEMS_LIMIT`), exibe total/desconto e expõe `onViewFullList` e `onUnlink`.
   - `FiscalNoteDetailsSheet`: suporta tanto objeto `fiscalNote` já carregado quanto estado assíncrono (`isLoading`, `error`, `onRetry`) para consulta lazy via `useFiscalNoteById`, além das ações opcionais `onViewTransaction` (*"Ver despesa"*) e `onRequestUnlink` (*"Desvincular NFC-e"*).
   - `FiscalNotesFiltersSheet`: gerencia rascunho local de filtros, presets de data em `DateOnly` civil, máscara de CNPJ e validação local (`issuedFrom <= issuedTo`, `minAmountCents <= maxAmountCents`, CNPJ com 14 dígitos quando informado) antes de chamar `onApply`.
-  - `FiscalNotesTable`: alterna tabela desktop (`md+`) e cards mobile (`< md`), exibe `itemsCount`, desconto e total pago, e expõe ações *Ver lista de compras*, *Ver despesa vinculada* e *Desvincular NFC-e*.
+  - `FiscalNotesTable`: alterna tabela desktop (`md+`) com altura máxima contida (`max-h-[min(62dvh,600px)]`), scroll vertical interno (`overflow-y-auto overscroll-contain`) e cabeçalho `sticky` (`TableHeader` fixo no topo com `bg-card`) e lista de cards mobile (`< md`) também com scroll contido (`max-h-[min(65dvh,620px)]`), exibe `itemsCount`, desconto e total pago, e expõe ações *Ver lista de compras*, *Ver despesa vinculada* e *Desvincular NFC-e*.
   - `FiscalNoteUnlinkDialog`: executa `useUnlinkFiscalNote` com `ApiErrorAlert` inline (`fiscal-notes.unlink`) e callback `onUnlinked`.
 - **`pages` (`FiscalNotesPage`):** orquestra o estado da URL (`fiscalNoteListUrl.utils.ts`), debounce de busca (`350 ms`), queries `useFiscalNotesList` e `useFiscalNoteById`, abertura de `FiscalNoteDetailsSheet` / `FiscalNotesFiltersSheet` / `FiscalNoteUnlinkDialog` e delegação de importação/navegação por callbacks opcionais (`onImportFiscalNote`, `onOpenTransaction`), sem imports cross-feature.
 

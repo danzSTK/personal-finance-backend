@@ -68,7 +68,7 @@ Referência de contrato backend: `personal-finance-backend:docs/fiscal-notes/ref
 | `FISCAL_NOTES_QUERY_KEYS.byTransaction(id)` | `['fiscal-notes', 'transaction', id]` | Cache da nota vinculada a uma transação |
 | `FISCAL_NOTES_EXTERNAL_QUERY_KEY_PREFIXES` | `transactions`, `transactionDetail(id)`, `accounts`, `dashboard` | Prefixos literais para invalidação cross-module sem acoplamento de imports |
 | `FISCAL_NOTE_LIST_DEFAULT_PAGE` / `LIMIT` / `MAX_LIMIT` | `1` / `20` / `100` | Defaults e teto de paginação da listagem |
-| `FISCAL_NOTE_LIST_PAGE_SIZE_OPTIONS` | `[10, 20, 50]` | Opções do seletor de tamanho de página na UI |
+| `FISCAL_NOTE_LIST_PAGE_SIZE_OPTIONS` | `[10, 20, 50, 100]` | Opções do seletor de tamanho de página na UI |
 | `FISCAL_NOTE_LIST_SEARCH_MAX_LENGTH` | `120` | Limite de caracteres da busca por loja ou item |
 | `FISCAL_NOTE_LIST_SORTS` / `DEFAULT_SORT` | 6 opções / `'issuedAt:desc'` | Allowlist de ordenação e rótulos (`FISCAL_NOTE_LIST_SORT_OPTIONS`) |
 | `FISCAL_NOTE_UF_OPTIONS` | 27 UFs oficiais do IBGE em ordem alfabética | Opções de UF emissora no drawer de filtros e chips |

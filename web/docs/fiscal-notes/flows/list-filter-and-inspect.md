@@ -57,7 +57,7 @@ flowchart TD
 | `issuerCnpj` | `issuerCnpj` | Normalizado para exatos 14 dígitos numéricos (valores parciais na URL são ignorados) |
 | `sourceUf` | `sourceUf` | Código UF de 2 dígitos (ex.: `'23'` para Ceará, `'22'` para Piauí) |
 | `sort` | `sort` | Allowlist fechada de 6 opções (`issuedAt:desc` por padrão) |
-| `page` / `limit` | `page` / `limit` | `page >= 1` (padrão `1`); `limit` `1..100` com opções de UI `10`, `20` (padrão) e `50` |
+| `page` / `limit` | `page` / `limit` | `page >= 1` (padrão `1`); `limit` `1..100` com opções de UI `10`, `20` (padrão), `50` e `100` |
 
 ## Busca, Ordenação, Drawer de Filtros e Chips
 
@@ -75,9 +75,9 @@ flowchart TD
 
 1. **Indicadores (`FiscalNotesKpiGrid`):** 4 cards do recorte filtrado (`data.summary`) em carrossel horizontal no mobile/tablet (`snap-x`) e grid de 4 colunas em `xl+`: *Total pago* (`totalPayableAmountCents`), *Notas fiscais* (`totalNotes`), *Descontos* (`totalDiscountAmountCents`) e *Tributos aprox.* (`totalTaxAmountCents`).
 2. **Listagem (`FiscalNotesTable` + `FiscalNotesPagination`):**
-   - **Desktop (`md+`):** tabela com estabelecimento (nome, CNPJ, nº/série), emissão (`formatDateTime`), badge de contagem de itens (`itemsCount`), desconto (`.numeric` em `state-income` quando `> 0`), total pago e menu `...`.
-   - **Mobile (`< md`):** cards clicáveis com menu `...` isolado.
-   - **Paginação:** exibe página atual, total de páginas/notas, seletor `Por página` (`10`, `20`, `50`) e botões `Anterior`/`Próxima`, mantendo os dados anteriores visíveis durante paginação/refetch (`keepPreviousData`).
+   - **Desktop (`md+`):** tabela com altura máxima limitada (`max-h-[min(62dvh,600px)]`), scroll vertical contido no container da tabela (`overflow-y-auto overscroll-contain`) e cabeçalho `sticky` no topo, exibindo estabelecimento (nome, CNPJ, nº/série), emissão (`formatDateTime`), badge de contagem de itens (`itemsCount`), desconto (`.numeric` em `state-income` quando `> 0`), total pago e menu `...`.
+   - **Mobile (`< md`):** cards clicáveis em lista com scroll vertical contido (`max-h-[min(65dvh,620px)] overflow-y-auto overscroll-contain`) e menu `...` isolado.
+   - **Paginação:** segue o padrão de `TransactionsPagination` e `CategoriesPagination`, exibindo seletor `Linhas por página` (`10`, `20`, `50`, `100`), indicador `Página X de Y` e 4 botões iconográficos (`Primeira página`, `Página anterior`, `Próxima página`, `Última página`), mantendo os dados anteriores visíveis durante paginação/refetch (`keepPreviousData`).
 3. **Detalhe sob demanda (`GET /fiscal-notes/:id`):**
    - Clicar em uma linha/card ou em *"Ver lista de compras"* seleciona a nota e habilita `useFiscalNoteById(selectedNoteSummary?.id)`.
    - `FiscalNoteDetailsSheet` exibe skeleton durante o carregamento, `ApiErrorAlert` (`fiscal-notes.get`) com *Tentar novamente* em erro, e quando carregado renderiza `FiscalNoteItemsList` (com busca local), `FiscalNoteTotalsCard`, `FiscalNotePaymentsList`, `FiscalNoteMetadataBlock` e rodapé com **Desvincular NFC-e**, **Ver despesa** e **Fechar**.

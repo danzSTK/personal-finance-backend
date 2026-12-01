@@ -445,4 +445,122 @@ describe('FiscalNotesPage', () => {
     await user.click(screen.getByRole('button', { name: 'Ver despesa' }))
     expect(onOpenTransaction).toHaveBeenCalledWith('tx-1')
   })
+
+  it('exibe paginação padronizada (10/20/50/100 e Primeira/Anterior/Próxima/Última) sincronizada com a URL', async () => {
+    const user = userEvent.setup()
+    vi.mocked(fiscalNotesApi.listFiscalNotes).mockResolvedValue(
+      buildListResponse({
+        meta: {
+          total: 85,
+          page: 2,
+          limit: 20,
+          totalPages: 5,
+          hasNextPage: true,
+          hasPreviousPage: true,
+        },
+      })
+    )
+
+    renderPage({ initialEntries: ['/fiscal-notes?page=2'] })
+    await screen.findByRole('table')
+
+    expect(screen.getByText('Linhas por página')).toBeInTheDocument()
+    expect(screen.getByText('Página 2 de 5')).toBeInTheDocument()
+
+    const firstButton = screen.getByRole('button', { name: 'Primeira página' })
+    const prevButton = screen.getByRole('button', { name: 'Página anterior' })
+    const nextButton = screen.getByRole('button', { name: 'Próxima página' })
+    const lastButton = screen.getByRole('button', { name: 'Última página' })
+
+    expect(firstButton).toBeEnabled()
+    expect(prevButton).toBeEnabled()
+    expect(nextButton).toBeEnabled()
+    expect(lastButton).toBeEnabled()
+
+    await user.click(nextButton)
+    expect(screen.getByTestId('location-search')).toHaveTextContent('?page=3')
+
+    await user.click(prevButton)
+    expect(screen.getByTestId('location-search')).toHaveTextContent('')
+
+    await user.click(lastButton)
+    expect(screen.getByTestId('location-search')).toHaveTextContent('?page=5')
+
+    await user.click(firstButton)
+    expect(screen.getByTestId('location-search')).toHaveTextContent('')
+
+    const pageSizeTrigger = screen.getByRole('combobox', {
+      name: 'Linhas por página',
+    })
+    await user.click(pageSizeTrigger)
+    expect(screen.getByRole('option', { name: '10' })).toBeInTheDocument()
+    expect(screen.getByRole('option', { name: '20' })).toBeInTheDocument()
+    expect(screen.getByRole('option', { name: '50' })).toBeInTheDocument()
+    const option100 = screen.getByRole('option', { name: '100' })
+    expect(option100).toBeInTheDocument()
+
+    await user.click(option100)
+
+    await waitFor(() => {
+      expect(fiscalNotesApi.listFiscalNotes).toHaveBeenLastCalledWith({
+        page: 1,
+        limit: 100,
+        sort: 'issuedAt:desc',
+      })
+    })
+    expect(screen.getByTestId('location-search')).toHaveTextContent('?limit=100')
+  })
+
+  it('desabilita botões de paginação conforme hasPreviousPage e hasNextPage', async () => {
+    vi.mocked(fiscalNotesApi.listFiscalNotes).mockResolvedValue(
+      buildListResponse({
+        meta: {
+          total: 1,
+          page: 1,
+          limit: 20,
+          totalPages: 1,
+          hasNextPage: false,
+          hasPreviousPage: false,
+        },
+      })
+    )
+
+    renderPage()
+    await screen.findByRole('table')
+
+    expect(screen.getByText('Página 1 de 1')).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'Primeira página' })
+    ).toBeDisabled()
+    expect(
+      screen.getByRole('button', { name: 'Página anterior' })
+    ).toBeDisabled()
+    expect(
+      screen.getByRole('button', { name: 'Próxima página' })
+    ).toBeDisabled()
+    expect(
+      screen.getByRole('button', { name: 'Última página' })
+    ).toBeDisabled()
+  })
+
+  it('aplica scroll vertical contido e cabeçalho sticky na tabela', async () => {
+    vi.mocked(fiscalNotesApi.listFiscalNotes).mockResolvedValue(
+      buildListResponse()
+    )
+
+    renderPage()
+    const table = await screen.findByRole('table')
+
+    const tableContainer = table.closest('[data-slot="table-container"]')
+    expect(tableContainer).not.toBeNull()
+    expect(tableContainer).toHaveClass(
+      'max-h-[min(62dvh,600px)]',
+      'overflow-y-auto',
+      'overscroll-contain'
+    )
+
+    const tableHeader = table.querySelector('[data-slot="table-header"]')
+    expect(tableHeader).not.toBeNull()
+    expect(tableHeader).toHaveClass('sticky', 'top-0', 'z-10', 'bg-card')
+  })
 })

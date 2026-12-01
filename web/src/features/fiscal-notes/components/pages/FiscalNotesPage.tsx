@@ -364,7 +364,6 @@ export function FiscalNotesPage({
               <FiscalNotesPagination
                 page={data.meta.page}
                 limit={data.meta.limit}
-                total={data.meta.total}
                 totalPages={data.meta.totalPages}
                 hasNextPage={data.meta.hasNextPage}
                 hasPreviousPage={data.meta.hasPreviousPage}

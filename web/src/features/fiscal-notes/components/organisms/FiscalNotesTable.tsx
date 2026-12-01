@@ -50,8 +50,8 @@ export function FiscalNotesTable({
   return (
     <>
       <div className="hidden max-w-full overflow-hidden rounded-2xl border border-border bg-card md:block">
-        <Table>
-          <TableHeader>
+        <Table containerClassName="max-h-[min(62dvh,600px)] overflow-y-auto overscroll-contain">
+          <TableHeader className="sticky top-0 z-10 bg-card shadow-[inset_0_-1px_0_0_var(--border)] [&_tr]:border-b-0">
             <TableRow className="border-border hover:bg-transparent">
               <TableHead className="text-muted-foreground">
                 Estabelecimento
@@ -145,7 +145,7 @@ export function FiscalNotesTable({
         </Table>
       </div>
 
-      <div className="space-y-3 md:hidden">
+      <div className="max-h-[min(65dvh,620px)] space-y-3 overflow-y-auto overscroll-contain p-0.5 md:hidden">
         {notes.map((note) => (
           <article
             key={note.id}
