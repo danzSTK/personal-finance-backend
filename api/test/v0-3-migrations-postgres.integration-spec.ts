@@ -165,6 +165,7 @@ describe('v0.3.0 compatibility contracts and changelog-seen PostgreSQL migration
     const templateId = randomUUID();
     const existingAccountId = randomUUID();
     const legacyNullAccountId = randomUUID();
+    const invalidLegacyNullAccountId = randomUUID();
     await dataSource.query(`INSERT INTO "users" ("id", "email") VALUES ($1, 'user@example.com')`, [userId]);
     await dataSource.query(
       `
@@ -184,11 +185,16 @@ describe('v0.3.0 compatibility contracts and changelog-seen PostgreSQL migration
       `INSERT INTO "accounts" ("id", "user_id", "name", "color", "icon", "template_id") VALUES ($1, $2, 'Conta Legada', 'green', 'wallet', NULL)`,
       [legacyNullAccountId, userId],
     );
+    await dataSource.query(
+      `INSERT INTO "accounts" ("id", "user_id", "name", "color", "icon", "template_id") VALUES ($1, $2, 'Conta Legada Inválida', '#ff00ff', 'legacy-invalid-icon', NULL)`,
+      [invalidLegacyNullAccountId, userId],
+    );
 
     await runMigration(qr => contractAccountsTemplateId.up(qr));
 
     const backfilledRows = await dataSource.query<
       Array<{
+        account_id: string;
         template_id: string | null;
         template_type: string;
         owner_user_id: string;
@@ -198,23 +204,36 @@ describe('v0.3.0 compatibility contracts and changelog-seen PostgreSQL migration
       }>
     >(
       `
-        SELECT a."template_id", t."template_type", t."owner_user_id", t."name", t."color_token", t."icon_key"
+        SELECT a."id" AS account_id, a."template_id", t."template_type", t."owner_user_id", t."name", t."color_token", t."icon_key"
         FROM "accounts" a
         INNER JOIN "account_templates" t ON t."id" = a."template_id"
-        WHERE a."id" = $1
+        WHERE a."id" IN ($1, $2)
       `,
-      [legacyNullAccountId],
+      [legacyNullAccountId, invalidLegacyNullAccountId],
     );
-    expect(backfilledRows).toEqual([
-      {
-        template_id: expect.any(String) as unknown,
-        template_type: 'CUSTOM',
-        owner_user_id: userId,
-        name: 'Conta Legada',
-        color_token: 'green',
-        icon_key: 'wallet',
-      },
-    ]);
+    expect(backfilledRows).toHaveLength(2);
+    expect(backfilledRows).toEqual(
+      expect.arrayContaining([
+        {
+          account_id: legacyNullAccountId,
+          template_id: expect.any(String) as unknown,
+          template_type: 'CUSTOM',
+          owner_user_id: userId,
+          name: 'Conta Legada',
+          color_token: 'green',
+          icon_key: 'wallet',
+        },
+        {
+          account_id: invalidLegacyNullAccountId,
+          template_id: expect.any(String) as unknown,
+          template_type: 'CUSTOM',
+          owner_user_id: userId,
+          name: 'Conta Legada Inválida',
+          color_token: null,
+          icon_key: null,
+        },
+      ]),
+    );
     await expect(
       dataSource.query(`SELECT "template_id" FROM "accounts" WHERE "id" = $1`, [existingAccountId]),
     ).resolves.toEqual([{ template_id: templateId }]);

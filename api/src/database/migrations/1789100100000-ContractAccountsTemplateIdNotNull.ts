@@ -10,9 +10,23 @@ export class ContractAccountsTemplateIdNotNull1789100100000 implements Migration
           "id" AS account_id,
           "user_id",
           COALESCE(NULLIF(BTRIM("name"), ''), 'Conta') AS template_name,
-          "color",
           CASE
-            WHEN "icon" IS NOT NULL AND CHAR_LENGTH("icon") <= 50 THEN "icon"
+            WHEN LOWER(BTRIM("color")) IN (
+              'slate', 'gray', 'zinc', 'red', 'orange', 'amber', 'yellow', 'lime',
+              'green', 'emerald', 'teal', 'cyan', 'sky', 'blue', 'indigo', 'violet',
+              'purple', 'fuchsia', 'pink', 'rose'
+            ) THEN LOWER(BTRIM("color"))
+            ELSE NULL
+          END AS safe_color,
+          CASE
+            WHEN LOWER(BTRIM("icon")) IN (
+              'wallet', 'landmark', 'credit-card', 'banknote', 'coins', 'piggy-bank',
+              'utensils', 'shopping-cart', 'car', 'bus', 'train', 'home', 'heart-pulse',
+              'stethoscope', 'gamepad-2', 'film', 'music', 'dumbbell', 'graduation-cap',
+              'book-open', 'plane', 'fuel', 'wifi', 'smartphone', 'lightbulb', 'shield',
+              'gift', 'briefcase-business', 'trending-up', 'circle-help', 'receipt',
+              'hand-coins'
+            ) THEN LOWER(BTRIM("icon"))
             ELSE NULL
           END AS safe_icon,
           gen_random_uuid() AS new_template_id
@@ -39,7 +53,7 @@ export class ContractAccountsTemplateIdNotNull1789100100000 implements Migration
           "user_id",
           NULL,
           template_name,
-          "color",
+          safe_color,
           safe_icon,
           NULL,
           NULL,

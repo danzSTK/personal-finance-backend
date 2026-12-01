@@ -18,7 +18,7 @@
   - aceita escritas explícitas `'AUTOMATIC'` e `'MANUAL_RESEND'` (compatíveis com `v0.2.0` e `v0.3.0`);
   - restaura `DEFAULT 'LEGACY_UNKNOWN'` no `down` e remove novamente no `up`.
 - **`1789100100000-ContractAccountsTemplateIdNotNull`:**
-  - faz backfill idempotente de eventuais linhas residuais com `template_id IS NULL` (como contas de seed em bancos criados do zero) para um template `CUSTOM` do mesmo `user_id` sem alterar contas já migradas;
+  - faz backfill idempotente de eventuais linhas residuais com `template_id IS NULL` (como contas de seed em bancos criados do zero) para um template `CUSTOM` do mesmo `user_id` sem alterar contas já migradas, normalizando `color` e `icon` legados pelas allowlists de `ColorToken`/`IconKey` (preservando valores válidos e convertendo valores fora da allowlist para `null`);
   - endurece `accounts.template_id` para `NOT NULL` mantendo `accounts.color` e `accounts.icon` físicas e `nullable`;
   - rejeita `INSERT` com `template_id = NULL` com erro PostgreSQL `23502`;
   - comprova compatibilidade simultânea de escritas/leituras estilo `v0.2.0` (gravando `color`, `icon` e `template_id`) e estilo `v0.3.0` (omitindo `color`/`icon`, que ficam `null`, e gravando `template_id`);
