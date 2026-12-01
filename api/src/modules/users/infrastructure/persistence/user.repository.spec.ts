@@ -40,6 +40,7 @@ describe('UserRepository', () => {
       status: UserStatus.ACTIVE,
       avatarAssetId: null,
       credentialVersion: 1,
+      lastChangelogSeenAt: null,
       created_at: new Date(),
       updated_at: new Date(),
       accounts: [],
