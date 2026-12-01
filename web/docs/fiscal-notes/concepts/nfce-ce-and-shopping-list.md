@@ -2,7 +2,7 @@
 area: fiscal-notes
 type: concept
 status: current
-last_reviewed: 2026-11-27
+last_reviewed: 2026-12-01
 related:
   - ../README.md
   - ../flows/import-link-and-unlink.md
@@ -11,9 +11,9 @@ related:
   - ../../transactions/concepts/transaction-model-and-types.md
 ---
 
-# NFC-e SEFAZ-CE e Lista de Compras
+# NFC-e SEFAZ (Multi-UF) e Lista de Compras
 
-Uma **NFC-e** (`FiscalNoteDetail` / `FiscalNotePreviewDetail`) representa o documento fiscal de consumidor eletrônico autorizado pela **SEFAZ-CE** (`sourceUf === '23'`, modelo `65`, ambiente de produção) consultado pelo backend e persistido junto a uma lista ordenada de itens comprados (`FiscalNoteItem[]`) e meios de pagamento (`FiscalNotePayment[]`).
+Uma **NFC-e** (`FiscalNoteDetail` / `FiscalNotePreviewDetail`) representa o documento fiscal de consumidor eletrônico autorizado pela **SEFAZ** da UF emissora habilitada no backend (atualmente Ceará `23` e Piauí `22`, com expansão contínua para novas UFs; modelo `65`, ambiente de produção) consultado pelo backend e persistido junto a uma lista ordenada de itens comprados (`FiscalNoteItem[]`) e meios de pagamento (`FiscalNotePayment[]`).
 
 No produto atual, toda nota persistida mantém relação **1:1 ativa** com uma transação do tipo `EXPENSE` (**Modelo A**), enquanto a visão global `/fiscal-notes` oferece consulta paginada, busca por loja ou item e acesso direto aos detalhes e à lista de compras via `GET /fiscal-notes` e `GET /fiscal-notes/:id`.
 
@@ -22,7 +22,7 @@ No produto atual, toda nota persistida mantém relação **1:1 ativa** com uma t
 - **Identidade da nota persistida:** UUID `id` retornado pelo backend (`object: 'fiscal_note.item'` no detalhe completo e `object: 'fiscal_note.summary'` na listagem paginada), ligado a `transactionId` e à chave de acesso fiscal `accessKey` (44 dígitos numéricos).
 - **Unicidade por usuário:** o escopo é sempre o usuário autenticado (cookie HttpOnly, sem envio de `userId` pelo cliente). A mesma `accessKey` não pode estar ativa em duas despesas simultâneas do usuário; após desvínculo (`DELETE`) ou exclusão da transação vinculada, a chave volta a ficar disponível para reimportação.
 - **Fonte de verdade:**
-  - O **backend** é a única fonte de verdade do parsing XML/XSLT da SEFAZ-CE e da busca textual por loja/item. No `import` e no `link`, o frontend envia apenas `{ input }` (nunca envia itens, totais ou emitente calculados no cliente).
+  - O **backend** é a única fonte de verdade sobre quais UFs estão liberadas (allowlist de UFs + telemetria `fiscal_notes.unsupported_uf.total{uf}`), do parsing XML/HTML/XSLT da SEFAZ e da busca textual por loja/item. No `import` e no `link`, o frontend envia apenas `{ input }` (nunca envia itens, totais ou emitente calculados no cliente).
   - Cache remoto em TanStack Query:
     - Listagem paginada: `FISCAL_NOTES_QUERY_KEYS.list(params)` (`staleTime: 30 s`, `keepPreviousData`).
     - Detalhe direto por ID: `FISCAL_NOTES_QUERY_KEYS.detail(fiscalNoteId)` (`staleTime: 5 min` porque a nota persistida é imutável na V1).
@@ -49,7 +49,7 @@ Para manter `/fiscal-notes` responsiva mesmo com notas extensas de supermercado,
 | `access-key` | Chave numérica de 44 dígitos (aceita espaços/pontos/hífens na digitação) | Normaliza removendo não-dígitos; formata visualmente em 11 blocos de 4 dígitos |
 
 Regras estruturais verificadas na chave de 44 dígitos antes de chamar a API:
-1. **UF (`[0..1]`):** deve ser `'23'` (`FISCAL_NOTE_CE_UF_CODE` — Ceará).
+1. **UF (`[0..1]`):** extraída em `ParsedFiscalNoteInput.uf` sem bloqueio client-side — o backend decide quais UFs estão habilitadas (`422 FISCAL_NOTE_UNSUPPORTED_UF` + métrica `fiscal_notes.unsupported_uf.total{uf}`).
 2. **Modelo (`[20..21]`):** deve ser `'65'` (`FISCAL_NOTE_MODEL_CODE` — NFC-e); modelo `'55'` (NF-e) é rejeitado explicitamente.
 3. **Dígito Verificador (`[43]`):** validado pelo algoritmo **Módulo 11** (`hasValidMod11CheckDigit`, pesos cíclicos de `2` a `9` da direita para a esquerda sobre os 43 primeiros dígitos).
 4. **Ambiente (no payload do QR):** somente `'1'` (produção); `'2'` (homologação) é bloqueado localmente.

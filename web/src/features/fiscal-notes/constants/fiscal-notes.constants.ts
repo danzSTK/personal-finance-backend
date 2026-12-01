@@ -53,8 +53,34 @@ export const FISCAL_NOTE_LIST_SORT_OPTIONS: readonly {
   { value: 'createdAt:asc', label: 'Importadas primeiro' },
 ] as const
 
-export const FISCAL_NOTE_SUPPORTED_UF_OPTIONS = [
+export const FISCAL_NOTE_UF_OPTIONS = [
+  { code: '12', label: 'Acre (AC)' },
+  { code: '27', label: 'Alagoas (AL)' },
+  { code: '16', label: 'Amapá (AP)' },
+  { code: '13', label: 'Amazonas (AM)' },
+  { code: '29', label: 'Bahia (BA)' },
   { code: '23', label: 'Ceará (CE)' },
+  { code: '53', label: 'Distrito Federal (DF)' },
+  { code: '32', label: 'Espírito Santo (ES)' },
+  { code: '52', label: 'Goiás (GO)' },
+  { code: '21', label: 'Maranhão (MA)' },
+  { code: '51', label: 'Mato Grosso (MT)' },
+  { code: '50', label: 'Mato Grosso do Sul (MS)' },
+  { code: '31', label: 'Minas Gerais (MG)' },
+  { code: '15', label: 'Pará (PA)' },
+  { code: '25', label: 'Paraíba (PB)' },
+  { code: '41', label: 'Paraná (PR)' },
+  { code: '26', label: 'Pernambuco (PE)' },
+  { code: '22', label: 'Piauí (PI)' },
+  { code: '33', label: 'Rio de Janeiro (RJ)' },
+  { code: '24', label: 'Rio Grande do Norte (RN)' },
+  { code: '43', label: 'Rio Grande do Sul (RS)' },
+  { code: '11', label: 'Rondônia (RO)' },
+  { code: '14', label: 'Roraima (RR)' },
+  { code: '42', label: 'Santa Catarina (SC)' },
+  { code: '35', label: 'São Paulo (SP)' },
+  { code: '28', label: 'Sergipe (SE)' },
+  { code: '17', label: 'Tocantins (TO)' },
 ] as const
 
 /**
@@ -102,7 +128,6 @@ export const FISCAL_NOTE_ALLOWED_IMAGE_TYPES = [
 
 export const FISCAL_NOTE_MAX_IMAGE_SIZE_BYTES = 10 * 1024 * 1024
 
-export const FISCAL_NOTE_CE_UF_CODE = '23'
 export const FISCAL_NOTE_MODEL_CODE = '65'
 export const FISCAL_NOTE_ACCESS_KEY_LENGTH = 44
 export const FISCAL_NOTE_INPUT_MAX_LENGTH = 1024

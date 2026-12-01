@@ -2,7 +2,7 @@ import { X } from 'lucide-react'
 import { Button } from '@/shared/components/ui/button'
 import { formatDateOnlyForDisplay } from '@/shared/utils/dateOnly'
 import { formatCurrencyFromCents } from '@/shared/utils/formatters'
-import { FISCAL_NOTE_SUPPORTED_UF_OPTIONS } from '../../constants/fiscal-notes.constants'
+import { FISCAL_NOTE_UF_OPTIONS } from '../../constants/fiscal-notes.constants'
 import { formatCnpj } from '../../utils/fiscalNoteFormat.utils'
 import {
   countActiveFiscalNoteFilters,
@@ -153,5 +153,4 @@ const buildAmountLabel = (
 }
 
 const resolveUfLabel = (code: string): string =>
-  FISCAL_NOTE_SUPPORTED_UF_OPTIONS.find((option) => option.code === code)
-    ?.label ?? code
+  FISCAL_NOTE_UF_OPTIONS.find((option) => option.code === code)?.label ?? code

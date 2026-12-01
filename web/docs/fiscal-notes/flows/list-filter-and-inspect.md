@@ -2,7 +2,7 @@
 area: fiscal-notes
 type: flow
 status: current
-last_reviewed: 2026-11-27
+last_reviewed: 2026-12-01
 related:
   - ../README.md
   - ../concepts/nfce-ce-and-shopping-list.md
@@ -55,7 +55,7 @@ flowchart TD
 | `issuedFrom` / `issuedTo` | `issuedFrom` / `issuedTo` | `DateOnly` (`YYYY-MM-DD`). Iniciam `null` (**todo o histórico** por padrão); intervalos com `issuedFrom > issuedTo` são descartados |
 | `minAmountCents` / `maxAmountCents` | `minAmountCents` / `maxAmountCents` | Inteiros não negativos em centavos (`>= 0`); intervalos com `minAmountCents > maxAmountCents` são descartados |
 | `issuerCnpj` | `issuerCnpj` | Normalizado para exatos 14 dígitos numéricos (valores parciais na URL são ignorados) |
-| `sourceUf` | `sourceUf` | Código UF de 2 dígitos (ex.: `'23'` para Ceará) |
+| `sourceUf` | `sourceUf` | Código UF de 2 dígitos (ex.: `'23'` para Ceará, `'22'` para Piauí) |
 | `sort` | `sort` | Allowlist fechada de 6 opções (`issuedAt:desc` por padrão) |
 | `page` / `limit` | `page` / `limit` | `page >= 1` (padrão `1`); `limit` `1..100` com opções de UI `10`, `20` (padrão) e `50` |
 
@@ -67,7 +67,7 @@ flowchart TD
    - **Presets de período:** *Este mês*, *Últimos 30 dias*, *Últimos 90 dias* e *Todo o período* — calculados em `DateOnly` civil sem deriva de fuso/horário de verão (`shiftCivilDateDays`, `getTodayDateOnly`, `getMonthStartDateOnly`, `getMonthEndDateOnly`).
    - **Faixa de valor pago:** `CurrencyInput` em centavos (`Valor mínimo` / `Valor máximo`).
    - **CNPJ do emitente:** máscara progressiva `00.000.000/0000-00` (`formatCnpjMask` / `normalizeCnpjDigits`); exige 14 dígitos completos quando preenchido.
-   - **UF emissora:** seletor com *Todas as UFs* e opções suportadas (`FISCAL_NOTE_SUPPORTED_UF_OPTIONS`: `'23' — Ceará (CE)`).
+   - **UF emissora:** seletor com *Todas as UFs* e o catálogo completo das 27 UFs oficiais do IBGE em ordem alfabética (`FISCAL_NOTE_UF_OPTIONS`, ex.: `'23' — Ceará (CE)`, `'22' — Piauí (PI)`, etc.).
    - **Validação local antes de aplicar:** bloqueia `issuedFrom > issuedTo`, `minAmountCents > maxAmountCents` e CNPJ incompleto (`1..13` dígitos).
 4. **Chips ativos (`FiscalNotesActiveFiltersBar`):** exibe chips removíveis para período, faixa de valor, CNPJ e UF + botão *Limpar filtros* (contagem exibida no badge do botão *Filtros*).
 

@@ -56,7 +56,7 @@ export const getFiscalNoteById = async (
   return data
 }
 
-/** Consults SEFAZ-CE preview data and duplicate status for a fiscal note input. */
+/** Consults SEFAZ preview data and duplicate status for a fiscal note input. */
 export const previewFiscalNote = async (
   payload: FiscalNotePreviewRequest
 ): Promise<FiscalNotePreviewResponse> => {

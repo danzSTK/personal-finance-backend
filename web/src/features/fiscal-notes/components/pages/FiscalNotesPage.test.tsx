@@ -335,6 +335,19 @@ describe('FiscalNotesPage', () => {
     })
   })
 
+  it('exibe chip e filtro de UF para outras UFs como Piauí (PI)', async () => {
+    vi.mocked(fiscalNotesApi.listFiscalNotes).mockResolvedValue(
+      buildListResponse()
+    )
+
+    renderPage({
+      initialEntries: ['/fiscal-notes?sourceUf=22'],
+    })
+
+    await screen.findByRole('table')
+    expect(screen.getByText('UF: Piauí (PI)')).toBeInTheDocument()
+  })
+
   it('exibe estados vazios diferenciados sem filtros e com filtros ativos', async () => {
     const user = userEvent.setup()
     const onImportFiscalNote = vi.fn()

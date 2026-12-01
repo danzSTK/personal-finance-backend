@@ -28,7 +28,7 @@ import {
   getMonthStartDateOnly,
   getTodayDateOnly,
 } from '@/shared/utils/dateOnly'
-import { FISCAL_NOTE_SUPPORTED_UF_OPTIONS } from '../../constants/fiscal-notes.constants'
+import { FISCAL_NOTE_UF_OPTIONS } from '../../constants/fiscal-notes.constants'
 import {
   formatCnpjMask,
   normalizeCnpjDigits,
@@ -443,7 +443,7 @@ export function FiscalNotesFiltersSheet({
                   >
                     Todas as UFs
                   </SelectItem>
-                  {FISCAL_NOTE_SUPPORTED_UF_OPTIONS.map((option) => (
+                  {FISCAL_NOTE_UF_OPTIONS.map((option) => (
                     <SelectItem
                       key={option.code}
                       value={option.code}

@@ -1,6 +1,5 @@
 import {
   FISCAL_NOTE_ACCESS_KEY_LENGTH,
-  FISCAL_NOTE_CE_UF_CODE,
   FISCAL_NOTE_INPUT_MAX_LENGTH,
   FISCAL_NOTE_MODEL_CODE,
 } from '../constants/fiscal-notes.constants'
@@ -365,13 +364,6 @@ export const parseFiscalNoteInput = (
   }
 
   const uf = accessKey.slice(UF_START, UF_END)
-  if (uf !== FISCAL_NOTE_CE_UF_CODE) {
-    return {
-      valid: false,
-      error:
-        'Atualmente apenas notas fiscais emitidas no Ceará (SEFAZ-CE, UF 23) são suportadas.',
-    }
-  }
 
   return {
     valid: true,

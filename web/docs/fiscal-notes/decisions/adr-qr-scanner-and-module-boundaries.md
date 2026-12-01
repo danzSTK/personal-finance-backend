@@ -44,7 +44,7 @@ Este registro consolida as decisões estruturais permanentes adotadas na impleme
 
 ## Consequência
 
-- **Positivas:** controle completo de UI/acessibilidade em Danfy Dark, zero requisições externas para `.wasm`, prevenção de chamadas duplicadas à SEFAZ-CE pelo lock `single-shot`, zero ciclos na matriz de fronteiras (mesmo com `/fiscal-notes` suportando leitura inline e navegação para despesas) e reuso integral de `FiscalNoteDetailsSheet`, `FiscalNoteItemsList` e `FiscalNoteUnlinkDialog`.
+- **Positivas:** controle completo de UI/acessibilidade em Danfy Dark, zero requisições externas para `.wasm`, prevenção de chamadas duplicadas à SEFAZ pelo lock `single-shot`, zero ciclos na matriz de fronteiras (mesmo com `/fiscal-notes` suportando leitura inline e navegação para despesas) e reuso integral de `FiscalNoteDetailsSheet`, `FiscalNoteItemsList` e `FiscalNoteUnlinkDialog`.
 - **Trade-offs / restrições:**
   - `FISCAL_NOTES_EXTERNAL_QUERY_KEY_PREFIXES` duplica os prefixos literais `['transactions']`, `['accounts']` e `['dashboard']` para preservar a aciclicidade — qualquer renomeação de root query key nesses módulos deve manter esses prefixos sincronizados.
   - O arquivo `.wasm` acrescenta peso estático aos assets gerados em `dist/assets/`, carregado sob demanda apenas ao acionar decodificação de câmera/imagem.

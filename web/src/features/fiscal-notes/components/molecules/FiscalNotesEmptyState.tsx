@@ -56,8 +56,8 @@ export function FiscalNotesEmptyState({
         Nenhuma NFC-e importada ainda
       </h2>
       <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-muted-foreground">
-        Leia o QR Code ou informe a chave de 44 dígitos de uma nota fiscal do
-        Ceará para salvar seus itens e despesas.
+        Leia o QR Code ou informe a chave de 44 dígitos de uma NFC-e para salvar
+        seus itens e despesas.
       </p>
       {onImportFiscalNote ? (
         <div className="mt-5 flex flex-wrap justify-center gap-2">

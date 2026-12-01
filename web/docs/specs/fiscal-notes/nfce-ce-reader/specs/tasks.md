@@ -3,14 +3,14 @@ area: fiscal-notes
 feature: nfce-ce-reader
 type: spec-tasks
 status: approved
-last_reviewed: 2026-11-27
+last_reviewed: 2026-12-01
 related:
   - ./requirements.md
   - ./design.md
   - ./decisions.md
 ---
 
-# Tasks — Leitor de NFC-e (SEFAZ-CE) e Lista de Compras
+# Tasks — Leitor de NFC-e (SEFAZ Multi-UF) e Lista de Compras
 
 As tarefas estão ordenadas em blocos autocontidos para delegação sequencial/paralela segura aos workers (`--agent antigravity --model gemini-4-hydrogen-high`), respeitando as dependências de tipos e contratos.
 
@@ -131,3 +131,17 @@ As tarefas estão ordenadas em blocos autocontidos para delegação sequencial/p
 ### Bloco D — Documentação Viva e QA Final
 - [x] **D1. Sincronizar `docs/fiscal-notes/`, `docs/transactions/`, `docs/architecture/module-boundaries.md`, `docs/README.md` e `AGENTS.md` locais**
 - [x] **D2. Verificação final automatizada (`lint`, `test`, `build`) e validação ponta a ponta no ambiente**
+
+---
+
+## Extensão — Suporte Multi-UF Guiado pelo Backend (Backend Issue `#147` / PR `#149`)
+
+- [x] **M1. Substituir catálogo restrito por 27 UFs IBGE (`FISCAL_NOTE_UF_OPTIONS`) e remover `FISCAL_NOTE_CE_UF_CODE`**
+  - Atualizar `fiscal-notes.constants.ts`, `index.ts`, `FiscalNotesFiltersSheet.tsx` e `FiscalNotesActiveFiltersBar.tsx`.
+- [x] **M2. Remover bloqueio client-side de UF em `parseFiscalNoteInput`**
+  - Manter validações estruturais (<= 1024, URL/payload `p`/44d, modelo `65`, DV mod-11, produção `'1'`) e extrair `uf` sem restringir localmente a `'23'`, delegando ao backend (`422 FISCAL_NOTE_UNSUPPORTED_UF` + telemetria `fiscal_notes.unsupported_uf.total{uf}`).
+- [x] **M3. Generalizar copies de SEFAZ-CE para SEFAZ multi-UF**
+  - Atualizar `src/shared/errors/resolveApiError.ts`, `FiscalNoteReaderSheet.tsx`, `FiscalNoteAccessKeyField.tsx`, `FiscalNotesEmptyState.tsx` e `fiscal-notes.api.ts`.
+- [x] **M4. Atualizar testes unitários e de integração**
+  - Cobrir múltiplas UFs e SEFAZ-PI em `fiscalNoteInput.utils.test.ts`, delegação ao backend em `FiscalNoteReaderSheet.test.tsx`, `FISCAL_NOTE_UNSUPPORTED_UF` e `503 SEFAZ_TEMPORARILY_UNAVAILABLE` sem `retryAfterSeconds` em `resolveApiError.test.ts`, além de `sourceUf=22` em `FiscalNotesPage.test.tsx` e `FiscalNotesFiltersSheet.test.tsx`.
+- [x] **M5. Sincronizar Spec SDD, `src/features/fiscal-notes/AGENTS.md` e `docs/fiscal-notes/`**

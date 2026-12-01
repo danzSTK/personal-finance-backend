@@ -151,7 +151,7 @@ export function FiscalNoteAccessKeyField({
       </div>
 
       <p id={hintId} className="text-xs leading-5 text-muted-foreground">
-        Aceita link do QR Code da SEFAZ-CE, payload <code className="numeric">p</code> ou chave de 44 dígitos.
+        Aceita link do QR Code da SEFAZ, payload <code className="numeric">p</code> ou chave de 44 dígitos.
       </p>
 
       {error ? (

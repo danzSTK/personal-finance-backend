@@ -2,7 +2,7 @@
 area: fiscal-notes
 type: reference
 status: current
-last_reviewed: 2026-11-27
+last_reviewed: 2026-12-01
 related:
   - ../README.md
   - ../flows/import-link-and-unlink.md
@@ -44,7 +44,7 @@ Referência de contrato backend: `personal-finance-backend:docs/fiscal-notes/ref
   - `issuedFrom` (`DateOnly` `YYYY-MM-DD`, opcional)
   - `issuedTo` (`DateOnly` `YYYY-MM-DD`, opcional)
   - `issuerCnpj` (14 dígitos numéricos, opcional)
-  - `sourceUf` (UF 2 dígitos, ex.: `'23'`, opcional)
+  - `sourceUf` (UF 2 dígitos, ex.: `'23'`, `'22'`, opcional)
   - `minAmountCents` (inteiro `>= 0`, opcional)
   - `maxAmountCents` (inteiro `>= 0`, opcional)
   - `search` (texto até `120` chars para estabelecimento ou descrição do item; na URL usa a chave `q`)
@@ -71,18 +71,18 @@ Referência de contrato backend: `personal-finance-backend:docs/fiscal-notes/ref
 | `FISCAL_NOTE_LIST_PAGE_SIZE_OPTIONS` | `[10, 20, 50]` | Opções do seletor de tamanho de página na UI |
 | `FISCAL_NOTE_LIST_SEARCH_MAX_LENGTH` | `120` | Limite de caracteres da busca por loja ou item |
 | `FISCAL_NOTE_LIST_SORTS` / `DEFAULT_SORT` | 6 opções / `'issuedAt:desc'` | Allowlist de ordenação e rótulos (`FISCAL_NOTE_LIST_SORT_OPTIONS`) |
-| `FISCAL_NOTE_SUPPORTED_UF_OPTIONS` | `[{ code: '23', label: 'Ceará (CE)' }]` | Opções de UF emissora no drawer de filtros |
+| `FISCAL_NOTE_UF_OPTIONS` | 27 UFs oficiais do IBGE em ordem alfabética | Opções de UF emissora no drawer de filtros e chips |
 | `FISCAL_NOTE_DETAIL_STALE_TIME_MS` | `300_000` (`5 min`) | Retenção em cache da nota persistida (imutável na V1) |
 | `FISCAL_NOTE_PREVIEW_ITEMS_LIMIT` | `3` | Quantidade de itens exibidos na prévia de `FiscalNoteSummaryCard` |
 | `FISCAL_NOTE_ALLOWED_IMAGE_TYPES` | `['image/png', 'image/jpeg', 'image/webp']` | Tipos MIME aceitos para leitura de QR Code por foto |
 | `FISCAL_NOTE_MAX_IMAGE_SIZE_BYTES` | `10 * 1024 * 1024` (`10 MB`) | Limite máximo de arquivo de imagem no upload de QR Code |
-| `FISCAL_NOTE_CE_UF_CODE` / `MODEL_CODE` / `ACCESS_KEY_LENGTH` | `'23'` / `'65'` / `44` | Regras estruturais da chave de NFC-e da SEFAZ-CE |
+| `FISCAL_NOTE_MODEL_CODE` / `ACCESS_KEY_LENGTH` | `'65'` / `44` | Regras estruturais da chave de NFC-e (sem bloqueio client-side de UF) |
 | `FISCAL_NOTE_INPUT_MAX_LENGTH` / `DESCRIPTION_MAX_LENGTH` | `1024` / `500` | Limites de entrada de QR/chave e descrição da despesa importada |
 | `FISCAL_NOTE_QR_SCANNER_THROTTLE_MS` | `250` | Intervalo mínimo (ms) entre detecções no loop `requestAnimationFrame` |
 
 ## Schemas de Validação Local (`src/features/fiscal-notes/schemas/`)
 
-- **`fiscalNoteInputSchema` (`fiscalNoteInput.schema.ts`):** valida string não vazia até `1024` caracteres usando `parseFiscalNoteInput` (URL com parâmetro `p`, payload `p` ou chave 44d, QR v2 normal/contingência — normalizando QR v2 em contingência sem `digVal` para a chave de 44 dígitos — ou v3, ambiente `'1'`, modelo `'65'`, DV Módulo 11 válido e UF `'23'`).
+- **`fiscalNoteInputSchema` (`fiscalNoteInput.schema.ts`):** valida string não vazia até `1024` caracteres usando `parseFiscalNoteInput` (URL com parâmetro `p`, payload `p` ou chave 44d, QR v2 normal/contingência — normalizando QR v2 em contingência sem `digVal` para a chave de 44 dígitos — ou v3, ambiente `'1'`, modelo `'65'` e DV Módulo 11 válido, sem bloqueio local de UF; a allowlist de UFs é controlada exclusivamente pelo backend).
 - **`fiscalNoteImportSchema` (`fiscalNoteImport.schema.ts`):** valida `accountId` (UUID), `categoryId` (UUID), `amountCents` (inteiro positivo `>= 1`, `<= Number.MAX_SAFE_INTEGER`), `date` (`isValidDateOnly`), `description` (1 a 500 caracteres) e `status` (`'EFFECTIVE' | 'PENDING'`).
 
 ## Contextos e Códigos de Erro (`src/shared/errors/`)
@@ -102,18 +102,18 @@ Referência de contrato backend: `personal-finance-backend:docs/fiscal-notes/ref
 | `FISCAL_NOTE_INVALID_INPUT` | `400` | Em `preview`/`import`/`link`: `ApiErrorAlert` (*"Código da NFC-e inválido"*); em `fiscal-notes.list`: override (*"Filtros inválidos"*) | `'correct-fields'` |
 | `INVALID_FISCAL_NOTE` | `400` | `ApiErrorAlert` (*"Não foi possível validar esta nota fiscal"*) | `'none'` |
 | `FISCAL_NOTE_NOT_FOUND` | `404` | `ApiErrorAlert` / sem retry na query (*"Nota fiscal não encontrada"*) | `'none'` |
-| `FISCAL_NOTE_SEFAZ_NOT_FOUND` | `404` | `ApiErrorAlert` (*"Nota fiscal não encontrada na SEFAZ-CE"*) | `'correct-fields'` |
+| `FISCAL_NOTE_SEFAZ_NOT_FOUND` | `404` | `ApiErrorAlert` (*"Nota fiscal não encontrada na SEFAZ"*) | `'correct-fields'` |
 | `FISCAL_NOTE_ALREADY_IMPORTED` | `409` | `FiscalNoteDuplicateBanner` via `parseFiscalNoteAlreadyImportedDetails` + CTA *"Ver despesa existente"* | `'none'` |
 | `TRANSACTION_ALREADY_HAS_FISCAL_NOTE` | `409` | `ApiErrorAlert` (*"Esta despesa já possui uma nota fiscal"*) | `'none'` |
 | `TRANSACTION_TYPE_DOES_NOT_SUPPORT_FISCAL_NOTE` | `409` | No vínculo: *"Apenas despesas aceitam NFC-e"*; em `transactions.update` / `transactions.confirm`: *"Tipo da transação não pode ser alterado"* | `'none'` |
-| `FISCAL_NOTE_UNSUPPORTED_UF` | `422` | `ApiErrorAlert` (*"Estado ainda não suportado"* — apenas CE / UF 23) | `'none'` |
+| `FISCAL_NOTE_UNSUPPORTED_UF` | `422` | `ApiErrorAlert` (*"Estado ainda não suportado"* — copy multi-UF neutra; alimenta `fiscal_notes.unsupported_uf.total{uf}` no backend) | `'none'` |
 | `FISCAL_NOTE_HOMOLOGATION_NOT_ALLOWED` | `422` | `ApiErrorAlert` (*"Nota de teste não permitida"*) | `'none'` |
 | `FISCAL_NOTE_CANCELLED_OR_DENIED` | `422` | `ApiErrorAlert` (*"Nota fiscal cancelada ou denegada"*) | `'none'` |
 | `FISCAL_NOTE_RATE_LIMIT_EXCEEDED` | `429` | `ApiErrorAlert` + `useRetryCountdown` usando `retryAfterSeconds` | `'retry'` |
-| `FISCAL_NOTE_PARSE_FAILED` | `502` | `ApiErrorAlert` (*"Não conseguimos ler o retorno da SEFAZ-CE"*) | `'retry'` |
+| `FISCAL_NOTE_PARSE_FAILED` | `502` | `ApiErrorAlert` (*"Não conseguimos ler o retorno da SEFAZ"*) | `'retry'` |
 | `FISCAL_NOTE_RESPONSE_TOO_LARGE` | `502` | `ApiErrorAlert` (*"Resposta da SEFAZ excedeu o limite suportado"*) | `'retry'` |
-| `SEFAZ_TEMPORARILY_UNAVAILABLE` | `503` | `ApiErrorAlert` + `useRetryCountdown` usando `retryAfterSeconds` | `'retry'` |
-| `SEFAZ_TIMEOUT` | `504` | `ApiErrorAlert` (*"A SEFAZ-CE demorou para responder"*) | `'retry'` |
+| `SEFAZ_TEMPORARILY_UNAVAILABLE` | `503` | `ApiErrorAlert` (*"SEFAZ temporariamente indisponível"*); quando `retryAfterSeconds !== null`, usa `useRetryCountdown` (*"Aguarde Xs e tente novamente."*), e quando `retryAfterSeconds === null` (ex.: misconfiguração de relay), exibe *"Não foi possível consultar a SEFAZ agora. Tente novamente em instantes."* | `'retry'` |
+| `SEFAZ_TIMEOUT` | `504` | `ApiErrorAlert` (*"A SEFAZ demorou para responder"*) | `'retry'` |
 
 ## Escopo e Limites Conhecidos
 

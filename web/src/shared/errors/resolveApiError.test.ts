@@ -301,6 +301,42 @@ describe('resolveApiError em fiscal-notes', () => {
     expect(unavailable.recovery).toBe('retry')
   })
 
+  it('resolve FISCAL_NOTE_UNSUPPORTED_UF com copy multi-UF sem citar apenas Ceará', () => {
+    const unsupportedUf = resolveApiError(
+      makeApiError(API_ERROR_CODES.fiscalNoteUnsupportedUf, 422),
+      'fiscal-notes.preview'
+    )
+
+    expect(unsupportedUf.code).toBe(API_ERROR_CODES.fiscalNoteUnsupportedUf)
+    expect(unsupportedUf.statusCode).toBe(422)
+    expect(unsupportedUf.title).toBe('Estado ainda não suportado')
+    expect(unsupportedUf.description).toBe(
+      'A leitura automática de NFC-e para o estado desta nota fiscal ainda não está disponível.'
+    )
+    expect(unsupportedUf.description).not.toContain('Ceará')
+    expect(unsupportedUf.recovery).toBe('none')
+  })
+
+  it('resolve SEFAZ_TEMPORARILY_UNAVAILABLE sem retryAfterSeconds com fallback genérico e retry', () => {
+    const unavailableWithoutRetry = resolveApiError(
+      makeApiError(API_ERROR_CODES.sefazTemporarilyUnavailable, 503),
+      'fiscal-notes.preview'
+    )
+
+    expect(unavailableWithoutRetry.code).toBe(
+      API_ERROR_CODES.sefazTemporarilyUnavailable
+    )
+    expect(unavailableWithoutRetry.statusCode).toBe(503)
+    expect(unavailableWithoutRetry.retryAfterSeconds).toBeNull()
+    expect(unavailableWithoutRetry.title).toBe(
+      'SEFAZ temporariamente indisponível'
+    )
+    expect(unavailableWithoutRetry.description).toBe(
+      'Não foi possível consultar a SEFAZ agora. Tente novamente em instantes.'
+    )
+    expect(unavailableWithoutRetry.recovery).toBe('retry')
+  })
+
   it('contextualiza TRANSACTION_TYPE_DOES_NOT_SUPPORT_FISCAL_NOTE para edição e confirmação', () => {
     const linkError = resolveApiError(
       makeApiError(API_ERROR_CODES.transactionTypeDoesNotSupportFiscalNote, 409),

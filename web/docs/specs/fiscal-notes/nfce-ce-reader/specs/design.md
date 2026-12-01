@@ -3,7 +3,7 @@ area: fiscal-notes
 feature: nfce-ce-reader
 type: spec-design
 status: approved
-last_reviewed: 2026-11-27
+last_reviewed: 2026-12-01
 related:
   - ./requirements.md
   - ./tasks.md
@@ -14,7 +14,7 @@ related:
   - ../../../design-system/material-3-reference.md
 ---
 
-# Design — Leitor de NFC-e (SEFAZ-CE) e Lista de Compras
+# Design — Leitor de NFC-e (SEFAZ Multi-UF) e Lista de Compras
 
 ## 1. Arquitetura de Módulo e Fronteiras (Zero Ciclos)
 
@@ -98,7 +98,7 @@ src/features/fiscal-notes/
 │   ├── queries.ts                   # useTransactionFiscalNote
 │   └── mutations.ts                 # usePreviewFiscalNote, useImportFiscalNote, useLinkFiscalNote, useUnlinkFiscalNote
 ├── constants/
-│   └── fiscal-notes.constants.ts    # endpoints, query keys, limites, UF 23, modelo 65, timeouts/throttle
+│   └── fiscal-notes.constants.ts    # endpoints, query keys, limites, 27 UFs IBGE (FISCAL_NOTE_UF_OPTIONS), modelo 65, timeouts/throttle
 ├── hooks/
 │   ├── useQrCodeScanner.ts          # câmera WebRTC + barcode-detector + torch/switch/cleanup
 │   └── useRetryCountdown.ts         # contador regressivo a partir de retryAfterSeconds (429/503)
@@ -214,18 +214,18 @@ Em `TransactionsPage`:
 | `FISCAL_NOTE_INVALID_INPUT` | `400` | `ApiErrorAlert` / erro de campo | "Código da NFC-e inválido" — confira se o QR Code foi lido por completo ou se os 44 dígitos estão corretos (`recovery: 'correct-fields'`). |
 | `INVALID_FISCAL_NOTE` | `400` | `ApiErrorAlert` | "Não foi possível validar os dados desta nota fiscal." (`recovery: 'none'`). |
 | `FISCAL_NOTE_NOT_FOUND` | `404` | Estado vazio / toast | "Nenhuma nota fiscal vinculada a esta despesa." (`recovery: 'none'`). |
-| `FISCAL_NOTE_SEFAZ_NOT_FOUND` | `404` | `ApiErrorAlert` | "Nota fiscal não encontrada na SEFAZ-CE" — verifique se a nota já foi autorizada ou se a chave está correta (`recovery: 'correct-fields'`). |
+| `FISCAL_NOTE_SEFAZ_NOT_FOUND` | `404` | `ApiErrorAlert` | "Nota fiscal não encontrada na SEFAZ" — verifique se a nota já foi autorizada ou se a chave está correta (`recovery: 'correct-fields'`). |
 | `FISCAL_NOTE_ALREADY_IMPORTED` | `409` | `FiscalNoteDuplicateBanner` | "Esta nota fiscal já foi importada" — exibe CTA *"Ver despesa existente"* lendo `details.existingTransactionId` (`recovery: 'none'`). |
 | `TRANSACTION_ALREADY_HAS_FISCAL_NOTE` | `409` | `ApiErrorAlert` | "Esta despesa já possui uma nota fiscal vinculada" — desvincule a nota atual antes de anexar outra (`recovery: 'none'`). |
 | `TRANSACTION_TYPE_DOES_NOT_SUPPORT_FISCAL_NOTE` | `409` | `ApiErrorAlert` | No contexto de vínculo: "Apenas despesas aceitam NFC-e". No contexto de edição/confirmação de transação: "Desvincule a nota fiscal antes de alterar o tipo desta transação." (`recovery: 'none'`). |
-| `FISCAL_NOTE_UNSUPPORTED_UF` | `422` | `ApiErrorAlert` | "Estado ainda não suportado" — nesta versão, a Danfy lê apenas NFC-e emitidas no Ceará (UF 23) (`recovery: 'none'`). |
+| `FISCAL_NOTE_UNSUPPORTED_UF` | `422` | `ApiErrorAlert` | "Estado ainda não suportado" — a leitura automática de NFC-e para o estado desta nota fiscal ainda não está disponível (`recovery: 'none'`). |
 | `FISCAL_NOTE_HOMOLOGATION_NOT_ALLOWED` | `422` | `ApiErrorAlert` | "Nota de teste não permitida" — apenas notas fiscais emitidas em ambiente de produção podem ser importadas (`recovery: 'none'`). |
 | `FISCAL_NOTE_CANCELLED_OR_DENIED` | `422` | `ApiErrorAlert` | "Nota fiscal cancelada ou denegada" — a SEFAZ informou que este documento não é mais válido (`recovery: 'none'`). |
 | `FISCAL_NOTE_RATE_LIMIT_EXCEEDED` | `429` | `ApiErrorAlert` + countdown | "Muitas consultas em sequência" — aguarde `retryAfterSeconds` segundos para consultar outra nota (`recovery: 'retry'`). |
-| `FISCAL_NOTE_PARSE_FAILED` | `502` | `ApiErrorAlert` | "Não conseguimos ler o formato retornado pela SEFAZ-CE" — tente novamente mais tarde (`recovery: 'retry'`). |
+| `FISCAL_NOTE_PARSE_FAILED` | `502` | `ApiErrorAlert` | "Não conseguimos ler o retorno da SEFAZ" — o formato retornado pela SEFAZ não pôde ser processado agora. Tente novamente mais tarde (`recovery: 'retry'`). |
 | `FISCAL_NOTE_RESPONSE_TOO_LARGE` | `502` | `ApiErrorAlert` | "Resposta da SEFAZ excedeu o limite suportado" (`recovery: 'retry'`). |
-| `SEFAZ_TEMPORARILY_UNAVAILABLE` | `503` | `ApiErrorAlert` + countdown | "SEFAZ-CE temporariamente indisponível" — aguarde `retryAfterSeconds` segundos e tente novamente (`recovery: 'retry'`). |
-| `SEFAZ_TIMEOUT` | `504` | `ApiErrorAlert` | "A SEFAZ-CE demorou para responder" — tente novamente em instantes (`recovery: 'retry'`). |
+| `SEFAZ_TEMPORARILY_UNAVAILABLE` | `503` | `ApiErrorAlert` + countdown opcional | "SEFAZ temporariamente indisponível" — com `retryAfterSeconds`, aguarde o tempo informado; sem `retryAfterSeconds` (ex.: misconfiguração de relay), usa fallback *"Não foi possível consultar a SEFAZ agora. Tente novamente em instantes."* (`recovery: 'retry'`). |
+| `SEFAZ_TIMEOUT` | `504` | `ApiErrorAlert` | "A SEFAZ demorou para responder" — tente novamente em instantes (`recovery: 'retry'`). |
 
 **Helper adicional em `parseApiError.ts`:** `parseFiscalNoteConflictDetails(error: unknown): { existingTransactionId: string | null; existingFiscalNoteId: string | null } | null` (ou helper dedicado em `fiscal-notes/utils` usando `parsePlatformError(error)?.details` com type guards seguros — preferir manter `parsePlatformError` genérico em `shared` e fazer o narrowing específico de domínio em `fiscal-notes/utils/fiscalNoteError.utils.ts` para não acoplar `shared` a detalhes de um único domínio!).
 
@@ -271,7 +271,7 @@ Em `TransactionsPage`:
 ## 9. Estratégia de Testes (Vitest + Testing Library)
 
 1. **Utilitários & Schemas (Unit):**
-   - `fiscalNoteInput.utils.test.ts`: parse de URL QR v2 normal, QR v2 contingência (8 campos), QR v3, payload `p` direto, chave 44d com espaços/hífens, cálculo e rejeição de DV mod-11, rejeição de modelo `55`, homologação (`2`), UF `!= 23`, entrada `> 1024` chars, formatação em blocos de 4 dígitos e máscara de CNPJ.
+   - `fiscalNoteInput.utils.test.ts`: parse de URL QR v2 normal, QR v2 contingência (8 campos, inclusive SEFAZ-PI sem `digVal`), QR v3, payload `p` direto, chave 44d com espaços/hífens, aceitação multi-UF (CE `23`, PI `22`, SP `35`), cálculo e rejeição de DV mod-11, rejeição de modelo `55`, homologação (`2`), entrada `> 1024` chars, formatação em blocos de 4 dígitos e máscara de CNPJ.
    - `fiscalNoteFormat.utils.test.ts`: quantidades/preços unitários com até 4 casas decimais, detecção de divergência valor/data, ocultação de troco `null`.
    - `fiscalNoteImport.schema.test.ts`: exigência de `accountId`, `categoryId` e `amountCents >= 1` (incluindo cenário de nota com `payableAmountCents === 0`).
 2. **Erros (`src/shared/errors/resolveApiError.test.ts`):**

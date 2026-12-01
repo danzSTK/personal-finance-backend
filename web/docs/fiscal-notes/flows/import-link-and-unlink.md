@@ -2,7 +2,7 @@
 area: fiscal-notes
 type: flow
 status: current
-last_reviewed: 2026-11-27
+last_reviewed: 2026-12-01
 related:
   - ../README.md
   - ../concepts/nfce-ce-and-shopping-list.md
@@ -14,7 +14,7 @@ related:
 
 # Importação, Vínculo, Consulta e Desvínculo de NFC-e
 
-Descreve os fluxos completos de captura de NFC-e da SEFAZ-CE, consulta de prévia, recuperação de duplicata, importação como nova despesa (com anexos em staging), vínculo em despesa existente (com detecção de divergência), visualização da lista de compras e desvínculo isolado.
+Descreve os fluxos completos de captura de NFC-e da SEFAZ (multi-UF guiado pelo backend), consulta de prévia, recuperação de duplicata, importação como nova despesa (com anexos em staging), vínculo em despesa existente (com detecção de divergência), visualização da lista de compras e desvínculo isolado.
 
 ## Atores, Pré-condições e Pontos de Entrada
 
@@ -62,7 +62,7 @@ flowchart TD
    - Ao ler o primeiro QR Code não vazio, ativa a trava single-shot (`status = 'paused'`) evitando chamadas duplicadas; oferece controles de troca de câmera e lanterna (`torch`) quando suportados e botões de fallback imediato para **Foto** ou **Manual** em erros de permissão/hardware/contexto inseguro.
 3. **Aba `image` (`FiscalNoteImageUploadPane`):** aceita `PNG`, `JPEG` ou `WebP` até `10 MB` (`FISCAL_NOTE_MAX_IMAGE_SIZE_BYTES`) por clique ou drag-and-drop e decodifica localmente via `decodeQrCodeFromImageFile`.
 4. **Aba `manual` (`FiscalNoteAccessKeyField`):** aceita URL do QR Code, payload `p` ou chave numérica de 44 dígitos (exibida em blocos de 4 dígitos).
-5. Toda entrada passa por `parseFiscalNoteInput` antes do request HTTP; falhas locais mantêm o usuário na Etapa 1.
+5. Toda entrada passa por validação estrutural em `parseFiscalNoteInput` antes do request HTTP (sem bloqueio client-side de UF); falhas locais mantêm o usuário na Etapa 1, enquanto UFs não habilitadas recebem `422 FISCAL_NOTE_UNSUPPORTED_UF` do backend.
 
 ### Etapa 2A — Tratamento Proativo e Concorrente de Duplicata
 - Se `preview.alreadyImported === true` ou se qualquer mutação (`preview`, `import`, `link`) retornar `409 FISCAL_NOTE_ALREADY_IMPORTED` (`parseFiscalNoteAlreadyImportedDetails`), o `FiscalNoteDuplicateBanner` é exibido, os botões de confirmação são bloqueados e o botão **"Ver despesa existente"** chama `onOpenExistingTransaction(existingTransactionId)`.
@@ -91,8 +91,8 @@ flowchart TD
 | --- | --- | --- |
 | Câmera negada/ausente/HTTP inseguro | Painel de fallback em `FiscalNoteQrScannerPane` sem quebrar o sheet | `Tentar novamente`, `Enviar foto do QR` ou `Digitar chave / URL` |
 | QR ausente na imagem | Mensagem local em `FiscalNoteImageUploadPane` mantendo o usuário na Etapa 1 | Escolher outra foto ou alternar para entrada manual |
-| Loading de preview | Status `aria-live="polite"` (*"Consultando NFC-e na SEFAZ-CE..."*) | Aguarda resolução sem desmontar o sheet |
-| Rate limit / SEFAZ indisponível (`429`/`503`) | `ApiErrorAlert` + `useRetryCountdown` desabilita reenvio até zerar `retryAfterSeconds` | Aguardar contagem regressiva e tentar novamente |
+| Loading de preview | Status `aria-live="polite"` (*"Consultando NFC-e na SEFAZ..."*) | Aguarda resolução sem desmontar o sheet |
+| Rate limit / SEFAZ indisponível (`429`/`503`) | `ApiErrorAlert` + `useRetryCountdown` desabilita reenvio até zerar `retryAfterSeconds` (quando presente; `503` sem `Retry-After` usa fallback genérico com `retry`) | Aguardar contagem regressiva ou tentar novamente |
 | Duplicata (`alreadyImported` / `409`) | `FiscalNoteDuplicateBanner` desabilita import/link | `Ver despesa existente` ou `Ler outra nota` |
 | Erro ao carregar nota no detalhe | `Skeleton` substituído por `ApiErrorAlert` (`fiscal-notes.get`) | Botão `Tentar novamente` (`refetch`) |
 

@@ -87,15 +87,85 @@ describe('fiscalNoteInput.utils', () => {
     }
   })
 
-  it('rejeita UF diferente de 23 (SEFAZ-CE)', () => {
+  it('aceita chaves NFC-e válidas de diferentes UFs (CE 23, PI 22, SP 35) e delega autorização da UF ao backend', () => {
+    const ceKey = makeAccessKey({ uf: '23' })
+    const piKey = makeAccessKey({ uf: '22' })
     const spKey = makeAccessKey({ uf: '35' })
 
-    const result = parseFiscalNoteInput(spKey)
-    expect(result.valid).toBe(false)
-    if (!result.valid) {
-      expect(result.error).toContain('Ceará')
-      expect(result.error).toContain('23')
-    }
+    const ceResult = parseFiscalNoteInput(ceKey)
+    const piResult = parseFiscalNoteInput(piKey)
+    const spResult = parseFiscalNoteInput(spKey)
+
+    expect(ceResult).toEqual({
+      valid: true,
+      data: {
+        accessKey: ceKey,
+        uf: '23',
+        model: '65',
+        environment: '1',
+        qrVersion: null,
+        sourceType: 'access-key',
+        normalizedInput: ceKey,
+      },
+    })
+    expect(piResult).toEqual({
+      valid: true,
+      data: {
+        accessKey: piKey,
+        uf: '22',
+        model: '65',
+        environment: '1',
+        qrVersion: null,
+        sourceType: 'access-key',
+        normalizedInput: piKey,
+      },
+    })
+    expect(spResult).toEqual({
+      valid: true,
+      data: {
+        accessKey: spKey,
+        uf: '35',
+        model: '65',
+        environment: '1',
+        qrVersion: null,
+        sourceType: 'access-key',
+        normalizedInput: spKey,
+      },
+    })
+  })
+
+  it('aceita URL de QR Code da SEFAZ-PI (normal e contingência v2 sem digVal)', () => {
+    const piKey = makeAccessKey({ uf: '22' })
+    const piNormalUrl = `https://www.sefaz.pi.gov.br/nfce/qrcode?p=${piKey}|2|1|1|ABCDEF123456`
+    const piContingencyWithoutDigVal = `https://www.sefaz.pi.gov.br/nfce/qrcode?p=${piKey}|2|1|25|15.63||1|D1042A26152D9548BC455EF1DCD7C3C538B5E2D9`
+
+    const normalResult = parseFiscalNoteInput(piNormalUrl)
+    const contingencyResult = parseFiscalNoteInput(piContingencyWithoutDigVal)
+
+    expect(normalResult).toEqual({
+      valid: true,
+      data: {
+        accessKey: piKey,
+        uf: '22',
+        model: '65',
+        environment: '1',
+        qrVersion: '2',
+        sourceType: 'url',
+        normalizedInput: piNormalUrl,
+      },
+    })
+    expect(contingencyResult).toEqual({
+      valid: true,
+      data: {
+        accessKey: piKey,
+        uf: '22',
+        model: '65',
+        environment: '1',
+        qrVersion: '2',
+        sourceType: 'url',
+        normalizedInput: piKey,
+      },
+    })
   })
 
   it('aceita URL de QR Code v2 normal e v2 contingência (8 campos)', () => {

@@ -405,7 +405,7 @@ const codeCopy: Partial<Record<ApiErrorCode, Copy>> = {
     recovery: 'none',
   },
   [API_ERROR_CODES.fiscalNoteSefazNotFound]: {
-    title: 'Nota fiscal não encontrada na SEFAZ-CE',
+    title: 'Nota fiscal não encontrada na SEFAZ',
     description:
       'Verifique se a nota já foi autorizada ou se a chave de acesso está correta.',
     recovery: 'correct-fields',
@@ -430,7 +430,7 @@ const codeCopy: Partial<Record<ApiErrorCode, Copy>> = {
   [API_ERROR_CODES.fiscalNoteUnsupportedUf]: {
     title: 'Estado ainda não suportado',
     description:
-      'Nesta versão, a Danfy lê apenas NFC-e emitidas no Ceará (UF 23).',
+      'A leitura automática de NFC-e para o estado desta nota fiscal ainda não está disponível.',
     recovery: 'none',
   },
   [API_ERROR_CODES.fiscalNoteHomologationNotAllowed]: {
@@ -452,9 +452,9 @@ const codeCopy: Partial<Record<ApiErrorCode, Copy>> = {
     recovery: 'retry',
   },
   [API_ERROR_CODES.fiscalNoteParseFailed]: {
-    title: 'Não conseguimos ler o retorno da SEFAZ-CE',
+    title: 'Não conseguimos ler o retorno da SEFAZ',
     description:
-      'O formato retornado pela SEFAZ-CE não pôde ser processado agora. Tente novamente mais tarde.',
+      'O formato retornado pela SEFAZ não pôde ser processado agora. Tente novamente mais tarde.',
     recovery: 'retry',
   },
   [API_ERROR_CODES.fiscalNoteResponseTooLarge]: {
@@ -464,13 +464,13 @@ const codeCopy: Partial<Record<ApiErrorCode, Copy>> = {
     recovery: 'retry',
   },
   [API_ERROR_CODES.sefazTemporarilyUnavailable]: {
-    title: 'SEFAZ-CE temporariamente indisponível',
+    title: 'SEFAZ temporariamente indisponível',
     description:
-      'Não foi possível consultar a SEFAZ-CE agora. Tente novamente em instantes.',
+      'Não foi possível consultar a SEFAZ agora. Tente novamente em instantes.',
     recovery: 'retry',
   },
   [API_ERROR_CODES.sefazTimeout]: {
-    title: 'A SEFAZ-CE demorou para responder',
+    title: 'A SEFAZ demorou para responder',
     description:
       'A consulta excedeu o tempo esperado. Tente novamente em instantes.',
     recovery: 'retry',
@@ -701,7 +701,7 @@ const resolveCopy = (
     retryAfterSeconds !== null
   ) {
     return {
-      title: 'SEFAZ-CE temporariamente indisponível',
+      title: 'SEFAZ temporariamente indisponível',
       description: `Aguarde ${formatRetrySeconds(retryAfterSeconds)} e tente novamente.`,
       recovery: 'retry',
     }

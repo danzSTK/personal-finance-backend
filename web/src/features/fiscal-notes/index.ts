@@ -25,7 +25,7 @@ export {
   FISCAL_NOTE_LIST_SEARCH_MAX_LENGTH,
   FISCAL_NOTE_LIST_SORT_OPTIONS,
   FISCAL_NOTE_LIST_SORTS,
-  FISCAL_NOTE_SUPPORTED_UF_OPTIONS,
+  FISCAL_NOTE_UF_OPTIONS,
   FISCAL_NOTES_QUERY_KEYS,
 } from './constants/fiscal-notes.constants'
 export { getFiscalNoteById, listFiscalNotes } from './api/fiscal-notes.api'

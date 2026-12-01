@@ -3,7 +3,7 @@ area: fiscal-notes
 feature: nfce-ce-reader
 type: spec-requirements
 status: approved
-last_reviewed: 2026-11-27
+last_reviewed: 2026-12-01
 related:
   - ./design.md
   - ./tasks.md
@@ -13,11 +13,11 @@ related:
   - ../../../architecture/api-error-handling.md
 ---
 
-# Requirements — Leitor de NFC-e (SEFAZ-CE) e Lista de Compras
+# Requirements — Leitor de NFC-e (SEFAZ Multi-UF) e Lista de Compras
 
 ## 1. Objetivo e Contexto
 
-Permitir que o usuário da **Danfy Finance** leia uma **Nota Fiscal de Consumidor Eletrônica (NFC-e)** do **Ceará (`UF = 23`, modelo `65`, ambiente de produção)** por câmera, foto/print da galeria ou entrada manual (URL do QR Code / chave de 44 dígitos), visualize a prévia detalhada da nota e:
+Permitir que o usuário da **Danfy Finance** leia uma **Nota Fiscal de Consumidor Eletrônica (NFC-e)** de UFs habilitadas no backend (atualmente **Ceará `23`** e **Piauí `22`**, com expansão contínua controlada pelo backend sem necessidade de novo deploy do frontend; **modelo `65`, ambiente de produção**) por câmera, foto/print da galeria ou entrada manual (URL do QR Code / chave de 44 dígitos), visualize a prévia detalhada da nota e:
 
 1. **Importe a NFC-e criando uma nova despesa (`EXPENSE`) atomicamente** — com pré-preenchimento editável dos dados financeiros e suporte completo a anexos/comprovantes em staging, tal como no fluxo padrão de criação de transação;
 2. **Vincule a NFC-e a uma despesa (`EXPENSE`) já existente** sem sobrescrever silenciosamente valor, data ou descrição da transação;
@@ -26,7 +26,7 @@ Permitir que o usuário da **Danfy Finance** leia uma **Nota Fiscal de Consumido
 ### Referências de Origem
 
 - **Issue Frontend:** `danzSTK/personal-finance-frontend#8`
-- **Issue & PR Backend:** `danzSTK/personal-finance-backend#144` / `danzSTK/personal-finance-backend#146`
+- **Issue & PR Backend:** `danzSTK/personal-finance-backend#144` / `danzSTK/personal-finance-backend#146` e `danzSTK/personal-finance-backend#147` / `danzSTK/personal-finance-backend#149` (suporte multi-UF guiado pelo backend + telemetria `fiscal_notes.unsupported_uf.total{uf}`)
 - **Contratos Backend:** `personal-finance-backend:docs/fiscal-notes/reference/http-and-error-contracts.md`, `flows/preview-and-resilience.md`, `flows/import-link-and-lifecycle.md` e `concepts/fiscal-note-aggregate.md`
 - **Documentação Frontend Existente:** `docs/transactions/README.md`, `docs/architecture/module-boundaries.md`, `docs/architecture/api-error-handling.md`, `docs/design-system/danfy-finance-design-system.md`
 
@@ -46,7 +46,7 @@ Permitir que o usuário da **Danfy Finance** leia uma **Nota Fiscal de Consumido
   1. **Câmera ao vivo** via `barcode-detector` (`zxing-wasm`, self-hosted no bundle Vite, hook próprio `useQrCodeScanner`);
   2. **Foto / print da galeria** decodificado localmente via `BarcodeDetector.detect()`;
   3. **Entrada manual** (URL completa do QR Code, payload `p` separado por `|` ou chave de acesso de 44 dígitos com formatação visual em blocos de 4 dígitos).
-- Validação local fail-fast antes de chamar a API (formato, 44 dígitos, modelo `65`, dígito verificador módulo 11, ambiente produção `1`, UF `23`).
+- Validação local fail-fast antes de chamar a API (formato, 44 dígitos, modelo `65`, dígito verificador módulo 11, ambiente produção `1`, sem bloqueio client-side de UF — delegando a allowlist de UFs ao backend como fonte única de verdade).
 - Fluxo em 2 passos em `Sheet` responsivo (`FiscalNoteReaderSheet`) suportando:
   - **Modo `import`**: Captura → Preview (`POST /fiscal-notes/preview`) → Formulário de criação de despesa pré-preenchido (editável + anexos em staging) → `POST /fiscal-notes/import` + upload pós-criação dos anexos em staging.
   - **Modo `link`**: Captura → Preview (`POST /fiscal-notes/preview`) → Conferência com alerta de divergência (se houver) → `POST /transactions/:id/fiscal-note`.
@@ -71,7 +71,7 @@ Permitir que o usuário da **Danfy Finance** leia uma **Nota Fiscal de Consumido
 
 ### Out of Scope
 
-- Suporte a outras UFs além do Ceará (`UF = 23`) — backend rejeita com `422 FISCAL_NOTE_UNSUPPORTED_UF`.
+- Leitura automática de UFs ainda não habilitadas no backend — tentativas chegam ao backend, que rejeita com `422 FISCAL_NOTE_UNSUPPORTED_UF` e alimenta a métrica de demanda `fiscal_notes.unsupported_uf.total{uf}`.
 - Edição dos dados da nota fiscal, itens ou formas de pagamento (imutáveis / read-only na V1).
 - Listas de compras manuais desvinculadas de NFC-e (sem nota fiscal ou transação associada).
 - Categorização individual por item ou split automático de múltiplas formas de pagamento em múltiplas transações/contas.
@@ -141,16 +141,16 @@ Permitir que o usuário da **Danfy Finance** leia uma **Nota Fiscal de Consumido
   WHEN o usuário digitar ou colar uma chave de acesso de 44 dígitos, um payload `p` (`chave|versao|ambiente|...`) ou uma URL de QR Code na aba **Manual**
   THE SYSTEM SHALL normalizar e validar localmente antes de chamar a API:
   - rejeitar entrada vazia ou `> 1024` caracteres;
-  - extrair e validar chave de 44 dígitos, modelo `65` (posições 21–22), dígito verificador módulo 11 (44º dígito);
+  - extrair `uf` e validar chave de 44 dígitos, modelo `65` (posições 21–22), dígito verificador módulo 11 (44º dígito);
   - rejeitar ambiente de homologação (`ambiente === '2'`) com copy clara;
-  - rejeitar UFs diferentes de `23` (Ceará) informando que a versão atual suporta apenas NFC-e do Ceará;
+  - **não** bloquear localmente por UF, delegando a verificação de UFs habilitadas ao backend (permitindo que tentativas de UFs não suportadas recebam `422 FISCAL_NOTE_UNSUPPORTED_UF` e registrem demanda real);
   - exibir formatação legível em grupos de 4 dígitos quando o usuário digitar somente números da chave.
 
 ### 4.2 Preview e Tratamento de Duplicata
 
 - **REQ-06 (Consulta de Preview):**
   WHEN a entrada passar na validação local e o usuário submeter (ou escanear)
-  THE SYSTEM SHALL chamar `POST /fiscal-notes/preview` com `{ input }`, exibindo estado de carregamento claro (skeleton/status *"Consultando nota na SEFAZ-CE..."*) sem desmontar o sheet.
+  THE SYSTEM SHALL chamar `POST /fiscal-notes/preview` com `{ input }`, exibindo estado de carregamento claro (skeleton/status *"Consultando NFC-e na SEFAZ..."*) sem desmontar o sheet.
 
 - **REQ-07 (Exibição do Preview da Nota):**
   WHEN `POST /fiscal-notes/preview` retornar `200 OK`
@@ -254,6 +254,8 @@ Permitir que o usuário da **Danfy Finance** leia uma **Nota Fiscal de Consumido
   THE SYSTEM SHALL resolver o erro exclusivamente pelo código estável (`code`) via `src/shared/errors/resolveApiError.ts` (nunca exibindo `message` bruto do backend), preservando os dados preenchidos no formulário.
   IF o erro for `429 FISCAL_NOTE_RATE_LIMIT_EXCEEDED` ou `503 SEFAZ_TEMPORARILY_UNAVAILABLE` com `retryAfterSeconds > 0`
   THEN THE SYSTEM SHALL exibir contagem regressiva visível na mensagem/ação de retry e desabilitar o botão de reenvio até o prazo expirar.
+  IF `503 SEFAZ_TEMPORARILY_UNAVAILABLE` retornar sem `Retry-After` (`retryAfterSeconds === null`, ex.: misconfiguração interna do relay no backend)
+  THEN THE SYSTEM SHALL exibir fallback seguro (*"SEFAZ temporariamente indisponível — Não foi possível consultar a SEFAZ agora. Tente novamente em instantes."*) com `recovery: 'retry'` sem exigir countdown.
 
 - **REQ-20 (Acessibilidade WCAG 2.2 e Mobile-First):**
   THE SYSTEM SHALL garantir:
@@ -287,7 +289,7 @@ Permitir que o usuário da **Danfy Finance** leia uma **Nota Fiscal de Consumido
   - Período (`issuedFrom` e `issuedTo` em `DateOnly`) com presets rápidos: *Este mês*, *Últimos 30 dias*, *Últimos 90 dias* e *Todo o período*;
   - Faixa de valor (`minAmountCents` e `maxAmountCents`);
   - CNPJ do emitente (`issuerCnpj`, entrada mascarada `00.000.000/0000-00` normalizada para 14 dígitos);
-  - UF de origem (`sourceUf`, opção suportada `23 - Ceará (CE)`).
+  - UF de origem (`sourceUf`, catálogo completo com as 27 UFs oficiais do IBGE em `FISCAL_NOTE_UF_OPTIONS`).
   THE SYSTEM SHALL validar localmente antes de aplicar filtros que `issuedFrom <= issuedTo`, `minAmountCents <= maxAmountCents` e que `issuerCnpj` (quando preenchido) contenha 14 dígitos válidos, exibir chips removíveis para filtros ativos e manter todos os parâmetros sincronizados na query string (`q`, `issuedFrom`, `issuedTo`, `issuerCnpj`, `sourceUf`, `minAmountCents`, `maxAmountCents`, `sort`, `page`, `limit`).
 
 - **REQ-25 (Listagem responsiva, paginação e detalhe lazy):**
@@ -313,7 +315,7 @@ Permitir que o usuário da **Danfy Finance** leia uma **Nota Fiscal de Consumido
 
 ## 5. Critérios de Aceite Testáveis
 
-1. **Validação local:** chaves de 44 dígitos válidas (CE, mod `65`, DV válido), QR Code v2 normal (5 campos), QR Code v2 contingência (8 campos) e QR Code v3 são aceitos; DV inválido, mod `55`, homologação (`2`) e UF `!= 23` são barrados localmente antes de qualquer request HTTP.
+1. **Validação local e delegação de UF:** chaves de 44 dígitos válidas de qualquer UF (ex.: CE `23`, PI `22`, SP `35`; mod `65`, DV válido), QR Code v2 normal (5 campos), QR Code v2 contingência (8 campos, inclusive sem `digVal`) e QR Code v3 são aceitos localmente e chegam ao backend; DV inválido, mod `55` e homologação (`2`) são barrados localmente antes de qualquer request HTTP, enquanto UFs não habilitadas recebem `422 FISCAL_NOTE_UNSUPPORTED_UF` do backend.
 2. **Scanner & Foto:** `useQrCodeScanner` chama `track.stop()` ao desmontar ou após 1ª leitura (sem disparar 2 previews simultâneos); erros de permissão/hardware exibem fallback limpo; leitura por imagem chama `BarcodeDetector.detect()` e trata ausência de QR sem quebrar a UI.
 3. **Import completo:** preview → pré-preenchimento editável → seleção de conta/categoria → staging de anexos → `POST /fiscal-notes/import` → upload de anexos → invalidação de `transactions`, `accounts` e `fiscal-notes`.
 4. **Duplicata:** preview com `alreadyImported: true` ou `409 FISCAL_NOTE_ALREADY_IMPORTED` bloqueia reenvio e permite abrir o `TransactionDetailsSheet` de `existingTransactionId` via `GET /transactions/:id`.

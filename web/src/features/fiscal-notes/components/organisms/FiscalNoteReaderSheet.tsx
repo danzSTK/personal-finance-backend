@@ -160,7 +160,7 @@ const prefersCameraViewport = (isMobileHook: boolean): boolean => {
 
 /**
  * Responsive two-step sheet for capturing an NFC-e (camera, image, or manual),
- * inspecting SEFAZ-CE preview data, and importing or linking to an expense.
+ * inspecting SEFAZ preview data, and importing or linking to an expense.
  */
 export function FiscalNoteReaderSheet(props: FiscalNoteReaderSheetProps) {
   const {
@@ -549,7 +549,7 @@ export function FiscalNoteReaderSheet(props: FiscalNoteReaderSheetProps) {
             </SheetTitle>
             <SheetDescription className="text-muted-foreground">
               {step === 'capture'
-                ? 'Leia o QR Code ou informe a chave de 44 dígitos de uma NFC-e do Ceará (SEFAZ-CE).'
+                ? 'Leia o QR Code ou informe a chave de 44 dígitos de uma NFC-e.'
                 : props.mode === 'import'
                   ? 'Confira os itens da nota e ajuste os dados antes de salvar a despesa.'
                   : 'Confira os dados da nota antes de confirmar o vínculo com a despesa.'}
@@ -635,7 +635,7 @@ export function FiscalNoteReaderSheet(props: FiscalNoteReaderSheetProps) {
                     {previewMutation.isPending ? (
                       <>
                         <Loader2 className="h-4 w-4 animate-spin" />
-                        Consultando NFC-e na SEFAZ-CE...
+                        Consultando NFC-e na SEFAZ...
                       </>
                     ) : retryCountdown.isCountingDown ? (
                       <span className="numeric">
@@ -686,7 +686,7 @@ export function FiscalNoteReaderSheet(props: FiscalNoteReaderSheetProps) {
                   />
                   <div>
                     <p className="text-sm font-medium text-foreground">
-                      Consultando NFC-e na SEFAZ-CE...
+                      Consultando NFC-e na SEFAZ...
                     </p>
                     <p className="text-xs text-muted-foreground">
                       Buscando emitente, itens e formas de pagamento da nota.

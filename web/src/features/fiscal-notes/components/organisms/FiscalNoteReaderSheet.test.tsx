@@ -36,7 +36,7 @@ const makeAccessKey = (uf = '23', model = '65'): string => {
 }
 
 const VALID_CE_ACCESS_KEY = makeAccessKey('23', '65')
-const INVALID_UF_ACCESS_KEY = makeAccessKey('35', '65')
+const OTHER_UF_ACCESS_KEY = makeAccessKey('35', '65')
 const INVALID_MODEL_ACCESS_KEY = makeAccessKey('23', '55')
 
 const createWrapper = () => {
@@ -287,8 +287,12 @@ describe('FiscalNoteReaderSheet', () => {
     )
   })
 
-  it('bloqueia chamada de API na validação local quando UF ou modelo são inválidos', async () => {
+  it('bloqueia modelo inválido localmente e delega validação de UF ao backend exibindo 422 FISCAL_NOTE_UNSUPPORTED_UF', async () => {
     const user = userEvent.setup()
+
+    vi.mocked(fiscalNotesApi.previewFiscalNote).mockRejectedValueOnce(
+      createAxiosApiError(422, 'FISCAL_NOTE_UNSUPPORTED_UF')
+    )
 
     render(
       <FiscalNoteReaderSheet
@@ -302,20 +306,30 @@ describe('FiscalNoteReaderSheet', () => {
     )
 
     const keyInput = screen.getByLabelText('URL do QR Code ou chave de acesso')
-    await user.type(keyInput, INVALID_UF_ACCESS_KEY)
-    await user.click(screen.getByRole('button', { name: 'Consultar nota' }))
-
-    expect(await screen.findByRole('alert')).toHaveTextContent(/Ceará/i)
-    expect(fiscalNotesApi.previewFiscalNote).not.toHaveBeenCalled()
-
-    await user.click(
-      screen.getByRole('button', { name: 'Limpar código da NFC-e' })
-    )
     await user.type(keyInput, INVALID_MODEL_ACCESS_KEY)
     await user.click(screen.getByRole('button', { name: 'Consultar nota' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent(/modelo 65/i)
     expect(fiscalNotesApi.previewFiscalNote).not.toHaveBeenCalled()
+
+    await user.click(
+      screen.getByRole('button', { name: 'Limpar código da NFC-e' })
+    )
+    await user.type(keyInput, OTHER_UF_ACCESS_KEY)
+    await user.click(screen.getByRole('button', { name: 'Consultar nota' }))
+
+    await waitFor(() => {
+      expect(fiscalNotesApi.previewFiscalNote).toHaveBeenCalledWith(
+        { input: OTHER_UF_ACCESS_KEY },
+        expect.anything()
+      )
+    })
+
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('Estado ainda não suportado')
+    expect(alert).toHaveTextContent(
+      'A leitura automática de NFC-e para o estado desta nota fiscal ainda não está disponível.'
+    )
   })
 
   it('executa fluxo manual → preview → importação com preenchimento sugerido, slot de anexos e onAfterImport', async () => {

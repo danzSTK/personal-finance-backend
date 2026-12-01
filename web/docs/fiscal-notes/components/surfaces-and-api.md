@@ -2,7 +2,7 @@
 area: fiscal-notes
 type: component
 status: current
-last_reviewed: 2026-11-27
+last_reviewed: 2026-12-01
 related:
   - ../README.md
   - ../flows/import-link-and-unlink.md
@@ -24,7 +24,7 @@ Consumidores externos devem importar exclusivamente de `@/features/fiscal-notes`
 | **Página e Componentes** | `FiscalNotesPage`, `FiscalNoteBadge`, `FiscalNoteSummaryCard`, `FiscalNoteItemsList`, `FiscalNoteReaderSheet`, `FiscalNoteDetailsSheet`, `FiscalNoteUnlinkDialog` | `FiscalNotesRoutePage`, `TransactionsTable`, `TransactionDetailsSheet`, `TransactionsPage` |
 | **API HTTP & Hooks** | `listFiscalNotes`, `getFiscalNoteById`, `useFiscalNotesList`, `useFiscalNoteById`, `useTransactionFiscalNote`, `useUnlinkFiscalNote` | `FiscalNotesPage`, `TransactionDetailsSheet`, `FiscalNoteUnlinkDialog`, `mutations.ts` (`transactions`) |
 | **Utilitários de URL & CNPJ** | `parseFiscalNoteListUrlState`, `buildFiscalNoteListSearchParams`, `toFiscalNoteListQueryParams`, `countActiveFiscalNoteFilters`, `formatCnpjMask`, `normalizeCnpjDigits` | `FiscalNotesPage`, testes e eventuais construtores de deep-link |
-| **Constantes** | `FISCAL_NOTES_QUERY_KEYS`, `FISCAL_NOTE_LIST_DEFAULT_PAGE`, `FISCAL_NOTE_LIST_DEFAULT_LIMIT`, `FISCAL_NOTE_LIST_DEFAULT_SORT`, `FISCAL_NOTE_LIST_MAX_LIMIT`, `FISCAL_NOTE_LIST_PAGE_SIZE_OPTIONS`, `FISCAL_NOTE_LIST_SEARCH_MAX_LENGTH`, `FISCAL_NOTE_LIST_SORTS`, `FISCAL_NOTE_LIST_SORT_OPTIONS`, `FISCAL_NOTE_SUPPORTED_UF_OPTIONS` | `FiscalNotesPage`, `TransactionsPage`, `useDeleteTransaction` (`transactions`) |
+| **Constantes** | `FISCAL_NOTES_QUERY_KEYS`, `FISCAL_NOTE_LIST_DEFAULT_PAGE`, `FISCAL_NOTE_LIST_DEFAULT_LIMIT`, `FISCAL_NOTE_LIST_DEFAULT_SORT`, `FISCAL_NOTE_LIST_MAX_LIMIT`, `FISCAL_NOTE_LIST_PAGE_SIZE_OPTIONS`, `FISCAL_NOTE_LIST_SEARCH_MAX_LENGTH`, `FISCAL_NOTE_LIST_SORTS`, `FISCAL_NOTE_LIST_SORT_OPTIONS`, `FISCAL_NOTE_UF_OPTIONS` | `FiscalNotesPage`, `TransactionsPage`, `useDeleteTransaction` (`transactions`) |
 | **Tipos de Domínio / API** | `FiscalNote`, `FiscalNoteDetail`, `FiscalNoteSummaryItem`, `FiscalNoteListMeta`, `FiscalNoteListSummaryTotals`, `FiscalNoteListResponse`, `FiscalNoteListQueryParams`, `FiscalNoteListSort`, `FiscalNoteItem`, `FiscalNotePayment`, `FiscalNotePreviewDetail`, `FiscalNotePreviewItem`, `FiscalNotePreviewPayment`, `FiscalNotePreviewResponse`, `FiscalNoteImportRequest`, `FiscalNoteImportResponse` | `FiscalNotesPage`, `FiscalNotesRoutePage`, `TransactionsPage`, `TransactionDetailsSheet` |
 | **Tipos de UI & URL** | `FiscalNotesPageProps`, `FiscalNoteListUrlState`, `FiscalNoteListUrlPatch`, `FiscalNoteReaderSheetProps`, `FiscalNoteReaderImportProps`, `FiscalNoteReaderLinkProps`, `FiscalNoteReaderMode`, `FiscalNoteReaderSheetState`, `FiscalNoteLinkTarget`, `FiscalNoteAccountOption`, `FiscalNoteCategoryOption`, `FiscalNoteSelectFieldRenderProps`, `FiscalNoteSelectFieldRenderer`, `FiscalNoteAttachmentsFieldRenderProps`, `FiscalNoteAttachmentsFieldRenderer`, e props dos demais organismos/átomos | `FiscalNotesRoutePage`, `TransactionsPage`, `TransactionDetailsSheet` |
 

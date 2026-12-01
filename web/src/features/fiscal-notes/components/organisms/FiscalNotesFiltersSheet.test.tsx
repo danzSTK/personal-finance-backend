@@ -6,6 +6,7 @@ import {
   getMonthEndDateOnly,
   getMonthStartDateOnly,
 } from '@/shared/utils/dateOnly'
+import { FISCAL_NOTE_UF_OPTIONS } from '../../constants/fiscal-notes.constants'
 import {
   FiscalNotesFiltersSheet,
   type FiscalNotesFiltersDraft,
@@ -27,6 +28,15 @@ const emptyDraft: FiscalNotesFiltersDraft = {
 describe('FiscalNotesFiltersSheet', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    if (!HTMLElement.prototype.hasPointerCapture) {
+      HTMLElement.prototype.hasPointerCapture = vi.fn(() => false)
+    }
+    if (!HTMLElement.prototype.releasePointerCapture) {
+      HTMLElement.prototype.releasePointerCapture = vi.fn()
+    }
+    if (!HTMLElement.prototype.scrollIntoView) {
+      HTMLElement.prototype.scrollIntoView = vi.fn()
+    }
   })
 
   it('aplica preset Este mês e envia o intervalo DateOnly correspondente', async () => {
@@ -164,5 +174,35 @@ describe('FiscalNotesFiltersSheet', () => {
 
     expect(onApply).toHaveBeenCalledWith(emptyDraft)
     expect(onOpenChange).toHaveBeenCalledWith(false)
+  })
+
+  it('lista todas as 27 UFs do IBGE e permite selecionar Piauí (PI)', async () => {
+    const user = userEvent.setup()
+    const onApply = vi.fn()
+
+    expect(FISCAL_NOTE_UF_OPTIONS).toHaveLength(27)
+
+    render(
+      <FiscalNotesFiltersSheet
+        open
+        filters={emptyDraft}
+        onApply={onApply}
+        onOpenChange={vi.fn()}
+      />
+    )
+
+    const ufTrigger = screen.getByRole('combobox', { name: 'UF emissora' })
+    await user.click(ufTrigger)
+
+    expect(screen.getByRole('option', { name: 'Ceará (CE)' })).toBeInTheDocument()
+    expect(screen.getByRole('option', { name: 'São Paulo (SP)' })).toBeInTheDocument()
+
+    await user.click(screen.getByRole('option', { name: 'Piauí (PI)' }))
+    await user.click(screen.getByRole('button', { name: 'Aplicar filtros' }))
+
+    expect(onApply).toHaveBeenCalledWith({
+      ...emptyDraft,
+      sourceUf: '22',
+    })
   })
 })

@@ -3,14 +3,14 @@ area: fiscal-notes
 feature: nfce-ce-reader
 type: spec-decisions
 status: approved
-last_reviewed: 2026-11-27
+last_reviewed: 2026-12-01
 related:
   - ./requirements.md
   - ./design.md
   - ./tasks.md
 ---
 
-# Decisions — Leitor de NFC-e (SEFAZ-CE) e Lista de Compras
+# Decisions — Leitor de NFC-e (SEFAZ Multi-UF) e Lista de Compras
 
 ## DEC-001 — Usar `barcode-detector` (`zxing-wasm`) direto com hook próprio em vez de wrappers React
 
@@ -175,3 +175,20 @@ Navegar para `/transactions?openTransaction=<transactionId>`. Em `TransactionsPa
 
 Consequences:
 Desacoplamento total entre `/fiscal-notes` e `TransactionsPage`, reutilizando a infraestrutura já existente de `getTransactionById` e mantendo URLs compartilháveis e idempotentes.
+
+---
+
+## DEC-012 — Delegar allowlist de UFs ao backend e manter catálogo completo das 27 UFs IBGE no frontend
+
+Status: accepted
+
+Problem:
+A partir da Issue `#147` / PR `#149` do backend, a Danfy passou a suportar múltiplas UFs (SEFAZ-CE `23` e SEFAZ-PI `22`, com expansão contínua prevista) e adicionou a métrica `fiscal_notes.unsupported_uf.total{uf}` para medir demanda real por estados ainda não habilitados. Bloquear por UF no frontend (`FISCAL_NOTE_CE_UF_CODE`) impediria novas UFs liberadas no backend de funcionarem sem novo deploy no frontend e impediria que tentativas de estados não suportados chegassem ao backend para contabilização da métrica de demanda.
+
+Decision:
+1. Tornar o **backend a fonte única de verdade** sobre quais UFs estão liberadas: remover o bloqueio client-side de UF em `parseFiscalNoteInput` (preservando todas as validações estruturais fail-fast: limite `1024`, URL/payload `p`/chave 44d, modelo `65`, DV módulo 11 e produção `'1'`).
+2. Substituir `FISCAL_NOTE_SUPPORTED_UF_OPTIONS` e `FISCAL_NOTE_CE_UF_CODE` pelo catálogo completo `FISCAL_NOTE_UF_OPTIONS` com as **27 UFs oficiais do IBGE** (em ordem alfabética por nome do estado), usado em `FiscalNotesFiltersSheet` e `FiscalNotesActiveFiltersBar`.
+3. Generalizar copies de usuário em `resolveApiError.ts` (`FISCAL_NOTE_SEFAZ_NOT_FOUND`, `FISCAL_NOTE_UNSUPPORTED_UF`, `FISCAL_NOTE_PARSE_FAILED`, `SEFAZ_TEMPORARILY_UNAVAILABLE` com e sem `retryAfterSeconds`, `SEFAZ_TIMEOUT`) e nos componentes do leitor (`FiscalNoteReaderSheet`, `FiscalNoteAccessKeyField`, `FiscalNotesEmptyState`) de `SEFAZ-CE` / Ceará para `SEFAZ` / NFC-e multi-UF.
+
+Consequences:
+Novas UFs habilitadas no backend passam a funcionar imediatamente no leitor e nos filtros/chips de `/fiscal-notes` sem deploy no frontend; notas de UFs ainda não habilitadas chegam ao backend, recebem `422 FISCAL_NOTE_UNSUPPORTED_UF` com copy acionável e alimentam `fiscal_notes.unsupported_uf.total{uf}` para priorização de expansão.
