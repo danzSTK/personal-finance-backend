@@ -2,7 +2,7 @@
 area: fiscal-notes
 type: reference
 status: current
-last_reviewed: 2026-11-30
+last_reviewed: 2026-12-01
 related:
   - ../concepts/input-and-provider-strategy.md
   - ../decisions/sefaz-br-relay-architecture.md
@@ -24,7 +24,7 @@ Os tiers classificam **como** uma UF pode ser consumida de forma automática, se
 | **A** | Endpoint server-side estruturado (JSON/XML), sem CAPTCHA, que responde a partir da VPS **e** do Brasil, sem token vinculado a navegador | Relay BR recomendado por padrão de arquitetura, mas não necessário para funcionar | — (nenhuma UF classificada até agora) |
 | **B** | Endpoint server-side sem CAPTCHA que responde a partir da VPS e do Brasil, porém com HTML a ser extraído ou risco aceito de bloqueio geográfico futuro | Relay BR (blindagem e menor latência) | CE (`23`) |
 | **C** | Endpoint server-side sem CAPTCHA que **só responde a partir de IP brasileiro** (bloqueio geográfico/WAF para IP estrangeiro) | Relay BR **obrigatório** | PI (`22`) |
-| **D** | Exige resolver CAPTCHA/desafio anti-bot, depende de sessão/token de navegador, ou não há endpoint server-side utilizável | Fora de escopo: não integrar | — |
+| **D** | Exige resolver CAPTCHA/desafio anti-bot, depende de sessão/token de navegador, ou não há endpoint server-side utilizável | Fora de escopo: não integrar | MG (`31`) |
 
 > [!NOTE]
 > A especificação inicial descreveu o PI como "C/B". Esta matriz adota **C**, pois o critério decisivo em produção é o bloqueio da VPS: sem o relay a UF não funciona. A distinção A × B é, por ora, apenas de risco/formato e será refinada quando houver mais UFs.
@@ -49,7 +49,7 @@ A priorização de novas UFs deve considerar a métrica `fiscal_notes.unsupporte
 
 ## Tabela das 27 UFs
 
-Legenda de status: ✅ Suportada · ⬜ Não verificada. Evidências de CE e PI vêm de testes manuais realizados antes da especificação da Issue `#147`.
+Legenda de status: ✅ Suportada · ⬜ Não verificada · ⛔ Fora de escopo (Tier D). Evidências de CE e PI vêm de testes manuais realizados antes da especificação da Issue `#147`.
 
 | IBGE | UF | Estado | Status | Tier | Canal | Relay BR | Observações |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -69,7 +69,7 @@ Legenda de status: ✅ Suportada · ⬜ Não verificada. Evidências de CE e PI 
 | `27` | AL | Alagoas | ⬜ Não verificada | — | — | — | Sem amostra real coletada; demanda observável por `fiscal_notes.unsupported_uf.total{uf="27"}` |
 | `28` | SE | Sergipe | ⬜ Não verificada | — | — | — | Sem amostra real coletada; demanda observável por `fiscal_notes.unsupported_uf.total{uf="28"}` |
 | `29` | BA | Bahia | ⬜ Não verificada | — | — | — | Sem amostra real coletada; demanda observável por `fiscal_notes.unsupported_uf.total{uf="29"}` |
-| `31` | MG | Minas Gerais | ⬜ Não verificada | — | — | — | Sem amostra real coletada; demanda observável por `fiscal_notes.unsupported_uf.total{uf="31"}` |
+| `31` | MG | Minas Gerais | ⛔ Fora de escopo | D | — | Não aplicável (bloqueado por CAPTCHA) | Verificada em 2026-12-01 (Brasil e VPS EUA): portal JSF/PrimeFaces (portalsped.fazenda.mg.gov.br/portalnfce/sistema/qrcode.xhtml e consultaarg.xhtml) exige desafio Cloudflare Turnstile/reCAPTCHA antes de exibir os dados em QR v2, QR v3 e consulta por chave; sem endpoint server-side aberto. Demanda observável por `fiscal_notes.unsupported_uf.total{uf="31"}`. |
 | `32` | ES | Espírito Santo | ⬜ Não verificada | — | — | — | Sem amostra real coletada; demanda observável por `fiscal_notes.unsupported_uf.total{uf="32"}` |
 | `33` | RJ | Rio de Janeiro | ⬜ Não verificada | — | — | — | Sem amostra real coletada; demanda observável por `fiscal_notes.unsupported_uf.total{uf="33"}` |
 | `35` | SP | São Paulo | ⬜ Não verificada | — | — | — | Sem amostra real coletada; demanda observável por `fiscal_notes.unsupported_uf.total{uf="35"}` |
