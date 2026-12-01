@@ -2,11 +2,12 @@
 area: operations
 type: runbook
 status: current
-last_reviewed: 2026-07-23
+last_reviewed: 2026-11-30
 related:
   - ./platform/ci-cd/README.md
   - ./platform/workers/README.md
   - ./configuration.md
+  - ./fiscal-notes/reference/sefaz-relay-contract-and-operations.md
 ---
 
 # Guia de Deploy — VPS (Ubuntu 22.04)
@@ -35,6 +36,7 @@ A stack é composta por:
 | Cache e sessões | Redis 7             | Cache, sessões e rate limit                          |
 | Filas           | Redis 7             | Backend dedicado do BullMQ com política `noeviction` |
 | Proxy reverso   | NGINX (host)        | TLS de origem + roteamento de tráfego                |
+| SEFAZ BR Relay  | Vercel `gru1` (Node.js 24) | Saída regional (São Paulo) para consultas de NFC-e às SEFAZs; fora da VPS |
 
 ---
 
@@ -218,6 +220,17 @@ Dica para gerar segredos seguros:
 openssl rand -base64 48
 ```
 
+### SEFAZ BR Relay (consulta de NFC-e)
+
+A VPS fica em Ashburn (EUA) e a SEFAZ-PI bloqueia IPs estrangeiros; por isso, em produção, as consultas de `fiscal-notes` saem pelo `sefaz-relay` (Vercel `gru1`). No env file de produção da **API** (mantido pelo executor, nunca versionado) defina em conjunto:
+
+```env
+FISCAL_NOTES_BR_RELAY_URL=<url publica do relay, sem path>
+FISCAL_NOTES_BR_RELAY_SECRET=<segredo do Bitwarden 'Danfy Production', minimo 32 caracteres>
+```
+
+Definir apenas uma das duas variáveis impede a API de iniciar. O mesmo segredo precisa existir no projeto Vercel do relay. Habilite essas variáveis somente depois de o relay estar publicado e saudável. Setup inicial, rotação de segredo, deploy e rollback em [SEFAZ Relay: Contrato e Operação](./fiscal-notes/reference/sefaz-relay-contract-and-operations.md).
+
 ---
 
 ## 4. Implantar a aplicação
@@ -226,12 +239,15 @@ O caminho oficial começa com uma GitHub Release estável. O Backend CD:
 
 1. constrói e analisa as imagens AMD64 e ARM64;
 2. publica um manifest multi-arquitetura;
-3. aguarda aprovação do Environment `production`;
-4. conecta ao host via Tailscale;
-5. chama o executor com imagem por digest, versão e commit;
-6. executa migrations e ativa API e worker;
-7. valida health checks internos e readiness pública;
-8. tenta rollback para `previous` quando apenas o check externo falha.
+3. em paralelo, publica o `sefaz-relay` na Vercel (`gru1`) com a mesma tag (job `deploy-sefaz-relay`: testes do relay, deploy via CLI e validação de `/api/v1/health`);
+4. aguarda aprovação do Environment `production` e só prossegue se o manifest **e** o relay estiverem prontos (`deploy-production` depende de ambos);
+5. conecta ao host via Tailscale;
+6. chama o executor com imagem por digest, versão e commit;
+7. executa migrations e ativa API e worker;
+8. valida health checks internos e readiness pública;
+9. tenta rollback para `previous` quando apenas o check externo falha.
+
+Se o deploy ou o health do relay falhar, a VPS não é alterada. O relay mantém contrato `v1` aditivo, compatível com a versão anterior da API.
 
 Não use `git pull`, `docker compose up --build` ou uma tag mutável como mecanismo de atualização. O host executa o artefato aprovado pelo pipeline e identificado por digest.
 
@@ -373,7 +389,7 @@ Para migrar sem janela sem consumers:
 4. substitua a API pela root sem consumers;
 5. monitore backlog, mensagens `DEAD` e jobs falhos.
 
-Uma sobreposição curta com a versão anterior é tolerada por `SKIP LOCKED`, leases e idempotência. No rollback, pare o worker novo, restaure a imagem anterior e preserve PostgreSQL, Redis cache e Redis BullMQ. Não remova volumes nem limpe filas/outbox.
+Uma sobreposição curta com a versão anterior é tolerada por `SKIP LOCKED`, leases e idempotência. No rollback, pare o worker novo, restaure a imagem anterior e preserve PostgreSQL, Redis cache e Redis BullMQ. Não remova volumes nem limpe filas/outbox. O rollback da API não exige rollback do `sefaz-relay` (contrato aditivo); o relay é revertido de forma independente promovendo o deployment anterior na Vercel (ver [SEFAZ Relay: Contrato e Operação](./fiscal-notes/reference/sefaz-relay-contract-and-operations.md)).
 
 ---
 

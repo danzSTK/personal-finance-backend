@@ -27,14 +27,17 @@ Todas as chaves Redis utilizadas pelo módulo `fiscal-notes` são centralizadas 
 
 1. **Camada 1 — Throttle HTTP por Rota (`@Throttle`):** `10` requisições a cada `60_000 ms` (`FISCAL_NOTES_HTTP_THROTTLE_LIMIT` / `FISCAL_NOTES_HTTP_THROTTLE_TTL_MS`) aplicadas em `POST /fiscal-notes/preview`, `POST /fiscal-notes/import` e `POST /transactions/:id/fiscal-note`, inclusive em cache hit.
 2. **Camada 2A — Quota de Usuário em Cache Miss (Redis Lua):** `5` consultas por minuto e `30` consultas por hora. Checada **antes** da quota global para impedir que um usuário abusivo consuma a cota compartilhada da VPS.
-3. **Camada 2B — Quota Global da VPS por UF em Cache Miss (Redis Lua):** `40` consultas por minuto (`uf = '23'`). Ao atingir o teto, retorna `503 SEFAZ_TEMPORARILY_UNAVAILABLE` e dispara alerta `WARN` (`FISCAL_NOTE_SEFAZ_GLOBAL_RL_HIT`).
+3. **Camada 2B — Quota Global da VPS por UF em Cache Miss (Redis Lua):** `40` consultas por minuto, contadas separadamente por UF (`uf = '22'` ou `'23'`). Ao atingir o teto, retorna `503 SEFAZ_TEMPORARILY_UNAVAILABLE` e dispara alerta `WARN` (`FISCAL_NOTE_SEFAZ_GLOBAL_RL_HIT`).
 
 ## Parâmetros Configuráveis (`FISCAL_NOTES_*`)
 
 | Variável | Default | Faixa Joi | Uso |
 | --- | --- | --- | --- |
-| `FISCAL_NOTES_SEFAZ_CE_BASE_URL` | `http://nfce.sefaz.ce.gov.br` | URI `http`/`https` | Base URL allowlisted do provedor SEFAZ-CE |
-| `FISCAL_NOTES_HTTP_TIMEOUT_MS` | `7000` | `1000..15000` | Timeout por tentativa HTTP à SEFAZ-CE |
+| `FISCAL_NOTES_SEFAZ_CE_BASE_URL` | `http://nfce.sefaz.ce.gov.br` | URI `http`/`https` | Base URL allowlisted do provedor SEFAZ-CE (modo direto) |
+| `FISCAL_NOTES_SEFAZ_PI_BASE_URL` | `https://www.sefaz.pi.gov.br` | URI `http`/`https` | Base URL allowlisted do provedor SEFAZ-PI (modo direto) |
+| `FISCAL_NOTES_BR_RELAY_URL` / `FISCAL_NOTES_BR_RELAY_SECRET` | — | URI `http`/`https` / mínimo 32 caracteres; obrigatórias em conjunto | Ativam o transporte pelo SEFAZ BR Relay ([contrato](./sefaz-relay-contract-and-operations.md)) |
+| `FISCAL_NOTES_BR_RELAY_TIMEOUT_OVERHEAD_MS` | `2000` | `500..5000` | Folga somada ao timeout HTTP por tentativa quando o relay está ativo (também dimensiona o lock de sonda) |
+| `FISCAL_NOTES_HTTP_TIMEOUT_MS` | `7000` | `1000..15000` | Timeout por tentativa HTTP à SEFAZ (direto) ou base do timeout até o relay |
 | `FISCAL_NOTES_HTTP_RETRY_BACKOFF_MS` | `400` | `50..3000` | Espera antes do único retry transitório |
 | `FISCAL_NOTES_HTTP_MAX_RESPONSE_BYTES` | `1048576` | `65536..1048576` | Limite rígido (teto de 1 MB) no corpo da resposta HTTP |
 | `FISCAL_NOTES_CACHE_TTL_SECONDS` | `1200` | `60..3600` | TTL do cache Redis da nota parseada |

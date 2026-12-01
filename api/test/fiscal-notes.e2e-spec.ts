@@ -30,6 +30,7 @@ import {
   FiscalNoteListSorts,
   FiscalNoteSupportedUfs,
   SEFAZ_CE_PARSER_VERSION,
+  SEFAZ_PI_PARSER_VERSION,
 } from '@/modules/fiscal-notes/domain/constants/fiscal-notes.constants';
 import {
   FiscalNoteHomologationNotAllowedError,
@@ -80,6 +81,8 @@ const TEST_TRANSACTION_ID = '44444444-4444-4444-a444-444444444444';
 const TEST_FISCAL_NOTE_ID = '55555555-5555-4555-a555-555555555555';
 const VALID_CE_ACCESS_KEY = '23261003539462000250651030000760541443208780';
 const VALID_CE_QR_URL = `http://nfce.sefaz.ce.gov.br/nfce/pagina?p=${VALID_CE_ACCESS_KEY}|2|1|1|HASH123`;
+const VALID_PI_ACCESS_KEY = '22261112345678000195650170000488461261148860';
+const VALID_PI_QR_URL = `https://www.sefaz.pi.gov.br/nfce/qrcode?p=${VALID_PI_ACCESS_KEY}|2|1|1|HASHPI`;
 
 @Injectable()
 class TestSessionGuard implements CanActivate {
@@ -124,7 +127,7 @@ class TestSessionGuard implements CanActivate {
   }
 }
 
-function buildParsedFiscalNoteData(): ParsedFiscalNoteData {
+function buildParsedFiscalNoteData(overrides: Partial<ParsedFiscalNoteData> = {}): ParsedFiscalNoteData {
   return {
     accessKey: VALID_CE_ACCESS_KEY,
     sourceUf: FiscalNoteSupportedUfs.CE,
@@ -171,18 +174,28 @@ function buildParsedFiscalNoteData(): ParsedFiscalNoteData {
         amountCents: 3141,
       },
     ],
+    ...overrides,
   };
 }
 
-function buildDomainFiscalNote(transactionId = TEST_TRANSACTION_ID, noteId = TEST_FISCAL_NOTE_ID): FiscalNote {
+function buildDomainFiscalNote(
+  transactionId = TEST_TRANSACTION_ID,
+  noteId = TEST_FISCAL_NOTE_ID,
+  overrides: {
+    accessKey?: string;
+    sourceUf?: string;
+    parserVersion?: string;
+    xsltVersion?: string | null;
+  } = {},
+): FiscalNote {
   const now = new Date('2026-10-16T01:20:00.000Z');
   return FiscalNote.create(
     {
       id: noteId,
       userId: TEST_USER_ID,
       transactionId,
-      accessKey: VALID_CE_ACCESS_KEY,
-      sourceUf: FiscalNoteSupportedUfs.CE,
+      accessKey: overrides.accessKey ?? VALID_CE_ACCESS_KEY,
+      sourceUf: overrides.sourceUf ?? FiscalNoteSupportedUfs.CE,
       number: '76054',
       series: '103',
       issuedAt: new Date('2026-10-16T01:15:30.000Z'),
@@ -196,8 +209,8 @@ function buildDomainFiscalNote(transactionId = TEST_TRANSACTION_ID, noteId = TES
       taxAmountCents: 1051,
       changeAmountCents: null,
       xmlVersion: '4.00',
-      xsltVersion: '2.05',
-      parserVersion: SEFAZ_CE_PARSER_VERSION,
+      xsltVersion: overrides.xsltVersion !== undefined ? overrides.xsltVersion : '2.05',
+      parserVersion: overrides.parserVersion ?? SEFAZ_CE_PARSER_VERSION,
       items: [
         FiscalNoteItem.create({
           fiscalNoteId: noteId,
@@ -751,6 +764,49 @@ describe('Fiscal notes HTTP contract (e2e)', () => {
       });
     });
 
+    it('returns 200 OK for UF 22 (SEFAZ-PI) preview with sourceUf 22 and sefaz-pi-json-v1 parserVersion', async () => {
+      const piParsed = buildParsedFiscalNoteData({
+        accessKey: VALID_PI_ACCESS_KEY,
+        sourceUf: FiscalNoteSupportedUfs.PI,
+        xsltVersion: null,
+        parserVersion: SEFAZ_PI_PARSER_VERSION,
+      });
+      previewExecute.mockResolvedValueOnce({
+        alreadyImported: false,
+        existingTransactionId: null,
+        existingFiscalNoteId: null,
+        cacheHit: false,
+        suggestedTransaction: {
+          type: TransactionType.EXPENSE,
+          status: TransactionStatus.EFFECTIVE,
+          amountCents: piParsed.payableAmountCents,
+          date: piParsed.issuedDate,
+          description: piParsed.issuerName,
+        },
+        fiscalNote: piParsed,
+      });
+
+      const response = await request(getServer())
+        .post('/fiscal-notes/preview')
+        .set('Authorization', TEST_BEARER_TOKEN)
+        .send({ input: VALID_PI_QR_URL })
+        .expect(200);
+
+      expect(previewExecute).toHaveBeenCalledWith({
+        userId: TEST_USER_ID,
+        input: VALID_PI_QR_URL,
+      });
+      expect(response.body).toMatchObject({
+        object: RESPONSE_OBJECT_TYPES.FISCAL_NOTE_PREVIEW,
+        fiscalNote: {
+          accessKey: VALID_PI_ACCESS_KEY,
+          sourceUf: FiscalNoteSupportedUfs.PI,
+          xsltVersion: null,
+          parserVersion: SEFAZ_PI_PARSER_VERSION,
+        },
+      });
+    });
+
     it('returns 400 Bad Request for empty payload, extra whitelisted field, or FISCAL_NOTE_INVALID_INPUT', async () => {
       const emptyRes = await request(getServer())
         .post('/fiscal-notes/preview')
@@ -1083,6 +1139,42 @@ describe('Fiscal notes HTTP contract (e2e)', () => {
         details: {
           existingTransactionId: TEST_TRANSACTION_ID,
           existingFiscalNoteId: TEST_FISCAL_NOTE_ID,
+        },
+      });
+    });
+
+    it('returns 201 Created for UF 22 (SEFAZ-PI) import', async () => {
+      const transaction = buildDomainTransaction(true);
+      const fiscalNote = buildDomainFiscalNote(TEST_TRANSACTION_ID, TEST_FISCAL_NOTE_ID, {
+        accessKey: VALID_PI_ACCESS_KEY,
+        sourceUf: FiscalNoteSupportedUfs.PI,
+        xsltVersion: null,
+        parserVersion: SEFAZ_PI_PARSER_VERSION,
+      });
+      importExecute.mockResolvedValueOnce({ transaction, fiscalNote });
+
+      const response = await request(getServer())
+        .post('/fiscal-notes/import')
+        .set('Authorization', TEST_BEARER_TOKEN)
+        .send({
+          input: VALID_PI_ACCESS_KEY,
+          accountId: TEST_ACCOUNT_ID,
+          categoryId: TEST_CATEGORY_ID,
+        })
+        .expect(201);
+
+      expect(importExecute).toHaveBeenCalledWith({
+        userId: TEST_USER_ID,
+        input: VALID_PI_ACCESS_KEY,
+        accountId: TEST_ACCOUNT_ID,
+        categoryId: TEST_CATEGORY_ID,
+      });
+      expect(response.body).toMatchObject({
+        object: RESPONSE_OBJECT_TYPES.FISCAL_NOTE_IMPORT,
+        fiscalNote: {
+          accessKey: VALID_PI_ACCESS_KEY,
+          sourceUf: FiscalNoteSupportedUfs.PI,
+          parserVersion: SEFAZ_PI_PARSER_VERSION,
         },
       });
     });

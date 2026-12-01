@@ -2,11 +2,19 @@ import { type FiscalNotesConfig } from '@/config/fiscal-notes.config';
 import {
   FiscalNoteParseFailedError,
   FiscalNoteResponseTooLargeError,
+  SefazRelayMisconfiguredError,
   SefazTemporarilyUnavailableError,
   SefazTimeoutError,
 } from '@/modules/fiscal-notes/application/errors';
-import { SEFAZ_CE_PATHS } from '@/modules/fiscal-notes/domain/constants/fiscal-notes.constants';
+import {
+  FiscalNoteFailureOrigins,
+  FiscalNoteQueryChannels,
+  FiscalNoteSupportedUfs,
+  SEFAZ_CE_PATHS,
+  SEFAZ_RELAY_PROTOCOL_VERSION,
+} from '@/modules/fiscal-notes/domain/constants/fiscal-notes.constants';
 import { FiscalNoteInput } from '@/modules/fiscal-notes/domain/value-objects/fiscal-note-input.vo';
+import { SefazRelayHttpClient } from '@/modules/fiscal-notes/infrastructure/http/sefaz-relay.http-client';
 import { SefazCeHttpClient } from '@/modules/fiscal-notes/infrastructure/providers/sefaz-ce/sefaz-ce.http-client';
 
 const VALID_CE_KEY = '23261003539462000250651030000760541443208780';
@@ -15,6 +23,14 @@ function createConfig(overrides: Partial<FiscalNotesConfig['http']> = {}): Fisca
   return {
     sefazCe: {
       baseUrl: 'http://nfce.sefaz.ce.gov.br',
+    },
+    sefazPi: {
+      baseUrl: 'https://www.sefaz.pi.gov.br',
+    },
+    relay: {
+      url: null,
+      secret: null,
+      timeoutOverheadMs: 2000,
     },
     http: {
       timeoutMs: 1000,
@@ -327,7 +343,86 @@ describe('SefazCeHttpClient', () => {
 
       expect(caughtError).toBeInstanceOf(SefazTemporarilyUnavailableError);
       expect((caughtError as SefazTemporarilyUnavailableError).httpStatus).toBeUndefined();
+      expect((caughtError as SefazTemporarilyUnavailableError).failureOrigin).toBe(FiscalNoteFailureOrigins.SEFAZ);
       expect(fetchMock).toHaveBeenCalledTimes(2);
+    });
+
+    it('routes via SefazRelayHttpClient when relay is enabled and retries on upstream 503', async () => {
+      const fetchMock = jest.fn();
+      global.fetch = fetchMock as unknown as typeof fetch;
+
+      const executeMock = jest
+        .fn()
+        .mockResolvedValueOnce({ status: 503, contentType: 'application/json', body: '{}' })
+        .mockResolvedValueOnce({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ xml: '<html>relay-ok</html>' }),
+        });
+      const relayClient = {
+        isEnabled: jest.fn().mockReturnValue(true),
+        execute: executeMock,
+      } as unknown as SefazRelayHttpClient;
+
+      const client = new SefazCeHttpClient(createConfig(), relayClient);
+      const input = FiscalNoteInput.parse(VALID_CE_KEY);
+
+      const result = await client.queryFiscalNote(input);
+
+      expect(result).toEqual({ xml: '<html>relay-ok</html>' });
+      expect(fetchMock).not.toHaveBeenCalled();
+      expect(executeMock).toHaveBeenCalledTimes(2);
+      expect(executeMock).toHaveBeenCalledWith({
+        protocolVersion: SEFAZ_RELAY_PROTOCOL_VERSION,
+        uf: FiscalNoteSupportedUfs.CE,
+        operation: FiscalNoteQueryChannels.QRCODE_V3,
+        payload: {
+          chave_acesso: VALID_CE_KEY,
+          versao_qrcode: '3',
+          tipo_ambiente: '1',
+        },
+      });
+    });
+
+    it('never retries SefazRelayMisconfiguredError when relay rejects request', async () => {
+      const executeMock = jest.fn().mockRejectedValue(new SefazRelayMisconfiguredError(401));
+      const relayClient = {
+        isEnabled: jest.fn().mockReturnValue(true),
+        execute: executeMock,
+      } as unknown as SefazRelayHttpClient;
+
+      const client = new SefazCeHttpClient(createConfig(), relayClient);
+      const input = FiscalNoteInput.parse(VALID_CE_KEY);
+
+      await expect(client.queryFiscalNote(input)).rejects.toThrow(SefazRelayMisconfiguredError);
+      expect(executeMock).toHaveBeenCalledTimes(1);
+    });
+
+    it('preserves relay failureOrigin and retries once when relay itself returns 502', async () => {
+      const executeMock = jest
+        .fn()
+        .mockRejectedValue(
+          new SefazTemporarilyUnavailableError(undefined, undefined, 502, FiscalNoteFailureOrigins.RELAY),
+        );
+      const relayClient = {
+        isEnabled: jest.fn().mockReturnValue(true),
+        execute: executeMock,
+      } as unknown as SefazRelayHttpClient;
+
+      const client = new SefazCeHttpClient(createConfig(), relayClient);
+      const input = FiscalNoteInput.parse(VALID_CE_KEY);
+
+      let caught: unknown;
+      try {
+        await client.queryFiscalNote(input);
+      } catch (error) {
+        caught = error;
+      }
+
+      expect(caught).toBeInstanceOf(SefazTemporarilyUnavailableError);
+      expect((caught as SefazTemporarilyUnavailableError).httpStatus).toBe(502);
+      expect((caught as SefazTemporarilyUnavailableError).failureOrigin).toBe(FiscalNoteFailureOrigins.RELAY);
+      expect(executeMock).toHaveBeenCalledTimes(2);
     });
   });
 });

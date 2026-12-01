@@ -7,6 +7,8 @@ related:
   - ../specs/platform/container-publication/specs/design.md
   - ../specs/platform/production-deploy/specs/design.md
   - ../deploy.md
+  - ../../fiscal-notes/reference/sefaz-relay-contract-and-operations.md
+  - ../../fiscal-notes/decisions/sefaz-br-relay-architecture.md
 ---
 
 # Releases e entrega contínua
@@ -31,7 +33,7 @@ tag vX.Y.Z + GitHub Release
 build e scan AMD64/ARM64
     |
     v
-manifest OCI publicado por digest
+manifest OCI publicado por digest  +  deploy do sefaz-relay (Vercel gru1, em paralelo)
     |
     v
 aprovação do Environment production
@@ -87,6 +89,19 @@ ghcr.io/danzstk/personal-finance-backend@sha256:<digest>
 ```
 
 API e worker usam exatamente a mesma imagem.
+
+## 3b. Deploy controlado do SEFAZ BR Relay
+
+Na mesma release, o job `deploy-sefaz-relay` publica o micro-serviço `sefaz-relay/` na Vercel (`gru1`). Ele roda em paralelo ao build das imagens, usa o Environment `production` e uma `concurrency` própria (`production-sefaz-relay-deploy`, sem cancelar execuções em andamento), e é **pré-requisito** de `deploy-production` (`needs: [publish-manifest, deploy-sefaz-relay]`).
+
+Passos do job:
+
+1. valida a tag `vX.Y.Z` e a presença de `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID` e da variable `SEFAZ_RELAY_PRODUCTION_URL` (`https://…`);
+2. faz checkout da tag e executa `npm ci`, `npm run typecheck` e `npm test` em `sefaz-relay/`;
+3. instala a Vercel CLI em versão fixada e executa `vercel pull`, `vercel build --prod` e `vercel deploy --prebuilt --prod` com `working-directory: sefaz-relay`;
+4. consulta `GET <SEFAZ_RELAY_PRODUCTION_URL>/api/v1/health` com retries e exige `ok`, `protocolVersion == v1` e as UFs `22` e `23` em `supportedUfs`.
+
+O auto-deploy por push da Vercel deve permanecer desativado: toda publicação de produção do relay vem desta esteira. Se o job falhar, `deploy-production` não executa e a VPS permanece na versão anterior. Como o contrato `v1` do relay é estritamente aditivo, relay novo + API antiga (rollout ou rollback da API) é compatível. O rollback do relay é independente (promover o deployment anterior na Vercel). Setup inicial, segredos e runbook: [SEFAZ Relay: Contrato e Operação](../../fiscal-notes/reference/sefaz-relay-contract-and-operations.md).
 
 ## 4. Aprovação e acesso à produção
 
@@ -156,6 +171,7 @@ O workflow manual `production-connectivity.yml` valida separadamente identidade 
 ## Estado atual e limites
 
 - somente releases estáveis disparam o CD;
+- o `sefaz-relay` é publicado pela mesma release e antes da VPS; não há staging do relay;
 - não existe tag `latest`;
 - o runtime usa digest imutável;
 - não há reversão automática de migrations;
@@ -189,6 +205,8 @@ O fluxo depende, no mínimo, de:
 - `PRODUCTION_HOST`;
 - `PRODUCTION_SSH_USER`;
 - `PRODUCTION_URL`;
+- `VERCEL_TOKEN`, `VERCEL_ORG_ID` e `VERCEL_PROJECT_ID` (secrets do Environment `production`, usados por `deploy-sefaz-relay`);
+- `SEFAZ_RELAY_PRODUCTION_URL` (variable do Environment `production`, `https://…`);
 - regras e aprovadores do Environment `production`.
 
 Os nomes e o local exato — variable ou secret — devem continuar coerentes com os workflows versionados.

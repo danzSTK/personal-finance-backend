@@ -207,10 +207,116 @@ jobs:
             echo "- Platforms: \`linux/amd64\`, \`linux/arm64\`"
           } >> "$GITHUB_STEP_SUMMARY"
 
+  deploy-sefaz-relay:
+    name: Deploy SEFAZ BR Relay
+    if: ${{ !github.event.release.prerelease }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    concurrency:
+      group: production-sefaz-relay-deploy
+      cancel-in-progress: false
+    permissions:
+      contents: read
+    environment:
+      name: production
+      url: ${{ vars.SEFAZ_RELAY_PRODUCTION_URL }}
+    env:
+      RELEASE_TAG: ${{ github.event.release.tag_name }}
+      SEFAZ_RELAY_PRODUCTION_URL: ${{ vars.SEFAZ_RELAY_PRODUCTION_URL }}
+
+    steps:
+      - name: Validate release tag and deployment configuration
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+        run: |
+          if [[ ! "$RELEASE_TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            echo "Invalid release tag: $RELEASE_TAG" >&2
+            exit 1
+          fi
+          if [[ -z "$VERCEL_TOKEN" ]]; then
+            echo "Missing VERCEL_TOKEN secret." >&2
+            exit 1
+          fi
+          if [[ -z "$VERCEL_ORG_ID" ]]; then
+            echo "Missing VERCEL_ORG_ID secret." >&2
+            exit 1
+          fi
+          if [[ -z "$VERCEL_PROJECT_ID" ]]; then
+            echo "Missing VERCEL_PROJECT_ID secret." >&2
+            exit 1
+          fi
+          if [[ ! "$SEFAZ_RELAY_PRODUCTION_URL" =~ ^https://[^[:space:]]+$ ]]; then
+            echo "Invalid or missing SEFAZ_RELAY_PRODUCTION_URL variable." >&2
+            exit 1
+          fi
+
+      - name: Checkout release tag
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.release.tag_name }}
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: sefaz-relay/package-lock.json
+
+      - name: Verify sefaz-relay checks and unit tests
+        working-directory: sefaz-relay
+        run: |
+          npm ci
+          npm run typecheck
+          npm test
+
+      - name: Deploy sefaz-relay to Vercel (gru1)
+        id: vercel_deploy
+        working-directory: sefaz-relay
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+        run: |
+          npm install --global vercel@68.0.0
+          vercel pull --yes --environment=production --token="$VERCEL_TOKEN"
+          vercel build --prod --token="$VERCEL_TOKEN"
+          deploy_url="$(vercel deploy --prebuilt --prod --yes --token="$VERCEL_TOKEN")"
+          echo "deploy_url=${deploy_url}" >> "$GITHUB_OUTPUT"
+
+      - name: Validate sefaz-relay health endpoint
+        run: |
+          health_url="${SEFAZ_RELAY_PRODUCTION_URL%/}/api/v1/health"
+          response="$(curl \
+            --fail \
+            --silent \
+            --show-error \
+            --retry 12 \
+            --retry-all-errors \
+            --retry-delay 5 \
+            "$health_url")"
+          echo "$response" | jq -e '.ok == true and .protocolVersion == "v1" and (.supportedUfs | index("22") != null) and (.supportedUfs | index("23") != null)'
+
+      - name: Write sefaz-relay deployment summary
+        if: ${{ success() }}
+        env:
+          DEPLOY_URL: ${{ steps.vercel_deploy.outputs.deploy_url }}
+        run: |
+          {
+            echo "### Deployed SEFAZ BR Relay"
+            echo ""
+            echo "- Version: \`${RELEASE_TAG}\`"
+            echo "- Production URL: ${SEFAZ_RELAY_PRODUCTION_URL}"
+            echo "- Deployment URL: ${DEPLOY_URL}"
+          } >> "$GITHUB_STEP_SUMMARY"
+
   deploy-production:
     name: Deploy to production
     needs:
       - publish-manifest
+      - deploy-sefaz-relay
     if: ${{ !github.event.release.prerelease }}
     runs-on: ubuntu-24.04
     timeout-minutes: 25

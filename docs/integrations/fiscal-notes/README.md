@@ -26,7 +26,7 @@ Rotas mutáveis (`POST` e `DELETE`) passam pela validação de origem (`OriginGu
 ## Escopo Atual (V1)
 
 - **Modelo fiscal suportado:** apenas **NFC-e** (modelo `65` nas posições 21–22 da chave de acesso). NF-e modelo `55` e outros modelos são rejeitados com `400 FISCAL_NOTE_INVALID_INPUT`.
-- **UF suportada:** apenas Ceará (**UF `23`**, SEFAZ-CE). Chaves válidas de outras UFs retornam `422 FISCAL_NOTE_UNSUPPORTED_UF`.
+- **UFs suportadas:** Ceará (**UF `23`**, SEFAZ-CE) e Piauí (**UF `22`**, SEFAZ-PI). Chaves válidas de outras UFs retornam `422 FISCAL_NOTE_UNSUPPORTED_UF`; a situação de cada UF está na [Matriz de Suporte por UF](../../fiscal-notes/reference/uf-support-matrix.md). O frontend não precisa saber qual UF usa qual transporte: o contrato HTTP é o mesmo.
 - **Ambiente:** apenas **Produção** (`ambiente = 1`). Notas emitidas em homologação (`ambiente = 2`) retornam `422 FISCAL_NOTE_HOMOLOGATION_NOT_ALLOWED`.
 - **Privacidade (Zero-PII / LGPD):** dados do bloco `Consumidor` (como CPF/nome do comprador) são descartados antes do cache e nunca são persistidos ou retornados pela API.
 
@@ -38,11 +38,11 @@ Os endpoints de pré-visualização, importação e vínculo aceitam o campo `in
 | --- | --- | --- |
 | URL HTTP/HTTPS do QR Code | `http://nfce.sefaz.ce.gov.br/nfce/pagina?p=23261003539462000250651030000760541443208780\|2\|1\|1\|HASH` | Extrai apenas `hostname` e o parâmetro `p` (case-insensitive). O backend **nunca** requisita a URL enviada pelo cliente (proteção anti-SSRF). |
 | Payload cru `p` (v2 normal, 5 campos) | `23261003539462000250651030000760541443208780\|2\|1\|1\|HASH` | Formato `chave\|2\|ambiente\|idCSC\|hash`. |
-| Payload cru `p` (v2 contingência, 8 campos) | `23261003539462000250651030000760541443208780\|2\|1\|15\|3141\|\|1\|HASH` | Formato `chave\|2\|ambiente\|diaEmissao\|valorTotal\|digVal\|idCSC\|hash`. Aceita `digVal` vazio (`\|\|`), realizando fallback interno para consulta v3 por chave na SEFAZ-CE. |
+| Payload cru `p` (v2 contingência, 8 campos) | `23261003539462000250651030000760541443208780\|2\|1\|15\|3141\|\|1\|HASH` | Formato `chave\|2\|ambiente\|diaEmissao\|valorTotal\|digVal\|idCSC\|hash`. Aceita `digVal` vazio (`\|\|`), realizando fallback interno para consulta v3 por chave na SEFAZ-CE. Para o Piauí, a consulta usa sempre a chave de 44 dígitos. |
 | Payload cru `p` (v3, mínimo 3 campos) | `23261003539462000250651030000760541443208780\|3\|1` | Formato `chave\|3\|ambiente`. |
 | Chave de acesso de 44 dígitos | `2326 1003 5394 6200 0250 6510 3000 0760 5414 4320 8780` | Caracteres não numéricos são removidos antes da validação. Assume ambiente de produção (`1`). |
 
-Toda entrada passa por validação local *fail-fast* (44 dígitos numéricos, modelo `65`, dígito verificador módulo 11 e UF `23`) antes de consultar cache Redis ou SEFAZ.
+Toda entrada passa por validação local *fail-fast* (44 dígitos numéricos, modelo `65`, dígito verificador módulo 11 e UF `22` ou `23`) antes de consultar cache Redis ou SEFAZ.
 
 ## Endpoints
 
@@ -60,7 +60,7 @@ Toda entrada passa por validação local *fail-fast* (44 dígitos numéricos, mo
 
 ## 1. Pré-visualizar NFC-e (`POST /fiscal-notes/preview`)
 
-Valida a entrada, consulta cache Redis ou SEFAZ-CE em caso de *cache miss* e retorna os dados da nota sem gravar nada no banco. Também informa se o usuário já importou aquela chave anteriormente (`alreadyImported`).
+Valida a entrada, consulta cache Redis ou a SEFAZ da UF (CE ou PI) em caso de *cache miss* e retorna os dados da nota sem gravar nada no banco. Também informa se o usuário já importou aquela chave anteriormente (`alreadyImported`).
 
 ### Request
 
@@ -400,19 +400,19 @@ Todos os erros seguem o contrato global documentado em [Error Contract](../error
 | `TRANSACTION_CATEGORY_INCOMPATIBLE` | `400` | `details: null` | Categoria informada no `import` não é compatível com `EXPENSE`. |
 | `UNAUTHORIZED` | `401` | `details: null` | Sessão ausente, inválida ou expirada. |
 | `FISCAL_NOTE_NOT_FOUND` | `404` | `details: null` | Nota fiscal não encontrada em `GET /fiscal-notes/:id` ou transação sem nota ativa em `GET`/`DELETE /transactions/:id/fiscal-note`. |
-| `FISCAL_NOTE_SEFAZ_NOT_FOUND` | `404` | `details: null` | SEFAZ retornou nota inexistente ou QR Code inválido. |
+| `FISCAL_NOTE_SEFAZ_NOT_FOUND` | `404` | `details: null` | SEFAZ retornou nota inexistente ou QR Code inválido (CE e PI). |
 | `TRANSACTION_NOT_FOUND` | `404` | `details: null` | Transação inexistente, deletada ou de outro usuário. |
 | `FISCAL_NOTE_ALREADY_IMPORTED` | `409` | `{ existingTransactionId, existingFiscalNoteId }` | Usuário já possui `FiscalNote` ativa com a mesma `accessKey`. |
 | `TRANSACTION_ALREADY_HAS_FISCAL_NOTE` | `409` | `{ existingFiscalNoteId }` | Transação já possui uma `FiscalNote` ativa vinculada. |
 | `TRANSACTION_TYPE_DOES_NOT_SUPPORT_FISCAL_NOTE` | `409` | `details: null` | Tentativa de vincular nota a transação não-`EXPENSE` ou de mudar o `type` de uma transação com nota ativa. |
 | `TRANSACTION_ACCOUNT_UNAVAILABLE` | `409` | `details: null` | Account informada no `import` não existe, está arquivada ou indisponível. |
 | `TRANSACTION_CATEGORY_UNAVAILABLE` | `409` | `details: null` | Categoria informada no `import` não existe, está arquivada ou indisponível. |
-| `FISCAL_NOTE_UNSUPPORTED_UF` | `422` | `details: null` | UF da chave de acesso não é suportada na V1 (`uf !== '23'`). |
+| `FISCAL_NOTE_UNSUPPORTED_UF` | `422` | `details: null` | UF da chave de acesso não é suportada (apenas `22` PI e `23` CE). |
 | `FISCAL_NOTE_HOMOLOGATION_NOT_ALLOWED` | `422` | `details: null` | Nota emitida em ambiente de homologação (`ambiente = 2`). |
 | `FISCAL_NOTE_CANCELLED_OR_DENIED` | `422` | `details: null` | Nota cancelada ou denegada na SEFAZ. |
 | `FISCAL_NOTE_RATE_LIMIT_EXCEEDED` | `429` | `{ retryAfterSeconds }` + header `Retry-After` | Usuário excedeu a cota de consultas SEFAZ em *cache miss* (`5/1m` ou `30/1h`). |
 | `TOO_MANY_REQUESTS` | `429` | `details: null` | Throttling HTTP da rota excedido (`10 req / 60s` em `preview`, `import` ou vínculo). |
 | `FISCAL_NOTE_PARSE_FAILED` | `502` | `details: null` | Resposta da SEFAZ inválida, HTML quebrado ou falha de integridade pós-parsing. |
 | `FISCAL_NOTE_RESPONSE_TOO_LARGE` | `502` | `details: null` | Resposta HTTP da SEFAZ excedeu o limite rígido de 1 MB. |
-| `SEFAZ_TEMPORARILY_UNAVAILABLE` | `503` | `{ retryAfterSeconds }` + header `Retry-After` | Circuit Breaker `OPEN`, cota global por UF excedida ou falha/5xx da SEFAZ. |
+| `SEFAZ_TEMPORARILY_UNAVAILABLE` | `503` | `{ retryAfterSeconds }` + header `Retry-After` | Circuit Breaker `OPEN`, cota global por UF excedida, falha/5xx da SEFAZ ou indisponibilidade do transporte regional (relay). Em misconfiguração interna do relay, `Retry-After`/`retryAfterSeconds` podem estar ausentes: apenas tente novamente mais tarde. |
 | `SEFAZ_TIMEOUT` | `504` | `details: null` | Timeout na consulta à SEFAZ após tentativa inicial e 1 retry. |

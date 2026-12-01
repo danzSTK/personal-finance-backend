@@ -9,10 +9,12 @@ import {
   FiscalNoteQrVersions,
   FiscalNoteQueryChannels,
   FiscalNoteSupportedUfs,
+  SEFAZ_PI_ALLOWED_HOSTS,
 } from '@/modules/fiscal-notes/domain/constants/fiscal-notes.constants';
 import { FiscalNoteInput } from '@/modules/fiscal-notes/domain/value-objects/fiscal-note-input.vo';
 
 const VALID_CE_ACCESS_KEY = '23261003539462000250651030000760541443208780';
+const VALID_PI_ACCESS_KEY = '22261112345678000195650170000488461261148860';
 
 function computeMod11AccessKey(base43: string): string {
   let sum = 0;
@@ -187,11 +189,49 @@ describe('FiscalNoteInput', () => {
       expect(() => FiscalNoteInput.parse(unknownEnvPayload)).toThrow(FiscalNoteInvalidInputError);
     });
 
-    it('should reject unsupported UF (e.g. SP 35) with FiscalNoteUnsupportedUfError', () => {
+    it('should parse a valid 44-digit PI NFC-e access key, QR Code v2/v3 URLs, allowlisted hosts, and unknown host', () => {
+      const parsedKey = FiscalNoteInput.parse(VALID_PI_ACCESS_KEY);
+      expect(parsedKey.accessKey).toBe(VALID_PI_ACCESS_KEY);
+      expect(parsedKey.uf).toBe(FiscalNoteSupportedUfs.PI);
+      expect(parsedKey.channel).toBe(FiscalNoteQueryChannels.QRCODE_V3);
+      expect(parsedKey.maskedAccessKey).toBe('22***8860');
+
+      for (const allowedHost of SEFAZ_PI_ALLOWED_HOSTS) {
+        const parsedHost = FiscalNoteInput.parse(
+          `https://${allowedHost}/nfce/qrcode?p=${VALID_PI_ACCESS_KEY}|2|1|1|HASHPI`,
+        );
+        expect(parsedHost.uf).toBe(FiscalNoteSupportedUfs.PI);
+        expect(parsedHost.channel).toBe(FiscalNoteQueryChannels.QRCODE_V2);
+        expect(parsedHost.sourceHost).toBe(allowedHost);
+        expect(parsedHost.unknownQrHost).toBeNull();
+      }
+
+      const parsedV3 = FiscalNoteInput.parse(`https://www.sefaz.pi.gov.br/nfce/qrcode?p=${VALID_PI_ACCESS_KEY}|3|1`);
+      expect(parsedV3.uf).toBe(FiscalNoteSupportedUfs.PI);
+      expect(parsedV3.channel).toBe(FiscalNoteQueryChannels.QRCODE_V3);
+      expect(parsedV3.unknownQrHost).toBeNull();
+
+      const unknownPiUrl = FiscalNoteInput.parse(
+        `https://untrusted.pi.example/nfce?p=${VALID_PI_ACCESS_KEY}|2|1|1|HASHPI`,
+      );
+      expect(unknownPiUrl.uf).toBe(FiscalNoteSupportedUfs.PI);
+      expect(unknownPiUrl.sourceHost).toBe('untrusted.pi.example');
+      expect(unknownPiUrl.unknownQrHost).toBe('untrusted.pi.example');
+    });
+
+    it('should reject unsupported UF (e.g. SP 35) with FiscalNoteUnsupportedUfError exposing uf', () => {
       const spBase43 = `35${VALID_CE_ACCESS_KEY.slice(2, 43)}`;
       const spKey = computeMod11AccessKey(spBase43);
 
-      expect(() => FiscalNoteInput.parse(spKey)).toThrow(FiscalNoteUnsupportedUfError);
+      let caught: unknown;
+      try {
+        FiscalNoteInput.parse(spKey);
+      } catch (error) {
+        caught = error;
+      }
+
+      expect(caught).toBeInstanceOf(FiscalNoteUnsupportedUfError);
+      expect((caught as FiscalNoteUnsupportedUfError).uf).toBe('35');
     });
 
     it('should reject malformed QR v2 payloads with wrong field count or empty fields', () => {

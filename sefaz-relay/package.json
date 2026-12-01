@@ -1,0 +1,25 @@
+{
+  "name": "@danfy/sefaz-relay",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Lightweight Brazilian regional HTTP relay for SEFAZ NFC-e queries.",
+  "engines": {
+    "node": ">=24.0.0 <25",
+    "npm": ">=10.0.0"
+  },
+  "scripts": {
+    "clean": "node -e \"const fs=require('fs');fs.rmSync('dist',{recursive:true,force:true});fs.rmSync('dist-test',{recursive:true,force:true});\"",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "build": "tsc -p tsconfig.build.json",
+    "format": "prettier --write \"src/**/*.ts\" \"api/**/*.ts\" \"test/**/*.ts\"",
+    "format:check": "prettier --check \"src/**/*.ts\" \"api/**/*.ts\" \"test/**/*.ts\"",
+    "lint:check": "node scripts/lint-check.mjs",
+    "test": "node -e \"require('fs').rmSync('dist-test',{recursive:true,force:true});\" && tsc -p tsconfig.test.json && node --enable-source-maps --test \"dist-test/test/**/*.spec.js\""
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "prettier": "^3.4.2",
+    "typescript": "^5.7.3"
+  }
+}

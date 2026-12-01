@@ -5,6 +5,7 @@ export * from './fiscal-note-parse-failed.error';
 export * from './fiscal-note-rate-limit-exceeded.error';
 export * from './fiscal-note-response-too-large.error';
 export * from './fiscal-note-sefaz-not-found.error';
+export * from './sefaz-relay-misconfigured.error';
 export * from './sefaz-temporarily-unavailable.error';
 export * from './sefaz-timeout.error';
 export * from './transaction-already-has-fiscal-note.error';

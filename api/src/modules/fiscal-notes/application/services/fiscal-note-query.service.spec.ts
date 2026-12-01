@@ -7,6 +7,7 @@ import {
   FiscalNoteRateLimitExceededError,
   FiscalNoteResponseTooLargeError,
   FiscalNoteSefazNotFoundError,
+  SefazRelayMisconfiguredError,
   SefazTemporarilyUnavailableError,
   SefazTimeoutError,
 } from '@/modules/fiscal-notes/application/errors';
@@ -22,19 +23,24 @@ import {
   FISCAL_NOTE_PROBE_LOCK_SAFETY_BUFFER_SECONDS,
   FiscalNoteAlertKeys,
   FiscalNoteCacheLookupResults,
+  FiscalNoteFailureOrigins,
   FiscalNoteLogEvents,
   FiscalNoteMetricNames,
   FiscalNoteQueryChannels,
   FiscalNoteQueryOutcomes,
   FiscalNoteSupportedUfs,
+  FiscalNoteTransportModes,
   SEFAZ_CE_MAX_RETRY_ATTEMPTS,
   SEFAZ_CE_PARSER_VERSION,
 } from '@/modules/fiscal-notes/domain/constants/fiscal-notes.constants';
+import { FiscalNoteUnsupportedUfError } from '@/modules/fiscal-notes/domain/errors';
 import { CircuitBreakerService, CircuitBreakerStates } from '@/shared/circuit-breaker';
 import { type IMetricsRecorder, OperationalAlertService, OperationalAlertSeverities } from '@/shared/observability';
 import { Logger } from '@nestjs/common';
 
 const VALID_CE_KEY = '23261003539462000250651030000760541443208780';
+const VALID_PI_KEY = '22261112345678000195650170000488461261148860';
+const VALID_SP_KEY = '35261003539462000250651030000760541443208781';
 
 function buildParsed(): ParsedFiscalNoteData {
   return {
@@ -74,6 +80,11 @@ function buildParsed(): ParsedFiscalNoteData {
 describe('FiscalNoteQueryService', () => {
   const userId = '11111111-1111-4111-a111-111111111111';
   const config = {
+    relay: {
+      url: null,
+      secret: null,
+      timeoutOverheadMs: 2000,
+    },
     http: {
       timeoutMs: 7000,
       retryBackoffMs: 400,
@@ -511,10 +522,179 @@ describe('FiscalNoteQueryService', () => {
         expect.objectContaining({
           event: FiscalNoteLogEvents.FISCAL_NOTE_SEFAZ_REQUEST_FAILED,
           outcome: FiscalNoteQueryOutcomes.NETWORK_ERROR,
+          failureOrigin: FiscalNoteFailureOrigins.SEFAZ,
+          transport: FiscalNoteTransportModes.DIRECT,
         }),
       );
       const warnCalls = warnSpy.mock.calls as Array<[Record<string, unknown>]>;
       expect(warnCalls[0]?.[0]).not.toHaveProperty('httpStatus');
+    });
+
+    it('increments unsupported_uf.total metric with uf label on FiscalNoteUnsupportedUfError from input or registry', async () => {
+      await expect(service.resolve(VALID_SP_KEY, userId)).rejects.toThrow(FiscalNoteUnsupportedUfError);
+      expect(metrics.incrementCounter).toHaveBeenCalledWith(FiscalNoteMetricNames.UNSUPPORTED_UF_TOTAL, {
+        uf: '35',
+      });
+
+      jest.clearAllMocks();
+      cache.get.mockResolvedValue(null);
+      registry.getProvider.mockReturnValueOnce(null);
+
+      await expect(service.resolve(VALID_PI_KEY, userId)).rejects.toThrow(FiscalNoteUnsupportedUfError);
+      expect(metrics.incrementCounter).toHaveBeenCalledWith(FiscalNoteMetricNames.UNSUPPORTED_UF_TOTAL, {
+        uf: FiscalNoteSupportedUfs.PI,
+      });
+    });
+
+    it('routes UF 22 (PI) to registered PI provider using PI circuit breaker key', async () => {
+      const piParsed = { ...buildParsed(), accessKey: VALID_PI_KEY, sourceUf: FiscalNoteSupportedUfs.PI };
+      cache.get.mockResolvedValue(null);
+      provider.fetchAndParse.mockResolvedValue(piParsed);
+
+      const result = await service.resolve(VALID_PI_KEY, userId);
+
+      expect(result.parsed.sourceUf).toBe(FiscalNoteSupportedUfs.PI);
+      expect(registry.getProvider).toHaveBeenCalledWith(FiscalNoteSupportedUfs.PI);
+      expect(circuitBreaker.canExecute).toHaveBeenCalledWith(expect.objectContaining({ key: 'fiscal-notes:cb:v1:22' }));
+      expect(rateLimiter.consumeSefazQuota).toHaveBeenCalledWith({
+        userId,
+        uf: FiscalNoteSupportedUfs.PI,
+      });
+    });
+
+    it('includes relay.timeoutOverheadMs in CircuitBreaker probeLockTtlSeconds when relay is enabled', async () => {
+      const relayConfig = {
+        ...config,
+        relay: {
+          url: 'https://danfy-sefaz-relay.vercel.app',
+          secret: 'relay-secret-with-at-least-32-chars-ok',
+          timeoutOverheadMs: 2500,
+        },
+      } as unknown as FiscalNotesConfig;
+
+      const relayService = new FiscalNoteQueryService(
+        cache,
+        registry,
+        circuitBreaker,
+        rateLimiter,
+        relayConfig,
+        metrics,
+        alerts as unknown as OperationalAlertService,
+      );
+
+      cache.get.mockResolvedValue(null);
+      provider.fetchAndParse.mockResolvedValue(buildParsed());
+
+      await relayService.resolve(VALID_CE_KEY, userId);
+
+      // (7000 + 2500) * 2 + 400 = 19400ms => ceil(19.4) + 5 = 25s
+      expect(circuitBreaker.canExecute).toHaveBeenCalledWith(
+        expect.objectContaining({
+          probeLockTtlSeconds: 25,
+        }),
+      );
+    });
+
+    it('handles SefazRelayMisconfiguredError with CRITICAL alert, error log, RELAY_ERROR metric, no CB failure, and HALF_OPEN releaseProbe', async () => {
+      const relayConfig = {
+        ...config,
+        relay: {
+          url: 'https://danfy-sefaz-relay.vercel.app',
+          secret: 'relay-secret-with-at-least-32-chars-ok',
+          timeoutOverheadMs: 2000,
+        },
+      } as unknown as FiscalNotesConfig;
+
+      const relayService = new FiscalNoteQueryService(
+        cache,
+        registry,
+        circuitBreaker,
+        rateLimiter,
+        relayConfig,
+        metrics,
+        alerts as unknown as OperationalAlertService,
+      );
+
+      cache.get.mockResolvedValue(null);
+      circuitBreaker.canExecute.mockResolvedValueOnce({
+        allowed: true,
+        state: CircuitBreakerStates.HALF_OPEN,
+      });
+      provider.fetchAndParse.mockRejectedValueOnce(new SefazRelayMisconfiguredError(401));
+
+      await expect(relayService.resolve(VALID_PI_KEY, userId)).rejects.toThrow(SefazRelayMisconfiguredError);
+
+      expect(circuitBreaker.releaseProbe).toHaveBeenCalledTimes(1);
+      expect(circuitBreaker.recordFailure).not.toHaveBeenCalled();
+      expect(errorSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          event: FiscalNoteLogEvents.FISCAL_NOTE_RELAY_MISCONFIGURED,
+          uf: FiscalNoteSupportedUfs.PI,
+          relayStatus: 401,
+          failureOrigin: FiscalNoteFailureOrigins.RELAY,
+          transport: FiscalNoteTransportModes.RELAY,
+          accessKeyMasked: '22***8860',
+        }),
+      );
+      expect(alerts.notify).toHaveBeenCalledWith(
+        expect.objectContaining({
+          alertKey: FiscalNoteAlertKeys.sefazRelayMisconfigured(),
+          event: FiscalNoteLogEvents.FISCAL_NOTE_RELAY_MISCONFIGURED,
+          severity: OperationalAlertSeverities.CRITICAL,
+        }),
+      );
+      expect(metrics.incrementCounter).toHaveBeenCalledWith(
+        FiscalNoteMetricNames.SEFAZ_QUERY_TOTAL,
+        expect.objectContaining({
+          uf: FiscalNoteSupportedUfs.PI,
+          outcome: FiscalNoteQueryOutcomes.RELAY_ERROR,
+        }),
+      );
+    });
+
+    it('classifies relay platform failures (failureOrigin=relay) as RELAY_ERROR and records CB failure', async () => {
+      const relayConfig = {
+        ...config,
+        relay: {
+          url: 'https://danfy-sefaz-relay.vercel.app',
+          secret: 'relay-secret-with-at-least-32-chars-ok',
+          timeoutOverheadMs: 2000,
+        },
+      } as unknown as FiscalNotesConfig;
+
+      const relayService = new FiscalNoteQueryService(
+        cache,
+        registry,
+        circuitBreaker,
+        rateLimiter,
+        relayConfig,
+        metrics,
+        alerts as unknown as OperationalAlertService,
+      );
+
+      cache.get.mockResolvedValue(null);
+      provider.fetchAndParse.mockRejectedValueOnce(
+        new SefazTemporarilyUnavailableError(undefined, undefined, 502, FiscalNoteFailureOrigins.RELAY),
+      );
+
+      await expect(relayService.resolve(VALID_CE_KEY, userId)).rejects.toThrow(SefazTemporarilyUnavailableError);
+
+      expect(circuitBreaker.recordFailure).toHaveBeenCalledTimes(1);
+      expect(warnSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          event: FiscalNoteLogEvents.FISCAL_NOTE_SEFAZ_REQUEST_FAILED,
+          outcome: FiscalNoteQueryOutcomes.RELAY_ERROR,
+          failureOrigin: FiscalNoteFailureOrigins.RELAY,
+          transport: FiscalNoteTransportModes.RELAY,
+          httpStatus: 502,
+        }),
+      );
+      expect(metrics.incrementCounter).toHaveBeenCalledWith(
+        FiscalNoteMetricNames.SEFAZ_QUERY_TOTAL,
+        expect.objectContaining({
+          outcome: FiscalNoteQueryOutcomes.RELAY_ERROR,
+        }),
+      );
     });
   });
 });

@@ -18,6 +18,7 @@ export const FiscalNoteErrorCodes = {
 export type FiscalNoteErrorCode = (typeof FiscalNoteErrorCodes)[keyof typeof FiscalNoteErrorCodes];
 
 export const FiscalNoteSupportedUfs = {
+  PI: '22',
   CE: '23',
 } as const;
 
@@ -86,6 +87,7 @@ export const FiscalNoteQueryOutcomes = {
   NETWORK_ERROR: 'network_error',
   HTTP_ERROR: 'http_error',
   RESPONSE_TOO_LARGE: 'response_too_large',
+  RELAY_ERROR: 'relay_error',
   CB_OPEN: 'cb_open',
   RATE_LIMITED: 'rate_limited',
 } as const;
@@ -137,6 +139,7 @@ export const FiscalNoteLogEvents = {
   FISCAL_NOTE_SEFAZ_CB_OPENED: 'FISCAL_NOTE_SEFAZ_CB_OPENED',
   FISCAL_NOTE_SEFAZ_CB_CLOSED: 'FISCAL_NOTE_SEFAZ_CB_CLOSED',
   FISCAL_NOTE_SEFAZ_GLOBAL_RL_HIT: 'FISCAL_NOTE_SEFAZ_GLOBAL_RL_HIT',
+  FISCAL_NOTE_RELAY_MISCONFIGURED: 'FISCAL_NOTE_RELAY_MISCONFIGURED',
   FISCAL_NOTE_CACHE_REDIS_ERROR: 'FISCAL_NOTE_CACHE_REDIS_ERROR',
   FISCAL_NOTE_RATE_LIMIT_REDIS_ERROR: 'FISCAL_NOTE_RATE_LIMIT_REDIS_ERROR',
 } as const;
@@ -148,6 +151,7 @@ export const FiscalNoteMetricNames = {
   SEFAZ_QUERY_DURATION_MS: 'fiscal_notes.sefaz.query.duration_ms',
   CACHE_LOOKUP_TOTAL: 'fiscal_notes.cache.lookup.total',
   OPERATIONS_TOTAL: 'fiscal_notes.operations.total',
+  UNSUPPORTED_UF_TOTAL: 'fiscal_notes.unsupported_uf.total',
 } as const;
 
 export type FiscalNoteMetricName = (typeof FiscalNoteMetricNames)[keyof typeof FiscalNoteMetricNames];
@@ -157,6 +161,7 @@ export const FiscalNoteAlertKeys = {
   sefazParserFailure: (uf: string) => `fiscal-notes:sefaz:parser:${uf}`,
   sefazGlobalRateLimit: (uf: string) => `fiscal-notes:sefaz:global-rl:${uf}`,
   unknownQrHost: (uf: string) => `fiscal-notes:qr:unknown-host:${uf}`,
+  sefazRelayMisconfigured: () => 'fiscal-notes:relay:misconfigured',
 } as const;
 
 export const FiscalNoteDbConstraints = {
@@ -166,10 +171,13 @@ export const FiscalNoteDbConstraints = {
 
 export const PG_UNIQUE_VIOLATION_CODE = '23505';
 
+export const FISCAL_NOTE_DEFAULT_UNIT = 'UN';
 export const SEFAZ_CE_PARSER_VERSION = 'sefaz-ce-html-v1';
 export const SEFAZ_CE_ALLOWED_HOSTS = ['nfce.sefaz.ce.gov.br'] as const;
+export const SEFAZ_PI_ALLOWED_HOSTS = ['www.sefaz.pi.gov.br', 'sefaz.pi.gov.br', 'webas.sefaz.pi.gov.br'] as const;
 
 export const FISCAL_NOTE_ALLOWED_HOSTS_BY_UF: Readonly<Record<string, readonly string[]>> = {
+  [FiscalNoteSupportedUfs.PI]: SEFAZ_PI_ALLOWED_HOSTS,
   [FiscalNoteSupportedUfs.CE]: SEFAZ_CE_ALLOWED_HOSTS,
 };
 
@@ -181,7 +189,58 @@ export const SEFAZ_CE_PATHS = {
 export const SEFAZ_CE_TIMEZONE_OFFSET = '-03:00';
 export const SEFAZ_CE_USER_AGENT = 'Danfy-FiscalNotes/1.0';
 export const SEFAZ_CE_RETRYABLE_STATUS_CODES: readonly number[] = [502, 503, 504];
-export const SEFAZ_CE_DEFAULT_UNIT = 'UN';
+export const SEFAZ_CE_DEFAULT_UNIT = FISCAL_NOTE_DEFAULT_UNIT;
+
+export const SEFAZ_PI_CONSULTA_PATH = '/nfce/api/consultaInfoChave';
+export const SEFAZ_PI_PARSER_VERSION = 'sefaz-pi-json-v1';
+export const SEFAZ_PI_MAX_RETRY_ATTEMPTS = 1;
+export const SEFAZ_PI_RETRYABLE_STATUS_CODES: readonly number[] = [502, 503, 504];
+export const SEFAZ_PI_TIMEZONE_OFFSET = '-03:00';
+export const SEFAZ_PI_DECIMAL_MAX_FRACTION_DIGITS = 10;
+export const SEFAZ_PI_USER_AGENT =
+  'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+export const SEFAZ_PI_ACCEPT_HEADER = 'application/json, text/plain, */*';
+export const SEFAZ_PI_ACCEPT_LANGUAGE_HEADER = 'pt-BR,pt;q=0.9';
+
+export const SEFAZ_RELAY_PROTOCOL_VERSION = 'v1';
+export const SEFAZ_RELAY_ENDPOINT_PATH = '/api/v1/sefaz-relay';
+export const SEFAZ_RELAY_SECRET_HEADER = 'X-Relay-Secret';
+export const SEFAZ_RELAY_ENVELOPE_OVERHEAD_BYTES = 16_384;
+
+export const FiscalNoteFailureOrigins = {
+  SEFAZ: 'sefaz',
+  RELAY: 'relay',
+} as const;
+
+export type FiscalNoteFailureOrigin = (typeof FiscalNoteFailureOrigins)[keyof typeof FiscalNoteFailureOrigins];
+
+export const FiscalNoteTransportModes = {
+  DIRECT: 'direct',
+  RELAY: 'relay',
+} as const;
+
+export type FiscalNoteTransportMode = (typeof FiscalNoteTransportModes)[keyof typeof FiscalNoteTransportModes];
+
+export const SefazRelayOperations = {
+  QRCODE_V2: 'qrcode_v2',
+  QRCODE_V3: 'qrcode_v3',
+  KEY_LOOKUP: 'key_lookup',
+} as const;
+
+export type SefazRelayOperation = (typeof SefazRelayOperations)[keyof typeof SefazRelayOperations];
+
+export const SefazRelayErrorCodes = {
+  UPSTREAM_TIMEOUT: 'UPSTREAM_TIMEOUT',
+  UPSTREAM_RESPONSE_TOO_LARGE: 'UPSTREAM_RESPONSE_TOO_LARGE',
+  UPSTREAM_NETWORK_ERROR: 'UPSTREAM_NETWORK_ERROR',
+  RELAY_UNAUTHORIZED: 'RELAY_UNAUTHORIZED',
+  RELAY_INVALID_REQUEST: 'RELAY_INVALID_REQUEST',
+  RELAY_METHOD_NOT_ALLOWED: 'RELAY_METHOD_NOT_ALLOWED',
+  RELAY_PAYLOAD_TOO_LARGE: 'RELAY_PAYLOAD_TOO_LARGE',
+  RELAY_NOT_CONFIGURED: 'RELAY_NOT_CONFIGURED',
+} as const;
+
+export type SefazRelayErrorCode = (typeof SefazRelayErrorCodes)[keyof typeof SefazRelayErrorCodes];
 export const SEFAZ_CE_CONSUMER_SECTION_KEYWORD = 'consumidor';
 export const SEFAZ_CE_GENERAL_INFO_SECTION_KEYWORD = 'informacoes gerais';
 export const SEFAZ_CE_NAN_TEXT = 'nan';

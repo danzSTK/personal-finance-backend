@@ -15,10 +15,14 @@ import { UnlinkTransactionFiscalNoteUseCase } from '@/modules/fiscal-notes/appli
 import { FISCAL_NOTE_PROVIDERS_TOKEN } from '@/modules/fiscal-notes/domain/constants/fiscal-notes.constants';
 import { FiscalNotesCoreModule } from '@/modules/fiscal-notes/fiscal-notes-core.module';
 import { RedisFiscalNoteCache } from '@/modules/fiscal-notes/infrastructure/cache/redis-fiscal-note.cache';
+import { SefazRelayHttpClient } from '@/modules/fiscal-notes/infrastructure/http/sefaz-relay.http-client';
 import { FiscalNoteProviderRegistry } from '@/modules/fiscal-notes/infrastructure/providers/fiscal-note-provider.registry';
 import { SefazCeHtmlParser } from '@/modules/fiscal-notes/infrastructure/providers/sefaz-ce/sefaz-ce-html.parser';
 import { SefazCeHttpClient } from '@/modules/fiscal-notes/infrastructure/providers/sefaz-ce/sefaz-ce.http-client';
 import { SefazCeProvider } from '@/modules/fiscal-notes/infrastructure/providers/sefaz-ce/sefaz-ce.provider';
+import { SefazPiHttpClient } from '@/modules/fiscal-notes/infrastructure/providers/sefaz-pi/sefaz-pi.http-client';
+import { SefazPiParser } from '@/modules/fiscal-notes/infrastructure/providers/sefaz-pi/sefaz-pi.parser';
+import { SefazPiProvider } from '@/modules/fiscal-notes/infrastructure/providers/sefaz-pi/sefaz-pi.provider';
 import { RedisFiscalNoteRateLimiter } from '@/modules/fiscal-notes/infrastructure/rate-limit/redis-fiscal-note-rate-limiter';
 import { FiscalNotesController } from '@/modules/fiscal-notes/presentation/http/fiscal-notes.controller';
 import { TransactionFiscalNoteController } from '@/modules/fiscal-notes/presentation/http/transaction-fiscal-note.controller';
@@ -36,13 +40,20 @@ import { ConfigModule as NestConfigModule } from '@nestjs/config';
   ],
   controllers: [FiscalNotesController, TransactionFiscalNoteController],
   providers: [
+    SefazRelayHttpClient,
     SefazCeHttpClient,
     SefazCeHtmlParser,
     SefazCeProvider,
+    SefazPiHttpClient,
+    SefazPiParser,
+    SefazPiProvider,
     {
       provide: FISCAL_NOTE_PROVIDERS_TOKEN,
-      inject: [SefazCeProvider],
-      useFactory: (sefazCeProvider: SefazCeProvider) => [sefazCeProvider],
+      inject: [SefazCeProvider, SefazPiProvider],
+      useFactory: (sefazCeProvider: SefazCeProvider, sefazPiProvider: SefazPiProvider) => [
+        sefazCeProvider,
+        sefazPiProvider,
+      ],
     },
     {
       provide: IFiscalNoteProviderRegistry,
