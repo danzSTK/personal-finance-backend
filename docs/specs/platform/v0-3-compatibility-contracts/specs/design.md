@@ -29,11 +29,11 @@ related:
 
 ### Ordem Operacional e Rollback
 
-1. **Pré-check em produção (gate obrigatório):**
+1. **Pré-check recomendado em produção (antes de trocar a imagem `v0.2.0`):**
    ```sql
    SELECT count(*) FROM accounts WHERE template_id IS NULL;
    ```
-   Deve retornar `0` (caso contrário, executar `npm run account-templates:reconcile -- 100` ainda na `v0.2.0`).
+   Recomenda-se confirmar retorno `0` (podendo reconciliar previamente eventuais linhas pendentes ainda sob `v0.2.0` antes da troca da imagem). Como rede de segurança para ambientes com linhas residuais (como seeds de bancos criados do zero), a própria migration `1789100100000-ContractAccountsTemplateIdNotNull.ts` executa antes do `SET NOT NULL` um CTE idempotente de backfill com normalização por allowlist de `ColorToken`/`IconKey` (descartando valores inválidos como `NULL`).
 2. **Deploy `v0.3.0`:** pipeline executa `migration:run:prod` antes de ativar API e worker.
 3. **Rollback para `v0.2.0` (se necessário):** basta trocar a imagem para `v0.2.0` sem reverter banco; as colunas `accounts.color`/`accounts.icon` continuam presentes e `nullable`, e as chaves Redis de `accounts` não colidem porque `v0.3.0` usa prefixo `accounts:v2:*`.
 4. **Fase 2 de `DB-COMPAT-002` (futura `v0.4.0`):** assim que `v0.3.0` for o rollback mínimo (`v0.2.0` fora de `previous.env`), uma migration enxuta executará `DROP COLUMN color` e `DROP COLUMN icon` sem alterações de código de aplicação.
@@ -59,7 +59,7 @@ Criar **duas migrations pequenas e independentes** (ou uma por domínio) — pre
 
 2. **`1789100100000-ContractAccountsTemplateIdNotNull.ts`** (`DB-COMPAT-002` Fase 1):
    - `up`:
-     1. Executa primeiro um CTE idempotente de segurança que cria um template `CUSTOM` (pertencente ao `user_id` da conta, preservando `name`, `color` e `icon` válido) **apenas** para eventuais linhas residuais com `template_id IS NULL` (por exemplo, as 2 contas inseridas pela migration histórica `1766307162439-SeedData` em bancos criados do zero no CI/Testcontainers/dev; em produção já reconciliada, o CTE é um no-op que toca 0 linhas).
+     1. Executa primeiro um CTE idempotente de segurança que cria um template `CUSTOM` (pertencente ao `user_id` da conta, preservando `name` e normalizando `color`/`icon` legados pelas allowlists explícitas de `ColorToken` e `IconKey` via `LOWER(BTRIM(...))`, descartando qualquer valor fora da allowlist como `NULL`) **apenas** para eventuais linhas residuais com `template_id IS NULL` (por exemplo, as 2 contas inseridas pela migration histórica `1766307162439-SeedData` em bancos criados do zero no CI/Testcontainers/dev; em produção já reconciliada, o CTE é um no-op que toca 0 linhas).
      2. Em seguida endurece a coluna:
      ```sql
      ALTER TABLE "accounts"

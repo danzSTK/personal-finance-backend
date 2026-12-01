@@ -100,18 +100,18 @@ Concluir a janela de aposentadoria dos shims introduzidos na `v0.2.0` preservand
 
 ## Casos Limite
 
-- **Banco com `accounts.template_id IS NULL` em produção:** a migration de `SET NOT NULL` falhará intencionalmente antes de ativar `v0.3.0`. O operador deve rodar `npm run account-templates:reconcile -- 100` ainda na `v0.2.0` antes de repetir o deploy.
+- **Banco com `accounts.template_id IS NULL` em produção:** o pré-check SQL `SELECT count(*) FROM accounts WHERE template_id IS NULL;` continua recomendado antes do deploy (podendo ser reconciliado previamente ainda sob `v0.2.0` caso necessário). Como rede de segurança, a própria migration `1789100100000-ContractAccountsTemplateIdNotNull` executa antes do `SET NOT NULL` um CTE idempotente de backfill que cria templates `CUSTOM` para quaisquer linhas residuais (normalizando `color` e `icon` legados pelas allowlists de `ColorToken` e `IconKey`, descartando valores inválidos como `NULL`), sendo no-op em bases já reconciliadas.
 - **Conta criada sem campo `template` no `POST /accounts`:** `template` continua opcional no request; quando omitido, o backend cria um template `CUSTOM` privado com `colorToken: null` e `iconKey: null` (comportamento preservado).
 - **Atualização de nome da conta com template `CUSTOM`:** continua sincronizando `customTemplate.name` com `account.name` (sem precisar de dual-write em `accounts.color`/`icon`).
 - **Rollback da migration (`down`):** `down()` deve restaurar `accounts.template_id` para `DROP NOT NULL` e `email_verification_challenges.origin` para `SET DEFAULT 'LEGACY_UNKNOWN'`, permitindo teste `up -> down -> up` em PostgreSQL real.
 
 ## Critérios de Aceite
 
-- [ ] Migration nova validada em PostgreSQL 16 real com `up -> down -> up`, comprovando:
+- [x] Migration nova validada em PostgreSQL 16 real com `up -> down -> up`, comprovando:
   - rejeição de `accounts.template_id IS NULL` e `email_verification_challenges.origin` omitido após `up`;
   - funcionamento integral de operações equivalentes a `v0.2.0` (lendo/escrevendo `accounts.color`, `accounts.icon`, `accounts.template_id` não nulo e `origin` explícito) após `up`;
   - funcionamento integral de operações equivalentes a `v0.3.0` (sem tocar `accounts.color`/`icon`) após `up`.
-- [ ] Nenhuma referência ativa a `accounts.color`/`accounts.icon`, `projectAccountTemplateToLegacyVisual`, `ReconcileLegacyAccountTemplatesUseCase` ou `account-templates:reconcile` restante no código de produção de `accounts`.
-- [ ] `POST /accounts`, `PATCH /accounts/:id` e `GET /accounts` não retornam mais `color`/`icon` e rejeitam `color`/`icon` no body.
-- [ ] `npm run build`, `npm run typecheck`, `npm run lint:check`, testes unitários, E2E e integração relevantes verdes.
-- [ ] `docs/database/schema.md`, `docs/architecture/compatibility.md` e docs de `accounts`/integrações atualizados.
+- [x] Nenhuma referência ativa a `accounts.color`/`accounts.icon`, `projectAccountTemplateToLegacyVisual`, `ReconcileLegacyAccountTemplatesUseCase` ou `account-templates:reconcile` restante no código de produção de `accounts`.
+- [x] `POST /accounts`, `PATCH /accounts/:id` e `GET /accounts` não retornam mais `color`/`icon` e rejeitam `color`/`icon` no body.
+- [x] `npm run build`, `npm run typecheck`, `npm run lint:check`, testes unitários, E2E e integração relevantes verdes.
+- [x] `docs/database/schema.md`, `docs/architecture/compatibility.md` e docs de `accounts`/integrações atualizados.
