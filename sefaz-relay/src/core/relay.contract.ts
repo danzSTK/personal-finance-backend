@@ -17,7 +17,18 @@ export const RELAY_MIN_SECRET_LENGTH = 32;
 export const RELAY_SUPPORTED_UFS = ['22', '23'] as const;
 export type RelaySupportedUf = (typeof RELAY_SUPPORTED_UFS)[number];
 
-export type RelayOperation = 'qrcode_v2' | 'qrcode_v3' | 'key_lookup';
+export const RELAY_OPERATIONS = {
+  QRCODE_V2: 'qrcode_v2',
+  QRCODE_V3: 'qrcode_v3',
+  KEY_LOOKUP: 'key_lookup',
+} as const;
+export type RelayOperation = (typeof RELAY_OPERATIONS)[keyof typeof RELAY_OPERATIONS];
+
+export const RELAY_FAILURE_ORIGINS = {
+  SEFAZ: 'sefaz',
+  RELAY: 'relay',
+} as const;
+export type RelayFailureOrigin = (typeof RELAY_FAILURE_ORIGINS)[keyof typeof RELAY_FAILURE_ORIGINS];
 
 export interface SefazCeQrV2Payload {
   chave_acesso: string;
@@ -44,30 +55,37 @@ export type RelayRequestV1 =
   | {
       protocolVersion: typeof RELAY_PROTOCOL_VERSION;
       uf: '23';
-      operation: 'qrcode_v2';
+      operation: typeof RELAY_OPERATIONS.QRCODE_V2;
       payload: SefazCeQrV2Payload;
     }
   | {
       protocolVersion: typeof RELAY_PROTOCOL_VERSION;
       uf: '23';
-      operation: 'qrcode_v3';
+      operation: typeof RELAY_OPERATIONS.QRCODE_V3;
       payload: SefazCeQrV3Payload;
     }
   | {
       protocolVersion: typeof RELAY_PROTOCOL_VERSION;
       uf: '22';
-      operation: 'key_lookup';
+      operation: typeof RELAY_OPERATIONS.KEY_LOOKUP;
       payload: SefazPiKeyLookupPayload;
     };
 
-export type RelayUpstreamErrorCode = 'UPSTREAM_TIMEOUT' | 'UPSTREAM_RESPONSE_TOO_LARGE' | 'UPSTREAM_NETWORK_ERROR';
+export const RELAY_UPSTREAM_ERROR_CODES = {
+  UPSTREAM_TIMEOUT: 'UPSTREAM_TIMEOUT',
+  UPSTREAM_RESPONSE_TOO_LARGE: 'UPSTREAM_RESPONSE_TOO_LARGE',
+  UPSTREAM_NETWORK_ERROR: 'UPSTREAM_NETWORK_ERROR',
+} as const;
+export type RelayUpstreamErrorCode = (typeof RELAY_UPSTREAM_ERROR_CODES)[keyof typeof RELAY_UPSTREAM_ERROR_CODES];
 
-export type RelayErrorCode =
-  | 'RELAY_UNAUTHORIZED'
-  | 'RELAY_INVALID_REQUEST'
-  | 'RELAY_METHOD_NOT_ALLOWED'
-  | 'RELAY_PAYLOAD_TOO_LARGE'
-  | 'RELAY_NOT_CONFIGURED';
+export const RELAY_ERROR_CODES = {
+  RELAY_UNAUTHORIZED: 'RELAY_UNAUTHORIZED',
+  RELAY_INVALID_REQUEST: 'RELAY_INVALID_REQUEST',
+  RELAY_METHOD_NOT_ALLOWED: 'RELAY_METHOD_NOT_ALLOWED',
+  RELAY_PAYLOAD_TOO_LARGE: 'RELAY_PAYLOAD_TOO_LARGE',
+  RELAY_NOT_CONFIGURED: 'RELAY_NOT_CONFIGURED',
+} as const;
+export type RelayErrorCode = (typeof RELAY_ERROR_CODES)[keyof typeof RELAY_ERROR_CODES];
 
 export interface RelayUpstreamSuccessResponse {
   protocolVersion: typeof RELAY_PROTOCOL_VERSION;
@@ -82,7 +100,7 @@ export interface RelayUpstreamSuccessResponse {
 export interface RelayUpstreamErrorResponse {
   protocolVersion: typeof RELAY_PROTOCOL_VERSION;
   ok: false;
-  failureOrigin: 'sefaz';
+  failureOrigin: typeof RELAY_FAILURE_ORIGINS.SEFAZ;
   errorCode: RelayUpstreamErrorCode;
   durationMs: number;
   region: string;
@@ -91,7 +109,7 @@ export interface RelayUpstreamErrorResponse {
 export interface RelayFailureResponse {
   protocolVersion: typeof RELAY_PROTOCOL_VERSION;
   ok: false;
-  failureOrigin: 'relay';
+  failureOrigin: typeof RELAY_FAILURE_ORIGINS.RELAY;
   errorCode: RelayErrorCode;
 }
 
@@ -105,7 +123,12 @@ export interface RelayHealthResponse {
   supportedUfs: readonly RelaySupportedUf[];
 }
 
-export type RelayLogEvent = 'RELAY_REQUEST_COMPLETED' | 'RELAY_UPSTREAM_FAILED' | 'RELAY_REQUEST_REJECTED';
+export const RELAY_LOG_EVENTS = {
+  RELAY_REQUEST_COMPLETED: 'RELAY_REQUEST_COMPLETED',
+  RELAY_UPSTREAM_FAILED: 'RELAY_UPSTREAM_FAILED',
+  RELAY_REQUEST_REJECTED: 'RELAY_REQUEST_REJECTED',
+} as const;
+export type RelayLogEvent = (typeof RELAY_LOG_EVENTS)[keyof typeof RELAY_LOG_EVENTS];
 
 export interface RelayLogEntry {
   event: RelayLogEvent;

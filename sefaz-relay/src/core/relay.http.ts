@@ -4,6 +4,7 @@ import {
   RELAY_MAX_RESPONSE_BYTES,
   RELAY_MAX_UPSTREAM_TIMEOUT_MS,
   RELAY_MIN_UPSTREAM_TIMEOUT_MS,
+  RELAY_UPSTREAM_ERROR_CODES,
   RELAY_UPSTREAM_TIMEOUT_ENV_VAR,
   type RelayEnvMap,
   type RelayUpstreamErrorCode,
@@ -159,20 +160,20 @@ export async function executeUpstreamRequest(
     if (error instanceof UpstreamResponseTooLargeError) {
       return {
         ok: false,
-        errorCode: 'UPSTREAM_RESPONSE_TOO_LARGE',
+        errorCode: RELAY_UPSTREAM_ERROR_CODES.UPSTREAM_RESPONSE_TOO_LARGE,
       };
     }
 
     if (timedOut || isAbortError(error)) {
       return {
         ok: false,
-        errorCode: 'UPSTREAM_TIMEOUT',
+        errorCode: RELAY_UPSTREAM_ERROR_CODES.UPSTREAM_TIMEOUT,
       };
     }
 
     return {
       ok: false,
-      errorCode: 'UPSTREAM_NETWORK_ERROR',
+      errorCode: RELAY_UPSTREAM_ERROR_CODES.UPSTREAM_NETWORK_ERROR,
     };
   } finally {
     clearTimeout(timeoutHandle);

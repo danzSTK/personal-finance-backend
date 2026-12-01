@@ -1,5 +1,6 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import {
+  RELAY_ERROR_CODES,
   RELAY_MIN_SECRET_LENGTH,
   RELAY_SECRET_ENV_VAR,
   RELAY_SECRET_HEADER,
@@ -9,8 +10,8 @@ import {
 
 export type RelayAuthResult =
   | { ok: true }
-  | { ok: false; statusCode: 500; errorCode: 'RELAY_NOT_CONFIGURED' }
-  | { ok: false; statusCode: 401; errorCode: 'RELAY_UNAUTHORIZED' };
+  | { ok: false; statusCode: 500; errorCode: typeof RELAY_ERROR_CODES.RELAY_NOT_CONFIGURED }
+  | { ok: false; statusCode: 401; errorCode: typeof RELAY_ERROR_CODES.RELAY_UNAUTHORIZED };
 
 export function getHeaderValue(headers: RelayHeadersMap, headerName: string): string | undefined {
   const target = headerName.toLowerCase();
@@ -45,7 +46,7 @@ export function verifyRelaySecret(headers: RelayHeadersMap, env: RelayEnvMap): R
     return {
       ok: false,
       statusCode: 500,
-      errorCode: 'RELAY_NOT_CONFIGURED',
+      errorCode: RELAY_ERROR_CODES.RELAY_NOT_CONFIGURED,
     };
   }
 
@@ -54,7 +55,7 @@ export function verifyRelaySecret(headers: RelayHeadersMap, env: RelayEnvMap): R
     return {
       ok: false,
       statusCode: 401,
-      errorCode: 'RELAY_UNAUTHORIZED',
+      errorCode: RELAY_ERROR_CODES.RELAY_UNAUTHORIZED,
     };
   }
 
@@ -65,7 +66,7 @@ export function verifyRelaySecret(headers: RelayHeadersMap, env: RelayEnvMap): R
     return {
       ok: false,
       statusCode: 401,
-      errorCode: 'RELAY_UNAUTHORIZED',
+      errorCode: RELAY_ERROR_CODES.RELAY_UNAUTHORIZED,
     };
   }
 

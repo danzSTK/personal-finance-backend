@@ -2,6 +2,9 @@ import { randomUUID } from 'node:crypto';
 import { resolveAllowlistedTarget } from './relay.allowlist';
 import { getHeaderValue, verifyRelaySecret } from './relay.auth';
 import {
+  RELAY_ERROR_CODES,
+  RELAY_FAILURE_ORIGINS,
+  RELAY_LOG_EVENTS,
   RELAY_MAX_REQUEST_BYTES,
   RELAY_PROTOCOL_VERSION,
   RELAY_REQUEST_ID_HEADER,
@@ -77,7 +80,7 @@ function buildRelayErrorResponse(statusCode: number, errorCode: RelayErrorCode, 
     body: {
       protocolVersion: RELAY_PROTOCOL_VERSION,
       ok: false,
-      failureOrigin: 'relay',
+      failureOrigin: RELAY_FAILURE_ORIGINS.RELAY,
       errorCode,
     },
   };
@@ -96,8 +99,8 @@ export function handleHealthRequest(env: RelayEnvMap, method = 'GET'): RelayHeal
       body: {
         protocolVersion: RELAY_PROTOCOL_VERSION,
         ok: false,
-        failureOrigin: 'relay',
-        errorCode: 'RELAY_METHOD_NOT_ALLOWED',
+        failureOrigin: RELAY_FAILURE_ORIGINS.RELAY,
+        errorCode: RELAY_ERROR_CODES.RELAY_METHOD_NOT_ALLOWED,
       },
     };
   }
@@ -122,9 +125,9 @@ export async function handleRelayRequest(input: RelayHandlerInput): Promise<Rela
   const normalizedMethod = (input.method ?? '').toUpperCase();
 
   if (normalizedMethod !== 'POST') {
-    const errorCode = 'RELAY_METHOD_NOT_ALLOWED';
+    const errorCode = RELAY_ERROR_CODES.RELAY_METHOD_NOT_ALLOWED;
     emitLog(input.logger, {
-      event: 'RELAY_REQUEST_REJECTED',
+      event: RELAY_LOG_EVENTS.RELAY_REQUEST_REJECTED,
       requestId,
       errorCode,
       durationMs: computeDurationMs(startedAt),
@@ -136,7 +139,7 @@ export async function handleRelayRequest(input: RelayHandlerInput): Promise<Rela
   const authResult = verifyRelaySecret(input.headers, input.env);
   if (!authResult.ok) {
     emitLog(input.logger, {
-      event: 'RELAY_REQUEST_REJECTED',
+      event: RELAY_LOG_EVENTS.RELAY_REQUEST_REJECTED,
       requestId,
       errorCode: authResult.errorCode,
       durationMs: computeDurationMs(startedAt),
@@ -150,9 +153,9 @@ export async function handleRelayRequest(input: RelayHandlerInput): Promise<Rela
     : Buffer.byteLength(input.rawBody, 'utf8');
 
   if (input.bodyTooLarge || bodyByteLength > RELAY_MAX_REQUEST_BYTES) {
-    const errorCode = 'RELAY_PAYLOAD_TOO_LARGE';
+    const errorCode = RELAY_ERROR_CODES.RELAY_PAYLOAD_TOO_LARGE;
     emitLog(input.logger, {
-      event: 'RELAY_REQUEST_REJECTED',
+      event: RELAY_LOG_EVENTS.RELAY_REQUEST_REJECTED,
       requestId,
       errorCode,
       durationMs: computeDurationMs(startedAt),
@@ -166,9 +169,9 @@ export async function handleRelayRequest(input: RelayHandlerInput): Promise<Rela
   try {
     parsedBody = JSON.parse(rawText);
   } catch {
-    const errorCode = 'RELAY_INVALID_REQUEST';
+    const errorCode = RELAY_ERROR_CODES.RELAY_INVALID_REQUEST;
     emitLog(input.logger, {
-      event: 'RELAY_REQUEST_REJECTED',
+      event: RELAY_LOG_EVENTS.RELAY_REQUEST_REJECTED,
       requestId,
       errorCode,
       durationMs: computeDurationMs(startedAt),
@@ -180,7 +183,7 @@ export async function handleRelayRequest(input: RelayHandlerInput): Promise<Rela
   const allowlistResult = resolveAllowlistedTarget(parsedBody);
   if (!allowlistResult.ok) {
     emitLog(input.logger, {
-      event: 'RELAY_REQUEST_REJECTED',
+      event: RELAY_LOG_EVENTS.RELAY_REQUEST_REJECTED,
       requestId,
       errorCode: allowlistResult.errorCode,
       durationMs: computeDurationMs(startedAt),
@@ -198,7 +201,7 @@ export async function handleRelayRequest(input: RelayHandlerInput): Promise<Rela
 
   if (!upstreamResult.ok) {
     emitLog(input.logger, {
-      event: 'RELAY_UPSTREAM_FAILED',
+      event: RELAY_LOG_EVENTS.RELAY_UPSTREAM_FAILED,
       requestId,
       uf: allowlistResult.uf,
       operation: allowlistResult.operation,
@@ -213,7 +216,7 @@ export async function handleRelayRequest(input: RelayHandlerInput): Promise<Rela
       body: {
         protocolVersion: RELAY_PROTOCOL_VERSION,
         ok: false,
-        failureOrigin: 'sefaz',
+        failureOrigin: RELAY_FAILURE_ORIGINS.SEFAZ,
         errorCode: upstreamResult.errorCode,
         durationMs,
         region,
@@ -222,7 +225,7 @@ export async function handleRelayRequest(input: RelayHandlerInput): Promise<Rela
   }
 
   emitLog(input.logger, {
-    event: 'RELAY_REQUEST_COMPLETED',
+    event: RELAY_LOG_EVENTS.RELAY_REQUEST_COMPLETED,
     requestId,
     uf: allowlistResult.uf,
     operation: allowlistResult.operation,

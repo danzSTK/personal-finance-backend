@@ -1,4 +1,6 @@
 import {
+  RELAY_ERROR_CODES,
+  RELAY_OPERATIONS,
   RELAY_PROTOCOL_VERSION,
   type RelayOperation,
   type RelaySupportedUf,
@@ -54,7 +56,7 @@ export type AllowlistResolutionResult =
     }
   | {
       ok: false;
-      errorCode: 'RELAY_INVALID_REQUEST';
+      errorCode: typeof RELAY_ERROR_CODES.RELAY_INVALID_REQUEST;
     };
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
@@ -81,7 +83,7 @@ function isValidAccessKey(value: unknown): value is string {
 function invalidRequest(): AllowlistResolutionResult {
   return {
     ok: false,
-    errorCode: 'RELAY_INVALID_REQUEST',
+    errorCode: RELAY_ERROR_CODES.RELAY_INVALID_REQUEST,
   };
 }
 
@@ -137,7 +139,7 @@ function resolveCeQrV2Target(payload: Record<string, unknown>): AllowlistResolut
   return {
     ok: true,
     uf: '23',
-    operation: 'qrcode_v2',
+    operation: RELAY_OPERATIONS.QRCODE_V2,
     target: {
       url: SEFAZ_CE_QRCODE_V2_URL,
       method: 'POST',
@@ -167,7 +169,7 @@ function resolveCeQrV3Target(payload: Record<string, unknown>): AllowlistResolut
   return {
     ok: true,
     uf: '23',
-    operation: 'qrcode_v3',
+    operation: RELAY_OPERATIONS.QRCODE_V3,
     target: {
       url: SEFAZ_CE_QRCODE_V3_URL,
       method: 'POST',
@@ -190,7 +192,7 @@ function resolvePiKeyLookupTarget(payload: Record<string, unknown>): AllowlistRe
   return {
     ok: true,
     uf: '22',
-    operation: 'key_lookup',
+    operation: RELAY_OPERATIONS.KEY_LOOKUP,
     target: {
       url: `${SEFAZ_PI_KEY_LOOKUP_BASE_URL}?chave=${accessKey}&data=&total=`,
       method: 'GET',
@@ -209,15 +211,15 @@ export function resolveAllowlistedTarget(input: unknown): AllowlistResolutionRes
     return invalidRequest();
   }
 
-  if (uf === '23' && operation === 'qrcode_v2') {
+  if (uf === '23' && operation === RELAY_OPERATIONS.QRCODE_V2) {
     return resolveCeQrV2Target(payload);
   }
 
-  if (uf === '23' && operation === 'qrcode_v3') {
+  if (uf === '23' && operation === RELAY_OPERATIONS.QRCODE_V3) {
     return resolveCeQrV3Target(payload);
   }
 
-  if (uf === '22' && operation === 'key_lookup') {
+  if (uf === '22' && operation === RELAY_OPERATIONS.KEY_LOOKUP) {
     return resolvePiKeyLookupTarget(payload);
   }
 

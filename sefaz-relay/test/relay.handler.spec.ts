@@ -6,11 +6,18 @@ import healthAdapter from '../api/v1/health';
 import relayAdapter from '../api/v1/sefaz-relay';
 import {
   RELAY_DEFAULT_UPSTREAM_TIMEOUT_MS,
+  RELAY_ERROR_CODES,
+  RELAY_FAILURE_ORIGINS,
+  RELAY_LOG_EVENTS,
   RELAY_MAX_REQUEST_BYTES,
   RELAY_MAX_RESPONSE_BYTES,
   RELAY_MAX_UPSTREAM_TIMEOUT_MS,
   RELAY_MIN_UPSTREAM_TIMEOUT_MS,
+  RELAY_OPERATIONS,
   RELAY_PROTOCOL_VERSION,
+  RELAY_SERVICE_NAME,
+  RELAY_SUPPORTED_UFS,
+  RELAY_UPSTREAM_ERROR_CODES,
 } from '../src/core/relay.contract';
 import { handleHealthRequest, handleRelayRequest } from '../src/core/relay.handler';
 import { executeUpstreamRequest, resolveUpstreamTimeoutMs } from '../src/core/relay.http';
@@ -21,9 +28,9 @@ const PI_ACCESS_KEY = '22261163503007000499650170000488461261148860';
 
 function createValidCeV2Body(extra: Record<string, unknown> = {}, topExtra: Record<string, unknown> = {}): string {
   return JSON.stringify({
-    protocolVersion: 'v1',
+    protocolVersion: RELAY_PROTOCOL_VERSION,
     uf: '23',
-    operation: 'qrcode_v2',
+    operation: RELAY_OPERATIONS.QRCODE_V2,
     ...topExtra,
     payload: {
       chave_acesso: CE_ACCESS_KEY,
@@ -38,9 +45,9 @@ function createValidCeV2Body(extra: Record<string, unknown> = {}, topExtra: Reco
 
 function createValidCeV3Body(extra: Record<string, unknown> = {}): string {
   return JSON.stringify({
-    protocolVersion: 'v1',
+    protocolVersion: RELAY_PROTOCOL_VERSION,
     uf: '23',
-    operation: 'qrcode_v3',
+    operation: RELAY_OPERATIONS.QRCODE_V3,
     payload: {
       chave_acesso: CE_ACCESS_KEY,
       versao_qrcode: '3',
@@ -52,9 +59,9 @@ function createValidCeV3Body(extra: Record<string, unknown> = {}): string {
 
 function createValidPiBody(extra: Record<string, unknown> = {}): string {
   return JSON.stringify({
-    protocolVersion: 'v1',
+    protocolVersion: RELAY_PROTOCOL_VERSION,
     uf: '22',
-    operation: 'key_lookup',
+    operation: RELAY_OPERATIONS.KEY_LOOKUP,
     payload: {
       accessKey: PI_ACCESS_KEY,
       ...extra,
@@ -78,8 +85,8 @@ describe('sefaz-relay core handler', () => {
       assert.deepEqual(result.body, {
         protocolVersion: RELAY_PROTOCOL_VERSION,
         ok: false,
-        failureOrigin: 'relay',
-        errorCode: 'RELAY_NOT_CONFIGURED',
+        failureOrigin: RELAY_FAILURE_ORIGINS.RELAY,
+        errorCode: RELAY_ERROR_CODES.RELAY_NOT_CONFIGURED,
       });
       assert.equal(logs.length, 1);
     });
@@ -97,8 +104,8 @@ describe('sefaz-relay core handler', () => {
       assert.deepEqual(result.body, {
         protocolVersion: RELAY_PROTOCOL_VERSION,
         ok: false,
-        failureOrigin: 'relay',
-        errorCode: 'RELAY_NOT_CONFIGURED',
+        failureOrigin: RELAY_FAILURE_ORIGINS.RELAY,
+        errorCode: RELAY_ERROR_CODES.RELAY_NOT_CONFIGURED,
       });
     });
 
@@ -115,8 +122,8 @@ describe('sefaz-relay core handler', () => {
       assert.deepEqual(result.body, {
         protocolVersion: RELAY_PROTOCOL_VERSION,
         ok: false,
-        failureOrigin: 'relay',
-        errorCode: 'RELAY_UNAUTHORIZED',
+        failureOrigin: RELAY_FAILURE_ORIGINS.RELAY,
+        errorCode: RELAY_ERROR_CODES.RELAY_UNAUTHORIZED,
       });
     });
 
@@ -133,8 +140,8 @@ describe('sefaz-relay core handler', () => {
       assert.deepEqual(result.body, {
         protocolVersion: RELAY_PROTOCOL_VERSION,
         ok: false,
-        failureOrigin: 'relay',
-        errorCode: 'RELAY_UNAUTHORIZED',
+        failureOrigin: RELAY_FAILURE_ORIGINS.RELAY,
+        errorCode: RELAY_ERROR_CODES.RELAY_UNAUTHORIZED,
       });
     });
   });
@@ -153,8 +160,8 @@ describe('sefaz-relay core handler', () => {
       assert.deepEqual(result.body, {
         protocolVersion: RELAY_PROTOCOL_VERSION,
         ok: false,
-        failureOrigin: 'relay',
-        errorCode: 'RELAY_METHOD_NOT_ALLOWED',
+        failureOrigin: RELAY_FAILURE_ORIGINS.RELAY,
+        errorCode: RELAY_ERROR_CODES.RELAY_METHOD_NOT_ALLOWED,
       });
     });
 
@@ -172,8 +179,8 @@ describe('sefaz-relay core handler', () => {
       assert.deepEqual(result.body, {
         protocolVersion: RELAY_PROTOCOL_VERSION,
         ok: false,
-        failureOrigin: 'relay',
-        errorCode: 'RELAY_PAYLOAD_TOO_LARGE',
+        failureOrigin: RELAY_FAILURE_ORIGINS.RELAY,
+        errorCode: RELAY_ERROR_CODES.RELAY_PAYLOAD_TOO_LARGE,
       });
     });
 
@@ -189,7 +196,7 @@ describe('sefaz-relay core handler', () => {
 
       assert.equal(result.statusCode, 413);
       assert.equal(result.body.ok, false);
-      assert.equal(result.body.errorCode, 'RELAY_PAYLOAD_TOO_LARGE');
+      assert.equal(result.body.errorCode, RELAY_ERROR_CODES.RELAY_PAYLOAD_TOO_LARGE);
     });
   });
 
@@ -207,8 +214,8 @@ describe('sefaz-relay core handler', () => {
       assert.deepEqual(result.body, {
         protocolVersion: RELAY_PROTOCOL_VERSION,
         ok: false,
-        failureOrigin: 'relay',
-        errorCode: 'RELAY_INVALID_REQUEST',
+        failureOrigin: RELAY_FAILURE_ORIGINS.RELAY,
+        errorCode: RELAY_ERROR_CODES.RELAY_INVALID_REQUEST,
       });
     });
 
@@ -218,9 +225,9 @@ describe('sefaz-relay core handler', () => {
         method: 'POST',
         headers: { 'x-relay-secret': VALID_SECRET },
         rawBody: JSON.stringify({
-          protocolVersion: 'v1',
+          protocolVersion: RELAY_PROTOCOL_VERSION,
           uf: '35',
-          operation: 'key_lookup',
+          operation: RELAY_OPERATIONS.KEY_LOOKUP,
           payload: { accessKey: PI_ACCESS_KEY },
         }),
         env: { FISCAL_NOTES_BR_RELAY_SECRET: VALID_SECRET },
@@ -234,21 +241,21 @@ describe('sefaz-relay core handler', () => {
       assert.equal(result.statusCode, 400);
       assert.equal(fetchCalled, false);
       assert.equal(result.body.ok, false);
-      assert.equal(result.body.errorCode, 'RELAY_INVALID_REQUEST');
+      assert.equal(result.body.errorCode, RELAY_ERROR_CODES.RELAY_INVALID_REQUEST);
     });
 
     it('returns 400 RELAY_INVALID_REQUEST for invalid accessKey length or non-digits', async () => {
       const invalidBodies = [
         JSON.stringify({
-          protocolVersion: 'v1',
+          protocolVersion: RELAY_PROTOCOL_VERSION,
           uf: '22',
-          operation: 'key_lookup',
+          operation: RELAY_OPERATIONS.KEY_LOOKUP,
           payload: { accessKey: '12345' },
         }),
         JSON.stringify({
-          protocolVersion: 'v1',
+          protocolVersion: RELAY_PROTOCOL_VERSION,
           uf: '22',
-          operation: 'key_lookup',
+          operation: RELAY_OPERATIONS.KEY_LOOKUP,
           payload: { accessKey: '2226116350300700049965017000048846126114886A' },
         }),
         createValidCeV3Body({ chave_acesso: '123' }),
@@ -265,7 +272,7 @@ describe('sefaz-relay core handler', () => {
 
         assert.equal(result.statusCode, 400);
         assert.equal(result.body.ok, false);
-        assert.equal(result.body.errorCode, 'RELAY_INVALID_REQUEST');
+        assert.equal(result.body.errorCode, RELAY_ERROR_CODES.RELAY_INVALID_REQUEST);
       }
     });
 
@@ -294,7 +301,7 @@ describe('sefaz-relay core handler', () => {
         assert.equal(result.statusCode, 400);
         assert.equal(fetchCalled, false);
         assert.equal(result.body.ok, false);
-        assert.equal(result.body.errorCode, 'RELAY_INVALID_REQUEST');
+        assert.equal(result.body.errorCode, RELAY_ERROR_CODES.RELAY_INVALID_REQUEST);
       }
     });
 
@@ -317,7 +324,7 @@ describe('sefaz-relay core handler', () => {
 
         assert.equal(result.statusCode, 400);
         assert.equal(result.body.ok, false);
-        assert.equal(result.body.errorCode, 'RELAY_INVALID_REQUEST');
+        assert.equal(result.body.errorCode, RELAY_ERROR_CODES.RELAY_INVALID_REQUEST);
       }
     });
   });
@@ -491,8 +498,8 @@ describe('sefaz-relay core handler', () => {
 
       assert.equal(result.statusCode, 200);
       assert.equal(result.body.ok, false);
-      if (!result.body.ok && result.body.failureOrigin === 'sefaz') {
-        assert.equal(result.body.errorCode, 'UPSTREAM_TIMEOUT');
+      if (!result.body.ok && result.body.failureOrigin === RELAY_FAILURE_ORIGINS.SEFAZ) {
+        assert.equal(result.body.errorCode, RELAY_UPSTREAM_ERROR_CODES.UPSTREAM_TIMEOUT);
         assert.equal(result.body.region, 'gru1');
       } else {
         assert.fail('Expected sefaz failure envelope');
@@ -529,7 +536,7 @@ describe('sefaz-relay core handler', () => {
 
       assert.deepEqual(upstreamResult, {
         ok: false,
-        errorCode: 'UPSTREAM_TIMEOUT',
+        errorCode: RELAY_UPSTREAM_ERROR_CODES.UPSTREAM_TIMEOUT,
       });
     });
 
@@ -549,8 +556,8 @@ describe('sefaz-relay core handler', () => {
 
       assert.equal(result.statusCode, 200);
       assert.equal(result.body.ok, false);
-      if (!result.body.ok && result.body.failureOrigin === 'sefaz') {
-        assert.equal(result.body.errorCode, 'UPSTREAM_RESPONSE_TOO_LARGE');
+      if (!result.body.ok && result.body.failureOrigin === RELAY_FAILURE_ORIGINS.SEFAZ) {
+        assert.equal(result.body.errorCode, RELAY_UPSTREAM_ERROR_CODES.UPSTREAM_RESPONSE_TOO_LARGE);
       } else {
         assert.fail('Expected sefaz failure envelope');
       }
@@ -587,8 +594,8 @@ describe('sefaz-relay core handler', () => {
       assert.ok(chunksPulled <= 3, `Expected stream to stop early, pulled ${chunksPulled} chunks`);
       assert.equal(result.statusCode, 200);
       assert.equal(result.body.ok, false);
-      if (!result.body.ok && result.body.failureOrigin === 'sefaz') {
-        assert.equal(result.body.errorCode, 'UPSTREAM_RESPONSE_TOO_LARGE');
+      if (!result.body.ok && result.body.failureOrigin === RELAY_FAILURE_ORIGINS.SEFAZ) {
+        assert.equal(result.body.errorCode, RELAY_UPSTREAM_ERROR_CODES.UPSTREAM_RESPONSE_TOO_LARGE);
       } else {
         assert.fail('Expected sefaz failure envelope');
       }
@@ -608,8 +615,8 @@ describe('sefaz-relay core handler', () => {
 
       assert.equal(result.statusCode, 200);
       assert.equal(result.body.ok, false);
-      if (!result.body.ok && result.body.failureOrigin === 'sefaz') {
-        assert.equal(result.body.errorCode, 'UPSTREAM_NETWORK_ERROR');
+      if (!result.body.ok && result.body.failureOrigin === RELAY_FAILURE_ORIGINS.SEFAZ) {
+        assert.equal(result.body.errorCode, RELAY_UPSTREAM_ERROR_CODES.UPSTREAM_NETWORK_ERROR);
       } else {
         assert.fail('Expected sefaz failure envelope');
       }
@@ -622,20 +629,20 @@ describe('sefaz-relay core handler', () => {
       assert.equal(gru1.statusCode, 200);
       assert.deepEqual(gru1.body, {
         ok: true,
-        service: 'sefaz-relay',
-        protocolVersion: 'v1',
+        service: RELAY_SERVICE_NAME,
+        protocolVersion: RELAY_PROTOCOL_VERSION,
         region: 'gru1',
-        supportedUfs: ['22', '23'],
+        supportedUfs: [...RELAY_SUPPORTED_UFS],
       });
 
       const local = handleHealthRequest({});
       assert.equal(local.statusCode, 200);
       assert.deepEqual(local.body, {
         ok: true,
-        service: 'sefaz-relay',
-        protocolVersion: 'v1',
+        service: RELAY_SERVICE_NAME,
+        protocolVersion: RELAY_PROTOCOL_VERSION,
         region: 'local',
-        supportedUfs: ['22', '23'],
+        supportedUfs: [...RELAY_SUPPORTED_UFS],
       });
     });
 
@@ -643,10 +650,10 @@ describe('sefaz-relay core handler', () => {
       const res = handleHealthRequest({}, 'POST');
       assert.equal(res.statusCode, 405);
       assert.deepEqual(res.body, {
-        protocolVersion: 'v1',
+        protocolVersion: RELAY_PROTOCOL_VERSION,
         ok: false,
-        failureOrigin: 'relay',
-        errorCode: 'RELAY_METHOD_NOT_ALLOWED',
+        failureOrigin: RELAY_FAILURE_ORIGINS.RELAY,
+        errorCode: RELAY_ERROR_CODES.RELAY_METHOD_NOT_ALLOWED,
       });
     });
   });
@@ -719,19 +726,19 @@ describe('sefaz-relay core handler', () => {
       }
 
       const first = JSON.parse(logs[0] ?? '{}') as Record<string, unknown>;
-      assert.equal(first.event, 'RELAY_REQUEST_COMPLETED');
+      assert.equal(first.event, RELAY_LOG_EVENTS.RELAY_REQUEST_COMPLETED);
       assert.equal(first.requestId, 'corr-id-123');
       assert.equal(first.uf, '23');
-      assert.equal(first.operation, 'qrcode_v2');
+      assert.equal(first.operation, RELAY_OPERATIONS.QRCODE_V2);
       assert.equal(first.upstreamStatus, 200);
       assert.equal(first.region, 'gru1');
 
       const second = JSON.parse(logs[1] ?? '{}') as Record<string, unknown>;
-      assert.equal(second.event, 'RELAY_UPSTREAM_FAILED');
+      assert.equal(second.event, RELAY_LOG_EVENTS.RELAY_UPSTREAM_FAILED);
       assert.notEqual(second.requestId, 'bad\nrequest\tid');
       assert.equal(second.uf, '22');
-      assert.equal(second.operation, 'key_lookup');
-      assert.equal(second.errorCode, 'UPSTREAM_NETWORK_ERROR');
+      assert.equal(second.operation, RELAY_OPERATIONS.KEY_LOOKUP);
+      assert.equal(second.errorCode, RELAY_UPSTREAM_ERROR_CODES.UPSTREAM_NETWORK_ERROR);
     });
   });
 
@@ -782,8 +789,8 @@ describe('sefaz-relay core handler', () => {
       assert.equal(mock.getStatus(), 200);
       const parsed = JSON.parse(mock.getBody()) as Record<string, unknown>;
       assert.equal(parsed.ok, true);
-      assert.equal(parsed.service, 'sefaz-relay');
-      assert.deepEqual(parsed.supportedUfs, ['22', '23']);
+      assert.equal(parsed.service, RELAY_SERVICE_NAME);
+      assert.deepEqual(parsed.supportedUfs, [...RELAY_SUPPORTED_UFS]);
     });
 
     it('rejects oversized stream with 413 via Vercel relay adapter', async () => {
@@ -805,7 +812,7 @@ describe('sefaz-relay core handler', () => {
 
         assert.equal(mock.getStatus(), 413);
         const parsed = JSON.parse(mock.getBody()) as Record<string, unknown>;
-        assert.equal(parsed.errorCode, 'RELAY_PAYLOAD_TOO_LARGE');
+        assert.equal(parsed.errorCode, RELAY_ERROR_CODES.RELAY_PAYLOAD_TOO_LARGE);
       } finally {
         if (prevSecret === undefined) {
           delete process.env.FISCAL_NOTES_BR_RELAY_SECRET;
@@ -837,7 +844,7 @@ describe('sefaz-relay core handler', () => {
 
         assert.equal(mock.getStatus(), 400);
         const parsed = JSON.parse(mock.getBody()) as Record<string, unknown>;
-        assert.equal(parsed.errorCode, 'RELAY_INVALID_REQUEST');
+        assert.equal(parsed.errorCode, RELAY_ERROR_CODES.RELAY_INVALID_REQUEST);
       } finally {
         if (prevSecret === undefined) {
           delete process.env.FISCAL_NOTES_BR_RELAY_SECRET;
