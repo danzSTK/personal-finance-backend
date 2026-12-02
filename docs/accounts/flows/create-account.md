@@ -15,14 +15,14 @@ Cria uma account para o usuário autenticado.
 
 ## Fluxo Atual
 
-1. Controller recebe `CreateAccountDto`.
+1. Controller recebe `CreateAccountDto` (campos legados `color` e `icon` não existem no DTO e são rejeitados com `400 VALIDATION_ERROR`).
 2. `userId` vem de `@CurrentUser()`.
-3. Use case rejeita a combinação de `template` com `color`/`icon` legados.
-4. Para `template.type=institutional`, consulta o ID e confirma que o template persistido é institucional e ativo.
-5. Para `template.type=custom` ou payload legado, cria um template `CUSTOM` privado sem confiar em classificação persistida enviada pelo cliente.
-6. Verifica se o usuário já possui default account e remove o default anterior quando necessário.
-7. Persiste template, account e projeções legadas na mesma transação.
-8. Controller retorna `AccountResponseDto` com o template associado.
+3. Para `template.type=institutional`, consulta o ID e confirma que o template persistido é institucional e ativo.
+4. Para `template.type=custom` (ou quando `template` é omitido), cria um template `CUSTOM` privado pertencente ao usuário sem confiar em classificação persistida enviada pelo cliente.
+5. Verifica se o usuário já possui default account e remove o default anterior quando necessário.
+6. Persiste o template (quando customizado) e a account com `templateId` obrigatório na mesma transação.
+7. Invalida/atualiza o cache de contas no namespace `accounts:v2:*`.
+8. Controller retorna `AccountResponseDto` com `templateId` (não nulo) e `template`, sem campos legados `color`/`icon`.
 
 ## Observação V0
 

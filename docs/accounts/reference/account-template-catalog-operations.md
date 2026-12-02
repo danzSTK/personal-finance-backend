@@ -14,13 +14,10 @@ Execute a partir de `api/`. Nenhum comando abaixo roda no startup normal.
 ```bash
 npm run account-templates:curate
 npm run account-templates:seed
-npm run account-templates:reconcile -- 100
 ```
 
 `curate` consulta BrasilAPI v1, confere os dez registros versionados, baixa apenas SVGs do prefixo HTTPS allowlisted, valida conteúdo/checksum e publica no bucket público configurado sob `banking-institutions-icons/`. Ele exige credenciais de Object Storage e rede. Mudança de checksum interrompe o processo; não sobrescreve objeto sem revisão.
 
 `seed` não usa rede nem Object Storage. Ele faz upsert transacional dos dez templates a partir do catálogo commitado e preserva desativação operacional existente.
 
-`reconcile` não usa rede. Ele processa `accounts.template_id IS NULL` em lotes curtos, com lock e `SKIP LOCKED`, cria um custom privado e mantém `color`/`icon`. É repetível e deve ser executado novamente enquanto writers v0.3 puderem existir.
-
-Ordem: migration expand, seed, ativação da imagem nova, reconciliação e observação dos gates de `DB-COMPAT-002`. Rollback troca a imagem e não reverte a migration.
+**Histórico (`DB-COMPAT-002` Fase 1 — `v0.3.0`):** o comando de reconciliação de contas legadas sem `template_id` foi removido na `v0.3.0` após o endurecimento `accounts.template_id SET NOT NULL` (`1789100100000-ContractAccountsTemplateIdNotNull`). Caso algum ambiente pré-`v0.3.0` ainda possua linhas com `template_id IS NULL`, a reconciliação deve ser concluída na imagem `v0.2.0` antes do upgrade. A remoção física das colunas legadas `accounts.color` e `accounts.icon` está planejada para a `v0.4.0` (Fase 2 de `DB-COMPAT-002`). Rollback da `v0.3.0` para `v0.2.0` troca apenas a imagem e não reverte migrations.

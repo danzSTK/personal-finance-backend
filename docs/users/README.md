@@ -39,6 +39,12 @@ Roteiro técnico: [Implement update user avatar](./guides/implement-update-user-
 
 Pendências: [Avatar pending work](./reference/avatar-pending.md).
 
+## Changelog Seen
+
+O módulo mantém `lastChangelogSeenAt` (`timestamptz`, nullable) no usuário para sincronizar entre dispositivos a última visualização confirmada das notas de atualização ("Novidades"), mantendo o conteúdo estático no frontend.
+
+Fluxo: [Mark changelog seen](./flows/mark-changelog-seen.md).
+
 ## Fluxos Separados
 
 `email` também fica separado porque interfere em autenticação, confirmação de endereço, providers vinculados e segurança de sessão.

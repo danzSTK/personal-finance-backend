@@ -4,7 +4,7 @@
 
 - Arquivo: `api/test/email-verification-resend-postgres.integration-spec.ts`
 - Categoria: integração.
-- Objetivo: validar a migration incremental de origem e prazo de entrega.
+- Objetivo: validar a migration expand histórica de origem e prazo de entrega (`1787616000000`). O contract da `v0.3.0` (`1789100000000`, remoção do default `'LEGACY_UNKNOWN'` e aposentadoria de `DB-COMPAT-001`) é validado em [v0-3-migrations-postgres](./v0-3-migrations-postgres.md).
 - Fora de escopo: Redis, NestJS, fila e provider de e-mail.
 
 ## Comportamentos comprovados

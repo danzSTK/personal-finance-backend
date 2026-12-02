@@ -91,6 +91,7 @@ describe('CreateEmailVerificationMessageUseCase', () => {
       findByUserName: jest.fn(),
       findByAuthProvider: jest.fn(),
       usernameAlreadyExists: jest.fn(),
+      markChangelogSeen: jest.fn(),
       save: jest.fn(),
     };
 

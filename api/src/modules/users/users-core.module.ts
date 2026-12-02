@@ -10,6 +10,7 @@ import { FindUserByEmailUseCase } from './application/use-cases/find-by-user-ema
 import { FindUserByUserNameUseCase } from './application/use-cases/find-by-user-name/find-by-user-name.use-case';
 import { FindUserByIdUseCase } from './application/use-cases/find-user-by-id/find-user-by-id.use-case';
 import { GetUserProfileUseCase } from './application/use-cases/get-user-profile/get-user-profile.use-case';
+import { MarkChangelogSeenUseCase } from './application/use-cases/mark-changelog-seen/mark-changelog-seen.use-case';
 import { RemoveUserAvatarUseCase } from './application/use-cases/remove-user-avatar/remove-user-avatar.use-case';
 import { UpdateUserAvatarUseCase } from './application/use-cases/update-user-avatar/update-user-avatar.use-case';
 import { UpdateUserProfileUseCase } from './application/use-cases/update-user-profile/update-user-profile.use-case';
@@ -27,6 +28,7 @@ import { UsersPersistenceModule } from './users-persistence.module';
     FindUserByEmailUseCase,
     FindUserByUserNameUseCase,
     GetUserProfileUseCase,
+    MarkChangelogSeenUseCase,
     UpdateUserProfileUseCase,
     UpdateUserAvatarUseCase,
     RemoveUserAvatarUseCase,
@@ -40,6 +42,7 @@ import { UsersPersistenceModule } from './users-persistence.module';
     FindUserByEmailUseCase,
     FindUserByUserNameUseCase,
     GetUserProfileUseCase,
+    MarkChangelogSeenUseCase,
     UpdateUserProfileUseCase,
     UpdateUserAvatarUseCase,
     RemoveUserAvatarUseCase,

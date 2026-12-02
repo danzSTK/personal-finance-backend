@@ -2,14 +2,19 @@
 area: accounts
 feature: account-templates
 type: spec-decisions
-status: approved
+status: historical
+superseded_by: ../../../platform/v0-3-compatibility-contracts/specs/decisions.md
 issue: 91
 related:
   - ./requirements.md
   - ./design.md
+  - ../../../platform/v0-3-compatibility-contracts/specs/decisions.md
 ---
 
 # Decisions - Account Templates
+
+> [!NOTE]
+> **Registro histórico (v0.2.0):** Estas decisões documentam a entrega inicial (`expand`/`migrate`) de `account_templates` na `v0.2.0`. As decisões temporárias de compatibilidade com `color`/`icon` e `accounts.template_id` nullable foram **substituídas na `v0.3.0`** pela spec [`docs/specs/platform/v0-3-compatibility-contracts/specs/decisions.md`](../../../platform/v0-3-compatibility-contracts/specs/decisions.md) (Fase 1 do contract `DB-COMPAT-002`). O modelo vivo de `account_templates` permanece documentado em [`docs/accounts/`](../../../../accounts/README.md) e [`docs/integrations/accounts/`](../../../../integrations/accounts/list-accounts.md).
 
 ## DEC-001 - Account referencia template em vez de possuir identidade visual
 

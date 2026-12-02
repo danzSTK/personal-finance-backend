@@ -1,7 +1,5 @@
 import { AppExceptionFilter } from '@/common/filters';
 import { createValidationException } from '@/common/validation';
-import { AccountTemplateInputConflictError } from '@/modules/accounts/application/errors';
-import { projectAccountTemplateToLegacyVisual } from '@/modules/accounts/application/models/account-template-legacy-visual';
 import { ArchiveAccountUseCase } from '@/modules/accounts/application/use-cases/archive-account/archive-account.use-case';
 import { CreateAccountUseCase } from '@/modules/accounts/application/use-cases/create-account/create-account.use-case';
 import { GetAccountSummaryUseCase } from '@/modules/accounts/application/use-cases/get-account-summary/get-account-summary.use-case';
@@ -172,8 +170,9 @@ describe('Account templates HTTP contract (e2e)', () => {
 
     const responseBody = response.body as Record<string, unknown>;
     const responseTemplate = responseBody.template as Record<string, unknown>;
-    expect(responseBody.color).toBe(ColorToken.PURPLE);
-    expect(responseBody.icon).toBe(IconKey.LANDMARK);
+    expect(responseBody.templateId).toBe('54066cca-075e-4300-923b-f5b36462aa1f');
+    expect(responseBody.color).toBeUndefined();
+    expect(responseBody.icon).toBeUndefined();
     expect(responseTemplate.colorToken).toBe('nubank');
 
     expect(createAccountExecute).toHaveBeenCalledWith({
@@ -185,8 +184,6 @@ describe('Account templates HTTP contract (e2e)', () => {
         type: 'institutional',
         templateId: '54066cca-075e-4300-923b-f5b36462aa1f',
       },
-      color: undefined,
-      icon: undefined,
       includeInTotal: undefined,
       isDefault: undefined,
     });
@@ -195,7 +192,7 @@ describe('Account templates HTTP contract (e2e)', () => {
   it('accepts a partial custom object on PATCH', async () => {
     const httpServer = app.getHttpServer() as Parameters<typeof request>[0];
 
-    await request(httpServer)
+    const response = await request(httpServer)
       .patch('/accounts/5f6b18c6-1fd9-4e8f-99a8-4a7b65ef56e2')
       .set('Authorization', 'Bearer account-template-test')
       .send({
@@ -205,6 +202,11 @@ describe('Account templates HTTP contract (e2e)', () => {
         },
       })
       .expect(200);
+
+    const responseBody = response.body as Record<string, unknown>;
+    expect(responseBody.templateId).toBe('0795ab53-402f-4754-a5b3-f7449338a2e9');
+    expect(responseBody.color).toBeUndefined();
+    expect(responseBody.icon).toBeUndefined();
 
     expect(updateAccountExecute).toHaveBeenCalledWith({
       userId: '7959495d-7c8a-451d-b308-da032c20e615',
@@ -234,10 +236,10 @@ describe('Account templates HTTP contract (e2e)', () => {
     expect(createAccountExecute).not.toHaveBeenCalled();
   });
 
-  it('exposes the stable conflict error when template is combined with legacy fields', async () => {
-    createAccountExecute.mockRejectedValueOnce(new AccountTemplateInputConflictError());
+  it('rejects retired legacy color and icon fields on POST and PATCH with VALIDATION_ERROR', async () => {
     const httpServer = app.getHttpServer() as Parameters<typeof request>[0];
-    const response = await request(httpServer)
+
+    const postResponse = await request(httpServer)
       .post('/accounts')
       .set('Authorization', 'Bearer account-template-test')
       .send({
@@ -251,7 +253,19 @@ describe('Account templates HTTP contract (e2e)', () => {
       })
       .expect(400);
 
-    expect(response.body).toEqual(expect.objectContaining({ code: 'ACCOUNT_TEMPLATE_INPUT_CONFLICT' }));
+    expect(postResponse.body).toEqual(expect.objectContaining({ code: 'VALIDATION_ERROR' }));
+    expect(createAccountExecute).not.toHaveBeenCalled();
+
+    const patchResponse = await request(httpServer)
+      .patch('/accounts/5f6b18c6-1fd9-4e8f-99a8-4a7b65ef56e2')
+      .set('Authorization', 'Bearer account-template-test')
+      .send({
+        icon: IconKey.WALLET,
+      })
+      .expect(400);
+
+    expect(patchResponse.body).toEqual(expect.objectContaining({ code: 'VALIDATION_ERROR' }));
+    expect(updateAccountExecute).not.toHaveBeenCalled();
   });
 });
 
@@ -299,7 +313,6 @@ function customTemplate(): AccountTemplate {
 
 function accountWithTemplate(template: AccountTemplate, name: string): Account {
   const now = new Date('2026-08-29T00:00:00.000Z');
-  const legacyVisual = projectAccountTemplateToLegacyVisual(template);
   return Account.reconstitute(
     {
       userId: '7959495d-7c8a-451d-b308-da032c20e615',
@@ -307,8 +320,6 @@ function accountWithTemplate(template: AccountTemplate, name: string): Account {
       type: AccountType.BANK,
       initialBalanceCents: 0,
       templateId: template.id,
-      color: legacyVisual.color,
-      icon: legacyVisual.icon,
       includeInTotal: true,
       isArchived: false,
       isDefault: false,

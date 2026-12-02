@@ -45,6 +45,7 @@ Retorna o perfil completo atualizado:
   "lastName": "Silva",
   "avatarUrl": "https://assets.example.com/users/550e8400-e29b-41d4-a716-446655440000/avatars/avatar-id.webp",
   "status": "ACTIVE",
+  "lastChangelogSeenAt": null,
   "providers": [],
   "createdAt": "2026-06-01T10:00:00.000Z",
   "updatedAt": "2026-06-18T10:00:00.000Z"

@@ -62,8 +62,6 @@ Detalhes: [Default CASH provisioning](./default-cash-provisioning.md).
     "bankCode": 260,
     "ispb": "18236120"
   },
-  "color": "purple",
-  "icon": "landmark",
   "includeInTotal": true,
   "isArchived": false,
   "isDefault": true,
@@ -79,7 +77,7 @@ Detalhes: [Default CASH provisioning](./default-cash-provisioning.md).
 
 O response não expõe `userId`; o vínculo com usuário vem da sessão autenticada.
 
-Clientes novos usam `template` e obtêm as opções em `GET /account-templates`. `color` e `icon` no nível da account estão deprecated e permanecem temporariamente para rollback da v0.3.
+A identidade visual da account usa sempre `templateId` (não nulo) e `template`, com opções institucionais obtidas em `GET /account-templates`. Os campos legados `color` e `icon` no nível da account foram removidos na `v0.3.0` e são rejeitados com `400 VALIDATION_ERROR` em `POST /accounts` e `PATCH /accounts/:id`.
 
 ## Tipos
 

@@ -6,4 +6,3 @@ export * from './account-not-archived.error';
 export * from './account-not-found.error';
 export * from './account-update-empty.error';
 export * from './account-template-not-found.error';
-export * from './account-template-input-conflict.error';

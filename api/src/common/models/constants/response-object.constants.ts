@@ -21,6 +21,7 @@ export const RESPONSE_OBJECT_TYPES = {
   FISCAL_NOTE_LIST: 'fiscal_note.list',
   FISCAL_NOTE_SUMMARY: 'fiscal_note.summary',
   FISCAL_NOTE_SUMMARY_TOTALS: 'fiscal_note.summary_totals',
+  USER_CHANGELOG_SEEN: 'user.changelog_seen',
 } as const;
 
 export type ResponseObjectType = (typeof RESPONSE_OBJECT_TYPES)[keyof typeof RESPONSE_OBJECT_TYPES];

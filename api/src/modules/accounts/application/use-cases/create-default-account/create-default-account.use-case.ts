@@ -62,15 +62,14 @@ export class CreateDefaultAccountUseCase {
       return existing;
     }
 
-    const account = AccountFactory.createDefaultCashAccount(userId);
     const custom = AccountTemplateFactory.createCustom({
       ownerUserId: userId,
-      name: account.name,
+      name: 'Carteira',
       colorToken: null,
       iconKey: null,
     });
     const savedTemplate = await this.accountTemplateRepository.save(custom, options);
-    account.changeTemplate(savedTemplate.id, null, null);
+    const account = AccountFactory.createDefaultCashAccount(userId, savedTemplate.id);
     return this.accountRepository.save(account, options);
   }
 

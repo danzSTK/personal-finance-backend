@@ -3,7 +3,7 @@ import {
   CreateAccountUseCaseOutput,
 } from '@/modules/accounts/application/use-cases/create-account/create-account.dto';
 import { Account } from '@/modules/accounts/domain/entities/account.entity';
-import { AccountTemplateInputConflictError, AccountTemplateNotFoundError } from '@/modules/accounts/application/errors';
+import { AccountTemplateNotFoundError } from '@/modules/accounts/application/errors';
 import { IAccountCacheInvalidator } from '@/modules/accounts/application/ports/account-cache-invalidator.interface';
 import { AccountTemplate } from '@/modules/accounts/domain/entities/account-template.entity';
 import { ACCOUNT_TEMPLATE_TYPE } from '@/modules/accounts/domain/enums/account-template-type.enum';
@@ -15,7 +15,6 @@ import { Injectable, Logger } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, EntityManager } from 'typeorm';
 import { ACCOUNT_TEMPLATE_INPUT_TYPE } from '@/modules/accounts/application/models/account-template-input';
-import { projectAccountTemplateToLegacyVisual } from '@/modules/accounts/application/models/account-template-legacy-visual';
 
 @Injectable()
 export class CreateAccountUseCase {
@@ -30,8 +29,6 @@ export class CreateAccountUseCase {
   ) {}
 
   async execute(data: CreateAccountUseCaseInput): Promise<CreateAccountUseCaseOutput> {
-    this.ensureVisualInputIsUnambiguous(data);
-
     const output = await this.dataSource.transaction(manager => this.createInTransaction(data, manager));
 
     try {
@@ -59,10 +56,17 @@ export class CreateAccountUseCase {
     }
 
     const template = await this.resolveTemplate(data, manager);
-    const account: Account = AccountFactory.createManualAccount(data, shouldSetAsDefault);
-    const legacyVisual = projectAccountTemplateToLegacyVisual(template);
-
-    account.changeTemplate(template.id, legacyVisual.color, legacyVisual.icon);
+    const account: Account = AccountFactory.createManualAccount(
+      {
+        userId: data.userId,
+        name: data.name,
+        type: data.type,
+        initialBalanceCents: data.initialBalanceCents,
+        templateId: template.id,
+        includeInTotal: data.includeInTotal,
+      },
+      shouldSetAsDefault,
+    );
     const savedAccount = await this.accountRepository.save(account, options);
 
     return { account: savedAccount, template };
@@ -85,16 +89,10 @@ export class CreateAccountUseCase {
     const custom = AccountTemplateFactory.createCustom({
       ownerUserId: data.userId,
       name: data.name,
-      colorToken: customInput ? (customInput.colorToken ?? null) : (data.color ?? null),
-      iconKey: customInput ? (customInput.iconKey ?? null) : (data.icon ?? null),
+      colorToken: customInput?.colorToken ?? null,
+      iconKey: customInput?.iconKey ?? null,
     });
 
     return this.accountTemplateRepository.save(custom, { manager });
-  }
-
-  private ensureVisualInputIsUnambiguous(data: CreateAccountUseCaseInput): void {
-    if (data.template !== undefined && (data.color !== undefined || data.icon !== undefined)) {
-      throw new AccountTemplateInputConflictError();
-    }
   }
 }

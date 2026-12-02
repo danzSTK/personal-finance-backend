@@ -2,9 +2,11 @@
 area: accounts
 feature: account-templates
 type: spec-requirements
-status: approved
+status: historical
+superseded_by: ../../../platform/v0-3-compatibility-contracts/specs/requirements.md
 issue: 91
 related:
+  - ../../../platform/v0-3-compatibility-contracts/specs/requirements.md
   - ../../../../accounts/README.md
   - ../../../../accounts/concepts/account.md
   - ../../../../accounts/reference/invariants.md
@@ -17,6 +19,9 @@ related:
 ---
 
 # Requirements - Account Templates
+
+> [!NOTE]
+> **Registro histórico (v0.2.0):** Esta spec documenta a entrega inicial (`expand`/`migrate`) de `account_templates` na `v0.2.0`. Os requisitos temporários de compatibilidade com `color`/`icon` e `accounts.template_id` nullable foram **substituídos na `v0.3.0`** pela spec [`docs/specs/platform/v0-3-compatibility-contracts/specs/requirements.md`](../../../platform/v0-3-compatibility-contracts/specs/requirements.md) (Fase 1 do contract `DB-COMPAT-002`). O modelo vivo de `account_templates` permanece documentado em [`docs/accounts/`](../../../../accounts/README.md) e [`docs/integrations/accounts/`](../../../../integrations/accounts/list-accounts.md).
 
 ## Objetivo
 

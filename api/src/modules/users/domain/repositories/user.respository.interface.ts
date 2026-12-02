@@ -17,5 +17,6 @@ export abstract class IUserRepository {
   ): Promise<User | null>;
 
   abstract usernameAlreadyExists(userName: UserName, options?: IRepositoryOptions): Promise<boolean>;
+  abstract markChangelogSeen(userId: string, seenAt: Date, options?: IRepositoryOptions): Promise<Date | null>;
   abstract save(user: User, options?: IRepositoryOptions): Promise<User>;
 }

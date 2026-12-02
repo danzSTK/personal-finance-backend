@@ -30,7 +30,6 @@ describe('TransactionReferenceValidator', () => {
       findByIdsAndUserIdForUpdate: jest.fn(),
       listByUserId: jest.fn(),
       save: jest.fn(),
-      findWithoutTemplateForUpdate: jest.fn(),
       unsetDefaultAccount: jest.fn(),
       userHasDefaultAccount: jest.fn(),
       hasAnotherActiveAccount: jest.fn(),

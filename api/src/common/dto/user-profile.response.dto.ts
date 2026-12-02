@@ -55,6 +55,13 @@ export class UserProfileResponseDto {
   status!: UserStatus;
 
   @ApiProperty({
+    description: 'Instante UTC da última visualização do changelog confirmada pelo usuário',
+    example: '2026-12-01T18:05:00.000Z',
+    nullable: true,
+  })
+  lastChangelogSeenAt!: Date | null;
+
+  @ApiProperty({
     description: 'Data de criação do usuário',
     example: '2024-01-01T12:00:00Z',
   })
@@ -97,6 +104,7 @@ export class UserProfileResponseDto {
     dto.email = user.email.value;
     dto.avatarUrl = options.avatarUrl ?? null;
     dto.status = user.status;
+    dto.lastChangelogSeenAt = user.lastChangelogSeenAt;
     dto.createdAt = user.createdAt;
     dto.updatedAt = user.updatedAt;
     dto.providers = user.authProviders.map(provider => ({

@@ -73,6 +73,9 @@ export class UserOrmEntity {
   @Column({ name: 'credential_version', type: 'integer', nullable: false, default: 1 })
   credentialVersion!: number;
 
+  @Column({ name: 'last_changelog_seen_at', type: 'timestamptz', nullable: true, default: null })
+  lastChangelogSeenAt!: Date | null;
+
   @CreateDateColumn({ type: 'timestamptz' })
   created_at!: Date;
 

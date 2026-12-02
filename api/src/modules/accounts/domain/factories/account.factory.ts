@@ -1,4 +1,4 @@
-import { AccountType, ColorToken, IconKey } from '@/common/models/enums';
+import { AccountType } from '@/common/models/enums';
 import { Account } from '@/modules/accounts/domain/entities/account.entity';
 import { randomUUID } from 'node:crypto';
 
@@ -7,8 +7,7 @@ interface CreateManualAccountInput {
   name: string;
   type: AccountType;
   initialBalanceCents?: number;
-  color?: ColorToken | null;
-  icon?: IconKey | null;
+  templateId: string;
   includeInTotal?: boolean;
 }
 
@@ -22,9 +21,7 @@ export class AccountFactory {
         name: data.name,
         type: data.type,
         initialBalanceCents: data.initialBalanceCents ?? 0,
-        templateId: null,
-        color: data.color ?? null,
-        icon: data.icon ?? null,
+        templateId: data.templateId,
         includeInTotal: data.includeInTotal ?? true,
         isArchived: false,
         isDefault: shouldSetAsDefault,
@@ -35,7 +32,7 @@ export class AccountFactory {
     );
   }
 
-  static createDefaultCashAccount(userId: string): Account {
+  static createDefaultCashAccount(userId: string, templateId: string): Account {
     const now = new Date();
 
     return Account.create(
@@ -44,9 +41,7 @@ export class AccountFactory {
         name: 'Carteira',
         type: AccountType.CASH,
         initialBalanceCents: 0,
-        templateId: null,
-        color: null,
-        icon: null,
+        templateId,
         includeInTotal: true,
         isArchived: false,
         isDefault: true,

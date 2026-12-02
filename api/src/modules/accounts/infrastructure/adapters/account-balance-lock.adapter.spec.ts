@@ -18,7 +18,6 @@ describe('AccountBalanceLockAdapter', () => {
       findByIdAndUserId: jest.fn(),
       findByIdsAndUserIdForUpdate: jest.fn().mockResolvedValue([]),
       listByUserId: jest.fn(),
-      findWithoutTemplateForUpdate: jest.fn(),
       save: jest.fn(),
       unsetDefaultAccount: jest.fn(),
       userHasDefaultAccount: jest.fn(),
