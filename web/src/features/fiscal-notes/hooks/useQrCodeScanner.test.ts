@@ -304,4 +304,67 @@ describe('useQrCodeScanner', () => {
     expect(result.current.torchEnabled).toBe(false)
     expect(result.current.status).toBe('scanning')
   })
+
+  it('mantém a leitura pausada quando paused=true e só retoma após resume() explícito', async () => {
+    vi.useFakeTimers()
+    const { track } = createMockTrack({ deviceId: 'cam-back' })
+    const stream = createMockStream([track])
+    const detectMock = vi
+      .fn()
+      .mockResolvedValue([{ rawValue: 'https://nfce.sefaz.ce.gov.br/qr-loop' }])
+    const onDetect = vi.fn()
+
+    const { result, rerender } = renderHook(
+      ({ paused }: { paused: boolean }) =>
+        useQrCodeScanner({
+          active: true,
+          paused,
+          onDetect,
+          scanIntervalMs: 250,
+          mediaDevices: {
+            getUserMedia: vi.fn().mockResolvedValue(stream),
+            enumerateDevices: vi.fn().mockResolvedValue([]),
+          },
+          ensureDetectorReady: vi.fn().mockResolvedValue(undefined),
+          detectorFactory: () => ({ detect: detectMock }),
+          isSecureContextOverride: true,
+        }),
+      { initialProps: { paused: true } }
+    )
+
+    result.current.videoRef.current = createMockVideoElement(4)
+
+    await act(async () => {
+      await Promise.resolve()
+    })
+
+    expect(result.current.status).toBe('paused')
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1000)
+    })
+    expect(detectMock).not.toHaveBeenCalled()
+    expect(onDetect).not.toHaveBeenCalled()
+
+    // Desativar paused não deve retomar a leitura automaticamente sem ação explícita
+    rerender({ paused: false })
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1000)
+    })
+    expect(result.current.status).toBe('paused')
+    expect(detectMock).not.toHaveBeenCalled()
+
+    // Somente resume() explícito retoma a leitura
+    act(() => {
+      result.current.resume()
+    })
+    expect(result.current.status).toBe('scanning')
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(300)
+    })
+    expect(onDetect).toHaveBeenCalledTimes(1)
+    expect(result.current.status).toBe('paused')
+  })
 })

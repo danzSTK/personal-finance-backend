@@ -118,7 +118,7 @@ function Carousel({
     >
       <div
         onKeyDownCapture={handleKeyDown}
-        className={cn("relative", className)}
+        className={cn("relative min-w-0", className)}
         role="region"
         aria-roledescription="carousel"
         data-slot="carousel"
@@ -136,7 +136,7 @@ function CarouselContent({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       ref={carouselRef}
-      className="overflow-hidden"
+      className="w-full overflow-hidden"
       data-slot="carousel-content"
     >
       <div

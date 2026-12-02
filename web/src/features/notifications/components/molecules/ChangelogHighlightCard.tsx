@@ -21,7 +21,7 @@ export const ChangelogHighlightCard = ({
   return (
     <article
       className={cn(
-        'flex flex-col gap-4 rounded-2xl border border-border bg-secondary/50 p-4 sm:p-5',
+        'flex min-w-0 max-w-full flex-col gap-4 rounded-2xl border border-border bg-secondary/50 p-3.5 sm:p-5',
         featured && 'bg-card',
         className
       )}
@@ -33,7 +33,7 @@ export const ChangelogHighlightCard = ({
         />
       ) : null}
 
-      <div className="flex flex-1 flex-col gap-3">
+      <div className="flex min-w-0 flex-1 flex-col gap-3">
         <div className="flex flex-wrap items-center gap-2">
           <ChangelogTagBadge tag={highlight.tag} />
         </div>

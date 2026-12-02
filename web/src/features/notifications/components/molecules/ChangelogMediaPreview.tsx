@@ -202,16 +202,16 @@ export const ChangelogMediaPreview = ({
 
   if (isCarousel) {
     return (
-      <figure className={cn('space-y-2', className)}>
-        <div className="overflow-hidden rounded-2xl border border-border bg-app-surface">
+      <figure className={cn('w-full min-w-0 max-w-full space-y-2', className)}>
+        <div className="w-full min-w-0 overflow-hidden rounded-2xl border border-border bg-app-surface">
           <Carousel
             setApi={setCarouselApi}
             opts={{ align: 'start', loop: true }}
-            className="w-full"
+            className="w-full min-w-0"
           >
             <CarouselContent className="-ml-0">
               {slides.map((slide) => (
-                <CarouselItem key={slide.id} className="pl-0">
+                <CarouselItem key={slide.id} className="min-w-0 basis-full pl-0">
                   <SlideVisual slide={slide} compact={compact} />
                 </CarouselItem>
               ))}
@@ -219,7 +219,7 @@ export const ChangelogMediaPreview = ({
           </Carousel>
 
           {activeSlide ? (
-            <div className="flex items-center justify-between gap-3 border-t border-border bg-card px-3.5 py-2.5">
+            <div className="flex min-w-0 items-center justify-between gap-2 border-t border-border bg-card px-3 py-2.5 sm:gap-3 sm:px-3.5">
               <div className="min-w-0 flex-1">
                 <p className="truncate text-xs font-medium text-foreground">
                   {activeSlide.title}
@@ -275,7 +275,7 @@ export const ChangelogMediaPreview = ({
   const isPlaying = shouldPlay
 
   return (
-    <figure className={cn('space-y-2', className)}>
+    <figure className={cn('w-full min-w-0 max-w-full space-y-2', className)}>
       <div
         ref={containerRef}
         className="relative overflow-hidden rounded-2xl border border-border bg-app-surface"

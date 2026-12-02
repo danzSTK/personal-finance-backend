@@ -19,7 +19,6 @@ import {
   Keyboard,
   Loader2,
   QrCode,
-  RefreshCw,
 } from 'lucide-react'
 import { CurrencyInput } from '@/shared/components/atoms/CurrencyInput'
 import { ApiErrorAlert } from '@/shared/components/molecules/ApiErrorAlert'
@@ -198,6 +197,7 @@ export function FiscalNoteReaderSheet(props: FiscalNoteReaderSheetProps) {
     useState<FiscalNoteAlreadyImportedDetails | null>(null)
   const [isRunningAfterImport, setIsRunningAfterImport] = useState(false)
   const [itemsOpen, setItemsOpen] = useState(false)
+  const [cameraResumeSignal, setCameraResumeSignal] = useState(0)
 
   const rawAccounts = props.mode === 'import' ? props.accounts : null
   const rawCategories = props.mode === 'import' ? props.categories : null
@@ -256,6 +256,7 @@ export function FiscalNoteReaderSheet(props: FiscalNoteReaderSheetProps) {
     setConcurrentDuplicate(null)
     setIsRunningAfterImport(false)
     setItemsOpen(false)
+    setCameraResumeSignal(0)
     resetPreview()
     resetImport()
     resetLink()
@@ -419,15 +420,48 @@ export function FiscalNoteReaderSheet(props: FiscalNoteReaderSheetProps) {
     void submitPreviewInput(submittedInput)
   }
 
+  const handleResumeCameraScan = useCallback(() => {
+    if (previewMutation.isPending || retryCountdown.isCountingDown) {
+      return
+    }
+    setLocalInputError(null)
+    setConcurrentDuplicate(null)
+    setSubmittedInput('')
+    resetPreview()
+    setCameraResumeSignal((prev) => prev + 1)
+  }, [previewMutation.isPending, resetPreview, retryCountdown.isCountingDown])
+
   const handleReturnToCapture = () => {
     setStep('capture')
     setPreviewData(null)
     setConcurrentDuplicate(null)
     setLocalInputError(null)
+    setSubmittedInput('')
     resetPreview()
     resetImport()
     resetLink()
+    setCameraResumeSignal((prev) => prev + 1)
   }
+
+  const isCameraTabActive =
+    open && step === 'capture' && activeTab === 'camera'
+  const isCameraScannerPaused =
+    previewMutation.isPending ||
+    retryCountdown.isCountingDown ||
+    Boolean(localInputError) ||
+    Boolean(previewError) ||
+    Boolean(concurrentDuplicate)
+  const canResumeCameraScan =
+    !previewMutation.isPending &&
+    !retryCountdown.isCountingDown &&
+    Boolean(localInputError || previewError || concurrentDuplicate)
+  const cameraPausedLabel = previewMutation.isPending
+    ? 'Consultando NFC-e...'
+    : retryCountdown.isCountingDown
+      ? `Aguarde ${retryCountdown.remainingSeconds}s`
+      : localInputError || previewError || concurrentDuplicate
+        ? 'Leitura pausada'
+        : undefined
 
   const isDuplicateBlocked = Boolean(
     previewData?.alreadyImported || concurrentDuplicate
@@ -585,13 +619,12 @@ export function FiscalNoteReaderSheet(props: FiscalNoteReaderSheetProps) {
 
                 <TabsContent value="camera" className="mt-4 space-y-4">
                   <FiscalNoteQrScannerPane
-                    active={
-                      open &&
-                      step === 'capture' &&
-                      activeTab === 'camera' &&
-                      !previewMutation.isPending &&
-                      !retryCountdown.isCountingDown &&
-                      !localInputError
+                    active={isCameraTabActive}
+                    paused={isCameraScannerPaused}
+                    pausedLabel={cameraPausedLabel}
+                    resumeSignal={cameraResumeSignal}
+                    onResumeScan={
+                      canResumeCameraScan ? handleResumeCameraScan : undefined
                     }
                     onDetect={(raw) => void submitPreviewInput(raw)}
                     onSwitchToImage={() => handleSelectTab('image')}
@@ -659,18 +692,6 @@ export function FiscalNoteReaderSheet(props: FiscalNoteReaderSheetProps) {
                   <p className="mt-1 text-xs leading-5 text-muted-foreground">
                     {localInputError}
                   </p>
-                  {activeTab === 'camera' ? (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      className="mt-3 h-9 rounded-xl border-border bg-secondary text-foreground hover:bg-accent"
-                      onClick={() => setLocalInputError(null)}
-                    >
-                      <RefreshCw className="h-3.5 w-3.5" />
-                      Escanear novamente
-                    </Button>
-                  ) : null}
                 </div>
               ) : null}
 

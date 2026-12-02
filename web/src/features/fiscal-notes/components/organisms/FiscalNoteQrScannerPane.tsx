@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react'
 import {
   AlertTriangle,
   Flashlight,
@@ -15,13 +16,20 @@ import {
 
 export interface FiscalNoteQrScannerPaneProps {
   active: boolean
+  paused?: boolean
+  pausedLabel?: string
+  resumeSignal?: number
+  onResumeScan?: () => void
   onDetect: (rawValue: string) => void
   onSwitchToImage: () => void
   onSwitchToManual: () => void
   className?: string
 }
 
-const getStatusLabel = (status: QrScannerStatus): string => {
+const getStatusLabel = (
+  status: QrScannerStatus,
+  pausedLabel?: string
+): string => {
   switch (status) {
     case 'initializing':
     case 'idle':
@@ -29,7 +37,7 @@ const getStatusLabel = (status: QrScannerStatus): string => {
     case 'scanning':
       return 'Aponte para o QR Code da NFC-e'
     case 'paused':
-      return 'QR Code lido'
+      return pausedLabel ?? 'QR Code lido'
     case 'error':
       return 'Câmera indisponível'
   }
@@ -40,6 +48,10 @@ const getStatusLabel = (status: QrScannerStatus): string => {
  */
 export function FiscalNoteQrScannerPane({
   active,
+  paused = false,
+  pausedLabel,
+  resumeSignal = 0,
+  onResumeScan,
   onDetect,
   onSwitchToImage,
   onSwitchToManual,
@@ -55,10 +67,23 @@ export function FiscalNoteQrScannerPane({
     switchCamera,
     toggleTorch,
     retry,
+    resume,
   } = useQrCodeScanner({
     active,
+    paused,
     onDetect,
   })
+
+  const lastResumeSignalRef = useRef(resumeSignal)
+
+  useEffect(() => {
+    if (resumeSignal !== lastResumeSignalRef.current) {
+      lastResumeSignalRef.current = resumeSignal
+      if (!paused) {
+        resume()
+      }
+    }
+  }, [paused, resume, resumeSignal])
 
   if (status === 'error' && error) {
     return (
@@ -116,6 +141,8 @@ export function FiscalNoteQrScannerPane({
     )
   }
 
+  const showPausedResumeOverlay = status === 'paused' && Boolean(onResumeScan)
+
   return (
     <div className={cn('space-y-3', className)}>
       <div className="relative aspect-[4/3] w-full overflow-hidden rounded-2xl border border-border bg-background">
@@ -130,7 +157,10 @@ export function FiscalNoteQrScannerPane({
         {/* Viewfinder corner reticle */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 flex items-center justify-center p-8"
+          className={cn(
+            'pointer-events-none absolute inset-0 flex items-center justify-center p-8 transition-opacity',
+            showPausedResumeOverlay && 'opacity-35'
+          )}
         >
           <div className="relative h-44 w-44 max-w-full rounded-2xl sm:h-52 sm:w-52">
             <span className="absolute top-0 left-0 h-7 w-7 rounded-tl-xl border-t-3 border-l-3 border-brand" />
@@ -139,6 +169,21 @@ export function FiscalNoteQrScannerPane({
             <span className="absolute right-0 bottom-0 h-7 w-7 rounded-br-xl border-r-3 border-b-3 border-brand" />
           </div>
         </div>
+
+        {/* Paused overlay with explicit user-driven resume */}
+        {showPausedResumeOverlay ? (
+          <div className="absolute inset-0 flex items-center justify-center bg-background/60 p-4 backdrop-blur-[2px]">
+            <Button
+              type="button"
+              variant="secondary"
+              className="min-h-11 rounded-xl border border-border bg-card px-4 text-foreground shadow-md hover:bg-accent"
+              onClick={onResumeScan}
+            >
+              <RefreshCw className="h-4 w-4" />
+              Escanear novamente
+            </Button>
+          </div>
+        ) : null}
 
         {/* Status badge */}
         <div className="pointer-events-none absolute inset-x-3 bottom-3 flex justify-center">
@@ -153,11 +198,13 @@ export function FiscalNoteQrScannerPane({
                 status === 'scanning'
                   ? 'animate-pulse bg-brand'
                   : status === 'paused'
-                    ? 'bg-state-income'
+                    ? onResumeScan
+                      ? 'bg-state-warning'
+                      : 'bg-state-income'
                     : 'bg-muted-foreground'
               )}
             />
-            {getStatusLabel(status)}
+            {getStatusLabel(status, pausedLabel)}
           </span>
         </div>
       </div>
