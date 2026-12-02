@@ -6,6 +6,7 @@ import { AxiosError, AxiosHeaders } from 'axios'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useIsMobile } from '@/shared/hooks/use-mobile'
 import * as fiscalNotesApi from '../../api/fiscal-notes.api'
+import * as qrBarcodeDetectorUtils from '../../utils/qrBarcodeDetector.utils'
 import type {
   FiscalNoteDetail,
   FiscalNoteImportResponse,
@@ -24,6 +25,14 @@ vi.mock('../../api/fiscal-notes.api', () => ({
   linkFiscalNote: vi.fn(),
   getTransactionFiscalNote: vi.fn(),
   unlinkTransactionFiscalNote: vi.fn(),
+}))
+
+vi.mock('../../utils/qrBarcodeDetector.utils', () => ({
+  ensureQrBarcodeDetectorReady: vi.fn().mockResolvedValue(undefined),
+  createQrBarcodeDetector: vi.fn(() => ({
+    detect: vi.fn().mockResolvedValue([]),
+  })),
+  decodeQrCodeFromImageFile: vi.fn().mockResolvedValue(null),
 }))
 
 const makeAccessKey = (uf = '23', model = '65'): string => {
@@ -743,5 +752,108 @@ describe('FiscalNoteReaderSheet', () => {
       )
       expect(onOpenChange).toHaveBeenCalledWith(false)
     })
+  })
+
+  it('pausa a leitura da câmera após erro no preview e evita loop de requisições até o usuário clicar em Escanear novamente', async () => {
+    vi.useFakeTimers()
+    vi.mocked(useIsMobile).mockReturnValue(true)
+
+    const originalMediaDevices = navigator.mediaDevices
+    const stopTrack = vi.fn()
+    const mockStream = {
+      getTracks: () => [{ stop: stopTrack, getSettings: () => ({ deviceId: 'cam-1' }), getCapabilities: () => ({}) }],
+      getVideoTracks: () => [{ stop: stopTrack, getSettings: () => ({ deviceId: 'cam-1' }), getCapabilities: () => ({}) }],
+    } as unknown as MediaStream
+
+    const getUserMedia = vi.fn().mockResolvedValue(mockStream)
+    Object.defineProperty(navigator, 'mediaDevices', {
+      value: {
+        getUserMedia,
+        enumerateDevices: vi.fn().mockResolvedValue([]),
+      },
+      configurable: true,
+    })
+
+    const detectMock = vi
+      .fn()
+      .mockResolvedValue([{ rawValue: VALID_CE_ACCESS_KEY }])
+    vi.mocked(qrBarcodeDetectorUtils.ensureQrBarcodeDetectorReady).mockResolvedValue(
+      undefined
+    )
+    vi.mocked(qrBarcodeDetectorUtils.createQrBarcodeDetector).mockReturnValue({
+      detect: detectMock,
+    } as unknown as ReturnType<
+      typeof qrBarcodeDetectorUtils.createQrBarcodeDetector
+    >)
+
+    vi.mocked(fiscalNotesApi.previewFiscalNote)
+      .mockRejectedValueOnce(
+        createAxiosApiError(502, 'FISCAL_NOTE_SEFAZ_UNAVAILABLE')
+      )
+      .mockResolvedValueOnce(buildPreviewResponse())
+
+    try {
+      render(
+        <FiscalNoteReaderSheet
+          open
+          mode="import"
+          accounts={mockAccounts}
+          categories={mockCategories}
+          onOpenChange={vi.fn()}
+        />,
+        { wrapper: createWrapper() }
+      )
+
+      const video = document.querySelector('video')
+      expect(video).not.toBeNull()
+      Object.defineProperty(video!, 'readyState', {
+        value: 4,
+        configurable: true,
+      })
+      Object.defineProperty(video!, 'play', {
+        value: vi.fn().mockResolvedValue(undefined),
+        configurable: true,
+      })
+
+      // Inicializa câmera e detecta o QR Code 1 única vez
+      await act(async () => {
+        await Promise.resolve()
+        await Promise.resolve()
+      })
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(350)
+      })
+
+      expect(fiscalNotesApi.previewFiscalNote).toHaveBeenCalledTimes(1)
+      expect(screen.getByText('Leitura pausada')).toBeInTheDocument()
+      expect(
+        screen.getByRole('button', { name: 'Escanear novamente' })
+      ).toBeInTheDocument()
+
+      // Mesmo mantendo o QR Code na câmera por vários segundos, não deve disparar novas leituras nem reiniciar a câmera
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(3000)
+      })
+      expect(fiscalNotesApi.previewFiscalNote).toHaveBeenCalledTimes(1)
+      expect(getUserMedia).toHaveBeenCalledTimes(1)
+      expect(detectMock).toHaveBeenCalledTimes(1)
+
+      // Somente após o usuário clicar explicitamente em "Escanear novamente" a câmera volta a ler
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Escanear novamente' })
+      )
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(350)
+      })
+
+      expect(fiscalNotesApi.previewFiscalNote).toHaveBeenCalledTimes(2)
+      expect(screen.getByText('Etapa 2 de 2 · Revisão')).toBeInTheDocument()
+    } finally {
+      Object.defineProperty(navigator, 'mediaDevices', {
+        value: originalMediaDevices,
+        configurable: true,
+      })
+    }
   })
 })

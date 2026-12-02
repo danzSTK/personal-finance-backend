@@ -125,4 +125,36 @@ describe('NotificationsPage', () => {
     await user.click(screen.getByRole('button', { name: /Limpar filtros/i }))
     expect(document.getElementById('release-v0-3-0')).toBeInTheDocument()
   })
+
+  it('mantém grid e cards em destaque restritos à largura do viewport no mobile (grid-cols-1 e min-w-0)', () => {
+    render(
+      <MemoryRouter initialEntries={['/notifications']}>
+        <NotificationsPage
+          user={{
+            ...activeUserWithUnread,
+            lastChangelogSeenAt: '2026-12-02T16:00:00.000Z',
+          }}
+          releases={CHANGELOG_RELEASES}
+          isMarkingSeen={false}
+          markSeenError={null}
+          onMarkAllSeen={vi.fn()}
+          onNavigate={vi.fn()}
+        />
+      </MemoryRouter>
+    )
+
+    const v030Section = document.getElementById('release-v0-3-0')!
+    const highlightsGrid = v030Section.querySelector('div.mt-5.grid')!
+    const highlightArticles = Array.from(
+      highlightsGrid.querySelectorAll(':scope > article')
+    )
+
+    expect(v030Section).toHaveClass('min-w-0', 'max-w-full')
+    expect(highlightsGrid).toHaveClass('grid-cols-1', 'min-w-0')
+    expect(highlightArticles).toHaveLength(3)
+
+    for (const article of highlightArticles) {
+      expect(article).toHaveClass('min-w-0', 'max-w-full')
+    }
+  })
 })

@@ -29,7 +29,7 @@ export const ChangelogReleaseCard = ({
       data-release-id={release.id}
       aria-labelledby={`release-heading-${release.id}`}
       className={cn(
-        'rounded-2xl border bg-card p-5 transition sm:p-6',
+        'min-w-0 max-w-full rounded-2xl border bg-card p-4 transition sm:p-6',
         isHighlighted
           ? 'border-primary/50 ring-2 ring-primary/30'
           : isFeaturedRelease
@@ -38,7 +38,7 @@ export const ChangelogReleaseCard = ({
       )}
     >
       <header className="flex flex-col gap-3 border-b border-border pb-4 sm:flex-row sm:items-start sm:justify-between">
-        <div className="space-y-2">
+        <div className="min-w-0 space-y-2">
           <div className="flex flex-wrap items-center gap-2">
             <span
               className={cn(
@@ -78,7 +78,7 @@ export const ChangelogReleaseCard = ({
       </header>
 
       {isFeaturedRelease ? (
-        <div className="mt-5 grid gap-4 lg:grid-cols-2">
+        <div className="mt-5 grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-2">
           {release.highlights.map((highlight, index) => (
             <ChangelogHighlightCard
               key={highlight.id}
@@ -94,11 +94,11 @@ export const ChangelogReleaseCard = ({
           ))}
         </div>
       ) : (
-        <div className="mt-4 divide-y divide-border">
+        <div className="mt-4 min-w-0 divide-y divide-border">
           {release.highlights.map((highlight) => (
             <article
               key={highlight.id}
-              className="flex flex-col gap-3 py-4 first:pt-1 last:pb-0 sm:flex-row sm:items-start sm:justify-between"
+              className="flex min-w-0 flex-col gap-3 py-4 first:pt-1 last:pb-0 sm:flex-row sm:items-start sm:justify-between"
             >
               <div className="min-w-0 flex-1 space-y-1.5">
                 <div className="flex flex-wrap items-center gap-2">

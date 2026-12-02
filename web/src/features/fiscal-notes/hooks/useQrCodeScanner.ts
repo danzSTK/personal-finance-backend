@@ -44,6 +44,7 @@ export interface QrScannerMediaDevices {
 
 export interface UseQrCodeScannerOptions {
   active: boolean
+  paused?: boolean
   onDetect: (rawValue: string) => void
   scanIntervalMs?: number
   mediaDevices?: QrScannerMediaDevices
@@ -171,6 +172,7 @@ const supportsTorch = (track: MediaStreamTrack | undefined): boolean => {
  */
 export const useQrCodeScanner = ({
   active,
+  paused = false,
   onDetect,
   scanIntervalMs = FISCAL_NOTE_QR_SCANNER_THROTTLE_MS,
   mediaDevices,
@@ -184,6 +186,7 @@ export const useQrCodeScanner = ({
   const sessionIdRef = useRef(0)
   const inFlightRef = useRef(false)
   const statusRef = useRef<QrScannerStatus>('idle')
+  const pausedRef = useRef(paused)
   const onDetectRef = useRef(onDetect)
   const mediaDevicesRef = useRef(mediaDevices)
   const detectorFactoryRef = useRef(detectorFactory)
@@ -213,6 +216,13 @@ export const useQrCodeScanner = ({
   useEffect(() => {
     onDetectRef.current = onDetect
   }, [onDetect])
+
+  useEffect(() => {
+    pausedRef.current = paused
+    if (paused && statusRef.current === 'scanning') {
+      updateStatus('paused')
+    }
+  }, [paused, updateStatus])
 
   useEffect(() => {
     mediaDevicesRef.current = mediaDevices
@@ -350,7 +360,7 @@ export const useQrCodeScanner = ({
           return
         }
 
-        updateStatus('scanning')
+        updateStatus(pausedRef.current ? 'paused' : 'scanning')
       } catch (startError: unknown) {
         stopMediaStream(stream)
         if (sessionId !== sessionIdRef.current) {
@@ -379,7 +389,7 @@ export const useQrCodeScanner = ({
   ])
 
   useEffect(() => {
-    if (status !== 'scanning') {
+    if (status !== 'scanning' || paused) {
       return
     }
 
@@ -388,7 +398,7 @@ export const useQrCodeScanner = ({
     let lastScanAt: number | null = null
 
     const tick = (timestamp: number) => {
-      if (cancelled || statusRef.current !== 'scanning') {
+      if (cancelled || statusRef.current !== 'scanning' || pausedRef.current) {
         return
       }
 
@@ -411,7 +421,11 @@ export const useQrCodeScanner = ({
           void detector
             .detect(video)
             .then((results) => {
-              if (cancelled || statusRef.current !== 'scanning') {
+              if (
+                cancelled ||
+                statusRef.current !== 'scanning' ||
+                pausedRef.current
+              ) {
                 return
               }
 
@@ -431,7 +445,7 @@ export const useQrCodeScanner = ({
         }
       }
 
-      if (!cancelled && statusRef.current === 'scanning') {
+      if (!cancelled && statusRef.current === 'scanning' && !pausedRef.current) {
         rafId = window.requestAnimationFrame(tick)
       }
     }
@@ -444,7 +458,7 @@ export const useQrCodeScanner = ({
         window.cancelAnimationFrame(rafId)
       }
     }
-  }, [scanIntervalMs, status, updateStatus])
+  }, [paused, scanIntervalMs, status, updateStatus])
 
   const pause = useCallback(() => {
     if (statusRef.current === 'scanning') {
@@ -453,7 +467,11 @@ export const useQrCodeScanner = ({
   }, [updateStatus])
 
   const resume = useCallback(() => {
-    if (statusRef.current === 'paused' && streamRef.current) {
+    if (
+      statusRef.current === 'paused' &&
+      streamRef.current &&
+      !pausedRef.current
+    ) {
       updateStatus('scanning')
     }
   }, [updateStatus])

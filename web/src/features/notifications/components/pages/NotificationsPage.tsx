@@ -145,7 +145,7 @@ export const NotificationsPage = ({
     urlState.tag !== 'all' || urlState.search.trim().length > 0
 
   return (
-    <div className="mx-auto w-full max-w-5xl space-y-6">
+    <div className="mx-auto w-full min-w-0 max-w-5xl space-y-6">
       <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div className="space-y-1">
           <div className="inline-flex items-center gap-2 text-xs font-medium text-primary">
@@ -255,7 +255,7 @@ export const NotificationsPage = ({
       </div>
 
       {filteredReleases.length > 0 ? (
-        <div className="space-y-5">
+        <div className="min-w-0 space-y-5">
           {filteredReleases.map((release) => (
             <ChangelogReleaseCard
               key={release.id}
