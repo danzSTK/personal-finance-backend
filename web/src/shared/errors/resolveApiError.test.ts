@@ -415,3 +415,30 @@ describe('resolveApiError em fiscal-notes', () => {
     expect(error.description).not.toContain('técnica')
   })
 })
+
+describe('resolveApiError em user.changelog.seen', () => {
+  it('resolve USER_NOT_FOUND, erro de rede e fallback sem expor detalhes técnicos', () => {
+    const userNotFound = resolveApiError(
+      makeApiError(API_ERROR_CODES.userNotFound, 404),
+      'user.changelog.seen'
+    )
+    const network = resolveApiError(
+      { isAxiosError: true, message: 'ECONNREFUSED' },
+      'user.changelog.seen'
+    )
+    const fallback = resolveApiError(
+      makeApiError('UNKNOWN_CHANGELOG_CODE', 422),
+      'user.changelog.seen'
+    )
+
+    expect(userNotFound.code).toBe(API_ERROR_CODES.userNotFound)
+    expect(userNotFound.recovery).toBe('sign-in')
+    expect(network.isNetworkError).toBe(true)
+    expect(network.recovery).toBe('retry')
+    expect(fallback.title).toBe(
+      'Não foi possível sincronizar suas notificações'
+    )
+    expect(fallback.recovery).toBe('retry')
+    expect(fallback.description).not.toContain('técnica')
+  })
+})

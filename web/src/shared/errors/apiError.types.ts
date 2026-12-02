@@ -33,6 +33,7 @@ export type ApiErrorContext =
   | 'auth.sessions.revoke'
   | 'user.avatar.remove'
   | 'user.avatar.update'
+  | 'user.changelog.seen'
   | 'user.profile.update'
   | 'user.username.availability'
   | 'user.username.update'

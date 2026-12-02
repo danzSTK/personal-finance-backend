@@ -529,6 +529,11 @@ const contextFallbacks: Record<ApiErrorContext, Copy> = {
       'Ajuste a imagem ou tente outra foto. Sua foto atual foi preservada.',
     recovery: 'correct-fields',
   },
+  'user.changelog.seen': {
+    title: 'Não foi possível sincronizar suas notificações',
+    description: 'Confira sua conexão e tente novamente em instantes.',
+    recovery: 'retry',
+  },
   'user.profile.update': {
     title: 'Não foi possível salvar o perfil',
     description:

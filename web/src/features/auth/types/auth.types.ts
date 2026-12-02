@@ -16,7 +16,13 @@ export interface User {
   status: UserStatus;
   createdAt: string;
   updatedAt: string;
+  lastChangelogSeenAt?: string | null;
   providers: AuthProvider[];
+}
+
+export interface MarkChangelogSeenResponse {
+  object: 'user.changelog_seen';
+  lastChangelogSeenAt: string;
 }
 
 export interface AuthProvider {
