@@ -87,7 +87,7 @@ export const WhatsNewModal = ({
   }
 
   const bodyContent = (
-    <div className="space-y-4">
+    <div className="min-w-0 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/35 bg-primary/15 px-2.5 py-0.5 text-xs font-semibold text-primary">
@@ -107,12 +107,12 @@ export const WhatsNewModal = ({
       </div>
 
       {currentHighlight ? (
-        <div key={currentHighlight.id} className="space-y-4">
+        <div key={currentHighlight.id} className="min-w-0 space-y-4">
           {currentHighlight.media ? (
             <ChangelogMediaPreview media={currentHighlight.media} compact />
           ) : null}
 
-          <div className="space-y-2.5">
+          <div className="min-w-0 space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <ChangelogTagBadge tag={currentHighlight.tag} />
               {currentHighlight.cta ? (
@@ -231,7 +231,7 @@ export const WhatsNewModal = ({
     return (
       <Drawer open={open} onOpenChange={handleOpenChange}>
         <DrawerContent className="max-h-[90vh] px-4 pb-[max(env(safe-area-inset-bottom),1rem)]">
-          <div className="overflow-y-auto px-1 pt-2">
+          <div className="min-w-0 overflow-y-auto px-1 pt-2">
             <DrawerHeader className="px-0 pb-2 text-left">
               <DrawerTitle className="text-lg font-semibold text-foreground">
                 {release.headline}
