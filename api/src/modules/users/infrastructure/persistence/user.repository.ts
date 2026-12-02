@@ -140,6 +140,36 @@ export class UserRepository implements IUserRepository {
     return count > 0;
   }
 
+  async markChangelogSeen(userId: string, seenAt: Date, options?: IRepositoryOptions): Promise<Date | null> {
+    type ChangelogSeenRow = { last_changelog_seen_at: Date | string };
+    type UpdateReturningResult = [ChangelogSeenRow[], number] | ChangelogSeenRow[];
+
+    const queryable = options?.manager ?? this.userRepository;
+    const rawResult: UpdateReturningResult = await queryable.query(
+      `
+        UPDATE "users"
+        SET "last_changelog_seen_at" = CASE
+          WHEN "last_changelog_seen_at" IS NULL OR "last_changelog_seen_at" < $2
+            THEN $2
+          ELSE "last_changelog_seen_at"
+        END
+        WHERE "id" = $1
+        RETURNING "last_changelog_seen_at"
+      `,
+      [userId, seenAt],
+    );
+
+    // TypeORM PostgresQueryRunner returns `[rows, rowCount]` for UPDATE statements.
+    const rows: ChangelogSeenRow[] = Array.isArray(rawResult[0]) ? rawResult[0] : (rawResult as ChangelogSeenRow[]);
+
+    if (rows.length === 0) {
+      return null;
+    }
+
+    const persisted = rows[0].last_changelog_seen_at;
+    return persisted instanceof Date ? persisted : new Date(persisted);
+  }
+
   async save(user: User, options?: IRepositoryOptions): Promise<User> {
     const repo = options?.manager ? options.manager.getRepository(UserOrmEntity) : this.userRepository;
 

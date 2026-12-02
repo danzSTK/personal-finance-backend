@@ -2,12 +2,12 @@
 area: platform
 type: reference
 status: current
-last_reviewed: 2026-07-23
+last_reviewed: 2026-11-30
 related:
   - ./getting-started.md
   - ./deploy.md
-  - ./platform/worker-operations.md
-  - ./platform/queue-infrastructure.md
+  - ./platform/workers/README.md
+  - ./platform/observability/README.md
 ---
 
 # Configuração por variáveis de ambiente
@@ -118,6 +118,28 @@ Use credenciais com privilégio mínimo e acesso somente aos buckets necessário
 
 Essas variáveis são compartilhadas porque o fluxo de verificação pode ser iniciado pela API, em reenvios, ou pelo worker, ao consumir eventos persistidos na outbox.
 
+### Observabilidade (logging e alertas operacionais)
+
+API e worker compartilham a configuração de `api/src/config/observability.config.ts` para logging estruturado (Pino), cooldown no Redis e alertas operacionais no Telegram. Consulte [`docs/platform/observability/README.md`](./platform/observability/README.md).
+
+| Variável                           | Regra    | Default                                       | Validação / Tipo                                               | Uso                                                                      |
+| ---------------------------------- | -------- | --------------------------------------------- | -------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| `LOG_LEVEL`                        | Default  | `info` (`silent` em `NODE_ENV=test`)          | `fatal`, `error`, `warn`, `info`, `debug`, `trace` ou `silent` | nível mínimo de log estruturado emitido pelo Pino                        |
+| `TELEGRAM_ALERTS_ENABLED`          | Default  | `false`                                       | boolean (`true`/`false`)                                       | habilita explicitamente envio de alertas operacionais ao Telegram        |
+| `TELEGRAM_BOT_TOKEN`               | Opcional | `undefined`                                   | string não vazia quando definida                               | token do bot criado no BotFather (segredo restrito; nunca logar)         |
+| `TELEGRAM_ALERT_CHAT_ID`           | Opcional | `undefined`                                   | string não vazia quando definida                               | identificador do chat/grupo privado destinatário dos alertas             |
+| `TELEGRAM_API_BASE_URL`            | Default  | `https://api.telegram.org`                    | URI válida                                                     | URL base da Telegram Bot API (útil para mocks/testes isolados)           |
+| `TELEGRAM_ALERT_TIMEOUT_MS`        | Default  | `4000`                                        | número (`1000` a `10000`)                                      | timeout rígido em ms por chamada HTTP ao Telegram                        |
+| `ALERT_COOLDOWN_CRITICAL_SECONDS`  | Default  | `900`                                         | número (`60` a `86400`)                                        | janela padrão de deduplicação no Redis (15 min) para alertas `CRITICAL`  |
+| `ALERT_COOLDOWN_WARN_SECONDS`      | Default  | `1800`                                        | número (`60` a `86400`)                                        | janela padrão de deduplicação no Redis (30 min) para alertas `WARN`      |
+
+Regras de ativação e recomendações de produção/segurança:
+
+- **Testes automatizados (`NODE_ENV=test`):** resolvem sempre para `NoopOperationalAlertNotifier`, independentemente das demais variáveis, garantindo que nenhuma chamada HTTP real seja disparada ao Telegram durante suítes automatizadas.
+- **Ativação fora de `test`:** o `TelegramOperationalAlertNotifier` só é ativado quando `TELEGRAM_ALERTS_ENABLED=true` **e** `TELEGRAM_BOT_TOKEN` e `TELEGRAM_ALERT_CHAT_ID` estão preenchidos. Se `TELEGRAM_ALERTS_ENABLED=true` sem credenciais completas, o sistema emite um log `warn` no boot e faz fallback seguro para `NoopOperationalAlertNotifier` sem impedir a inicialização.
+- **Segurança e operação:** mantenha `TELEGRAM_ALERTS_ENABLED=false` em desenvolvimento local/CI; em produção, armazene `TELEGRAM_BOT_TOKEN` apenas como secret de ambiente (nunca em logs, erros ou repositório), envie alertas somente para um grupo/chat privado dedicado e mantenha `TELEGRAM_ALERT_TIMEOUT_MS` limitado (`4000` ms) para preservar o isolamento não-bloqueante.
+- **Nível de log:** use `LOG_LEVEL=info` em produção (JSON no `stdout`) e ajuste temporariamente para `debug` apenas durante investigações controladas, respeitando sempre a política Zero-PII.
+
 ## Somente API
 
 ### HTTP, autenticação e OAuth
@@ -128,9 +150,10 @@ As variáveis marcadas como condicionais abaixo são obrigatórias quando `PROCE
 | -------------------------- | ----------- | ------- | -------------------------------------------------------- |
 | `APP_URL`                  | Condicional | —       | URL pública da API e issuer dos tokens                   |
 | `PORT`                     | Default     | `3000`  | porta HTTP                                               |
-| `JWT_ACCESS_SECRET`        | Condicional | —       | assinatura do access token; mínimo de 32 caracteres      |
-| `JWT_REFRESH_SECRET`       | Condicional | —       | assinatura do refresh token; mínimo de 32 caracteres     |
-| `JWT_ACCESS_EXPIRES_IN`    | Condicional | —       | duração do access token                                  |
+| `JWT_ACCESS_SECRET`                    | Condicional | —       | assinatura do access token; mínimo de 32 caracteres                    |
+| `JWT_REFRESH_SECRET`                   | Condicional | —       | assinatura do refresh token; mínimo de 32 caracteres                   |
+| `PASSWORD_CHANGE_RATE_LIMIT_HMAC_SECRET` | Condicional | —     | chave HMAC para rate limit da troca de senha; mínimo de 32 caracteres  |
+| `JWT_ACCESS_EXPIRES_IN`                | Condicional | —       | duração do access token                                                |
 | `JWT_REFRESH_EXPIRES_IN`   | Condicional | —       | duração do refresh token                                 |
 | `GOOGLE_CLIENT_ID`         | Condicional | —       | client ID OAuth da aplicação Web                         |
 | `GOOGLE_CLIENT_SECRET`     | Condicional | —       | client secret OAuth                                      |
@@ -152,6 +175,31 @@ Use secrets JWT diferentes e aleatórios. Em produção, as callbacks precisam c
 | `THROTTLE_AUTH_SIGNUP_TTL`         | Opcional | —       | janela especializada do cadastro |
 | `THROTTLE_AUTH_SIGNUP_LIMIT`       | Opcional | —       | cadastros permitidos por janela  |
 | `THROTTLE_AUTH_SIGNUP_BLOCKED_TTL` | Opcional | —       | bloqueio após exceder o cadastro |
+
+### Fiscal Notes (NFC-e SEFAZ-CE, SEFAZ-PI e Relay BR)
+
+Configuração definida em `api/src/config/fiscal-notes.config.ts` para consulta à SEFAZ-CE (`23`) e à SEFAZ-PI (`22`), roteamento opcional pelo SEFAZ BR Relay, cache Redis de notas parseadas, rate limiting de cache miss e Circuit Breaker distribuído (todas opcionais com defaults seguros):
+
+| Variável                               | Regra   | Default                       | Validação Joi                      | Uso                                                             |
+| -------------------------------------- | ------- | ----------------------------- | ---------------------------------- | --------------------------------------------------------------- |
+| `FISCAL_NOTES_SEFAZ_CE_BASE_URL`       | Default | `http://nfce.sefaz.ce.gov.br` | URI com esquema `http` ou `https`  | URL base allowlisted dos endpoints de NFC-e da SEFAZ-CE (modo direto) |
+| `FISCAL_NOTES_SEFAZ_PI_BASE_URL`       | Default | `https://www.sefaz.pi.gov.br` | URI com esquema `http` ou `https`  | URL base allowlisted da SEFAZ-PI (modo direto)                  |
+| `FISCAL_NOTES_BR_RELAY_URL`            | Condicional | —                         | URI `http`/`https`; exige `FISCAL_NOTES_BR_RELAY_SECRET` | URL base do SEFAZ BR Relay (sem path). Com URL e segredo, **todas** as UFs passam pelo relay; sem eles, chamada direta (dev local no Brasil) |
+| `FISCAL_NOTES_BR_RELAY_SECRET`         | Condicional | —                         | string com mínimo de `32` caracteres; exige `FISCAL_NOTES_BR_RELAY_URL` | segredo compartilhado enviado em `X-Relay-Secret`; vem do Bitwarden, nunca é versionado |
+| `FISCAL_NOTES_BR_RELAY_TIMEOUT_OVERHEAD_MS` | Default | `2000`               | inteiro (`500` a `5000`)           | folga somada ao timeout HTTP por tentativa ao chamar o relay    |
+| `FISCAL_NOTES_HTTP_TIMEOUT_MS`         | Default | `7000`                        | inteiro (`1000` a `15000`)         | timeout em ms por tentativa HTTP na SEFAZ (ou base do timeout até o relay) |
+| `FISCAL_NOTES_HTTP_RETRY_BACKOFF_MS`   | Default | `400`                         | inteiro (`50` a `3000`)            | intervalo de espera antes do único retry transitório            |
+| `FISCAL_NOTES_HTTP_MAX_RESPONSE_BYTES` | Default | `1048576`                     | inteiro (`65536` a `1048576`)      | limite máximo do corpo HTTP da SEFAZ (1 MB por padrão)          |
+| `FISCAL_NOTES_CACHE_TTL_SECONDS`       | Default | `1200`                        | inteiro (`60` a `3600`)            | TTL em segundos do cache Redis da nota parseada e sanitizada    |
+| `FISCAL_NOTES_RL_USER_PER_MINUTE`      | Default | `5`                           | inteiro (`1` a `100`)              | limite de consultas SEFAZ em cache miss por usuário em 1 min    |
+| `FISCAL_NOTES_RL_USER_PER_HOUR`        | Default | `30`                          | inteiro (`1` a `1000`)             | limite de consultas SEFAZ em cache miss por usuário em 1 hora   |
+| `FISCAL_NOTES_RL_GLOBAL_PER_MINUTE`    | Default | `40`                          | inteiro (`1` a `1000`)             | limite global da VPS em cache miss por UF em 1 min              |
+| `FISCAL_NOTES_CB_FAILURE_THRESHOLD`    | Default | `5`                           | inteiro (`1` a `50`)               | falhas consecutivas de infra/parser para abrir o Circuit Breaker |
+| `FISCAL_NOTES_CB_COOLDOWN_SECONDS`     | Default | `60,120,300`                  | CSV de inteiros positivos (`>= 5`) | degraus progressivos de cooldown do Circuit Breaker em segundos |
+
+Consulte [`docs/fiscal-notes/reference/redis-keys-and-limits.md`](./fiscal-notes/reference/redis-keys-and-limits.md) para detalhes operacionais de rate limit, cache e Circuit Breaker.
+
+O relay é ativado **somente** quando `FISCAL_NOTES_BR_RELAY_URL` e `FISCAL_NOTES_BR_RELAY_SECRET` estão definidos; definir apenas um dos dois falha o boot (Joi). Estas variáveis pertencem apenas ao processo `api`. O serviço `sefaz-relay/` tem variáveis próprias (`FISCAL_NOTES_BR_RELAY_SECRET`, `RELAY_UPSTREAM_TIMEOUT_MS`, `VERCEL_REGION`), configuradas na Vercel. Contrato, segredos (Bitwarden) e runbook em [SEFAZ Relay: Contrato e Operação](./fiscal-notes/reference/sefaz-relay-contract-and-operations.md).
 
 ## Somente worker
 

@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/unbound-method */
-import { AccountTemplateInputConflictError, AccountTemplateNotFoundError } from '@/modules/accounts/application/errors';
+import { AccountTemplateNotFoundError } from '@/modules/accounts/application/errors';
 import { IAccountCacheInvalidator } from '@/modules/accounts/application/ports/account-cache-invalidator.interface';
 import { Account } from '@/modules/accounts/domain/entities/account.entity';
 import { AccountTemplate } from '@/modules/accounts/domain/entities/account-template.entity';
@@ -26,8 +26,8 @@ describe('CreateAccountUseCase', () => {
 
     accountRepository = {
       findByIdAndUserId: jest.fn(),
+      findByIdsAndUserIdForUpdate: jest.fn(),
       listByUserId: jest.fn(),
-      findWithoutTemplateForUpdate: jest.fn(),
       save: jest.fn((account: Account): Promise<Account> => Promise.resolve(account)),
       unsetDefaultAccount: jest.fn().mockResolvedValue(undefined),
       userHasDefaultAccount: jest.fn().mockResolvedValue(false),
@@ -62,7 +62,7 @@ describe('CreateAccountUseCase', () => {
   });
 
   describe('execute', () => {
-    it('associates an active institutional template and dual-writes the legacy visual fields', async () => {
+    it('associates an active institutional template directly without legacy visual shims', async () => {
       const template = institutionalTemplate();
       templateRepository.findActiveInstitutionalById.mockResolvedValue(template);
 
@@ -79,28 +79,24 @@ describe('CreateAccountUseCase', () => {
         manager,
       });
       expect(output.account.templateId).toBe(template.id);
-      expect(output.account.color).toBe(ColorToken.PURPLE);
-      expect(output.account.icon).toBe(IconKey.LANDMARK);
       expect(output.template.colorToken).toBe('nubank');
       expect(output.template).toBe(template);
       expect(cacheInvalidator.invalidateUserAccounts).toHaveBeenCalledWith(userId);
     });
 
-    it('materializes a private custom template for a legacy payload', async () => {
+    it('materializes an empty private custom template when template input is omitted', async () => {
       const output = await useCase.execute({
         userId,
         name: 'Conta manual',
         type: AccountType.BANK,
-        color: ColorToken.PURPLE,
-        icon: IconKey.WALLET,
       });
 
       expect(templateRepository.save).toHaveBeenCalledWith(
         expect.objectContaining({
           type: ACCOUNT_TEMPLATE_TYPE.CUSTOM,
           ownerUserId: userId,
-          colorToken: ColorToken.PURPLE,
-          iconKey: IconKey.WALLET,
+          colorToken: null,
+          iconKey: null,
         }),
         { manager },
       );
@@ -108,7 +104,7 @@ describe('CreateAccountUseCase', () => {
       expect(output.template.ownerUserId).toBe(userId);
     });
 
-    it('materializes a private custom template from the new custom input', async () => {
+    it('materializes a private custom template from the custom input', async () => {
       const output = await useCase.execute({
         userId,
         name: 'Conta personalizada',
@@ -130,8 +126,7 @@ describe('CreateAccountUseCase', () => {
         }),
         { manager },
       );
-      expect(output.account.color).toBe(ColorToken.BLUE);
-      expect(output.account.icon).toBe(IconKey.WALLET);
+      expect(output.account.templateId).toBe(output.template.id);
     });
 
     it('rejects an institutional input that points to a persisted custom template', async () => {
@@ -164,22 +159,6 @@ describe('CreateAccountUseCase', () => {
       ).rejects.toBeInstanceOf(AccountTemplateNotFoundError);
 
       expect(accountRepository.save).not.toHaveBeenCalled();
-    });
-
-    it('rejects mixed new and legacy visual fields before opening a transaction', async () => {
-      await expect(
-        useCase.execute({
-          userId,
-          name: 'Nubank',
-          type: AccountType.BANK,
-          template: { type: 'institutional', templateId: '2ab28159-d4e6-41b0-ab28-728b9b6a8f9c' },
-          color: ColorToken.PURPLE,
-        }),
-      ).rejects.toBeInstanceOf(AccountTemplateInputConflictError);
-
-      expect(dataSource.transaction).not.toHaveBeenCalled();
-      expect(accountRepository.save).not.toHaveBeenCalled();
-      expect(templateRepository.save).not.toHaveBeenCalled();
     });
   });
 });

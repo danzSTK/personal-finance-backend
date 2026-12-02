@@ -20,13 +20,13 @@ related:
 - Accounts arquivadas não aparecem por padrão.
 - `includeInTotal=false` remove a account dos totais agregados e relatórios gerais.
 - Accounts fora dos totais ainda podem aparecer quando pedidas explicitamente.
-- Identidade visual nova é referenciada por `account.templateId`.
+- Identidade visual é referenciada obrigatoriamente por `account.templateId` (`NOT NULL` no banco e no domínio a partir da `v0.3.0`).
 - `Account` e `AccountTemplate` são aggregates separados; o vínculo não implica persistência em cascata.
 - `template.type` em create/update é intenção do comando; o backend confirma ou cria o tipo persistido sem confiar na classificação do cliente.
 - Template institucional é global e não pode ser alterado pelo usuário.
 - Template customizado só pode ser selecionado/alterado por seu owner autenticado.
 - Template institucional inativo não aceita nova associação, mas continua renderizando accounts existentes.
-- `color`/`icon` permanecem em dual-write somente enquanto `DB-COMPAT-002` estiver ativo.
+- Os shims legados `color`/`icon` e o dual-write foram removidos da aplicação na `v0.3.0` (`DB-COMPAT-002` Fase 1); o cache de contas utiliza o namespace isolado `accounts:v2:*`, e as colunas físicas legadas permanecem `nullable` no banco apenas até o `DROP COLUMN` na `v0.4.0` (Fase 2).
 
 ## Planejadas
 

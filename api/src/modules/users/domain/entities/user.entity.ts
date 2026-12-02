@@ -28,6 +28,7 @@ export interface UserProps {
   avatarAssetId: string | null;
   authProviders: AuthProvider[];
   credentialVersion?: number;
+  lastChangelogSeenAt?: Date | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -70,6 +71,10 @@ export class User extends AggregateRoot {
 
   get credentialVersion(): number {
     return this.props.credentialVersion ?? 1;
+  }
+
+  get lastChangelogSeenAt(): Date | null {
+    return this.props.lastChangelogSeenAt ?? null;
   }
 
   get createdAt(): Date {
@@ -217,6 +222,15 @@ export class User extends AggregateRoot {
     this.props.updatedAt = new Date(changedAt);
   }
 
+  markChangelogSeen(seenAt: Date): void {
+    if (this.props.lastChangelogSeenAt && this.props.lastChangelogSeenAt.getTime() >= seenAt.getTime()) {
+      return;
+    }
+
+    this.props.lastChangelogSeenAt = new Date(seenAt);
+    this.props.updatedAt = new Date(seenAt);
+  }
+
   get jsonObject() {
     return {
       id: this.id,
@@ -226,6 +240,7 @@ export class User extends AggregateRoot {
       email: this.email.value,
       status: this.status,
       avatarAssetId: this.avatarAssetId,
+      lastChangelogSeenAt: this.lastChangelogSeenAt,
       createdAt: this.createdAt,
       updatedAt: this.updatedAt,
     };

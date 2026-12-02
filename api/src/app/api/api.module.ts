@@ -10,10 +10,12 @@ import { AccountsModule } from '@/modules/accounts/accounts.module';
 import { AssetsModule } from '@/modules/assets/assets.module';
 import { AuthModule } from '@/modules/auth/auth.module';
 import { CategoriesModule } from '@/modules/categories/categories.module';
+import { FiscalNotesModule } from '@/modules/fiscal-notes/fiscal-notes.module';
 import { NotificationsModule } from '@/modules/notifications/notifications.module';
 import { TransactionsModule } from '@/modules/transactions/transactions.module';
 import { UsersModule } from '@/modules/users/users.module';
 import { JobsModule } from '@/shared/jobs/jobs.module';
+import { ObservabilityModule } from '@/shared/observability';
 import { OutboxModule } from '@/shared/outbox';
 import { ThrottlerStorageRedisService } from '@nest-lab/throttler-storage-redis';
 import { Module } from '@nestjs/common';
@@ -29,6 +31,7 @@ import { SessionModule } from '@/shared/session-tracking/session-metadata.module
 @Module({
   imports: [
     ConfigModule,
+    ObservabilityModule.forApi(),
     PostgresModule,
     ThrottlerModule.forRootAsync({
       imports: [ConfigModule],
@@ -56,6 +59,7 @@ import { SessionModule } from '@/shared/session-tracking/session-metadata.module
     AssetsModule,
     CategoriesModule,
     TransactionsModule,
+    FiscalNotesModule,
     NotificationsModule,
   ],
   controllers: [ApiController],

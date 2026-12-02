@@ -2,11 +2,13 @@
 area: accounts
 feature: account-templates
 type: spec-design
-status: approved
+status: historical
+superseded_by: ../../../platform/v0-3-compatibility-contracts/specs/design.md
 issue: 91
 related:
   - ./requirements.md
   - ./decisions.md
+  - ../../../platform/v0-3-compatibility-contracts/specs/design.md
   - ../../../../accounts/decisions/account-visual-identity-uses-templates.md
   - ../../../../accounts/decisions/institutional-account-template-catalog-is-curated.md
   - ../../../../accounts/decisions/institutional-template-assets-use-controlled-storage.md
@@ -18,6 +20,9 @@ related:
 ---
 
 # Design - Account Templates
+
+> [!NOTE]
+> **Registro histórico (v0.2.0):** Esta spec documenta o design da entrega inicial (`expand`/`migrate`) de `account_templates` na `v0.2.0`. Os shims temporários de compatibilidade com `color`/`icon`, `accounts.template_id` nullable e reconciliação foram **substituídos na `v0.3.0`** pela spec [`docs/specs/platform/v0-3-compatibility-contracts/specs/design.md`](../../../platform/v0-3-compatibility-contracts/specs/design.md) (Fase 1 do contract `DB-COMPAT-002`). O modelo vivo de `account_templates` permanece documentado em [`docs/accounts/`](../../../../accounts/README.md) e [`docs/integrations/accounts/`](../../../../integrations/accounts/list-accounts.md).
 
 ## Resumo Arquitetural
 

@@ -27,12 +27,18 @@ Tabelas internas criadas pelo TypeORM, como a tabela de controle de migrations, 
 | `accounts`        | Contas financeiras do usuário, como `CASH`, `BANK`, `CREDIT_CARD` e `INVESTMENT`.   |
 | `categories`      | Categorias financeiras e técnicas do usuário, incluindo receita, despesa, transferência, ajuste e investimento. |
 | `transactions`    | Movimentações financeiras registradas para usuário, conta e categoria.              |
+| `transaction_attachments` | Galeria e associação de comprovantes/anexos às transações.           |
+| `fiscal_notes`    | Notas fiscais eletrônicas de consumidor (`NFC-e`) sanitizadas e vinculadas a despesas. |
+| `fiscal_note_items` | Itens ordenados extraídos da NFC-e com quantidade e preço unitário de alta precisão. |
+| `fiscal_note_payments` | Meios de pagamento ordenados registrados na NFC-e.                              |
 | `assets`          | Metadados e ciclo de vida dos objetos armazenados no Object Storage.                 |
 | `email_messages`  | Intenções idempotentes de envio de e-mails transacionais.                           |
 | `outbox_messages` | Mensagens do transactional outbox para publicar eventos de domínio com resiliência. |
 
-## Convenções
+## Convenções e Topologia
 
+- **Engine e Versão**: PostgreSQL 16 (`postgres:16.13-alpine`), executado em container Docker no Compose de produção com persistência no volume nomeado `app_postgresdata`.
+- **Extensões**: A extensão `pgcrypto` é ativada pela migration inicial para suporte à geração de identificadores UUID via `gen_random_uuid()`.
 - `id` usa `uuid` gerado no banco com `gen_random_uuid()`.
 - `created_at` registra criação da linha.
 - `updated_at` é atualizado pela função `set_updated_at()` via trigger nas tabelas criadas pelas migrations.
@@ -58,6 +64,7 @@ Representa a identidade principal do usuário. É a raiz que conecta autenticaç
 | `status` | `varchar(50)` | `not null default 'PENDING_PROFILE'` | Estado operacional do usuário: `PENDING_PROFILE`, `PENDING_EMAIL_VERIFICATION`, `ACTIVE` ou `BLOCKED`. |
 | `avatar_asset_id` | `uuid` | `nullable` | Referência ao asset que representa o avatar atual do usuário. |
 | `credential_version` | `integer` | `not null default 1` | Versão durável incluída nos JWTs; seu incremento revoga logicamente todos os tokens anteriores. |
+| `last_changelog_seen_at` | `timestamptz` | `nullable` | Instante UTC da última confirmação de leitura do changelog pelo usuário; `null` enquanto nunca confirmada. |
 | `created_at` | `timestamptz` | `not null default now()` | Quando o usuário foi criado. |
 | `updated_at` | `timestamptz` | `not null default now()` | Última atualização do usuário. |
 
@@ -90,6 +97,7 @@ Representa a identidade principal do usuário. É a raiz que conecta autenticaç
 | `categories.user_id -> users.id` | `ON DELETE CASCADE` | Remove categorias quando o usuário é removido. |
 | `transactions.user_id -> users.id` | `ON DELETE CASCADE` | Remove transações quando o usuário é removido. |
 | `assets.user_id -> users.id` | `ON DELETE RESTRICT` | Exige que os objetos do usuário sejam tratados antes de remover sua identidade. |
+| `fiscal_notes.user_id -> users.id` | `ON DELETE RESTRICT` | Impede remoção física de usuário enquanto houver notas fiscais associadas. |
 | `users.avatar_asset_id -> assets.id` | `ON DELETE SET NULL` | Identifica o avatar atual sem fazer o módulo users armazenar dados do R2. |
 
 ### Triggers
@@ -151,7 +159,7 @@ Representa desafios de confirmação de e-mail. O token em claro nunca é persis
 | `user_id` | `uuid` | `not null` | Usuário dono do challenge. |
 | `email` | `varchar(255)` | `not null` | E-mail que receberá o link de verificação, validado pelas mesmas regras do e-mail principal do usuário. |
 | `purpose` | `varchar(50)` | `not null` | Finalidade do challenge. Inicialmente `EMAIL_VERIFICATION`. |
-| `origin` | `varchar(30)` | `not null default 'LEGACY_UNKNOWN'` | Origem persistida: `AUTOMATIC`, `MANUAL_RESEND` ou `LEGACY_UNKNOWN`; o default temporário preserva code N conforme `DB-COMPAT-001`. |
+| `origin` | `varchar(30)` | `not null` | Origem persistida: `AUTOMATIC`, `MANUAL_RESEND` ou `LEGACY_UNKNOWN`; o default temporário foi removido na `v0.3.0` (`DB-COMPAT-001` `RETIRED`). |
 | `token_hash` | `varchar(64)` | `not null` | SHA-256 hexadecimal do token. |
 | `expires_at` | `timestamptz` | `not null` | Instante em que o token deixa de ser válido. |
 | `consumed_at` | `timestamptz` | `nullable` | Instante de consumo do challenge. |
@@ -164,7 +172,7 @@ Representa desafios de confirmação de e-mail. O token em claro nunca é persis
 | `PK_email_verification_challenges` | primary key | `id` | Garante identidade única do challenge. |
 | `FK_email_verification_challenges_user` | foreign key | `user_id -> users.id ON DELETE CASCADE` | Remove challenges quando o usuário é removido. |
 | `CHK_email_verification_challenges_purpose` | check | `purpose IN ('EMAIL_VERIFICATION')` | Impede finalidades fora do contrato atual. |
-| `CHK_email_verification_challenges_origin` | check | `origin IN ('AUTOMATIC', 'MANUAL_RESEND', 'LEGACY_UNKNOWN')` | Impede origens fora do contrato e preserva valor explícito para o backfill legado. |
+| `CHK_email_verification_challenges_origin` | check | `origin IN ('AUTOMATIC', 'MANUAL_RESEND', 'LEGACY_UNKNOWN')` | Impede origens fora do contrato e preserva valor explícito para linhas históricas. |
 | `CHK_email_verification_challenges_token_hash_length` | check | `length(token_hash) = 64` | Garante formato SHA-256 hexadecimal. |
 | `CHK_email_verification_challenges_expiration` | check | `expires_at > created_at` | Garante challenge com validade futura. |
 | `CHK_email_verification_challenges_consumed_after_created` | check | `consumed_at IS NULL OR consumed_at >= created_at` | Mantém coerência temporal do consumo. |
@@ -181,8 +189,8 @@ Representa desafios de confirmação de e-mail. O token em claro nunca é persis
 
 ### Observações
 
-- Code N+1 declara `AUTOMATIC` ou `MANUAL_RESEND`; `LEGACY_UNKNOWN` representa linhas de backfill ou inserts feitos pela imagem anterior durante rollback.
-- O default `LEGACY_UNKNOWN` é um shim de rollback ativo. Não removê-lo antes do gate e da migration de contract definidos em `docs/architecture/compatibility.md#db-compat-001---default-legado-de-email_verification_challengesorigin`.
+- A aplicação declara explicitamente `AUTOMATIC` ou `MANUAL_RESEND`; inserções sem `origin` são rejeitadas no banco após o contract da `v0.3.0` (`1789100000000-ContractEmailVerificationOriginDefault`, `DB-COMPAT-001` `RETIRED`).
+- O valor `'LEGACY_UNKNOWN'` permanece permitido em `CHK_email_verification_challenges_origin` apenas para preservar eventuais linhas históricas.
 - A tabela representa token, expiração, consumo e auditoria. Cooldown, janela móvel e barreira concorrente são estado operacional no Redis.
 
 ## `password_change_events`
@@ -300,9 +308,9 @@ Representa uma conta financeira do usuário. O saldo não é persistido aqui; el
 | `account_type` | `accounts_account_type_enum` | `not null` | Tipo da account: `CASH`, `BANK`, `CREDIT_CARD` ou `INVESTMENT`. |
 | `name` | `varchar(255)` | `not null` | Nome exibido para o usuário. |
 | `initial_balance_cents` | `bigint` | `not null default 0` | Saldo inicial em centavos usado no cálculo derivado do saldo. |
-| `template_id` | `uuid` | `nullable` | Referência visual nova; nulabilidade temporária durante `DB-COMPAT-002`. |
-| `color` | `varchar(20)` | `nullable` | Shim visual legado para rollback da v0.3; dual-write temporário. |
-| `icon` | `varchar(100)` | `nullable` | Shim visual legado para rollback da v0.3; dual-write temporário. |
+| `template_id` | `uuid` | `not null` | Referência obrigatória ao `account_template` de identidade visual da conta (`SET NOT NULL` na `v0.3.0`). |
+| `color` | `varchar(20)` | `nullable` | Coluna física legada não utilizada pela aplicação; mantida `nullable` para rollback seguro para `v0.2.0` até `DB-COMPAT-002` Fase 2 (`DROP COLUMN` na `v0.4.0`). |
+| `icon` | `varchar(100)` | `nullable` | Coluna física legada não utilizada pela aplicação; mantida `nullable` para rollback seguro para `v0.2.0` até `DB-COMPAT-002` Fase 2 (`DROP COLUMN` na `v0.4.0`). |
 | `include_in_total` | `boolean` | `not null default true` | Define se a conta entra em totais e relatórios agregados. |
 | `is_archived` | `boolean` | `not null default false` | Indica se a account está arquivada. |
 | `is_default` | `boolean` | `not null default false` | Indica a conta default do usuário. |
@@ -461,6 +469,160 @@ Transactions pendentes não afetam saldo atual. Apenas transactions `EFFECTIVE` 
 
 Mais detalhes de domínio estão em [Transactions](../transactions/README.md).
 
+## `transaction_attachments`
+
+Representa a associação da galeria entre uma transação financeira e os assets armazenados no Object Storage (bucket privado).
+
+### Colunas
+
+| Coluna | Tipo | Nulo/default | Responsabilidade |
+| --- | --- | --- | --- |
+| `id` | `uuid` | `default gen_random_uuid()` | Identificador único do vínculo na galeria. |
+| `transaction_id` | `uuid` | `not null` | Transação à qual o comprovante está associado (`FK ON DELETE CASCADE`). |
+| `asset_id` | `uuid` | `not null` | Asset que contém os metadados e localização do arquivo (`FK ON DELETE RESTRICT`). |
+| `position` | `smallint` | `not null` | Ordem visual do comprovante na galeria da transação (0 a 2). |
+| `created_at` | `timestamptz` | `not null default now()` | Criação da associação. |
+| `updated_at` | `timestamptz` | `not null default now()` | Atualização da associação ou reordenação. |
+
+### Constraints
+
+| Nome | Tipo | Regra | Utilidade |
+| --- | --- | --- | --- |
+| `PK_transaction_attachments` | primary key | `id` | Garante identidade única do anexo. |
+| `FK_transaction_attachments_transaction` | foreign key | `transaction_id -> transactions.id ON DELETE CASCADE` | Remove a associação da galeria se a transação for fisicamente expurgada. |
+| `FK_transaction_attachments_asset` | foreign key | `asset_id -> assets.id ON DELETE RESTRICT` | Impede exclusão física do asset enquanto estiver referenciado. |
+| `UQ_transaction_attachments_transaction_asset` | unique | `(transaction_id, asset_id)` | Impede vincular o mesmo asset duas vezes à mesma transação. |
+| `UQ_transaction_attachments_transaction_position` | unique | `(transaction_id, position) DEFERRABLE INITIALLY DEFERRED` | Impede colisões de ordem na galeria, permite troca atômica de posições e provê o índice B-tree usado para leitura ordenada por `(transaction_id, position)`. |
+| `CHK_transaction_attachments_position` | check | `position >= 0 AND position <= 2` | Limita a galeria a até 3 anexos por transação. |
+
+### Triggers
+
+| Nome | Função | Utilidade |
+| --- | --- | --- |
+| `trg_transaction_attachments_updated_at` | `set_updated_at()` | Atualiza `updated_at` automaticamente. |
+
+## `fiscal_notes`
+
+Representa os dados fiscais estruturados e sanitizados (sem HTML bruto e sem dados do bloco `Consumidor`) de uma NFC-e vinculada a uma `Transaction` do tipo `EXPENSE`.
+
+### Colunas
+
+| Coluna | Tipo | Nulo/default | Responsabilidade |
+| --- | --- | --- | --- |
+| `id` | `uuid` | `default gen_random_uuid()` | Identificador único da nota fiscal. |
+| `user_id` | `uuid` | `not null` | Proprietário da nota para isolamento multi-tenant. |
+| `transaction_id` | `uuid` | `not null` | Despesa (`EXPENSE`) à qual a nota está vinculada. |
+| `access_key` | `char(44)` | `not null` | Chave de acesso numérica de 44 dígitos da NFC-e. |
+| `source_uf` | `char(2)` | `not null` | Código IBGE numérico da UF emissora (ex.: `23` para CE). |
+| `number` | `varchar(20)` | `not null` | Número da NFC-e. |
+| `series` | `varchar(10)` | `not null` | Série da NFC-e. |
+| `issued_at` | `timestamptz` | `not null` | Instante exato da emissão em UTC. |
+| `protocol` | `varchar(64)` | `nullable` | Protocolo de autorização da SEFAZ. |
+| `issuer_name` | `varchar(255)` | `not null` | Razão social ou nome do estabelecimento emissor. |
+| `issuer_cnpj` | `char(14)` | `not null` | CNPJ do estabelecimento emissor (14 dígitos). |
+| `issuer_address` | `text` | `nullable` | Endereço textual do estabelecimento emissor. |
+| `gross_amount_cents` | `bigint` | `not null` | Valor bruto total em centavos. |
+| `discount_amount_cents` | `bigint` | `not null default 0` | Valor total de descontos em centavos. |
+| `payable_amount_cents` | `bigint` | `not null` | Valor líquido a pagar em centavos. |
+| `tax_amount_cents` | `bigint` | `not null default 0` | Valor aproximado de tributos em centavos. |
+| `change_amount_cents` | `bigint` | `nullable` | Valor do troco em centavos (`null` quando ausente ou `NaN` na SEFAZ). |
+| `xml_version` | `varchar(16)` | `nullable` | Versão do leiaute XML reportada na nota. |
+| `xslt_version` | `varchar(16)` | `nullable` | Versão XSLT reportada na nota. |
+| `parser_version` | `varchar(32)` | `not null` | Versão do parser responsável pela extração (ex.: `sefaz-ce-html-v1`). |
+| `created_at` | `timestamptz` | `not null default now()` | Criação do registro. |
+| `updated_at` | `timestamptz` | `not null default now()` | Última atualização do registro. |
+| `deleted_at` | `timestamptz` | `nullable` | Soft delete independente ou sincronizado com a exclusão da transação. |
+
+### Constraints
+
+| Nome | Tipo | Regra | Utilidade |
+| --- | --- | --- | --- |
+| `PK_fiscal_notes` | primary key | `id` | Garante identidade única da nota fiscal. |
+| `FK_fiscal_notes_user` | foreign key | `user_id -> users.id ON DELETE RESTRICT` | Garante ownership e impede exclusão física do usuário com notas. |
+| `FK_fiscal_notes_transaction` | foreign key | `transaction_id -> transactions.id ON DELETE RESTRICT` | Garante integridade referencial com a transação associada. |
+| `CHK_fiscal_notes_access_key_digits` | check | `access_key ~ '^[0-9]{44}$'` | Impõe exatamente 44 dígitos numéricos na chave de acesso. |
+| `CHK_fiscal_notes_source_uf_digits` | check | `source_uf ~ '^[0-9]{2}$'` | Impõe código IBGE numérico de 2 dígitos para a UF. |
+| `CHK_fiscal_notes_issuer_cnpj_digits` | check | `issuer_cnpj ~ '^[0-9]{14}$'` | Impõe CNPJ numérico de 14 dígitos. |
+| `CHK_fiscal_notes_gross_amount_cents` | check | `gross_amount_cents >= 0` | Impede valor bruto negativo. |
+| `CHK_fiscal_notes_discount_amount_cents` | check | `discount_amount_cents >= 0` | Impede desconto negativo. |
+| `CHK_fiscal_notes_payable_amount_cents` | check | `payable_amount_cents >= 0` | Impede valor a pagar negativo. |
+| `CHK_fiscal_notes_tax_amount_cents` | check | `tax_amount_cents >= 0` | Impede valor de tributos negativo. |
+| `CHK_fiscal_notes_change_amount_cents` | check | `change_amount_cents IS NULL OR change_amount_cents >= 0` | Impede troco negativo mantendo nulabilidade. |
+
+### Índices
+
+| Nome | Colunas/filtro | Utilidade |
+| --- | --- | --- |
+| `UQ_fiscal_notes_user_access_key_active` | `(user_id, access_key) WHERE deleted_at IS NULL`, unique | Impede importação duplicada da mesma chave pelo mesmo usuário enquanto ativa, liberando reimportação após soft delete e mantendo multi-tenancy entre usuários. |
+| `UQ_fiscal_notes_transaction_active` | `transaction_id WHERE deleted_at IS NULL`, unique | Garante no máximo uma nota fiscal ativa por transação. |
+| `idx_fiscal_notes_user_id` | `user_id` | Cobre a FK `FK_fiscal_notes_user` (`ON DELETE RESTRICT`) incluindo notas soft-deletadas e consultas por usuário. |
+| `idx_fiscal_notes_user_issued_at_active` | `(user_id, issued_at DESC) WHERE deleted_at IS NULL` | Otimiza listagens paginadas ativas ordenadas por `issued_at DESC` e filtros por intervalo de datas de emissão. |
+| `idx_fiscal_notes_transaction_id` | `transaction_id` | Cobre lookups de FK e consultas por transação (incluindo histórico). |
+
+### Triggers
+
+| Nome | Função | Utilidade |
+| --- | --- | --- |
+| `trg_fiscal_notes_updated_at` | `set_updated_at()` | Atualiza `updated_at` automaticamente em updates. |
+
+Mais detalhes de domínio estão em [Fiscal Notes](../fiscal-notes/README.md).
+
+## `fiscal_note_items`
+
+Representa os itens individuais extraídos de uma `fiscal_notes`, preservando a ordem original do cupom e precisão fracionária para quantidades e preços unitários.
+
+### Colunas
+
+| Coluna | Tipo | Nulo/default | Responsabilidade |
+| --- | --- | --- | --- |
+| `id` | `uuid` | `default gen_random_uuid()` | Identificador único do item. |
+| `fiscal_note_id` | `uuid` | `not null` | Nota fiscal proprietária do item. |
+| `position` | `integer` | `not null` | Ordem sequencial do item na nota (iniciando em `1`). |
+| `raw_description` | `varchar(500)` | `not null` | Descrição original do produto/serviço no cupom. |
+| `store_code` | `varchar(64)` | `nullable` | Código interno do produto no estabelecimento. |
+| `unit` | `varchar(20)` | `not null` | Unidade comercial (`UN`, `KG`, `LT`, etc.). |
+| `quantity` | `numeric(12, 4)` | `not null` | Quantidade adquirida (suporta pesagem/fracionamento até 4 casas decimais). |
+| `unit_price` | `numeric(12, 4)` | `not null` | Valor unitário comercial do item. |
+| `total_price_cents` | `bigint` | `not null` | Valor total do item em centavos. |
+| `created_at` | `timestamptz` | `not null default now()` | Criação do registro. |
+
+### Constraints
+
+| Nome | Tipo | Regra | Utilidade |
+| --- | --- | --- | --- |
+| `PK_fiscal_note_items` | primary key | `id` | Garante identidade única do item. |
+| `FK_fiscal_note_items_fiscal_note` | foreign key | `fiscal_note_id -> fiscal_notes.id ON DELETE CASCADE` | Remove itens se a nota pai for expurgada fisicamente. |
+| `UQ_fiscal_note_items_fiscal_note_position` | unique | `(fiscal_note_id, position)` | Garante ordenação única por nota e indexa buscas por `(fiscal_note_id, position)`. |
+| `CHK_fiscal_note_items_position` | check | `position >= 1` | Garante posição 1-based positiva. |
+| `CHK_fiscal_note_items_quantity` | check | `quantity > 0` | Exige quantidade estritamente positiva. |
+| `CHK_fiscal_note_items_unit_price` | check | `unit_price >= 0` | Impede preço unitário negativo. |
+| `CHK_fiscal_note_items_total_price_cents` | check | `total_price_cents >= 0` | Impede total do item negativo. |
+
+## `fiscal_note_payments`
+
+Representa os meios de pagamento declarados na `fiscal_notes`.
+
+### Colunas
+
+| Coluna | Tipo | Nulo/default | Responsabilidade |
+| --- | --- | --- | --- |
+| `id` | `uuid` | `default gen_random_uuid()` | Identificador único do pagamento. |
+| `fiscal_note_id` | `uuid` | `not null` | Nota fiscal proprietária do pagamento. |
+| `position` | `integer` | `not null` | Ordem sequencial do meio de pagamento na nota (iniciando em `1`). |
+| `method_label` | `varchar(120)` | `not null` | Rótulo do meio de pagamento (ex.: `Cartão de Débito`, `PIX`, `Dinheiro`). |
+| `amount_cents` | `bigint` | `not null` | Valor pago nesse meio em centavos. |
+| `created_at` | `timestamptz` | `not null default now()` | Criação do registro. |
+
+### Constraints
+
+| Nome | Tipo | Regra | Utilidade |
+| --- | --- | --- | --- |
+| `PK_fiscal_note_payments` | primary key | `id` | Garante identidade única do pagamento. |
+| `FK_fiscal_note_payments_fiscal_note` | foreign key | `fiscal_note_id -> fiscal_notes.id ON DELETE CASCADE` | Remove pagamentos se a nota pai for expurgada fisicamente. |
+| `UQ_fiscal_note_payments_fiscal_note_position` | unique | `(fiscal_note_id, position)` | Garante ordenação única por nota e indexa buscas por `(fiscal_note_id, position)`. |
+| `CHK_fiscal_note_payments_position` | check | `position >= 1` | Garante posição 1-based positiva. |
+| `CHK_fiscal_note_payments_amount_cents` | check | `amount_cents >= 0` | Impede valor pago negativo. |
+
 ## `assets`
 
 Representa o registro relacional dos objetos armazenados no Object Storage. Os bytes ficam no R2; esta tabela controla propriedade, finalidade, localização e ciclo de vida.
@@ -471,7 +633,7 @@ Representa o registro relacional dos objetos armazenados no Object Storage. Os b
 | --- | --- | --- | --- |
 | `id` | `uuid` | `default gen_random_uuid()` | Identidade do asset e componente estável da storage key. |
 | `user_id` | `uuid` | `not null` | Proprietário do objeto para isolamento multi-tenant e autorização. |
-| `purpose` | `varchar(50)` | `not null` | Finalidade estável do produto. Inicialmente aceita `USER_AVATAR`. |
+| `purpose` | `varchar(50)` | `not null` | Finalidade estável do produto (`USER_AVATAR` ou `TRANSACTION_ATTACHMENT`). |
 | `status` | `varchar(30)` | `not null default 'PENDING_UPLOAD'` | Estado operacional do objeto: `PENDING_UPLOAD`, `READY`, `DELETE_PENDING`, `DELETED` ou `FAILED`. |
 | `bucket` | `varchar(63)` | `not null` | Nome do bucket definido pela configuração do backend. Não faz parte da storage key. |
 | `storage_key` | `varchar(1024)` | `not null` | Caminho relativo e único do objeto dentro do bucket. |
@@ -491,7 +653,7 @@ Representa o registro relacional dos objetos armazenados no Object Storage. Os b
 | --- | --- | --- | --- |
 | `PK_assets` | primary key | `id` | Garante identidade única do asset. |
 | `FK_assets_user` | foreign key | `user_id -> users.id ON DELETE RESTRICT` | Preserva metadata necessária à limpeza do R2 antes da exclusão do usuário. |
-| `CHK_assets_purpose` | check | `purpose IN ('USER_AVATAR')` | Impede finalidades arbitrárias ou desconhecidas. |
+| `CHK_assets_purpose` | check | `purpose IN ('USER_AVATAR', 'TRANSACTION_ATTACHMENT')` | Impede finalidades arbitrárias ou desconhecidas. |
 | `CHK_assets_status` | check | status dentro do ciclo definido | Impede estados operacionais não reconhecidos. |
 | `CHK_assets_bucket_not_empty` | check | bucket não vazio | Evita localização incompleta. |
 | `CHK_assets_storage_key` | check | key não vazia e sem `/` inicial | Mantém a key relativa ao bucket. |
@@ -664,6 +826,8 @@ Usada por:
 - `trg_accounts_updated_at`
 - `trg_categories_updated_at`
 - `trg_transactions_updated_at`
+- `trg_transaction_attachments_updated_at`
+- `trg_fiscal_notes_updated_at`
 - `trg_assets_updated_at`
 - `trg_email_messages_updated_at`
 - `trg_outbox_messages_updated_at`

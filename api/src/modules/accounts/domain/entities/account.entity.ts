@@ -1,11 +1,5 @@
-import {
-  ACCOUNT_ICON_KEY_MAX_LENGTH,
-  ACCOUNT_NAME_MAX_LENGTH,
-  ACCOUNT_NAME_MIN_LENGTH,
-  isColorToken,
-  isIconKey,
-} from '@/common/models/constants';
-import { AccountType, ColorToken, IconKey } from '@/common/models/enums';
+import { ACCOUNT_NAME_MAX_LENGTH, ACCOUNT_NAME_MIN_LENGTH } from '@/common/models/constants';
+import { AccountType } from '@/common/models/enums';
 import {
   AccountArchivedMutationError,
   AccountCannotBeArchivedError,
@@ -20,17 +14,7 @@ export interface AccountProps {
   name: string;
   type: AccountType;
   initialBalanceCents: number;
-  templateId: string | null;
-  /**
-   * @deprecated Projeção de compatibilidade da DB-COMPAT-002. Não usar como fonte da identidade visual.
-   * Remover somente no contract da v0.5.
-   */
-  color: ColorToken | null;
-  /**
-   * @deprecated Projeção de compatibilidade da DB-COMPAT-002. Não usar como fonte da identidade visual.
-   * Remover somente no contract da v0.5.
-   */
-  icon: IconKey | null;
+  templateId: string;
   includeInTotal: boolean;
   isArchived: boolean;
   isDefault: boolean;
@@ -62,22 +46,8 @@ export class Account extends AggregateRoot {
     return this.props.initialBalanceCents;
   }
 
-  get templateId(): string | null {
+  get templateId(): string {
     return this.props.templateId;
-  }
-
-  /**
-   * @deprecated Projeção de compatibilidade da DB-COMPAT-002. Use `templateId` e carregue o template associado.
-   */
-  get color(): ColorToken | null {
-    return this.props.color;
-  }
-
-  /**
-   * @deprecated Projeção de compatibilidade da DB-COMPAT-002. Use `templateId` e carregue o template associado.
-   */
-  get icon(): IconKey | null {
-    return this.props.icon;
   }
 
   get includeInTotal(): boolean {
@@ -131,37 +101,7 @@ export class Account extends AggregateRoot {
     this.props.updatedAt = new Date();
   }
 
-  /**
-   * @deprecated Compatibilidade com writers v0.3. Não criar regra nova baseada em `accounts.color`.
-   */
-  changerColor(color: ColorToken | null) {
-    if (this.props.color === color) {
-      return;
-    }
-
-    if (this.props.isArchived) {
-      throw new AccountArchivedMutationError('Cannot change color of an archived account.');
-    }
-
-    if (color !== null && !isColorToken(color)) {
-      throw new InvalidAccountError('Invalid account color.');
-    }
-
-    this.props.color = color;
-    this.props.updatedAt = new Date();
-  }
-
-  changeTemplate(
-    templateId: string,
-    /**
-     * @deprecated Projeção obrigatória durante DB-COMPAT-002; remover no contract da v0.5.
-     */
-    legacyColor: ColorToken | null,
-    /**
-     * @deprecated Projeção obrigatória durante DB-COMPAT-002; remover no contract da v0.5.
-     */
-    legacyIcon: IconKey | null,
-  ): void {
+  changeTemplate(templateId: string): void {
     if (this.props.isArchived) {
       throw new AccountArchivedMutationError('Cannot change template of an archived account.');
     }
@@ -170,54 +110,11 @@ export class Account extends AggregateRoot {
       throw new InvalidAccountError('Invalid account template id.');
     }
 
-    if (legacyColor !== null && !isColorToken(legacyColor)) {
-      throw new InvalidAccountError('Invalid account color.');
-    }
-
-    if (legacyIcon !== null && !isIconKey(legacyIcon)) {
-      throw new InvalidAccountError('Invalid account icon.');
-    }
-
-    if (this.props.templateId === templateId && this.props.color === legacyColor && this.props.icon === legacyIcon) {
+    if (this.props.templateId === templateId) {
       return;
     }
 
     this.props.templateId = templateId;
-    this.props.color = legacyColor;
-    this.props.icon = legacyIcon;
-    this.props.updatedAt = new Date();
-  }
-
-  associateTemplateForMigration(templateId: string): void {
-    if (this.props.templateId !== null) {
-      return;
-    }
-
-    if (templateId.trim() === '') {
-      throw new InvalidAccountError('Invalid account template id.');
-    }
-
-    this.props.templateId = templateId;
-    this.props.updatedAt = new Date();
-  }
-
-  /**
-   * @deprecated Compatibilidade com writers v0.3. Não criar regra nova baseada em `accounts.icon`.
-   */
-  changerIcon(icon: IconKey | null) {
-    if (this.props.icon === icon) {
-      return;
-    }
-
-    if (this.props.isArchived) {
-      throw new AccountArchivedMutationError('Cannot change icon of an archived account.');
-    }
-
-    if (icon && (icon.trim() === '' || icon.length > ACCOUNT_ICON_KEY_MAX_LENGTH || !isIconKey(icon))) {
-      throw new InvalidAccountError('Invalid account icon.');
-    }
-
-    this.props.icon = icon;
     this.props.updatedAt = new Date();
   }
 
@@ -280,6 +177,10 @@ export class Account extends AggregateRoot {
   static create(props: AccountProps, id: string): Account {
     if (!Number.isSafeInteger(props.initialBalanceCents) || props.initialBalanceCents < 0) {
       throw new InvalidAccountError('Initial balance cents must be a non-negative safe integer.');
+    }
+
+    if (props.templateId.trim() === '') {
+      throw new InvalidAccountError('Invalid account template id.');
     }
 
     return new Account(props, id);

@@ -47,6 +47,7 @@ describe('LinkEmailProviderUseCase', () => {
       findByUserName: jest.fn(),
       findByAuthProvider: jest.fn(),
       usernameAlreadyExists: jest.fn(),
+      markChangelogSeen: jest.fn(),
       save: jest.fn(),
     } as jest.Mocked<IUserRepository>;
     const hashServiceMock = {

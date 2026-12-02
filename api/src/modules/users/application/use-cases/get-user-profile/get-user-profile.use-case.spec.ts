@@ -22,6 +22,8 @@ describe('GetUserProfileUseCase', () => {
     assetRepository = {
       findByIdAndUserId: findAssetByIdAndUserId,
       save: jest.fn(),
+      findPendingDeletionBefore: jest.fn(),
+      findStalePendingUploadsBefore: jest.fn(),
     };
 
     objectStorage = {
@@ -29,6 +31,8 @@ describe('GetUserProfileUseCase', () => {
       deleteObject: jest.fn(),
       headObject: jest.fn(),
       buildPublicUrl,
+      buildSignedReadUrl: jest.fn(),
+      getObject: jest.fn(),
     };
 
     useCase = new GetUserProfileUseCase(assetRepository, objectStorage);

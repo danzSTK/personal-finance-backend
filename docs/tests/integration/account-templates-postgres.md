@@ -4,7 +4,7 @@
 
 - Arquivo: `api/test/account-templates-postgres.integration-spec.ts`
 - Categoria: integração.
-- Objetivo: provar a migration expand de account templates e a compatibilidade de banco da v0.3.
+- Objetivo: provar a migration expand histórica de account templates (`1787979500000`) e a compatibilidade de banco da expansão. O contract Fase 1 da `v0.3.0` (`1789100100000`, `accounts.template_id SET NOT NULL`) é validado em [v0-3-migrations-postgres](./v0-3-migrations-postgres.md).
 - Fora de escopo: Redis, NestJS HTTP, BrasilAPI, CDN e Object Storage.
 
 ## Comportamentos comprovados

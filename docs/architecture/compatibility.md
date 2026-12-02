@@ -5,7 +5,7 @@ status: current
 related:
   - ../database/schema.md
   - ../database/migration-rollout.md
-  - ../platform/continuous-delivery.md
+  - ../platform/ci-cd/README.md
 ---
 
 # Compatibilidade De Migrations
@@ -55,100 +55,89 @@ Qualquer resposta `não` exige fases separadas, ordem de rollout documentada e u
 mecanismo que preserve rollback. Não é permitido remover o mecanismo na mesma
 release em que ele foi introduzido.
 
-## Contratos Ativos
+## Contratos Registrados
 
-| ID              | Compatibilidade                                               | Introduzida em                                     | Remoção mais cedo                                                    | Estado          |
-| --------------- | ------------------------------------------------------------- | -------------------------------------------------- | -------------------------------------------------------------------- | --------------- |
-| `DB-COMPAT-001` | default de `email_verification_challenges.origin` para code N | unreleased, PR #85; confirmar tag na PR de release | não agendada; bloqueada enquanto v0.1.3 puder ser imagem de rollback | `EXPAND_ACTIVE` |
-| `DB-COMPAT-002` | `accounts.color/icon` e `template_id` nullable para rollback da v0.3 | unreleased, issue #91; confirmar tag na PR de release | v0.5, somente após os gates abaixo | `EXPAND_ACTIVE` |
+| ID              | Compatibilidade                                                                              | Introduzida em        | Remoção / Próxima fase                                                                  | Estado      |
+| --------------- | -------------------------------------------------------------------------------------------- | --------------------- | --------------------------------------------------------------------------------------- | ----------- |
+| `DB-COMPAT-001` | default de `email_verification_challenges.origin` para code N (`v0.1.3`)                     | `v0.2.0` (PR #85)     | Aposentada na `v0.3.0` (`1789100000000-ContractEmailVerificationOriginDefault`)         | `RETIRED`   |
+| `DB-COMPAT-002` | colunas físicas `accounts.color`/`icon` `nullable` para rollback da `v0.2.0` (Fase 1 concluída na `v0.3.0`) | `v0.2.0` (issue #91)  | Fase 2 (`DROP COLUMN color`, `DROP COLUMN icon`) na `v0.4.0`, após `v0.2.0` sair de `previous.env` | `MIGRATING` |
+| `DB-COMPAT-003` | `POSTGRES_SSL` para migração Amazon RDS → PostgreSQL auto-hospedado no Compose               | `v0.2.0`              | Aposentada na `v0.3.0` (`v0.1.3` fora de `previous.env`)                                | `RETIRED`   |
 
-### DB-COMPAT-001 - Default legado de `email_verification_challenges.origin`
+### DB-COMPAT-001 - Default legado de `email_verification_challenges.origin` (`RETIRED` na `v0.3.0`)
 
-**Contexto.** A feature de verificação passa a persistir `origin`, mas a imagem
-N (`v0.1.3`) não envia essa coluna ao inserir um challenge. A migration roda antes
-da imagem N+1 e permanece aplicada se houver rollback.
+**Contexto.** A feature de verificação passou a persistir `origin` na `v0.2.0`, mas a imagem
+N anterior (`v0.1.3`) não enviava essa coluna ao inserir um challenge. A migration rodava antes
+da imagem N+1 e permanecia aplicada se houvesse rollback.
 
-**Expand.** A migration `1787616000000-AddEmailVerificationResendState` adiciona,
-faz backfill e mantém `origin varchar(30) NOT NULL DEFAULT 'LEGACY_UNKNOWN'`.
-Code N continua inserindo; code N+1 declara `AUTOMATIC` ou `MANUAL_RESEND`.
+**Expand (`v0.2.0`).** A migration `1787616000000-AddEmailVerificationResendState` adicionou,
+fez backfill e manteve `origin varchar(30) NOT NULL DEFAULT 'LEGACY_UNKNOWN'`.
+Code N (`v0.1.3`) continuou inserindo; code N+1 (`v0.2.0`) passou a declarar `AUTOMATIC` ou `MANUAL_RESEND`.
 
 | Combinação                   | Compatível? | Motivo/ordem                                                       |
 | ---------------------------- | ----------- | ------------------------------------------------------------------ |
 | code N antes da migration    | sim         | comportamento anterior                                             |
-| code N depois da migration   | sim         | o default preenche a coluna omitida                                |
-| code N+1 antes da migration  | não         | o novo mapper depende da coluna; executar expand antes da ativação |
+| code N depois da migration   | sim         | o default preenchia a coluna omitida                               |
+| code N+1 antes da migration  | não         | o novo mapper dependia da coluna; expand executado antes da ativação |
 | code N+1 depois da migration | sim         | a aplicação grava origem explícita                                 |
 
-**Migrate/observação.** Registros anteriores e inserts feitos por code N recebem
-`LEGACY_UNKNOWN`. Novas escritas de code N+1 não dependem do default. A tag real
-que introduzir a mudança deve substituir `unreleased` neste registro.
-
-**Gate de remoção.** O contract permanece bloqueado até o histórico de produção
-confirmar que `v0.1.3` e qualquer outra imagem que omita `origin` não podem mais
-ser selecionadas pelo rollback. Enquanto a versão mínima de remoção não estiver
-registrada, o default é obrigatório.
-
-**Contract exato.** Criar uma nova migration, nunca editar a expand já aplicada,
-com:
+**Contract executado (`v0.3.0` — `RETIRED`).** Com `v0.2.0` consolidada em produção e `v0.1.3`
+fora da janela de rollback (`previous.env`), a migration incremental
+`1789100000000-ContractEmailVerificationOriginDefault` executou:
 
 ```sql
 ALTER TABLE "email_verification_challenges"
 ALTER COLUMN "origin" DROP DEFAULT;
 ```
 
-Na mesma mudança, remover `default 'LEGACY_UNKNOWN'` de
-`docs/database/schema.md`, atualizar este contrato com a tag de remoção e marcar
-o estado como `RETIRED`. A constraint e o valor `LEGACY_UNKNOWN` permanecem até
-uma decisão separada provar que não existem linhas nem leitores dependentes.
+- `docs/database/schema.md` foi atualizado removendo `default 'LEGACY_UNKNOWN'` de `email_verification_challenges.origin`.
+- Rollback de `v0.3.0` para `v0.2.0` permanece 100% compatível, pois `v0.2.0` sempre grava `origin` explícito (`AUTOMATIC` ou `MANUAL_RESEND`).
+- A constraint `CHK_email_verification_challenges_origin` preserva o valor `'LEGACY_UNKNOWN'` para não invalidar eventuais linhas históricas até uma decisão separada provar ausência de linhas e leitores dependentes.
 
-### DB-COMPAT-002 - Identidade visual legada de accounts
+### DB-COMPAT-002 - Identidade visual legada de accounts (Fase 1 concluída na `v0.3.0`; Fase 2 na `v0.4.0`)
 
-**Contexto.** A v0.3 lê e escreve `accounts.color`/`accounts.icon` e desconhece templates. A imagem nova usa `account_templates` e `accounts.template_id`, mas a migration roda antes da ativação e permanece aplicada durante rollback.
+**Contexto.** A imagem legada anterior à `v0.2.0` lia e escrevia `accounts.color`/`accounts.icon` e desconhecia templates. Na `v0.2.0`, o sistema introduziu `account_templates` e `accounts.template_id`, mantendo `color`/`icon` e o reconciliador enquanto o rollback para a geração anterior existia.
 
-**Expand.** A migration `1787979500000-ExpandAccountTemplates` cria `account_templates`, adiciona `accounts.template_id` nullable e mantém `color`/`icon` sem alteração. A imagem nova aceita o contrato legado, materializa template customizado e faz dual-write. Escritas v0.3 sem template são reconciliadas por comando repetível.
+**Expand (`v0.2.0`).** A migration `1787979500000-ExpandAccountTemplates` criou `account_templates`, adicionou `accounts.template_id` nullable e manteve `color`/`icon` sem alteração. A `v0.2.0` aceitou o contrato legado, materializou templates customizados, executou dual-write e disponibilizou o comando `account-templates:reconcile`.
 
-| Combinação | Compatível? | Motivo/ordem |
+**Contract — Fase 1 executada (`v0.3.0`).** Para manter rollback 100% seguro da `v0.3.0` para a `v0.2.0` (cujo `AccountOrmEntity` ainda mapeava `@Column() color` e `@Column() icon`), o contract foi dividido em duas fases:
+
+- **Migration `1789100100000-ContractAccountsTemplateIdNotNull`:** executou `ALTER TABLE "accounts" ALTER COLUMN "template_id" SET NOT NULL;` (pré-requisito operacional validado em produção: `SELECT count(*) FROM accounts WHERE template_id IS NULL` igual a `0`), mantendo as colunas físicas `accounts.color` e `accounts.icon` como `nullable` e intocadas no banco.
+- **Aplicação (`v0.3.0`):** removidos integralmente `color`/`icon` de `Account`, `AccountOrmEntity`, `AccountMapper`, DTOs de request/response (`CreateAccountDto`, `UpdateAccountDto`, `AccountResponseDto`), `AccountsController` e use cases; removidos `AccountTemplateInputConflictError` / `ACCOUNT_TEMPLATE_INPUT_CONFLICT`, `projectAccountTemplateToLegacyVisual`, `ReconcileLegacyAccountTemplatesUseCase`, `findWithoutTemplateForUpdate`, `api/src/commands/reconcile-account-templates.ts` e script npm `account-templates:reconcile`.
+- **Isolamento de cache Redis:** `CacheKeys.accounts` versionado para `accounts:v2:*`, impedindo colisão de payload serializado entre `v0.2.0` e `v0.3.0` durante deploy ou rollback.
+
+| Combinação (Fase 1 — `v0.2.0` ↔ `v0.3.0`) | Compatível? | Motivo/ordem |
 | --- | --- | --- |
-| code N v0.3 antes da migration | sim | comportamento baseline |
-| code N v0.3 depois da migration | sim | tabela/coluna novas são aditivas; `template_id` aceita nulo |
-| code N+1 antes da migration | não | ORM e repositories dependem da tabela/coluna; executar expand antes da ativação |
-| code N+1 depois da migration | sim | usa template e mantém shims legados |
+| `v0.2.0` antes da migration `1789100100000` | sim | comportamento baseline |
+| `v0.2.0` depois da migration `1789100100000` | sim | `v0.2.0` grava `template_id` não nulo; `accounts.color` e `accounts.icon` permanecem `nullable` |
+| `v0.3.0` antes da migration `1789100100000` | sim (ordem padrão: migration antes da ativação) | `v0.3.0` não escreve `color`/`icon` (já `nullable`) e sempre grava `template_id` não nulo |
+| `v0.3.0` depois da migration `1789100100000` | sim | estado alvo da `v0.3.0` |
 
-**Ordem operacional.** Executar migration expand; executar `npm run account-templates:seed`; ativar code N+1; executar `npm run account-templates:reconcile -- <batch-size>`; observar nulos, divergências e tráfego legado. Rollback troca apenas a imagem para v0.3 e mantém o schema expandido.
+**Gates de remoção da Fase 2 (`v0.4.0`).** O drop físico das colunas legadas permanece bloqueado até `v0.3.0` estar consolidada em produção e `v0.2.0` (e qualquer imagem que ainda mapeie `accounts.color`/`accounts.icon` no ORM) não ser mais elegível para rollback (`previous.env`).
 
-**Gates de remoção.** O contract continua bloqueado até existir evidência simultânea de que: v0.3 e qualquer writer legado não são mais rollback elegível; `accounts.template_id IS NULL` permanece zero; não há divergência entre template e shims; requests com `color`/`icon` legados permanecem zero durante a janela acordada.
-
-Consultas mínimas:
+**Contract exato da Fase 2 (`v0.4.0`).** Em migration incremental separada (sem editar migrations anteriores nem exigir mudanças de código de aplicação):
 
 ```sql
-SELECT count(*) FROM accounts WHERE template_id IS NULL;
-
-SELECT count(*)
-FROM accounts a
-JOIN account_templates t ON t.id = a.template_id
-WHERE a.color IS DISTINCT FROM t.color_token
-   OR a.icon IS DISTINCT FROM CASE WHEN t.template_type = 'INSTITUTIONAL' THEN 'landmark' ELSE t.icon_key END;
+ALTER TABLE "accounts"
+DROP COLUMN "color",
+DROP COLUMN "icon";
 ```
 
-**Contract exato da v0.5.** Em migration separada: `SET NOT NULL accounts.template_id`, depois `DROP COLUMN color` e `DROP COLUMN icon`. Na mesma release, remover payload/response legado, dual-read, dual-write, fallback de cache, reconciler e esta compatibilidade dos contratos de integração. Nunca editar a migration expand.
+Na mesma release `v0.4.0`, remover `color` e `icon` de `docs/database/schema.md`, atualizar este registro e marcar `DB-COMPAT-002` como `RETIRED`.
 
-### DB-COMPAT-003 - Migração para PostgreSQL auto-hospedado no Compose
+### DB-COMPAT-003 - Migração para PostgreSQL auto-hospedado no Compose (`RETIRED` na `v0.3.0`)
 
-**Contexto.** A persistência migra do Amazon RDS para o PostgreSQL 16 no Compose da VM na rede interna (`app-network`) sem TLS (`POSTGRES_SSL=false`). A imagem legada `v0.1.3` forçava `ssl: { rejectUnauthorized: false }` incondicionalmente em `NODE_ENV=production`.
+**Contexto.** Na `v0.2.0`, a persistência migrou do Amazon RDS para o PostgreSQL 16 no Compose da VM na rede interna (`app-network`) sem TLS (`POSTGRES_SSL=false`). A imagem legada `v0.1.3` forçava `ssl: { rejectUnauthorized: false }` incondicionalmente em `NODE_ENV=production`.
 
-**Expand / Adição de capacidade.** A variável `POSTGRES_SSL` permite explicitar o uso de TLS ou desligá-lo, mantendo por default o comportamento com TLS em produção para compatibilidade retroativa com ambientes gerenciados.
+**Expand / Adição de capacidade (`v0.2.0`).** A variável `POSTGRES_SSL` passou a explicitar o uso de TLS ou desligá-lo, mantendo por default o comportamento com TLS em produção para compatibilidade retroativa com ambientes gerenciados.
 
 | Combinação | Compatível? | Motivo/ordem |
 | --- | --- | --- |
 | code N (`v0.1.3`) com RDS (TLS) | sim | comportamento baseline anterior |
-| code N (`v0.1.3`) com PostgreSQL Compose (sem TLS) | não | code N força SSL e o PostgreSQL interno rejeita conexão sem TLS |
-| code N+1 com PostgreSQL Compose (`POSTGRES_SSL=false`) | sim | alvo desta migração |
-| code N+1 com PostgreSQL gerenciado / TLS (`POSTGRES_SSL` ausente) | sim | default de produção com TLS preservado |
+| code N (`v0.1.3`) com PostgreSQL Compose (sem TLS) | não | code N forçava SSL e o PostgreSQL interno rejeitava conexão sem TLS |
+| code N+1 (`v0.2.0+`) com PostgreSQL Compose (`POSTGRES_SSL=false`) | sim | topologia ativa em produção |
+| code N+1 (`v0.2.0+`) com PostgreSQL gerenciado / TLS (`POSTGRES_SSL` ausente) | sim | default de produção com TLS preservado |
 
-**Ordem operacional e limite de rollback.** A topologia Compose com PostgreSQL interno inicia na VM vazia com as migrations aplicadas na ativação de code N+1 e os volumes do Redis reiniciados.
-*Atenção:* Rollback para `v0.1.3` torna-se incompatível após a troca de topologia, pois a imagem legada não suporta conexão sem TLS.
-
-**Gate e aposentadoria.** Torna-se `RETIRED` assim que a release contendo `POSTGRES_SSL` for ativada e `v0.1.3` não for mais alvo em `previous.env`.
+**Aposentadoria (`v0.3.0` — `RETIRED`).** A release `v0.2.0` contendo `POSTGRES_SSL` foi ativada com sucesso na topologia Compose e `v0.1.3` deixou de ser alvo elegível em `previous.env`. A variável `POSTGRES_SSL` permanece como configuração estável da aplicação, e o contrato transitório de migração está encerrado.
 
 ## Registro De Novos Contratos
 

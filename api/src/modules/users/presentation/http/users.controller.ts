@@ -7,9 +7,11 @@ import { AuthProviderType, UserStatus } from '@/common/models/enums';
 import { CheckUsernameAvailabilityUseCaseOutput } from '@/modules/users/application/use-cases/check-username-availability/check-username.dto';
 import { CheckUsernameAvailabilityUseCase } from '@/modules/users/application/use-cases/check-username-availability/check-username.use-case';
 import { GetUserProfileUseCase } from '@/modules/users/application/use-cases/get-user-profile/get-user-profile.use-case';
+import { MarkChangelogSeenUseCase } from '@/modules/users/application/use-cases/mark-changelog-seen/mark-changelog-seen.use-case';
 import { RemoveUserAvatarUseCase } from '@/modules/users/application/use-cases/remove-user-avatar/remove-user-avatar.use-case';
 import { UpdateUserProfileUseCase } from '@/modules/users/application/use-cases/update-user-profile/update-user-profile.use-case';
 import { User } from '@/modules/users/domain/entities/user.entity';
+import { MarkChangelogSeenResponseDto } from '@/modules/users/presentation/dto/mark-changelog-seen.response.dto';
 import { UpdateUserProfileDto } from '@/modules/users/presentation/dto/update-user-profile.dto';
 import {
   Body,
@@ -21,6 +23,7 @@ import {
   Param,
   ParseFilePipeBuilder,
   Patch,
+  Post,
   Put,
   UploadedFile,
   UseInterceptors,
@@ -49,6 +52,7 @@ export class UsersController {
   constructor(
     private readonly checkUsernameAvailabilityUseCase: CheckUsernameAvailabilityUseCase,
     private readonly getUserProfileUseCase: GetUserProfileUseCase,
+    private readonly markChangelogSeenUseCase: MarkChangelogSeenUseCase,
     private readonly updateUserProfileUseCase: UpdateUserProfileUseCase,
     private readonly updateUserAvatarUseCase: UpdateUserAvatarUseCase,
     private readonly removeUserAvatarUseCase: RemoveUserAvatarUseCase,
@@ -79,6 +83,7 @@ export class UsersController {
           nullable: true,
         },
         status: { type: 'string', example: UserStatus.ACTIVE, enum: Object.values(UserStatus) },
+        lastChangelogSeenAt: { type: 'string', format: 'date-time', nullable: true },
         createdAt: { type: 'string', format: 'date-time' },
         updatedAt: { type: 'string', format: 'date-time' },
         providers: {
@@ -97,6 +102,23 @@ export class UsersController {
   @ApiResponse({ status: 401, description: 'Token inválido ou expirado', type: PlatformErrorResponseDto })
   async getMe(@CurrentUser() user: User): Promise<UserProfileResponseDto> {
     return this.toUserProfileResponse(user);
+  }
+
+  @Post('me/changelog-seen')
+  @HttpCode(HttpStatus.OK)
+  @ApiCookieAuth('accessToken')
+  @ApiOperation({
+    summary: 'Registrar visualização do changelog pelo usuário autenticado',
+    description:
+      'Registra o instante UTC atual do servidor em users.last_changelog_seen_at de forma idempotente e monotônica.',
+  })
+  @ApiResponse({ status: 200, description: 'Visualização registrada com sucesso', type: MarkChangelogSeenResponseDto })
+  @ApiResponse({ status: 401, description: 'Token inválido ou expirado', type: PlatformErrorResponseDto })
+  @ApiResponse({ status: 404, description: 'Usuário autenticado não existe mais', type: PlatformErrorResponseDto })
+  async markChangelogSeen(@CurrentUser() user: User): Promise<MarkChangelogSeenResponseDto> {
+    const output = await this.markChangelogSeenUseCase.execute({ userId: user.id });
+
+    return MarkChangelogSeenResponseDto.fromOutput(output);
   }
 
   @Patch('me')

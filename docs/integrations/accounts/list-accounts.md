@@ -50,8 +50,6 @@ GET /accounts?includeArchived=true&projectedUntil=2026-06-30
       "bankCode": null,
       "ispb": null
     },
-    "color": null,
-    "icon": null,
     "includeInTotal": true,
     "isArchived": false,
     "isDefault": true,
@@ -87,7 +85,7 @@ A listagem retorna a default primeiro e, depois, as accounts por data de criaç�
 
 Para usuário recém-criado, a lista pode ficar vazia por alguns instantes até a `CASH` default ser provisionada pela outbox.
 
-Durante `DB-COMPAT-002`, uma linha criada pela v0.3 ainda pode aparecer temporariamente com `templateId`/`template` nulos; `color`/`icon` permanecem como fallback até a reconciliação.
+A partir da `v0.3.0`, toda account retornada possui `templateId` (não nulo) e `template`; os campos legados `color` e `icon` foram removidos do response.
 
 ## Respostas
 

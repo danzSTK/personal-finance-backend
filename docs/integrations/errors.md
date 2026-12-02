@@ -123,7 +123,6 @@ Erros de DTO usam `VALIDATION_ERROR`.
 | `ACCOUNT_NOT_ARCHIVED`               |  `409` | Tentativa de desarquivar account que não está arquivada |
 | `ACCOUNT_NOT_FOUND`                  |  `404` | Account não existe ou não pertence ao usuário           |
 | `ACCOUNT_TEMPLATE_NOT_FOUND`         |  `404` | Template não existe, está inativo ou não é selecionável pelo usuário |
-| `ACCOUNT_TEMPLATE_INPUT_CONFLICT`    |  `400` | `template` foi combinado com `color` ou `icon` legado |
 | `ACCOUNT_UPDATE_EMPTY`               |  `409` | PATCH não trouxe nenhum campo editável                  |
 | `INVALID_ACCOUNT`                    |  `400` | Campo estrutural/visual da account é inválido           |
 | `INVALID_ACCOUNT_TEMPLATE`           |  `400` | Estado ou metadata de template viola o domínio          |
@@ -147,6 +146,7 @@ Erros de DTO usam `VALIDATION_ERROR`.
 
 | Code                                   | Status | Quando                                                           |
 | -------------------------------------- | -----: | ---------------------------------------------------------------- |
+| `BALANCE_ADJUSTMENT_NO_DIFFERENCE`     |  `409` | Saldo atual da account já corresponde ao `targetBalanceCents`    |
 | `INVALID_TRANSACTION`                  |  `400` | Campos violam invariantes do domínio de transactions             |
 | `TRANSACTION_ACCOUNT_UNAVAILABLE`      |  `409` | Account não existe, está arquivada ou não pode ser usada         |
 | `TRANSACTION_ALREADY_EFFECTIVE`        |  `409` | Tentativa de confirmar transaction já efetivada                  |
@@ -156,6 +156,34 @@ Erros de DTO usam `VALIDATION_ERROR`.
 | `TRANSACTION_INVALID_STATE_TRANSITION` |  `409` | Transição de estado inválida, como confirmar estado incompatível |
 | `TRANSACTION_NOT_FOUND`                |  `404` | Transaction não existe, foi deletada ou não pertence ao usuário  |
 | `TRANSACTION_UPDATE_EMPTY`             |  `409` | PATCH não trouxe nenhum campo editável                           |
+| `TRANSACTION_ATTACHMENT_FILES_EMPTY`            | `400` | Nenhum arquivo foi informado para upload de anexo            |
+| `TRANSACTION_TYPE_DOES_NOT_SUPPORT_ATTACHMENTS` | `409` | Tipo de transação (`TRANSFER` ou `ADJUSTMENT`) não aceita anexos ou a transação possui anexos ativos ao tentar converter de tipo |
+| `TRANSACTION_ATTACHMENT_LIMIT_EXCEEDED`         | `409` | Transação atingiu o teto máximo de 3 anexos ativos           |
+| `TRANSACTION_ATTACHMENT_NOT_FOUND`              | `404` | Anexo não existe ou não pertence a esta transação            |
+| `INVALID_ATTACHMENT_POSITION`                   | `400` | Reordenação enviou posições fora de 0..N-1 ou duplicadas     |
+| `UNSUPPORTED_ATTACHMENT_FILE`                   | `415` | Formato real não é PNG, JPEG ou WebP                         |
+| `ATTACHMENT_FILE_TOO_LARGE`                     | `413` | Arquivo do anexo excede o limite máximo de 5 MB              |
+| `ATTACHMENT_DIMENSIONS_EXCEEDED`                | `422` | Resolução da imagem excede o teto de 60 Megapixels           |
+
+## Fiscal Notes
+
+| Code | Status | Quando |
+| --- | ---: | --- |
+| `FISCAL_NOTE_INVALID_INPUT` | `400` | Entrada vazia, `> 1024` chars, URL não HTTP/HTTPS, parâmetro `p` ausente/malformado, chave != 44 dígitos, modelo != `65`, DV mod-11 inválido ou faixas inválidas na listagem (`issuedFrom > issuedTo` ou `minAmountCents > maxAmountCents`) |
+| `INVALID_FISCAL_NOTE` | `400` | Violação de invariante de domínio em `FiscalNote`, `FiscalNoteItem` ou `FiscalNotePayment` |
+| `FISCAL_NOTE_NOT_FOUND` | `404` | Nota fiscal inexistente, soft-deletada ou de outro usuário em `GET /fiscal-notes/:id`, ou transação sem nota fiscal ativa em `GET`/`DELETE /transactions/:id/fiscal-note` |
+| `FISCAL_NOTE_SEFAZ_NOT_FOUND` | `404` | SEFAZ (CE ou PI) retornou erro de nota inexistente ou QR Code inválido |
+| `FISCAL_NOTE_ALREADY_IMPORTED` | `409` | Usuário já possui `FiscalNote` ativa com a mesma `accessKey` (`details: { existingTransactionId, existingFiscalNoteId }`) |
+| `TRANSACTION_ALREADY_HAS_FISCAL_NOTE` | `409` | Transação já possui `FiscalNote` ativa vinculada (`details: { existingFiscalNoteId }`) |
+| `TRANSACTION_TYPE_DOES_NOT_SUPPORT_FISCAL_NOTE` | `409` | Tentativa de vincular nota a transação não-`EXPENSE` ou de mudar `type` de uma transação com nota ativa |
+| `FISCAL_NOTE_UNSUPPORTED_UF` | `422` | UF extraída da chave não é suportada (apenas `22` PI e `23` CE) |
+| `FISCAL_NOTE_HOMOLOGATION_NOT_ALLOWED` | `422` | Nota emitida em ambiente de homologação (`ambiente = 2`) |
+| `FISCAL_NOTE_CANCELLED_OR_DENIED` | `422` | Nota cancelada ou denegada segundo retorno da SEFAZ |
+| `FISCAL_NOTE_RATE_LIMIT_EXCEEDED` | `429` | Usuário excedeu cota SEFAZ em cache miss (`5/1m` ou `30/1h`; respeitar `Retry-After` e `details.retryAfterSeconds`) |
+| `FISCAL_NOTE_PARSE_FAILED` | `502` | Resposta inesperada da SEFAZ, HTML quebrado ou falha de integridade pós-parsing |
+| `FISCAL_NOTE_RESPONSE_TOO_LARGE` | `502` | Resposta HTTP da SEFAZ excedeu o limite rígido de 1 MB |
+| `SEFAZ_TEMPORARILY_UNAVAILABLE` | `503` | Circuit Breaker `OPEN`, cota global por UF excedida, falha/5xx da SEFAZ ou indisponibilidade do transporte regional (relay) (respeitar `Retry-After` e `details.retryAfterSeconds` quando presentes; em misconfiguração interna do relay ambos podem estar ausentes e o cliente deve apenas tentar novamente mais tarde) |
+| `SEFAZ_TIMEOUT` | `504` | Timeout HTTP na SEFAZ após tentativa inicial e 1 retry |
 
 ## Regras Para O Frontend
 
@@ -164,5 +192,5 @@ Erros de DTO usam `VALIDATION_ERROR`.
 - Não dependa de texto exato em `message`.
 - Para `401`, tente refresh/session flow quando aplicável.
 - Para `409`, trate como conflito de regra de negócio, não como falha técnica.
-- Para erros `429` da alteração de senha ou do reenvio de verificação, respeite o header `Retry-After` ou
+- Para erros `429` ou `503` que retornem espera explícita (alteração de senha, reenvio de verificação, `FISCAL_NOTE_RATE_LIMIT_EXCEEDED` e `SEFAZ_TEMPORARILY_UNAVAILABLE`), respeite o header `Retry-After` ou
   `details.retryAfterSeconds`; ambos usam segundos inteiros.

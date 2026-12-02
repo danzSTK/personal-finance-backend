@@ -32,8 +32,6 @@ Se a lista ainda estiver vazia, mostre um estado de carregamento curto e tente n
   "type": "CASH",
   "initialBalanceCents": 0,
   "templateId": "uuid-do-template-custom-privado",
-  "color": null,
-  "icon": null,
   "includeInTotal": true,
   "isArchived": false,
   "isDefault": true

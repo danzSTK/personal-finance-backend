@@ -6,7 +6,6 @@ import {
 import {
   AccountArchivedError,
   AccountNotFoundError,
-  AccountTemplateInputConflictError,
   AccountTemplateNotFoundError,
   AccountUpdateEmptyError,
 } from '@/modules/accounts/application/errors';
@@ -22,7 +21,6 @@ import { Injectable, Logger } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, EntityManager } from 'typeorm';
 import { ACCOUNT_TEMPLATE_INPUT_TYPE } from '@/modules/accounts/application/models/account-template-input';
-import { projectAccountTemplateToLegacyVisual } from '@/modules/accounts/application/models/account-template-legacy-visual';
 
 @Injectable()
 export class UpdateAccountUseCase {
@@ -92,8 +90,7 @@ export class UpdateAccountUseCase {
         throw new AccountTemplateNotFoundError();
       }
 
-      const legacyVisual = projectAccountTemplateToLegacyVisual(selected);
-      account.changeTemplate(selected.id, legacyVisual.color, legacyVisual.icon);
+      account.changeTemplate(selected.id);
       return selected;
     }
 
@@ -103,30 +100,21 @@ export class UpdateAccountUseCase {
       return this.applyCustomTemplateInput(account, current, data, manager);
     }
 
-    const hasLegacyVisualPatch = data.patch.color !== undefined || data.patch.icon !== undefined;
-    const expectedVisual = current ? projectAccountTemplateToLegacyVisual(current) : { color: null, icon: null };
-    const legacyDiverged =
-      current !== null && (account.color !== expectedVisual.color || account.icon !== expectedVisual.icon);
-
-    if (!hasLegacyVisualPatch && current && !legacyDiverged) {
-      if (
-        current.type === ACCOUNT_TEMPLATE_TYPE.CUSTOM &&
-        current.ownerUserId === data.userId &&
-        current.name !== account.name
-      ) {
-        const currentColorToken =
-          current.colorToken !== null && isColorToken(current.colorToken) ? current.colorToken : null;
-        return this.saveCustomTemplate(account, current, data.userId, currentColorToken, current.iconKey, manager);
-      }
-
-      return current;
+    if (!current) {
+      throw new AccountTemplateNotFoundError();
     }
 
-    const colorCandidate = data.patch.color !== undefined ? data.patch.color : account.color;
-    const legacyColor = colorCandidate !== null && isColorToken(colorCandidate) ? colorCandidate : null;
-    const legacyIcon = data.patch.icon !== undefined ? data.patch.icon : account.icon;
+    if (
+      current.type === ACCOUNT_TEMPLATE_TYPE.CUSTOM &&
+      current.ownerUserId === data.userId &&
+      current.name !== account.name
+    ) {
+      const currentColorToken =
+        current.colorToken !== null && isColorToken(current.colorToken) ? current.colorToken : null;
+      return this.saveCustomTemplate(account, current, data.userId, currentColorToken, current.iconKey, manager);
+    }
 
-    return this.saveCustomTemplate(account, current, data.userId, legacyColor, legacyIcon, manager);
+    return current;
   }
 
   private async applyCustomTemplateInput(
@@ -138,7 +126,7 @@ export class UpdateAccountUseCase {
     const input = data.patch.template;
 
     if (!input || input.type !== ACCOUNT_TEMPLATE_INPUT_TYPE.CUSTOM) {
-      throw new AccountTemplateInputConflictError();
+      throw new AccountTemplateNotFoundError();
     }
 
     const currentCustom =
@@ -179,8 +167,7 @@ export class UpdateAccountUseCase {
     }
 
     const savedTemplate = await this.accountTemplateRepository.save(custom, { manager });
-    const legacyVisual = projectAccountTemplateToLegacyVisual(savedTemplate);
-    account.changeTemplate(savedTemplate.id, legacyVisual.color, legacyVisual.icon);
+    account.changeTemplate(savedTemplate.id);
     return savedTemplate;
   }
 
@@ -189,10 +176,6 @@ export class UpdateAccountUseCase {
     userId: string,
     manager: EntityManager,
   ): Promise<AccountTemplate | null> {
-    if (!account.templateId) {
-      return null;
-    }
-
     const templates = await this.accountTemplateRepository.findByIdsForRendering([account.templateId], userId, {
       manager,
     });
@@ -205,10 +188,6 @@ export class UpdateAccountUseCase {
 
     if (!hasAnyField) {
       throw new AccountUpdateEmptyError();
-    }
-
-    if (data.patch.template !== undefined && (data.patch.color !== undefined || data.patch.icon !== undefined)) {
-      throw new AccountTemplateInputConflictError();
     }
   }
 }

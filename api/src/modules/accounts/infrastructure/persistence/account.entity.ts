@@ -1,4 +1,4 @@
-import { AccountType, ColorToken, IconKey } from '@/common/models/enums';
+import { AccountType } from '@/common/models/enums';
 import { TransactionOrmEntity } from '@/modules/transactions/infrastructure/persistence/transaction-orm.entity';
 import { UserOrmEntity } from '@/modules/users/infrastructure/persistence/user-orm-entity';
 import {
@@ -14,6 +14,7 @@ import {
   UpdateDateColumn,
 } from 'typeorm';
 import { AccountTemplateOrmEntity } from './account-template-orm.entity';
+
 @Entity('accounts')
 @Index('idx_accounts_user_id', ['user_id'])
 @Index('idx_accounts_template_id', ['template_id'])
@@ -52,14 +53,8 @@ export class AccountOrmEntity {
   })
   initial_balance_cents: number;
 
-  @Column('uuid', { nullable: true })
-  template_id: string | null;
-
-  @Column({ type: 'varchar', length: 20, nullable: true })
-  color: ColorToken | null;
-
-  @Column({ type: 'varchar', length: 100, nullable: true })
-  icon: IconKey | null;
+  @Column('uuid', { nullable: false })
+  template_id: string;
 
   @Column({ type: 'boolean', default: true })
   include_in_total: boolean;
@@ -82,11 +77,11 @@ export class AccountOrmEntity {
 
   @ManyToOne(() => AccountTemplateOrmEntity, template => template.accounts, {
     onDelete: 'NO ACTION',
-    nullable: true,
+    nullable: false,
     deferrable: 'INITIALLY DEFERRED',
   })
   @JoinColumn({ name: 'template_id', foreignKeyConstraintName: 'FK_accounts_template' })
-  template: AccountTemplateOrmEntity | null;
+  template: AccountTemplateOrmEntity;
 
   @OneToMany(() => TransactionOrmEntity, transaction => transaction.account)
   transactions: TransactionOrmEntity[];

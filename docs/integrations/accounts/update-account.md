@@ -35,8 +35,6 @@ Envie pelo menos um campo editável.
 | `name`           | `string`                                    | Nome exibido ao usuário; mínimo 3 e máximo 255 caracteres; não aceita `null` |
 | `type`           | `CASH \| BANK \| CREDIT_CARD \| INVESTMENT` | Tipo da account; não aceita `null`                                           |
 | `template`       | objeto discriminado                         | Seleciona institucional ou define customizado; não aceita `null`             |
-| `color`          | `ColorToken \| null`                        | Deprecated; atualiza/materializa custom para compatibilidade v0.3            |
-| `icon`           | `IconKey \| null`                           | Deprecated; atualiza/materializa custom para compatibilidade v0.3            |
 | `includeInTotal` | `boolean`                                   | Define se entra em totais agregados; não aceita `null`                       |
 
 `initialBalanceCents` não é editado por este endpoint.
@@ -46,7 +44,7 @@ Envie pelo menos um campo editável.
 - Accounts arquivadas não aceitam update comum.
 - Body vazio é conflito de regra.
 - `userId` vem da sessão, nunca do body.
-- Não combine `template` com `color` ou `icon` no mesmo request.
+- Não envie campos legados `color` ou `icon` no nível da account: eles foram removidos na `v0.3.0` e são rejeitados com `400 VALIDATION_ERROR`.
 - `template.type=institutional` exige `templateId`; o backend confirma que a referência persistida é institucional e ativa.
 - `template.type=custom` aceita `colorToken`/`iconKey` opcionais. Se o template atual já for customizado, campos omitidos são preservados; ao sair de um institucional, campos omitidos começam como `null`.
 - O backend decide e protege o `template_type` persistido; o discriminador do request não permite promover template customizado a institucional.
@@ -73,8 +71,6 @@ Envie pelo menos um campo editável.
     "bankCode": 260,
     "ispb": "18236120"
   },
-  "color": "purple",
-  "icon": "landmark",
   "includeInTotal": true,
   "isArchived": false,
   "isDefault": true,
@@ -85,10 +81,10 @@ Envie pelo menos um campo editável.
 
 ## Respostas
 
-| Status | Quando                                          |
-| -----: | ----------------------------------------------- |
-|  `200` | Account atualizada                              |
-|  `400` | Body inválido                                   |
-|  `401` | Sessão ausente ou inválida                      |
-|  `404` | Account ou template selecionável não encontrado |
-|  `409` | Account arquivada ou patch vazio                |
+| Status | Quando                                                   |
+| -----: | -------------------------------------------------------- |
+|  `200` | Account atualizada                                       |
+|  `400` | Body inválido (incluindo campos legados `color`/`icon`)  |
+|  `401` | Sessão ausente ou inválida                               |
+|  `404` | Account ou template selecionável não encontrado          |
+|  `409` | Account arquivada ou patch vazio                         |

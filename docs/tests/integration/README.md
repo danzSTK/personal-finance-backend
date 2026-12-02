@@ -11,7 +11,9 @@ Todas as suítes `api/test/*.integration-spec.ts` executam pelo comando agregado
 | [email-template-registry-postgres](./email-template-registry-postgres.md)     |     1      |     não     |     não      |    não    |      não       |
 | [email-verification-redis](./email-verification-redis.md)                     |    não     |      1      |     não      |    não    |      não       |
 | [email-verification-resend-postgres](./email-verification-resend-postgres.md) |     1      |     não     |     não      |    não    |      não       |
+| [fiscal-notes](./fiscal-notes.md)                                             |     1      |      1      |     não      |    não    |  stub HTTP local |
 | [link-email-provider-flow](./link-email-provider-flow.md)                     |     1      |     não     |     não      |    não    |      não       |
+| [observability-alerts](./observability-alerts.md)                             |    não     |      1      |     não      |    não    |      não       |
 | [outbox-postgres](./outbox-postgres.md)                                       |     1      |     não     |     não      |    não    |      não       |
 | [password-change-flow](./password-change-flow.md)                             |     1      |      1      |     não      |    não    |      não       |
 | [password-change-postgres](./password-change-postgres.md)                     |     1      |     não     |     não      |    não    |      não       |
@@ -19,6 +21,7 @@ Todas as suítes `api/test/*.integration-spec.ts` executam pelo comando agregado
 | [process-config](./process-config.md)                                         |    não     |     não     |     não      |    não    |  subprocessos  |
 | [worker-health-recovery](./worker-health-recovery.md)                         |     1      |      1      |      1       |     1     |      não       |
 | [account-templates-postgres](./account-templates-postgres.md)                 |     1      |     não     |     não      |    não    |      não       |
+| [v0-3-migrations-postgres](./v0-3-migrations-postgres.md)                     |     1      |     não     |     não      |    não    |      não       |
 
 As imagens atuais são `postgres:16-alpine`, `redis:7-alpine` e a imagem padrão do
 Testcontainers para Toxiproxy. Portas são efêmeras e nenhuma suíte acessa produção.

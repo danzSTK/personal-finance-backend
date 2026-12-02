@@ -2,18 +2,19 @@
 area: operations
 type: runbook
 status: current
-last_reviewed: 2026-07-23
+last_reviewed: 2026-11-30
 related:
-  - ./platform/continuous-delivery.md
-  - ./platform/worker-operations.md
+  - ./platform/ci-cd/README.md
+  - ./platform/workers/README.md
   - ./configuration.md
+  - ./fiscal-notes/reference/sefaz-relay-contract-and-operations.md
 ---
 
 # Guia de Deploy — VPS (Ubuntu 22.04)
 
 ## Visão Geral
 
-Este guia descreve a arquitetura e os requisitos operacionais do host de produção. A implantação da aplicação é automatizada pelo GitHub Actions e pelo executor restrito instalado na VPS; o fluxo completo está em [Releases e entrega contínua](./platform/continuous-delivery.md).
+Este guia descreve a arquitetura e os requisitos operacionais do host de produção. A implantação da aplicação é automatizada pelo GitHub Actions e pelo executor restrito instalado na VPS; o fluxo completo está em [Releases e entrega contínua](./platform/ci-cd/README.md).
 
 > **⚠️ Pré-requisitos de conhecimento**
 >
@@ -35,6 +36,7 @@ A stack é composta por:
 | Cache e sessões | Redis 7             | Cache, sessões e rate limit                          |
 | Filas           | Redis 7             | Backend dedicado do BullMQ com política `noeviction` |
 | Proxy reverso   | NGINX (host)        | TLS de origem + roteamento de tráfego                |
+| SEFAZ BR Relay  | Vercel `gru1` (Node.js 24) | Saída regional (São Paulo) para consultas de NFC-e às SEFAZs; fora da VPS |
 
 ---
 
@@ -70,14 +72,14 @@ NGINX (host) — porta 80 → redireciona para HTTPS
 
 ## Requisitos da VM
 
-| Recurso             | Mínimo recomendado                |
-| ------------------- | --------------------------------- |
-| Sistema Operacional | Ubuntu 22.04 LTS                  |
-| CPU                 | 1 vCPU                            |
-| RAM                 | 1 GB (a stack usa ~1 GB no total) |
-| Disco               | 20 GB                             |
-| Porta 80            | Aberta no firewall (HTTP)         |
-| Porta 443           | Aberta no firewall (HTTPS)        |
+| Recurso             | Mínimo recomendado                        |
+| ------------------- | ----------------------------------------- |
+| Sistema Operacional | Ubuntu 24.04 LTS (x86_64 ou aarch64/ARM64)|
+| CPU                 | 1 vCPU / OCPU                             |
+| RAM                 | 2 GB (a stack completa com banco usa ~1.5 GB) |
+| Disco               | 30 GB (aloca containers e volume de dados) |
+| Porta 80            | Aberta no firewall (HTTP)                 |
+| Porta 443           | Aberta no firewall (HTTPS)                |
 
 ### Software necessário no host
 
@@ -173,15 +175,28 @@ WORKER_SHUTDOWN_TIMEOUT_MS=30000
 WORKER_HEARTBEAT_INTERVAL_MS=10000
 WORKER_HEARTBEAT_TTL_MS=30000
 
-# JWT (gere strings longas e aleatórias)
+# JWT e Autenticação (gere strings longas e aleatórias: openssl rand -hex 32)
 JWT_ACCESS_SECRET=...
 JWT_REFRESH_SECRET=...
+PASSWORD_CHANGE_RATE_LIMIT_HMAC_SECRET=...
 
 # Google OAuth
 GOOGLE_CLIENT_ID=...
 GOOGLE_CLIENT_SECRET=...
 GOOGLE_CALLBACK_URL=https://api.danfy.app/auth/google/callback
 GOOGLE_LINK_CALLBACK_URI=https://api.danfy.app/auth/providers/link/google/callback
+
+# E-mail transacional (Brevo)
+MAIL_ENABLED=true
+MAIL_PROVIDER=brevo
+MAIL_DEFAULT_FROM_EMAIL=contato@danfy.app
+MAIL_DEFAULT_FROM_NAME="Danfy"
+BREVO_API_KEY=...
+BREVO_API_BASE_URL=https://api.brevo.com/v3
+BREVO_TEMPLATE_WELCOME_EMAIL_V1_ID=1
+BREVO_TEMPLATE_EMAIL_VERIFICATION_V1_ID=2
+BREVO_TEMPLATE_PASSWORD_CHANGED_V1_ID=3
+BREVO_TEMPLATE_PASSWORD_CHANGE_BLOCKED_V1_ID=4
 
 # Cloudflare R2
 R2_ENDPOINT=...
@@ -205,6 +220,17 @@ Dica para gerar segredos seguros:
 openssl rand -base64 48
 ```
 
+### SEFAZ BR Relay (consulta de NFC-e)
+
+A VPS fica em Ashburn (EUA) e a SEFAZ-PI bloqueia IPs estrangeiros; por isso, em produção, as consultas de `fiscal-notes` saem pelo `sefaz-relay` (Vercel `gru1`). No env file de produção da **API** (mantido pelo executor, nunca versionado) defina em conjunto:
+
+```env
+FISCAL_NOTES_BR_RELAY_URL=<url publica do relay, sem path>
+FISCAL_NOTES_BR_RELAY_SECRET=<segredo do Bitwarden 'Danfy Production', minimo 32 caracteres>
+```
+
+Definir apenas uma das duas variáveis impede a API de iniciar. O mesmo segredo precisa existir no projeto Vercel do relay. Habilite essas variáveis somente depois de o relay estar publicado e saudável. Setup inicial, rotação de segredo, deploy e rollback em [SEFAZ Relay: Contrato e Operação](./fiscal-notes/reference/sefaz-relay-contract-and-operations.md).
+
 ---
 
 ## 4. Implantar a aplicação
@@ -213,12 +239,15 @@ O caminho oficial começa com uma GitHub Release estável. O Backend CD:
 
 1. constrói e analisa as imagens AMD64 e ARM64;
 2. publica um manifest multi-arquitetura;
-3. aguarda aprovação do Environment `production`;
-4. conecta ao host via Tailscale;
-5. chama o executor com imagem por digest, versão e commit;
-6. executa migrations e ativa API e worker;
-7. valida health checks internos e readiness pública;
-8. tenta rollback para `previous` quando apenas o check externo falha.
+3. em paralelo, publica o `sefaz-relay` na Vercel (`gru1`) com a mesma tag (job `deploy-sefaz-relay`: testes do relay, deploy via CLI e validação de `/api/v1/health`);
+4. aguarda aprovação do Environment `production` e só prossegue se o manifest **e** o relay estiverem prontos (`deploy-production` depende de ambos);
+5. conecta ao host via Tailscale;
+6. chama o executor com imagem por digest, versão e commit;
+7. executa migrations e ativa API e worker;
+8. valida health checks internos e readiness pública;
+9. tenta rollback para `previous` quando apenas o check externo falha.
+
+Se o deploy ou o health do relay falhar, a VPS não é alterada. O relay mantém contrato `v1` aditivo, compatível com a versão anterior da API.
 
 Não use `git pull`, `docker compose up --build` ou uma tag mutável como mecanismo de atualização. O host executa o artefato aprovado pelo pipeline e identificado por digest.
 
@@ -348,7 +377,7 @@ O worker não abre endpoint HTTP. O Compose executa dentro do container:
 npm run health:worker
 ```
 
-O comando verifica PostgreSQL, os dois Redis e o heartbeat da instância, retornando código diferente de zero em falha. O runbook com consultas e alertas está em [Worker operations](./platform/worker-operations.md).
+O comando verifica PostgreSQL, os dois Redis e o heartbeat da instância, retornando código diferente de zero em falha. O runbook com consultas e alertas está em [Worker operations](./platform/workers/README.md).
 
 ## 8. Rollout E Rollback
 
@@ -360,7 +389,47 @@ Para migrar sem janela sem consumers:
 4. substitua a API pela root sem consumers;
 5. monitore backlog, mensagens `DEAD` e jobs falhos.
 
-Uma sobreposição curta com a versão anterior é tolerada por `SKIP LOCKED`, leases e idempotência. No rollback, pare o worker novo, restaure a imagem anterior e preserve PostgreSQL, Redis cache e Redis BullMQ. Não remova volumes nem limpe filas/outbox.
+Uma sobreposição curta com a versão anterior é tolerada por `SKIP LOCKED`, leases e idempotência. No rollback, pare o worker novo, restaure a imagem anterior e preserve PostgreSQL, Redis cache e Redis BullMQ. Não remova volumes nem limpe filas/outbox. O rollback da API não exige rollback do `sefaz-relay` (contrato aditivo); o relay é revertido de forma independente promovendo o deployment anterior na Vercel (ver [SEFAZ Relay: Contrato e Operação](./fiscal-notes/reference/sefaz-relay-contract-and-operations.md)).
+
+---
+
+## 9. Rotinas de Backup e Operações do PostgreSQL
+
+Com o banco de dados auto-hospedado no Docker Compose, a persistência física reside no volume Docker `app_postgresdata` (`/var/lib/docker/volumes/app_postgresdata/_data`). A integridade, backups periódicos e plano de contingência são administrados diretamente no host e na infraestrutura da VM.
+
+### Backup lógico via `pg_dump`
+
+Para gerar um dump compactado e consistente sem parar a aplicação:
+
+```bash
+source /opt/danfy/secrets/backend.env
+sudo docker compose -f /opt/danfy/backend/compose.production.yml exec -T postgres \
+  pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc > backup_$(date +%Y%m%d_%H%M%S).dump
+```
+
+### Restauração via `pg_restore`
+
+Para restaurar um backup a partir de arquivo `.dump`:
+
+```bash
+source /opt/danfy/secrets/backend.env
+
+# 1. Pare a API e o worker para fechar conexões ativas
+sudo docker compose -f /opt/danfy/backend/compose.production.yml stop api worker
+
+# 2. Restaure o dump limpando tabelas existentes
+cat backup_arquivo.dump | sudo docker compose -f /opt/danfy/backend/compose.production.yml exec -T postgres \
+  pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --clean --if-exists --no-owner
+
+# 3. Reinicie os serviços
+sudo docker compose -f /opt/danfy/backend/compose.production.yml start api worker
+```
+
+### Snapshots de Volume na nuvem (OCI)
+
+Para proteção contra falhas catastróficas de disco na VM Oracle:
+- Ative uma **Backup Policy automática** para o Boot Volume no console OCI (frequência diária com retenção mínima de 7 dias);
+- Para migração ou manutenção da VM, o volume `app_postgresdata` pode ser exportado com `docker run --rm -v app_postgresdata:/data -v $(pwd):/backup alpine tar czf /backup/postgresdata_backup.tar.gz /data`.
 
 ---
 

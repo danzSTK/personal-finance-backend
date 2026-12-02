@@ -32,17 +32,11 @@ export class AccountResponseDto {
   @ApiProperty()
   initialBalanceCents: number;
 
-  @ApiProperty({ nullable: true, format: 'uuid' })
-  templateId: string | null;
+  @ApiProperty({ format: 'uuid' })
+  templateId: string;
 
   @ApiProperty({ nullable: true, type: AccountTemplateResponseDto })
   template: AccountTemplateResponseDto | null;
-
-  @ApiProperty({ nullable: true, deprecated: true })
-  color: string | null;
-
-  @ApiProperty({ nullable: true, deprecated: true })
-  icon: string | null;
 
   @ApiProperty()
   includeInTotal: boolean;
@@ -75,8 +69,6 @@ export class AccountResponseDto {
       initialBalanceCents: account.initialBalanceCents,
       templateId: account.templateId,
       template,
-      color: account.color,
-      icon: account.icon,
       includeInTotal: account.includeInTotal,
       isArchived: account.isArchived,
       isDefault: account.isDefault,

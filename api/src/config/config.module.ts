@@ -1,9 +1,12 @@
 import { ProcessRoles } from '@/common/models/constants/process-role.constants';
+import fiscalNotesConfig, { fiscalNotesEnvSchema } from '@/config/fiscal-notes.config';
 import mailConfig from '@/config/mail.config';
 import notificationsConfig from '@/config/notifications.config';
 import objectStorageConfig from '@/config/object-storage.config';
+import observabilityConfig from '@/config/observability.config';
 import queueConfig from '@/config/queue.config';
 import workerConfig from '@/config/worker.config';
+import { PinoLogLevels, VALID_LOG_LEVELS } from '@/shared/observability/constants/observability.constants';
 import {
   EMAIL_VERIFICATION_MAX_COOLDOWN_SECONDS,
   EMAIL_VERIFICATION_MINIMUM_USABLE_TOKEN_SECONDS,
@@ -64,12 +67,15 @@ export const getEmailVerificationConfigInvariantError = (value: Record<string, u
         notificationsConfig,
         queueConfig,
         workerConfig,
+        observabilityConfig,
+        fiscalNotesConfig,
       ],
       envFilePath: join(process.cwd(), '..', '.env'),
       isGlobal: true,
       validationSchema: Joi.object({
         PROCESS_ROLE: Joi.string().valid(ProcessRoles.API, ProcessRoles.WORKER).default(ProcessRoles.API),
         ...postgresEnvSchema,
+        ...fiscalNotesEnvSchema,
 
         JWT_ACCESS_SECRET: Joi.when('PROCESS_ROLE', {
           is: ProcessRoles.API,
@@ -245,6 +251,10 @@ export const getEmailVerificationConfigInvariantError = (value: Record<string, u
         EMAIL_ENQUEUE_RECONCILE_INTERVAL_MS: Joi.number().integer().min(1000).default(30000),
         EMAIL_ENQUEUE_RECONCILE_BATCH_SIZE: Joi.number().integer().min(1).default(100),
         EMAIL_ENQUEUE_STALE_AFTER_MS: Joi.number().integer().min(0).default(30000),
+        ASSET_RECONCILER_INTERVAL_MS: Joi.number().integer().min(1000).default(60000),
+        ASSET_RECONCILER_BATCH_SIZE: Joi.number().integer().min(1).default(50),
+        ASSET_RECONCILER_DELETE_GRACE_PERIOD_MS: Joi.number().integer().min(0).default(30000),
+        ASSET_RECONCILER_STALE_PENDING_MS: Joi.number().integer().min(1000).default(7200000),
         WORKER_HEARTBEAT_INTERVAL_MS: Joi.number().integer().min(1000).default(10000),
         WORKER_HEARTBEAT_TTL_MS: Joi.number().integer().min(2000).default(30000),
 
@@ -307,6 +317,22 @@ export const getEmailVerificationConfigInvariantError = (value: Record<string, u
         }),
         FRONTEND_URL: Joi.string().uri().required(),
         NODE_ENV: Joi.string().valid('development', 'production', 'test').default('development'),
+        LOG_LEVEL: Joi.when('NODE_ENV', {
+          is: 'test',
+          then: Joi.string()
+            .valid(...VALID_LOG_LEVELS)
+            .default(PinoLogLevels.SILENT),
+          otherwise: Joi.string()
+            .valid(...VALID_LOG_LEVELS)
+            .default(PinoLogLevels.INFO),
+        }),
+        TELEGRAM_ALERTS_ENABLED: Joi.boolean().truthy('true').falsy('false').default(false),
+        TELEGRAM_BOT_TOKEN: Joi.string().trim().allow('').optional(),
+        TELEGRAM_ALERT_CHAT_ID: Joi.string().trim().allow('').optional(),
+        TELEGRAM_API_BASE_URL: Joi.string().uri().default('https://api.telegram.org'),
+        TELEGRAM_ALERT_TIMEOUT_MS: Joi.number().integer().min(1000).max(10000).default(4000),
+        ALERT_COOLDOWN_CRITICAL_SECONDS: Joi.number().integer().min(60).max(86400).default(900),
+        ALERT_COOLDOWN_WARN_SECONDS: Joi.number().integer().min(60).max(86400).default(1800),
         PORT: Joi.number().default(3000),
         APP_URL: Joi.when('PROCESS_ROLE', {
           is: ProcessRoles.API,

@@ -16,7 +16,8 @@ O `userId` nunca deve ser enviado no body; o backend identifica o usuário pela 
 
 ## Endpoints
 
-- [GET /users/me](../auth/get-me.md) retorna o perfil autenticado com `avatarUrl` quando houver avatar pronto.
+- [GET /users/me](../auth/get-me.md) retorna o perfil autenticado com `avatarUrl` (quando houver avatar pronto) e `lastChangelogSeenAt`.
+- [POST /users/me/changelog-seen](./mark-changelog-seen.md)
 - [PATCH /users/me](./update-user-profile.md)
 - [PUT /users/me/username](./update-username.md)
 - [PUT /users/me/avatar](./update-user-avatar.md)

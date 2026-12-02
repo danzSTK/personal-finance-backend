@@ -18,12 +18,19 @@ describe('DeleteAvatarAssetUseCase', () => {
     findByIdAndUserId = jest.fn();
     save = jest.fn().mockImplementation(asset => Promise.resolve(asset));
     deleteObject = jest.fn();
-    assetRepository = { findByIdAndUserId, save };
+    assetRepository = {
+      findByIdAndUserId,
+      save,
+      findPendingDeletionBefore: jest.fn(),
+      findStalePendingUploadsBefore: jest.fn(),
+    };
     objectStorage = {
       putObject: jest.fn(),
       deleteObject,
       headObject: jest.fn(),
       buildPublicUrl: jest.fn(),
+      buildSignedReadUrl: jest.fn(),
+      getObject: jest.fn(),
     };
     useCase = new DeleteAvatarAssetUseCase(assetRepository, objectStorage);
   });

@@ -31,6 +31,7 @@ interface CachedUser {
   status: UserStatus;
   avatarAssetId?: string | null;
   credentialVersion?: number;
+  lastChangelogSeenAt?: string | null;
   createdAt: string;
   updatedAt: string;
   authProviders: CachedAuthProvider[];
@@ -50,6 +51,18 @@ export class CachedUserRepository implements IUserRepository {
 
   findCredentialVersionById(id: string, options?: IRepositoryOptions): Promise<number | null> {
     return this.userRepository.findCredentialVersionById(id, options);
+  }
+
+  async markChangelogSeen(userId: string, seenAt: Date, options?: IRepositoryOptions): Promise<Date | null> {
+    const persistedSeenAt = await this.userRepository.markChangelogSeen(userId, seenAt, options);
+
+    if (persistedSeenAt === null) {
+      return null;
+    }
+
+    await this.cache.del(CacheKeys.users.byId(userId));
+
+    return persistedSeenAt;
   }
 
   async usernameAlreadyExists(userName: UserName, options?: IRepositoryOptions): Promise<boolean> {
@@ -220,6 +233,7 @@ export class CachedUserRepository implements IUserRepository {
       status: user.status,
       avatarAssetId: user.avatarAssetId,
       credentialVersion: user.credentialVersion,
+      lastChangelogSeenAt: user.lastChangelogSeenAt ? user.lastChangelogSeenAt.toISOString() : null,
       createdAt: user.createdAt.toISOString(),
       updatedAt: user.updatedAt.toISOString(),
       authProviders: user.authProviders.map(ap => ({
@@ -244,6 +258,7 @@ export class CachedUserRepository implements IUserRepository {
         status: cached.status,
         avatarAssetId: cached.avatarAssetId ?? null,
         credentialVersion: cached.credentialVersion ?? 1,
+        lastChangelogSeenAt: cached.lastChangelogSeenAt ? new Date(cached.lastChangelogSeenAt) : null,
         createdAt: new Date(cached.createdAt),
         updatedAt: new Date(cached.updatedAt),
         authProviders: cached.authProviders.map(ap =>

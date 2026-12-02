@@ -40,10 +40,10 @@ export const CacheKeys = {
   },
 
   accounts: {
-    byId: (accountId: string) => `accounts:id:${accountId}`,
+    byId: (accountId: string) => `accounts:v2:id:${accountId}`,
     listByUserId: (userId: string, includeArchived: boolean = false) =>
-      `accounts:list:user:${userId}:archived:${includeArchived ? '1' : '0'}`,
-    byUserIdAndType: (userId: string, type: AccountType) => `accounts:user:${userId}:type:${type}`,
+      `accounts:v2:list:user:${userId}:archived:${includeArchived ? '1' : '0'}`,
+    byUserIdAndType: (userId: string, type: AccountType) => `accounts:v2:user:${userId}:type:${type}`,
   },
 
   categories: {
@@ -52,5 +52,18 @@ export const CacheKeys = {
       `categories:list:user:${userId}:archived:${includeArchived ? '1' : '0'}`,
     listByUserIdAndType: (userId: string, type: CategoryType, includeArchived: boolean = false) =>
       `categories:list:user:${userId}:type:${type}:archived:${includeArchived ? '1' : '0'}`,
+  },
+
+  observability: {
+    alertCooldown: (alertKey: string): string => `obs:alert:cooldown:${alertKey}`,
+    metricCounter: (metricName: string, bucket: string): string => `obs:metric:${metricName}:${bucket}`,
+  },
+
+  fiscalNotes: {
+    parsed: (accessKey: string): string => `fiscal-notes:parsed:v1:${accessKey}`,
+    rateLimitUser1m: (userId: string): string => `fiscal-notes:rl:sefaz:user:${userId}:1m`,
+    rateLimitUser1h: (userId: string): string => `fiscal-notes:rl:sefaz:user:${userId}:1h`,
+    rateLimitGlobal1m: (uf: string): string => `fiscal-notes:rl:sefaz:global:${uf}:1m`,
+    circuitBreaker: (uf: string): string => `fiscal-notes:cb:v1:${uf}`,
   },
 };

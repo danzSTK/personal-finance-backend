@@ -33,6 +33,10 @@ As specs registram requisitos, desenho, tarefas e decisões de mudanças relevan
 
 - [Email verification](./auth/email-verification/specs/requirements.md)
 
+## Fiscal Notes
+
+- [Leitura e importação de NFC-e (SEFAZ-CE)](./fiscal-notes/nfce-ce-reader/specs/requirements.md)
+
 ## Notifications
 
 - [Welcome email](./notifications/welcome-email/specs/requirements.md)
@@ -46,18 +50,22 @@ As specs registram requisitos, desenho, tarefas e decisões de mudanças relevan
 - [Email provider](./platform/email-provider/specs/requirements.md)
 - [Deploy de produção](./platform/production-deploy/specs/requirements.md)
 - [Infraestrutura de filas](./platform/queue-infrastructure/specs/requirements.md)
+- [Observabilidade da plataforma](./platform/observability/specs/requirements.md)
 - [Automação de releases](./platform/release-automation/specs/requirements.md)
 - [Objetos de resposta](./platform/response-objects/specs/requirements.md)
 - [PostgreSQL auto-hospedado](./platform/self-hosted-postgres/specs/requirements.md)
+- [Contracts de compatibilidade da v0.3.0](./platform/v0-3-compatibility-contracts/specs/requirements.md)
 
 ## Transactions
 
 - [Core de transações](./transactions/core/specs/requirements.md)
 - [Filtros, paginação e resumo](./transactions/list-filters-summary/specs/requirements.md)
+- [Reajuste automático de saldo](./transactions/balance-adjustment/specs/requirements.md)
 
 ## Users
 
 - [Alteração de username](./users/change-username/specs/requirements.md)
+- [Estado de leitura do changelog](./users/changelog-seen/specs/requirements.md)
 
 ## Processo de manutenção
 

@@ -2,7 +2,7 @@
 area: documentation
 type: index
 status: current
-last_reviewed: 2026-07-23
+last_reviewed: 2026-11-24
 ---
 
 # Documentação técnica
@@ -15,6 +15,7 @@ Esta é a entrada principal para a documentação do Danfy Backend. O índice se
 | --- | --- |
 | Preparar o ambiente local | [Desenvolvimento local](./getting-started.md) |
 | Entender componentes e dependências | [Arquitetura e organização do código](./architecture.md) |
+| Consultar baseline técnico de segurança | [Segurança e modelo de ameaças](./security/README.md) |
 | Consultar regras de negócio | [Documentação por domínio](#domínios) |
 | Integrar um cliente HTTP | [Guia de integrações](./integrations/README.md) |
 | Operar API, worker, filas ou deploy | [Operação](#operação) |
@@ -33,17 +34,22 @@ Esta é a entrada principal para a documentação do Danfy Backend. O índice se
 ## Arquitetura
 
 - [Arquitetura e organização do código](./architecture.md)
+- [Limites entre módulos](./architecture/module-boundaries.md)
+- [Compatibilidade de rollout e contratos ativos](./architecture/compatibility.md)
+- [Baseline técnico de segurança](./security/README.md)
 - [Schema atual do PostgreSQL](./database/schema.md)
+- [Rollout de migrations](./database/migration-rollout.md)
+- [Revisão de SQL e modelagem lógica](./database/review-guidelines.md)
 - [Arquitetura de eventos e outbox](./events/README.md)
-- [Infraestrutura de filas](./platform/queue-infrastructure.md)
-- [Datas civis e instantes](./platform/dates-and-times.md)
+- [Infraestrutura de filas e workers](./platform/workers/README.md)
+- [Datas civis e instantes](./platform/dates-and-times/README.md)
 
 ## Plataforma
 
 - [Mapa da plataforma](./platform/README.md)
-- [Objetos de resposta](./platform/response-objects.md)
-- [Email provider](./platform/email-provider.md)
-- [Padrões de issues](./platform/issue-standards.md)
+- [Objetos de resposta](./platform/response-objects/README.md)
+- [Email provider](./platform/email/README.md)
+- [Padrões de issues](./platform/standards/README.md)
 
 ## Operação
 
@@ -51,11 +57,8 @@ Esta é a entrada principal para a documentação do Danfy Backend. O índice se
 - [Configuração por variáveis de ambiente](./configuration.md)
 - [Comandos principais](./commands.md)
 - [Guia de deploy na VPS](./deploy.md)
-- [Operação do worker](./platform/worker-operations.md)
-- [Infraestrutura de filas](./platform/queue-infrastructure.md)
-- [Integração contínua](./platform/continuous-integration.md)
-- [Atualizações de dependências](./platform/dependency-updates.md)
-- [Releases e entrega contínua](./platform/continuous-delivery.md)
+- [Operação do worker e filas](./platform/workers/README.md)
+- [Integração e entrega contínua (CI/CD)](./platform/ci-cd/README.md)
 
 ## Domínios
 
@@ -63,6 +66,7 @@ Esta é a entrada principal para a documentação do Danfy Backend. O índice se
 - [Assets](./assets/README.md)
 - [Auth](./auth/README.md)
 - [Categories](./categories/README.md)
+- [Fiscal Notes](./fiscal-notes/README.md)
 - [Notifications](./notifications/README.md)
 - [Transactions](./transactions/README.md)
 - [Users](./users/README.md)

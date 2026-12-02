@@ -1,4 +1,4 @@
-import { AccountType, ColorToken, IconKey } from '@/common/models/enums';
+import { AccountType } from '@/common/models/enums';
 import { CacheKeys } from '@/common/utils/cache-keys.factory';
 import { RedisService } from '@/database/redis/redis.service';
 import { Account } from '@/modules/accounts/domain/entities/account.entity';
@@ -8,6 +8,7 @@ import { CachedAccountRepository } from './cached-account.repository';
 describe('CachedAccountRepository', () => {
   const userId = '7959495d-7c8a-451d-b308-da032c20e615';
   const accountId = '5f6b18c6-1fd9-4e8f-99a8-4a7b65ef56e2';
+  const templateId = '54066cca-075e-4300-923b-f5b36462aa1f';
   let repository: CachedAccountRepository;
   let cacheGet: jest.Mock;
   let cacheSet: jest.Mock;
@@ -35,15 +36,14 @@ describe('CachedAccountRepository', () => {
   });
 
   describe('findByIdAndUserId', () => {
-    it('hydrates a v0.3 cache entry without templateId and preserves legacy fields', async () => {
+    it('hydrates a v2 cache entry using versioned account keys without legacy color/icon', async () => {
       cacheGet.mockResolvedValue({
         id: accountId,
         userId,
-        name: 'Conta legada',
+        name: 'Conta principal',
         type: AccountType.BANK,
         initialBalanceCents: 0,
-        color: ColorToken.PURPLE,
-        icon: IconKey.WALLET,
+        templateId,
         includeInTotal: true,
         isArchived: false,
         isDefault: false,
@@ -53,15 +53,14 @@ describe('CachedAccountRepository', () => {
 
       const account = await repository.findByIdAndUserId(accountId, userId);
 
-      expect(account?.templateId).toBeNull();
-      expect(account?.color).toBe(ColorToken.PURPLE);
-      expect(account?.icon).toBe(IconKey.WALLET);
+      expect(cacheGet).toHaveBeenCalledWith(`accounts:v2:id:${accountId}`);
+      expect(account?.templateId).toBe(templateId);
       expect(baseFindById).not.toHaveBeenCalled();
     });
   });
 
   describe('save', () => {
-    it('keeps legacy fields and adds templateId to cache entries written by the new image', async () => {
+    it('stores templateId under v2 cache key without legacy color/icon fields', async () => {
       const account = accountFixture();
       baseSave.mockResolvedValue(account);
 
@@ -71,11 +70,12 @@ describe('CachedAccountRepository', () => {
         CacheKeys.accounts.byId(account.id),
         expect.objectContaining({
           templateId: account.templateId,
-          color: account.color,
-          icon: account.icon,
         }),
         300000,
       );
+      const firstCall = cacheSet.mock.calls[0] as [string, Record<string, unknown>, number] | undefined;
+      expect(firstCall?.[1]).not.toHaveProperty('color');
+      expect(firstCall?.[1]).not.toHaveProperty('icon');
     });
   });
 });
@@ -89,8 +89,6 @@ function accountFixture(): Account {
       type: AccountType.BANK,
       initialBalanceCents: 0,
       templateId: '54066cca-075e-4300-923b-f5b36462aa1f',
-      color: ColorToken.PURPLE,
-      icon: IconKey.LANDMARK,
       includeInTotal: true,
       isArchived: false,
       isDefault: false,

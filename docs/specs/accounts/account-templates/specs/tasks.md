@@ -2,15 +2,20 @@
 area: accounts
 feature: account-templates
 type: spec-tasks
-status: approved
+status: historical
+superseded_by: ../../../platform/v0-3-compatibility-contracts/specs/tasks.md
 issue: 91
 related:
   - ./requirements.md
   - ./design.md
   - ./decisions.md
+  - ../../../platform/v0-3-compatibility-contracts/specs/tasks.md
 ---
 
 # Tasks - Account Templates
+
+> [!NOTE]
+> **Registro histórico (v0.2.0):** Esta lista registra as tarefas da entrega inicial (`expand`/`migrate`) de `account_templates` na `v0.2.0`. Os requisitos temporários de compatibilidade com `color`/`icon`, `accounts.template_id` nullable e reconciliação foram **substituídos na `v0.3.0`** pela spec [`docs/specs/platform/v0-3-compatibility-contracts/specs/tasks.md`](../../../platform/v0-3-compatibility-contracts/specs/tasks.md) (Fase 1 do contract `DB-COMPAT-002`). O modelo vivo de `account_templates` permanece documentado em [`docs/accounts/`](../../../../accounts/README.md) e [`docs/integrations/accounts/`](../../../../integrations/accounts/list-accounts.md).
 
 ## Aprovação Da Spec
 
