@@ -15,6 +15,10 @@ import type {
   User,
 } from '../types'
 import { parseChangePasswordResponse } from '../utils/changePassword'
+import {
+  parseMarkChangelogSeenResponse,
+  resolveMonotonicChangelogSeenAt,
+} from '../utils/changelogSeen'
 import { useAuthStore } from '../stores/auth.store'
 import { toast } from '@/shared/hooks/use-toast'
 import {
@@ -247,5 +251,55 @@ export const useRemoveUserAvatar = () => {
       updateUser({ avatarUrl: null })
       void queryClient.invalidateQueries({ queryKey: AUTH_QUERY_KEYS.user })
     },
+  })
+}
+
+export const useMarkChangelogSeen = () => {
+  const queryClient = useQueryClient()
+  const updateUser = useAuthStore((state) => state.updateUser)
+
+  return useMutation({
+    mutationFn: async () => {
+      const { data } = await api.post<unknown>(
+        AUTH_API_ENDPOINTS.markChangelogSeen
+      )
+      const parsed = parseMarkChangelogSeenResponse(data)
+
+      if (!parsed) {
+        throw new Error('Invalid mark changelog seen response')
+      }
+
+      return parsed
+    },
+    onSuccess: ({ lastChangelogSeenAt }) => {
+      let resolvedSeenAt = lastChangelogSeenAt
+
+      queryClient.setQueryData<User | undefined>(
+        AUTH_QUERY_KEYS.user,
+        (currentUser) => {
+          if (!currentUser) {
+            return currentUser
+          }
+
+          resolvedSeenAt = resolveMonotonicChangelogSeenAt(
+            currentUser.lastChangelogSeenAt,
+            lastChangelogSeenAt
+          )
+
+          return {
+            ...currentUser,
+            lastChangelogSeenAt: resolvedSeenAt,
+          }
+        }
+      )
+
+      const storeSeenAt = useAuthStore.getState().user?.lastChangelogSeenAt
+      const nextStoreSeenAt = resolveMonotonicChangelogSeenAt(
+        storeSeenAt,
+        resolvedSeenAt
+      )
+      updateUser({ lastChangelogSeenAt: nextStoreSeenAt })
+    },
+    retry: false,
   })
 }
