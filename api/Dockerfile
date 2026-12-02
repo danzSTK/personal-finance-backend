@@ -8,8 +8,8 @@ RUN npm run build
 FROM node:24-alpine AS production
 WORKDIR /app
 ENV NODE_ENV=production
-RUN addgroup -S app && adduser -S app -G app
-RUN npm install --global npm@11.18.0
+RUN apk upgrade --no-cache && addgroup -S app && adduser -S app -G app
+RUN npm install --global npm@11.21.3
 COPY package*.json ./
 RUN npm ci --omit=dev
 COPY --from=builder --chown=app:app /app/dist ./dist
