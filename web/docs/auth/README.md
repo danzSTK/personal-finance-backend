@@ -2,11 +2,12 @@
 area: auth
 type: index
 status: current
-last_reviewed: 2026-11-27
+last_reviewed: 2026-12-02
 related:
   - ../README.md
   - ../architecture/module-boundaries.md
   - ../architecture/api-error-handling.md
+  - ../notifications/README.md
   - ./concepts/session-and-cookie-model.md
   - ./concepts/verification-and-provider-states.md
   - ./flows/authenticated-shell-routing.md

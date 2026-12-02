@@ -2,11 +2,12 @@
 area: auth
 type: reference
 status: current
-last_reviewed: 2026-11-27
+last_reviewed: 2026-12-02
 related:
   - ../README.md
   - ../concepts/session-and-cookie-model.md
   - ../concepts/verification-and-provider-states.md
+  - ../../notifications/README.md
   - ../../architecture/api-error-handling.md
   - ../../architecture/module-boundaries.md
 ---
@@ -32,6 +33,7 @@ Referências do contrato backend: `personal-finance-backend:docs/auth/reference/
 | `categories` | `/categories` | Privada (`ACTIVE`) | Delegada ao módulo `categories`. |
 | `transactions` | `/transactions` | Privada (`ACTIVE`) | Delegada ao módulo `transactions`. |
 | `fiscalNotes` | `/fiscal-notes` | Privada (`ACTIVE`) | Delegada a `FiscalNotesRoutePage` (`src/app/pages/`) + módulo `fiscal-notes`. |
+| `notifications` | `/notifications` | Privada (`ACTIVE`) | Delegada a `NotificationsRoutePage` (`src/app/pages/`) + módulo `notifications`. |
 | `settings` | `/settings` | Privada (`ACTIVE`) | Layout base de configurações. |
 | `settingsAccount` | `/settings/account` | Privada (`ACTIVE`) | Perfil, username e avatar. |
 | `settingsSecurity` | `/settings/security` | Privada (`ACTIVE`) | Providers, alteração de senha e sessões ativas. |
@@ -66,16 +68,17 @@ Atalhos rápidos (`AUTH_QUICK_ACTION_ROUTES`):
 | `GET` | `/auth/password/change/status` | `usePasswordChangeStatus` | Query key `['auth', 'password-change', 'status']`, `staleTime: 0`, `retry: false`, `refetchOnMount: 'always'`. |
 | `POST` | `/auth/password/change` | `useChangePassword` | `retry: false`; sucesso validado encerra sessão localmente sem `POST /auth/logout`. |
 
-### Usuário, Perfil, Username e Avatar (`/users/*`)
+### Usuário, Perfil, Username, Avatar e Leitura de Novidades (`/users/*`)
 
 | Método | Endpoint | Hook / Origem | Cache / Efeito |
 | --- | --- | --- | --- |
-| `GET` | `/users/me` | `fetchCurrentUser` / `useUser` | Query key `['user']`, `staleTime: 5 min`, `retry: 1`. |
+| `GET` | `/users/me` | `fetchCurrentUser` / `useUser` | Query key `['user']`, `staleTime: 5 min`, `retry: 1` (inclui `lastChangelogSeenAt`). |
 | `PATCH` | `/users/me` | `useUpdateProfile` | Atualiza `['user']` e `useAuthStore.setAuth`. |
 | `PUT` | `/users/me/username` | `useUpdateUsername` | Atualiza `['user']` e `useAuthStore.setAuth`. |
 | `GET` | `/users/usernames/:username/availability` | `useUsernameAvailability` | Query key `['user', 'username-availability', username]`, `staleTime: 30 s`, `retry: false`. |
 | `PUT` | `/users/me/avatar` | `useUpdateUserAvatar` | `multipart/form-data` (`file`); atualiza `avatarUrl` no cache/store e invalida `['user']`. |
 | `DELETE` | `/users/me/avatar` | `useRemoveUserAvatar` | Define `avatarUrl: null` no cache/store e invalida `['user']`. |
+| `POST` | `/users/me/changelog-seen` | `useMarkChangelogSeen` | Sem body; valida `{ object: "user.changelog_seen", lastChangelogSeenAt }` e atualiza monotonicamente `['user']` e `useAuthStore`. |
 
 ## Eventos de Janela e Storage
 
