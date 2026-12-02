@@ -124,3 +124,321 @@ describe('resolveApiError em transactions', () => {
     expect(['choose-target', 'correct-fields']).toContain(error.recovery)
   })
 })
+
+describe('resolveApiError em transactions.balance-adjustment', () => {
+  it('resolve BALANCE_ADJUSTMENT_NO_DIFFERENCE (409) com copy segura e recovery correct-fields', () => {
+    const error = resolveApiError(
+      makeApiError(API_ERROR_CODES.balanceAdjustmentNoDifference, 409),
+      'transactions.balance-adjustment'
+    )
+
+    expect(error.code).toBe(API_ERROR_CODES.balanceAdjustmentNoDifference)
+    expect(error.title).toBe('O saldo já está atualizado')
+    expect(error.description).not.toContain('técnica')
+    expect(error.recovery).toBe('correct-fields')
+  })
+
+  it('usa copy contextualizada para TRANSACTION_CATEGORY_UNAVAILABLE em transactions.balance-adjustment', () => {
+    const error = resolveApiError(
+      makeApiError(API_ERROR_CODES.transactionCategoryUnavailable, 409),
+      'transactions.balance-adjustment'
+    )
+
+    expect(error.title).toBe('Não foi possível registrar o reajuste')
+    expect(error.description).not.toContain('Escolha uma categoria')
+    expect(error.recovery).toBe('retry')
+  })
+
+  it.each([
+    { code: API_ERROR_CODES.transactionAccountUnavailable, status: 409, expectedRecovery: 'correct-fields' },
+    { code: API_ERROR_CODES.invalidTransaction, status: 400, expectedRecovery: 'correct-fields' },
+    { code: API_ERROR_CODES.validation, status: 400, expectedRecovery: 'correct-fields' },
+  ])('resolve %s no contexto de reajuste', ({ code, status, expectedRecovery }) => {
+    const error = resolveApiError(
+      makeApiError(code, status),
+      'transactions.balance-adjustment'
+    )
+
+    expect(error.code).toBe(code)
+    expect(error.recovery).toBe(expectedRecovery)
+    expect(error.title).not.toContain('técnica')
+  })
+
+  it('resolve erro de rede, 500 e fallback de contexto em transactions.balance-adjustment', () => {
+    const network = resolveApiError(
+      { isAxiosError: true, message: 'Network Error' },
+      'transactions.balance-adjustment'
+    )
+    const server = resolveApiError(
+      makeApiError('INTERNAL_SERVER_ERROR', 500),
+      'transactions.balance-adjustment'
+    )
+    const fallback = resolveApiError(
+      makeApiError('UNKNOWN_ADJUSTMENT_CODE', 422),
+      'transactions.balance-adjustment'
+    )
+
+    expect(network.isNetworkError).toBe(true)
+    expect(network.recovery).toBe('retry')
+    expect(server.title).toBe('Serviço indisponível no momento')
+    expect(server.recovery).toBe('retry')
+    expect(fallback.title).toBe('Não foi possível aplicar o reajuste')
+    expect(fallback.recovery).toBe('retry')
+  })
+})
+
+describe('resolveApiError em fiscal-notes', () => {
+  it.each([
+    {
+      code: API_ERROR_CODES.fiscalNoteInvalidInput,
+      status: 400,
+      expectedRecovery: 'correct-fields',
+    },
+    {
+      code: API_ERROR_CODES.invalidFiscalNote,
+      status: 400,
+      expectedRecovery: 'none',
+    },
+    {
+      code: API_ERROR_CODES.fiscalNoteNotFound,
+      status: 404,
+      expectedRecovery: 'none',
+    },
+    {
+      code: API_ERROR_CODES.fiscalNoteSefazNotFound,
+      status: 404,
+      expectedRecovery: 'correct-fields',
+    },
+    {
+      code: API_ERROR_CODES.fiscalNoteAlreadyImported,
+      status: 409,
+      expectedRecovery: 'none',
+    },
+    {
+      code: API_ERROR_CODES.transactionAlreadyHasFiscalNote,
+      status: 409,
+      expectedRecovery: 'none',
+    },
+    {
+      code: API_ERROR_CODES.transactionTypeDoesNotSupportFiscalNote,
+      status: 409,
+      expectedRecovery: 'none',
+    },
+    {
+      code: API_ERROR_CODES.fiscalNoteUnsupportedUf,
+      status: 422,
+      expectedRecovery: 'none',
+    },
+    {
+      code: API_ERROR_CODES.fiscalNoteHomologationNotAllowed,
+      status: 422,
+      expectedRecovery: 'none',
+    },
+    {
+      code: API_ERROR_CODES.fiscalNoteCancelledOrDenied,
+      status: 422,
+      expectedRecovery: 'none',
+    },
+    {
+      code: API_ERROR_CODES.fiscalNoteRateLimitExceeded,
+      status: 429,
+      expectedRecovery: 'retry',
+    },
+    {
+      code: API_ERROR_CODES.fiscalNoteParseFailed,
+      status: 502,
+      expectedRecovery: 'retry',
+    },
+    {
+      code: API_ERROR_CODES.fiscalNoteResponseTooLarge,
+      status: 502,
+      expectedRecovery: 'retry',
+    },
+    {
+      code: API_ERROR_CODES.sefazTemporarilyUnavailable,
+      status: 503,
+      expectedRecovery: 'retry',
+    },
+    {
+      code: API_ERROR_CODES.sefazTimeout,
+      status: 504,
+      expectedRecovery: 'retry',
+    },
+  ])('resolve %s com copy segura e recovery esperado', ({ code, status, expectedRecovery }) => {
+    const error = resolveApiError(
+      makeApiError(code, status),
+      'fiscal-notes.preview'
+    )
+
+    expect(error.code).toBe(code)
+    expect(error.statusCode).toBe(status)
+    expect(error.recovery).toBe(expectedRecovery)
+    expect(error.title.length).toBeGreaterThan(0)
+    expect(error.description).not.toContain('técnica')
+    expect(error.description).not.toContain('/transactions/')
+  })
+
+  it('inclui retryAfterSeconds na descrição de FISCAL_NOTE_RATE_LIMIT_EXCEEDED e SEFAZ_TEMPORARILY_UNAVAILABLE', () => {
+    const rateLimited = resolveApiError(
+      makeApiError(API_ERROR_CODES.fiscalNoteRateLimitExceeded, 429, {
+        retryAfterSeconds: 45,
+      }),
+      'fiscal-notes.preview'
+    )
+    const unavailable = resolveApiError(
+      makeApiError(API_ERROR_CODES.sefazTemporarilyUnavailable, 503, {
+        retryAfterSeconds: 1,
+      }),
+      'fiscal-notes.import'
+    )
+
+    expect(rateLimited.retryAfterSeconds).toBe(45)
+    expect(rateLimited.description).toContain('45 segundos')
+    expect(rateLimited.recovery).toBe('retry')
+
+    expect(unavailable.retryAfterSeconds).toBe(1)
+    expect(unavailable.description).toContain('1 segundo')
+    expect(unavailable.recovery).toBe('retry')
+  })
+
+  it('resolve FISCAL_NOTE_UNSUPPORTED_UF com copy multi-UF sem citar apenas Ceará', () => {
+    const unsupportedUf = resolveApiError(
+      makeApiError(API_ERROR_CODES.fiscalNoteUnsupportedUf, 422),
+      'fiscal-notes.preview'
+    )
+
+    expect(unsupportedUf.code).toBe(API_ERROR_CODES.fiscalNoteUnsupportedUf)
+    expect(unsupportedUf.statusCode).toBe(422)
+    expect(unsupportedUf.title).toBe('Estado ainda não suportado')
+    expect(unsupportedUf.description).toBe(
+      'A leitura automática de NFC-e para o estado desta nota fiscal ainda não está disponível.'
+    )
+    expect(unsupportedUf.description).not.toContain('Ceará')
+    expect(unsupportedUf.recovery).toBe('none')
+  })
+
+  it('resolve SEFAZ_TEMPORARILY_UNAVAILABLE sem retryAfterSeconds com fallback genérico e retry', () => {
+    const unavailableWithoutRetry = resolveApiError(
+      makeApiError(API_ERROR_CODES.sefazTemporarilyUnavailable, 503),
+      'fiscal-notes.preview'
+    )
+
+    expect(unavailableWithoutRetry.code).toBe(
+      API_ERROR_CODES.sefazTemporarilyUnavailable
+    )
+    expect(unavailableWithoutRetry.statusCode).toBe(503)
+    expect(unavailableWithoutRetry.retryAfterSeconds).toBeNull()
+    expect(unavailableWithoutRetry.title).toBe(
+      'SEFAZ temporariamente indisponível'
+    )
+    expect(unavailableWithoutRetry.description).toBe(
+      'Não foi possível consultar a SEFAZ agora. Tente novamente em instantes.'
+    )
+    expect(unavailableWithoutRetry.recovery).toBe('retry')
+  })
+
+  it('contextualiza TRANSACTION_TYPE_DOES_NOT_SUPPORT_FISCAL_NOTE para edição e confirmação', () => {
+    const linkError = resolveApiError(
+      makeApiError(API_ERROR_CODES.transactionTypeDoesNotSupportFiscalNote, 409),
+      'fiscal-notes.link'
+    )
+    const updateError = resolveApiError(
+      makeApiError(API_ERROR_CODES.transactionTypeDoesNotSupportFiscalNote, 409),
+      'transactions.update'
+    )
+
+    expect(linkError.description).toContain('despesa')
+    expect(updateError.description).toContain('Desvincule a nota fiscal')
+  })
+
+  it('contextualiza FISCAL_NOTE_INVALID_INPUT para fiscal-notes.list sem afetar preview/import/link', () => {
+    const listError = resolveApiError(
+      makeApiError(API_ERROR_CODES.fiscalNoteInvalidInput, 400),
+      'fiscal-notes.list'
+    )
+    const previewError = resolveApiError(
+      makeApiError(API_ERROR_CODES.fiscalNoteInvalidInput, 400),
+      'fiscal-notes.preview'
+    )
+    const importError = resolveApiError(
+      makeApiError(API_ERROR_CODES.fiscalNoteInvalidInput, 400),
+      'fiscal-notes.import'
+    )
+    const linkError = resolveApiError(
+      makeApiError(API_ERROR_CODES.fiscalNoteInvalidInput, 400),
+      'fiscal-notes.link'
+    )
+
+    expect(listError.code).toBe(API_ERROR_CODES.fiscalNoteInvalidInput)
+    expect(listError.statusCode).toBe(400)
+    expect(listError.title).toBe('Filtros inválidos')
+    expect(listError.description).toContain('filtros de data, valor ou CNPJ')
+    expect(listError.recovery).toBe('correct-fields')
+
+    expect(previewError.title).toBe('Código da NFC-e inválido')
+    expect(importError.title).toBe('Código da NFC-e inválido')
+    expect(linkError.title).toBe('Código da NFC-e inválido')
+  })
+
+  it('resolve erro de rede e 500 em fiscal-notes.list com retry seguro', () => {
+    const network = resolveApiError(
+      { isAxiosError: true, message: 'ECONNREFUSED technical' },
+      'fiscal-notes.list'
+    )
+    const server = resolveApiError(
+      makeApiError('INTERNAL_SERVER_ERROR', 500),
+      'fiscal-notes.list'
+    )
+
+    expect(network.isNetworkError).toBe(true)
+    expect(network.recovery).toBe('retry')
+    expect(server.title).toBe('Serviço indisponível no momento')
+    expect(server.recovery).toBe('retry')
+    expect(server.description).not.toContain('técnica')
+  })
+
+  it.each([
+    'fiscal-notes.preview',
+    'fiscal-notes.import',
+    'fiscal-notes.link',
+    'fiscal-notes.list',
+    'fiscal-notes.get',
+    'fiscal-notes.unlink',
+  ] as const)('aplica fallback seguro para o contexto %s', (context) => {
+    const error = resolveApiError(
+      makeApiError('UNKNOWN_FISCAL_NOTE_ERROR', 422),
+      context
+    )
+
+    expect(error.recovery).toBe('retry')
+    expect(error.title.length).toBeGreaterThan(0)
+    expect(error.description).not.toContain('técnica')
+  })
+})
+
+describe('resolveApiError em user.changelog.seen', () => {
+  it('resolve USER_NOT_FOUND, erro de rede e fallback sem expor detalhes técnicos', () => {
+    const userNotFound = resolveApiError(
+      makeApiError(API_ERROR_CODES.userNotFound, 404),
+      'user.changelog.seen'
+    )
+    const network = resolveApiError(
+      { isAxiosError: true, message: 'ECONNREFUSED' },
+      'user.changelog.seen'
+    )
+    const fallback = resolveApiError(
+      makeApiError('UNKNOWN_CHANGELOG_CODE', 422),
+      'user.changelog.seen'
+    )
+
+    expect(userNotFound.code).toBe(API_ERROR_CODES.userNotFound)
+    expect(userNotFound.recovery).toBe('sign-in')
+    expect(network.isNetworkError).toBe(true)
+    expect(network.recovery).toBe('retry')
+    expect(fallback.title).toBe(
+      'Não foi possível sincronizar suas notificações'
+    )
+    expect(fallback.recovery).toBe('retry')
+    expect(fallback.description).not.toContain('técnica')
+  })
+})

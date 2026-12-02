@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/features/auth/api/auth.api'
 import { ACCOUNT_QUERY_KEYS } from '@/features/accounts/constants/account.constants'
+import { FISCAL_NOTES_QUERY_KEYS } from '@/features/fiscal-notes'
 import { showApiErrorToast } from '@/shared/errors'
 import { toast } from '@/shared/hooks/use-toast'
 import {
@@ -9,6 +10,7 @@ import {
 } from '../constants/transaction.constants'
 import type {
   ConfirmTransactionDto,
+  CreateBalanceAdjustmentDto,
   CreateTransactionDto,
   Transaction,
   UpdateTransactionDto,
@@ -46,6 +48,15 @@ export const useCreateTransaction = () => {
     },
     onSuccess: (transaction) => {
       invalidateTransactionData()
+
+      if (transaction.type === 'ADJUSTMENT') {
+        toast({
+          title: 'Ajuste registrado',
+          description: 'O lançamento de ajuste foi salvo com sucesso.',
+        })
+        return
+      }
+
       toast({
         title:
           transaction.type === 'TRANSFER'
@@ -55,6 +66,28 @@ export const useCreateTransaction = () => {
           transaction.type === 'TRANSFER'
             ? 'A movimentação entre suas contas foi salva.'
             : `${getTransactionTypeLabel(transaction.type)} registrada com sucesso.`,
+      })
+    },
+  })
+}
+
+export const useCreateBalanceAdjustment = () => {
+  const invalidateTransactionData = useInvalidateTransactionData()
+
+  return useMutation({
+    mutationFn: async (dto: CreateBalanceAdjustmentDto) => {
+      const { data } = await api.post<Transaction>(
+        TRANSACTION_API_ENDPOINTS.balanceAdjustments,
+        dto
+      )
+      return data
+    },
+    onSuccess: () => {
+      invalidateTransactionData()
+      toast({
+        title: 'Saldo reajustado',
+        description:
+          'O ajuste foi registrado e o saldo da conta foi atualizado.',
       })
     },
   })
@@ -115,17 +148,29 @@ export const useConfirmTransaction = () => {
 }
 
 export const useDeleteTransaction = () => {
+  const queryClient = useQueryClient()
   const invalidateTransactionData = useInvalidateTransactionData()
 
   return useMutation({
     mutationFn: async (transactionId: string) => {
       await api.delete(transactionPath(transactionId))
     },
-    onSuccess: () => {
+    onSuccess: (_data, deletedTransactionId) => {
+      queryClient.removeQueries({
+        queryKey: FISCAL_NOTES_QUERY_KEYS.byTransaction(deletedTransactionId),
+      })
+      void queryClient.invalidateQueries({
+        queryKey: FISCAL_NOTES_QUERY_KEYS.lists(),
+        exact: false,
+      })
+      void queryClient.invalidateQueries({
+        queryKey: FISCAL_NOTES_QUERY_KEYS.details(),
+        exact: false,
+      })
       invalidateTransactionData()
       toast({
         title: 'Transação excluída',
-        description: 'O lançamento saiu do histórico ativo.',
+        description: 'O lançamento foi excluído permanentemente.',
       })
     },
     onError: (error) => showApiErrorToast(error, 'transactions.delete'),

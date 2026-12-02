@@ -1,5 +1,6 @@
 export type {
   User,
+  MarkChangelogSeenResponse,
   KnownUserStatus,
   UserStatus,
   AuthProvider,

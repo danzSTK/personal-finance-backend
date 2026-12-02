@@ -68,6 +68,7 @@ export const API_ERROR_CODES = {
   technicalCategoryCannotBeCreated: 'TECHNICAL_CATEGORY_CANNOT_BE_CREATED',
 
   invalidTransaction: 'INVALID_TRANSACTION',
+  balanceAdjustmentNoDifference: 'BALANCE_ADJUSTMENT_NO_DIFFERENCE',
   transactionAccountUnavailable: 'TRANSACTION_ACCOUNT_UNAVAILABLE',
   transactionAlreadyEffective: 'TRANSACTION_ALREADY_EFFECTIVE',
   transactionCannotDeleteTransfer: 'TRANSACTION_CANNOT_DELETE_TRANSFER',
@@ -76,6 +77,33 @@ export const API_ERROR_CODES = {
   transactionInvalidStateTransition: 'TRANSACTION_INVALID_STATE_TRANSITION',
   transactionNotFound: 'TRANSACTION_NOT_FOUND',
   transactionUpdateEmpty: 'TRANSACTION_UPDATE_EMPTY',
+
+  transactionTypeDoesNotSupportAttachments:
+    'TRANSACTION_TYPE_DOES_NOT_SUPPORT_ATTACHMENTS',
+  transactionAttachmentLimitExceeded:
+    'TRANSACTION_ATTACHMENT_LIMIT_EXCEEDED',
+  attachmentFileTooLarge: 'ATTACHMENT_FILE_TOO_LARGE',
+  unsupportedAttachmentFile: 'UNSUPPORTED_ATTACHMENT_FILE',
+  attachmentDimensionsExceeded: 'ATTACHMENT_DIMENSIONS_EXCEEDED',
+  invalidAttachmentPosition: 'INVALID_ATTACHMENT_POSITION',
+  transactionAttachmentNotFound: 'TRANSACTION_ATTACHMENT_NOT_FOUND',
+
+  fiscalNoteInvalidInput: 'FISCAL_NOTE_INVALID_INPUT',
+  invalidFiscalNote: 'INVALID_FISCAL_NOTE',
+  fiscalNoteNotFound: 'FISCAL_NOTE_NOT_FOUND',
+  fiscalNoteSefazNotFound: 'FISCAL_NOTE_SEFAZ_NOT_FOUND',
+  fiscalNoteAlreadyImported: 'FISCAL_NOTE_ALREADY_IMPORTED',
+  transactionAlreadyHasFiscalNote: 'TRANSACTION_ALREADY_HAS_FISCAL_NOTE',
+  transactionTypeDoesNotSupportFiscalNote:
+    'TRANSACTION_TYPE_DOES_NOT_SUPPORT_FISCAL_NOTE',
+  fiscalNoteUnsupportedUf: 'FISCAL_NOTE_UNSUPPORTED_UF',
+  fiscalNoteHomologationNotAllowed: 'FISCAL_NOTE_HOMOLOGATION_NOT_ALLOWED',
+  fiscalNoteCancelledOrDenied: 'FISCAL_NOTE_CANCELLED_OR_DENIED',
+  fiscalNoteRateLimitExceeded: 'FISCAL_NOTE_RATE_LIMIT_EXCEEDED',
+  fiscalNoteParseFailed: 'FISCAL_NOTE_PARSE_FAILED',
+  fiscalNoteResponseTooLarge: 'FISCAL_NOTE_RESPONSE_TOO_LARGE',
+  sefazTemporarilyUnavailable: 'SEFAZ_TEMPORARILY_UNAVAILABLE',
+  sefazTimeout: 'SEFAZ_TIMEOUT',
 } as const
 
 export type ApiErrorCode =

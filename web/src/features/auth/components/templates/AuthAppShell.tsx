@@ -1,5 +1,6 @@
-import { ReactNode, useEffect, useMemo, useState } from 'react'
+import { ReactNode, useCallback, useEffect, useMemo, useState } from 'react'
 import {
+  Bell,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -7,17 +8,18 @@ import {
   Home,
   LayoutDashboard,
   LogOut,
+  QrCode,
   ReceiptText,
   Settings,
   Tags,
   WalletCards,
 } from 'lucide-react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { APP_BRAND } from '@/shared/config/brand'
 import { BrandLogo } from '@/shared/components/atoms/BrandLogo'
 import { Toaster } from '@/shared/components/organisms/Toaster'
 import { MobileQuickActions } from '../organisms/MobileQuickActions'
-import { Button } from '@/shared/lib/button'
+import { Button } from '@/shared/components/ui/button'
 import {
   Avatar,
   AvatarFallback,
@@ -30,13 +32,23 @@ import {
   SheetHeader,
   SheetTitle,
 } from '@/shared/components/ui/sheet'
+import { showApiErrorToast } from '@/shared/errors'
 import { cn } from '@/shared/lib/utils'
-import { useLogout } from '../../api/mutations'
+import {
+  CHANGELOG_RELEASES,
+  NotificationsBellPopover,
+  UnreadIndicator,
+  WhatsNewModal,
+  getChangelogNotificationState,
+  useWhatsNewModalController,
+} from '@/features/notifications'
+import { useLogout, useMarkChangelogSeen } from '../../api/mutations'
 import { useUser } from '../../api/queries'
 import {
   AUTH_QUICK_ACTION_ROUTES,
   AUTH_ROUTES,
   AUTH_UI_STORAGE_KEYS,
+  AUTH_USER_STATUS,
 } from '../../constants/auth.constants'
 import { useAuthStore } from '../../stores/auth.store'
 import { getUserInitials, resolveUserFullName } from '../../utils/user'
@@ -46,6 +58,8 @@ type MainSection =
   | 'accounts'
   | 'categories'
   | 'transactions'
+  | 'fiscal-notes'
+  | 'notifications'
   | 'settings'
 
 interface AuthAppShellProps {
@@ -91,6 +105,13 @@ const primaryNavigation: Array<{
     icon: <ReceiptText className="h-4 w-4" />,
     route: AUTH_ROUTES.transactions,
   },
+  {
+    id: 'fiscal-notes',
+    label: 'Notas fiscais',
+    description: 'NFC-e e compras',
+    icon: <QrCode className="h-4 w-4" />,
+    route: AUTH_ROUTES.fiscalNotes,
+  },
 ]
 
 const getStoredSidebarCollapsedState = (): boolean => {
@@ -112,7 +133,9 @@ export const AuthAppShell = ({
   settingsSidebar,
 }: AuthAppShellProps) => {
   const navigate = useNavigate()
+  const location = useLocation()
   const logoutMutation = useLogout()
+  const markChangelogSeenMutation = useMarkChangelogSeen()
   const { data: userFromApi, isLoading: isLoadingUser } = useUser()
   const userFromStore = useAuthStore((state) => state.user)
   const currentUser = userFromApi ?? userFromStore
@@ -143,6 +166,23 @@ export const AuthAppShell = ({
     )
   }, [isDesktopSidebarCollapsed])
 
+  const notificationState = useMemo(
+    () => getChangelogNotificationState(CHANGELOG_RELEASES, currentUser),
+    [currentUser]
+  )
+
+  const canMarkChangelogSeen = currentUser?.status === AUTH_USER_STATUS.active
+
+  const {
+    isOpen: isWhatsNewOpen,
+    activeRelease: activeWhatsNewRelease,
+    dismissCurrentRelease,
+  } = useWhatsNewModalController({
+    user: currentUser,
+    pendingModalRelease: notificationState.pendingModalRelease,
+    currentPathname: location.pathname,
+  })
+
   const fullName = useMemo(
     () => resolveUserFullName(currentUser),
     [currentUser]
@@ -151,11 +191,14 @@ export const AuthAppShell = ({
   const email = currentUser?.email ?? 'Email indisponível'
   const initials = getUserInitials(fullName)
 
-  const goTo = (route: string) => {
-    setIsMobileMoreMenuOpen(false)
-    setIsProfileMenuOpen(false)
-    navigate(route)
-  }
+  const goTo = useCallback(
+    (route: string) => {
+      setIsMobileMoreMenuOpen(false)
+      setIsProfileMenuOpen(false)
+      navigate(route)
+    },
+    [navigate]
+  )
 
   const handleToggleDesktopSidebar = () => {
     setIsProfileMenuOpen(false)
@@ -166,6 +209,33 @@ export const AuthAppShell = ({
     setIsProfileMenuOpen(false)
     logoutMutation.mutate()
   }
+
+  const handleMarkAllChangelogSeen = useCallback(() => {
+    if (!canMarkChangelogSeen) {
+      return
+    }
+
+    markChangelogSeenMutation.mutate()
+  }, [canMarkChangelogSeen, markChangelogSeenMutation])
+
+  const handleDismissWhatsNewModal = useCallback(() => {
+    dismissCurrentRelease()
+
+    if (!canMarkChangelogSeen || notificationState.unreadCount === 0) {
+      return
+    }
+
+    markChangelogSeenMutation.mutate(undefined, {
+      onError: (error) => {
+        showApiErrorToast(error, 'user.changelog.seen')
+      },
+    })
+  }, [
+    canMarkChangelogSeen,
+    dismissCurrentRelease,
+    markChangelogSeenMutation,
+    notificationState.unreadCount,
+  ])
 
   return (
     <div className="dark min-h-screen overflow-x-hidden bg-background text-foreground">
@@ -187,6 +257,12 @@ export const AuthAppShell = ({
               isProfileMenuOpen={isProfileMenuOpen}
               isCollapsed={isDesktopSidebarCollapsed}
               showCollapseControl
+              unreadNotificationsCount={notificationState.unreadCount}
+              notificationsCutoffMs={notificationState.cutoffMs}
+              canMarkChangelogSeen={canMarkChangelogSeen}
+              isMarkingChangelogSeen={markChangelogSeenMutation.isPending}
+              markChangelogSeenError={markChangelogSeenMutation.error}
+              onMarkAllChangelogSeen={handleMarkAllChangelogSeen}
               onToggleProfileMenu={() =>
                 setIsProfileMenuOpen((state) => !state)
               }
@@ -200,6 +276,7 @@ export const AuthAppShell = ({
         <MobileBottomNavigation
           activeSection={activeSection}
           isLoadingUser={isLoadingUser}
+          unreadNotificationsCount={notificationState.unreadCount}
           isMoreOpen={isMobileMoreMenuOpen}
           onMoreOpenChange={setIsMobileMoreMenuOpen}
           onNavigate={goTo}
@@ -221,14 +298,26 @@ export const AuthAppShell = ({
                 <div className="hidden min-w-0 lg:block">
                   {settingsSidebar}
                 </div>
-                <section className="min-w-0 max-w-full space-y-4">{children}</section>
+                <section className="min-w-0 max-w-full space-y-4">
+                  {children}
+                </section>
               </div>
             ) : (
-              <section className="min-w-0 max-w-full space-y-4">{children}</section>
+              <section className="min-w-0 max-w-full space-y-4">
+                {children}
+              </section>
             )}
           </main>
         </div>
       </div>
+
+      <WhatsNewModal
+        open={isWhatsNewOpen}
+        release={activeWhatsNewRelease}
+        onDismiss={handleDismissWhatsNewModal}
+        onNavigate={goTo}
+      />
+
       <Toaster />
     </div>
   )
@@ -245,6 +334,12 @@ interface SidebarContentProps {
   isCollapsed: boolean
   showCollapseControl: boolean
   hideBrandButton?: boolean
+  unreadNotificationsCount: number
+  notificationsCutoffMs: number | null
+  canMarkChangelogSeen: boolean
+  isMarkingChangelogSeen: boolean
+  markChangelogSeenError: unknown
+  onMarkAllChangelogSeen: () => void
   onToggleProfileMenu: () => void
   onToggleCollapse?: () => void
   onNavigate: (route: string) => void
@@ -262,6 +357,12 @@ const SidebarContent = ({
   isCollapsed,
   showCollapseControl,
   hideBrandButton = false,
+  unreadNotificationsCount,
+  notificationsCutoffMs,
+  canMarkChangelogSeen,
+  isMarkingChangelogSeen,
+  markChangelogSeenError,
+  onMarkAllChangelogSeen,
   onToggleProfileMenu,
   onToggleCollapse,
   onNavigate,
@@ -343,6 +444,23 @@ const SidebarContent = ({
         </button>
       ))}
     </nav>
+
+    <div
+      className={cn('px-3 pb-3 pt-0', isCollapsed && 'px-2')}
+    >
+      <NotificationsBellPopover
+        releases={CHANGELOG_RELEASES}
+        cutoffMs={notificationsCutoffMs}
+        unreadCount={unreadNotificationsCount}
+        isActive={activeSection === 'notifications'}
+        isCollapsed={isCollapsed}
+        canMarkSeen={canMarkChangelogSeen}
+        isMarkingSeen={isMarkingChangelogSeen}
+        markSeenError={markChangelogSeenError}
+        onMarkAllSeen={onMarkAllChangelogSeen}
+        onNavigate={onNavigate}
+      />
+    </div>
 
     <div
       className={cn('border-t border-border p-3', isCollapsed && 'px-2')}
@@ -506,6 +624,7 @@ const BrandButton = ({ isCollapsed, onNavigate }: BrandButtonProps) => (
 interface MobileBottomNavigationProps {
   activeSection: MainSection
   isLoadingUser: boolean
+  unreadNotificationsCount: number
   isMoreOpen: boolean
   onMoreOpenChange: (open: boolean) => void
   onNavigate: (route: string) => void
@@ -515,15 +634,19 @@ interface MobileBottomNavigationProps {
 const MobileBottomNavigation = ({
   activeSection,
   isLoadingUser,
+  unreadNotificationsCount,
   isMoreOpen,
   onMoreOpenChange,
   onNavigate,
   onLogout,
 }: MobileBottomNavigationProps) => {
   const [isQuickActionsOpen, setIsQuickActionsOpen] = useState(false)
-  const isMoreActive = ['categories', 'settings'].includes(
-    activeSection
-  )
+  const isMoreActive = [
+    'notifications',
+    'fiscal-notes',
+    'categories',
+    'settings',
+  ].includes(activeSection)
 
   const handleQuickActionsOpenChange = (open: boolean) => {
     if (open) {
@@ -575,6 +698,9 @@ const MobileBottomNavigation = ({
             onCreateTransfer={() =>
               navigateFromQuickAction(AUTH_QUICK_ACTION_ROUTES.transfer)
             }
+            onImportFiscalNote={() =>
+              navigateFromQuickAction(AUTH_QUICK_ACTION_ROUTES.fiscalNote)
+            }
             onCreateCategory={() =>
               navigateFromQuickAction(AUTH_QUICK_ACTION_ROUTES.category)
             }
@@ -592,6 +718,12 @@ const MobileBottomNavigation = ({
             icon={<CircleEllipsis className="h-5 w-5" />}
             isActive={isMoreActive || isMoreOpen}
             disabled={isQuickActionsOpen}
+            showBadgeDot={unreadNotificationsCount > 0}
+            ariaLabel={
+              unreadNotificationsCount > 0
+                ? `Mais (${unreadNotificationsCount} ${unreadNotificationsCount === 1 ? 'notificação nova' : 'notificações novas'})`
+                : undefined
+            }
             onClick={() => onMoreOpenChange(true)}
           />
         </div>
@@ -602,7 +734,7 @@ const MobileBottomNavigation = ({
           side="bottom"
           className="max-h-[82vh] overflow-y-auto rounded-t-3xl border-border bg-card px-4 pb-[max(env(safe-area-inset-bottom),1rem)] pt-5 lg:hidden"
         >
-          <SheetHeader className="pr-8 text-left">
+          <SheetHeader className="p-0 pr-8 text-left">
             <SheetTitle>Mais</SheetTitle>
             <SheetDescription>
               Acesse outras áreas e configurações da sua conta.
@@ -611,6 +743,25 @@ const MobileBottomNavigation = ({
 
           <div className="mt-5">
             <div className="overflow-hidden rounded-2xl border border-border bg-background">
+              <MobileMoreMenuItem
+                label="Notificações"
+                description={
+                  unreadNotificationsCount > 0
+                    ? `${unreadNotificationsCount} ${unreadNotificationsCount === 1 ? 'novidade não lida' : 'novidades não lidas'}`
+                    : 'Novidades e atualizações do Danfy'
+                }
+                icon={<Bell className="h-4 w-4" />}
+                badgeCount={unreadNotificationsCount}
+                isActive={activeSection === 'notifications'}
+                onClick={() => onNavigate(AUTH_ROUTES.notifications)}
+              />
+              <MobileMoreMenuItem
+                label="Notas fiscais"
+                description="NFC-e e histórico de compras"
+                icon={<QrCode className="h-4 w-4" />}
+                isActive={activeSection === 'fiscal-notes'}
+                onClick={() => onNavigate(AUTH_ROUTES.fiscalNotes)}
+              />
               <MobileMoreMenuItem
                 label="Categorias"
                 description="Receitas e despesas"
@@ -646,23 +797,28 @@ const MobileBottomNavigation = ({
 
 interface MobileNavButtonProps {
   label: string
+  ariaLabel?: string
   icon: ReactNode
   isActive?: boolean
   disabled?: boolean
+  showBadgeDot?: boolean
   onClick: () => void
 }
 
 const MobileNavButton = ({
   label,
+  ariaLabel,
   icon,
   isActive = false,
   disabled = false,
+  showBadgeDot = false,
   onClick,
 }: MobileNavButtonProps) => (
   <button
     type="button"
     onClick={onClick}
     disabled={disabled}
+    aria-label={ariaLabel}
     className={cn(
       'flex min-w-0 flex-col items-center gap-1 rounded-2xl px-1 py-2 text-xs font-medium transition focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card disabled:pointer-events-none disabled:opacity-30',
       isActive
@@ -671,7 +827,15 @@ const MobileNavButton = ({
     )}
     aria-current={isActive ? 'page' : undefined}
   >
-    <span aria-hidden>{icon}</span>
+    <span className="relative" aria-hidden>
+      {icon}
+      {showBadgeDot ? (
+        <UnreadIndicator
+          variant="dot"
+          className="absolute -top-0.5 -right-1"
+        />
+      ) : null}
+    </span>
     <span className="w-full truncate text-center">{label}</span>
   </button>
 )
@@ -680,6 +844,7 @@ interface MobileMoreMenuItemProps {
   label: string
   description: string
   icon: ReactNode
+  badgeCount?: number
   isActive?: boolean
   isDestructive?: boolean
   disabled?: boolean
@@ -690,6 +855,7 @@ const MobileMoreMenuItem = ({
   label,
   description,
   icon,
+  badgeCount = 0,
   isActive = false,
   isDestructive = false,
   disabled = false,
@@ -722,6 +888,9 @@ const MobileMoreMenuItem = ({
         {description}
       </span>
     </span>
+    {badgeCount > 0 ? (
+      <UnreadIndicator variant="count" count={badgeCount} />
+    ) : null}
     <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
   </button>
 )

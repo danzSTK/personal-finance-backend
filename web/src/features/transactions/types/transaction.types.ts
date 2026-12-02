@@ -24,6 +24,8 @@ export interface Transaction {
   effectiveAt: string | null
   description: string | null
   direction: TransactionDirection | null
+  attachmentsCount?: number
+  hasFiscalNote?: boolean
   createdAt: string
   updatedAt: string
 }
@@ -91,6 +93,13 @@ export interface CreateTransactionDto {
   date: string
   description?: string | null
   direction?: TransactionDirection
+}
+
+export interface CreateBalanceAdjustmentDto {
+  accountId: string
+  targetBalanceCents: number
+  date: string
+  description?: string | null
 }
 
 export interface UpdateTransactionDto {

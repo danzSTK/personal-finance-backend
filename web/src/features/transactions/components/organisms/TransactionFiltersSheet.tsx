@@ -1,17 +1,10 @@
 import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { CheckCircle2, Clock3, CircleDashed } from 'lucide-react'
-import { AccountIdentity } from '@/features/accounts'
 import type { Account } from '@/features/accounts/types/account.types'
 import type { Category } from '@/features/categories/types/category.types'
-import {
-  getCategoryColorOption,
-  getCategoryColorToken,
-  getCategoryIconKey,
-  getCategoryIconOption,
-} from '@/features/categories/utils/category.utils'
 import { DateOnlyPicker } from '@/shared/components/molecules/DateOnlyPicker'
-import { Button } from '@/shared/lib/button'
+import { Button } from '@/shared/components/ui/button'
 import { cn } from '@/shared/lib/utils'
 import { useIsMobile } from '@/shared/hooks/use-mobile'
 import { compareDateOnly } from '@/shared/utils/dateOnly'
@@ -33,6 +26,8 @@ import type {
   TransactionAdvancedFilters,
   TransactionView,
 } from '../../types/transaction-ui.types'
+import { AccountSelectLabel } from '../molecules/TransactionAccountSelect'
+import { CategorySelectLabel } from '../molecules/TransactionCategorySelect'
 
 interface TransactionFiltersSheetProps {
   open: boolean
@@ -70,7 +65,7 @@ export function TransactionFiltersSheet({
 
   const availableCategories = categories.filter((category) => {
     if (category.isArchived) return false
-    if (view === 'TRANSFER') return false
+    if (view === 'TRANSFER' || view === 'ADJUSTMENT') return false
     if (view === 'INCOME') return category.type === 'INCOME'
     if (view === 'EXPENSE') return category.type === 'EXPENSE'
     return category.type === 'INCOME' || category.type === 'EXPENSE'
@@ -96,9 +91,9 @@ export function TransactionFiltersSheet({
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
         side={isMobile ? 'bottom' : 'right'}
-        className="max-h-[calc(100dvh-1rem)] w-full overflow-y-auto rounded-t-3xl border-border bg-card text-foreground md:h-full md:max-h-none md:rounded-none md:sm:max-w-md"
+        className="max-h-[calc(100dvh-1rem)] w-full overflow-y-auto rounded-t-3xl border-border bg-card p-6 text-foreground md:h-full md:max-h-none md:rounded-none md:sm:max-w-md"
       >
-        <SheetHeader className="pr-8 text-left">
+        <SheetHeader className="p-0 pr-8 text-left">
           <SheetTitle className="text-foreground">Filtros</SheetTitle>
           <SheetDescription className="text-muted-foreground">
             Conta, categoria, situação e período.
@@ -154,7 +149,7 @@ export function TransactionFiltersSheet({
             </Select>
           </FilterField>
 
-          {view !== 'TRANSFER' ? (
+          {view !== 'TRANSFER' && view !== 'ADJUSTMENT' ? (
             <FilterField label="Categoria">
               <Select
                 value={draft.categoryId ?? ALL_VALUE}
@@ -203,8 +198,9 @@ export function TransactionFiltersSheet({
             </FilterField>
           ) : (
             <div className="rounded-2xl border border-border bg-secondary p-4 text-sm text-muted-foreground">
-              Transferências usam categoria técnica e não podem ser filtradas por
-              categoria nesta versão.
+              {view === 'ADJUSTMENT'
+                ? 'Ajustes de saldo usam categoria técnica e não podem ser filtrados por categoria nesta versão.'
+                : 'Transferências usam categoria técnica e não podem ser filtradas por categoria nesta versão.'}
             </div>
           )}
 
@@ -273,7 +269,7 @@ export function TransactionFiltersSheet({
           ) : null}
         </div>
 
-        <SheetFooter className="mt-6 flex-row justify-end gap-2 space-x-0">
+        <SheetFooter className="mt-6 flex-row justify-end gap-2 space-x-0 p-0">
           <Button
             type="button"
             variant="outline"
@@ -292,73 +288,6 @@ export function TransactionFiltersSheet({
         </SheetFooter>
       </SheetContent>
     </Sheet>
-  )
-}
-
-interface AccountSelectLabelProps {
-  account: Account | null
-  fallback?: string
-}
-
-function AccountSelectLabel({
-  account,
-  fallback = 'Conta',
-}: AccountSelectLabelProps) {
-  if (!account) {
-    return (
-      <div className="flex min-w-0 items-center gap-2">
-        <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-state-info/10 text-state-info">
-          <CircleDashed className="h-4 w-4" />
-        </span>
-        <span className="truncate">{fallback}</span>
-      </div>
-    )
-  }
-
-  return (
-    <div className="flex min-w-0 items-center gap-2">
-      <AccountIdentity account={account} size="sm" />
-      <span className="truncate">{account.name}</span>
-    </div>
-  )
-}
-
-interface CategorySelectLabelProps {
-  category: Category | null
-  fallback?: string
-}
-
-function CategorySelectLabel({
-  category,
-  fallback = 'Categoria',
-}: CategorySelectLabelProps) {
-  if (!category) {
-    return (
-      <div className="flex min-w-0 items-center gap-2">
-        <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-state-info/10 text-state-info">
-          <CircleDashed className="h-4 w-4" />
-        </span>
-        <span className="truncate">{fallback}</span>
-      </div>
-    )
-  }
-
-  const Icon = getCategoryIconOption(getCategoryIconKey(category)).icon
-  const color = getCategoryColorOption(
-    getCategoryColorToken(category),
-    category.type === 'INCOME' ? 'INCOME' : 'EXPENSE'
-  )
-
-  return (
-    <div className="flex min-w-0 items-center gap-2">
-      <span
-        className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-foreground"
-        style={{ backgroundColor: color.hex }}
-      >
-        <Icon className="h-4 w-4" />
-      </span>
-      <span className="truncate">{category.displayName}</span>
-    </div>
   )
 }
 

@@ -6,6 +6,7 @@ import {
   getTodayDateOnly,
   isPastDateOnly,
 } from '@/shared/utils/dateOnly'
+import { formatDateTime } from '@/shared/utils/formatters'
 import {
   TRANSACTION_TYPE_ICONS,
   TRANSACTION_TYPE_LABELS,
@@ -16,6 +17,7 @@ import type {
   ConfirmTransactionDto,
   CreateTransactionDto,
   Transaction,
+  TransactionDirection,
   TransactionStatus,
   TransactionType,
   UpdateTransactionDto,
@@ -87,22 +89,57 @@ export const getTransactionStatusLabel = (
   return 'Pendente'
 }
 
-export const getTransactionAmountSign = (type: TransactionType): string => {
+export const getTransactionDirectionLabel = (
+  direction: TransactionDirection | null | undefined,
+  variant: 'short' | 'full' = 'short'
+): string => {
+  if (direction === 'INCREASE') {
+    return variant === 'full' ? 'Acréscimo no saldo' : 'Acréscimo'
+  }
+
+  if (direction === 'DECREASE') {
+    return variant === 'full' ? 'Redução no saldo' : 'Redução'
+  }
+
+  return 'Não informada'
+}
+
+export const getTransactionAmountSign = (
+  type: TransactionType,
+  direction?: TransactionDirection | null
+): string => {
   if (type === 'INCOME') return '+'
+
+  if (type === 'ADJUSTMENT') {
+    if (direction === 'INCREASE') return '+'
+    if (direction === 'DECREASE') return '−'
+  }
+
   return ''
 }
 
-export const getTransactionAmountClassName = (type: TransactionType): string => {
+export const getTransactionAmountClassName = (
+  type: TransactionType,
+  direction?: TransactionDirection | null
+): string => {
   if (type === 'INCOME') return 'text-state-income'
   if (type === 'EXPENSE') return 'text-state-expense'
+
+  if (type === 'ADJUSTMENT') {
+    if (direction === 'INCREASE') return 'text-state-income'
+    if (direction === 'DECREASE') return 'text-state-expense'
+  }
+
   return 'text-foreground'
 }
 
 export const formatSignedTransactionAmount = (
-  transaction: Pick<Transaction, 'type' | 'amountCents'>,
+  transaction: Pick<Transaction, 'type' | 'amountCents'> & {
+    direction?: TransactionDirection | null
+  },
   formatter: (cents: number) => string
 ): string => {
-  const sign = getTransactionAmountSign(transaction.type)
+  const sign = getTransactionAmountSign(transaction.type, transaction.direction)
   const amount = formatter(transaction.amountCents)
 
   return sign ? `${sign} ${amount}` : amount
@@ -123,10 +160,17 @@ export const getAccountName = (
 
 export const getCategoryName = (
   categories: Category[],
-  transaction: Pick<Transaction, 'categoryId' | 'type'>
+  transaction: Pick<Transaction, 'categoryId' | 'type'> & {
+    direction?: TransactionDirection | null
+  }
 ): string => {
   if (transaction.type === 'TRANSFER') return 'Transferência'
-  if (transaction.type === 'ADJUSTMENT') return 'Ajuste'
+
+  if (transaction.type === 'ADJUSTMENT') {
+    return transaction.direction
+      ? `Ajuste · ${getTransactionDirectionLabel(transaction.direction)}`
+      : 'Ajuste'
+  }
 
   return (
     categories.find((category) => category.id === transaction.categoryId)
@@ -277,6 +321,62 @@ export const normalizeOptionalText = (value: string | null): string | null => {
 }
 
 export const formatTransactionDate = formatDateOnlyForDisplay
+
+export const formatTransactionTimestamp = (value: string): string => {
+  const parsed = new Date(value)
+  if (Number.isNaN(parsed.getTime())) {
+    return formatTransactionDate(value)
+  }
+
+  return formatDateTime(parsed)
+}
+
+export const getTransactionDateLabel = (type: TransactionType): string => {
+  if (type === 'EXPENSE') return 'Data do pagamento'
+  if (type === 'INCOME') return 'Data do recebimento'
+  if (type === 'TRANSFER') return 'Data da transferência'
+  return 'Data do ajuste'
+}
+
+export const getTransactionCreatedDescription = (
+  transaction: Pick<Transaction, 'type' | 'createdAt' | 'date'>
+): string => {
+  const verb = transaction.type === 'ADJUSTMENT' ? 'criado' : 'criada'
+  const createdLabel = transaction.createdAt
+    ? formatTransactionTimestamp(transaction.createdAt)
+    : formatTransactionDate(transaction.date)
+
+  return `${getTransactionTypeLabel(transaction.type)} ${verb} em ${createdLabel}.`
+}
+
+export interface TransactionDayGroup {
+  date: string
+  label: string
+  transactions: Transaction[]
+}
+
+export const groupTransactionsByDate = (
+  transactions: Transaction[]
+): TransactionDayGroup[] => {
+  const groups: TransactionDayGroup[] = []
+  const byDate = new Map<string, TransactionDayGroup>()
+
+  for (const transaction of transactions) {
+    let group = byDate.get(transaction.date)
+    if (!group) {
+      group = {
+        date: transaction.date,
+        label: formatTransactionDate(transaction.date),
+        transactions: [],
+      }
+      byDate.set(transaction.date, group)
+      groups.push(group)
+    }
+    group.transactions.push(transaction)
+  }
+
+  return groups
+}
 
 export const getConfirmActionLabel = (
   type: TransactionType,

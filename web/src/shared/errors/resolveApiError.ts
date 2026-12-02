@@ -298,6 +298,12 @@ const codeCopy: Partial<Record<ApiErrorCode, Copy>> = {
       'Alguma informação não combina com as regras financeiras. Corrija os campos e tente novamente.',
     recovery: 'correct-fields',
   },
+  [API_ERROR_CODES.balanceAdjustmentNoDifference]: {
+    title: 'O saldo já está atualizado',
+    description:
+      'O saldo atual da conta já corresponde ao valor informado. Confira o saldo atualizado ou informe outro valor.',
+    recovery: 'correct-fields',
+  },
   [API_ERROR_CODES.transactionAccountUnavailable]: {
     title: 'Conta indisponível',
     description: 'Escolha uma conta ativa para continuar.',
@@ -338,6 +344,136 @@ const codeCopy: Partial<Record<ApiErrorCode, Copy>> = {
     title: 'Nenhuma alteração para salvar',
     description: 'Altere pelo menos um campo antes de salvar.',
     recovery: 'correct-fields',
+  },
+  [API_ERROR_CODES.transactionTypeDoesNotSupportAttachments]: {
+    title: 'Tipo de transação sem suporte a comprovantes',
+    description:
+      'Apenas transações de receita e despesa aceitam comprovantes anexados.',
+    recovery: 'none',
+  },
+  [API_ERROR_CODES.transactionAttachmentLimitExceeded]: {
+    title: 'Limite de comprovantes atingido',
+    description:
+      'Cada transação pode ter no máximo 3 comprovantes anexados.',
+    recovery: 'none',
+  },
+  [API_ERROR_CODES.attachmentFileTooLarge]: {
+    title: 'Arquivo muito grande',
+    description:
+      'Cada imagem deve ter no máximo 5 MB.',
+    recovery: 'correct-fields',
+  },
+  [API_ERROR_CODES.unsupportedAttachmentFile]: {
+    title: 'Formato não suportado',
+    description:
+      'Envie apenas comprovantes em formato PNG, JPEG ou WebP.',
+    recovery: 'correct-fields',
+  },
+  [API_ERROR_CODES.attachmentDimensionsExceeded]: {
+    title: 'Dimensões da imagem excedidas',
+    description:
+      'A resolução máxima permitida para o comprovante é de 60 Megapixels.',
+    recovery: 'correct-fields',
+  },
+  [API_ERROR_CODES.invalidAttachmentPosition]: {
+    title: 'Posição inválida',
+    description:
+      'Não foi possível salvar a nova ordem dos comprovantes. Tente novamente.',
+    recovery: 'retry',
+  },
+  [API_ERROR_CODES.transactionAttachmentNotFound]: {
+    title: 'Comprovante não encontrado',
+    description:
+      'O comprovante selecionado pode já ter sido removido.',
+    recovery: 'retry',
+  },
+  [API_ERROR_CODES.fiscalNoteInvalidInput]: {
+    title: 'Código da NFC-e inválido',
+    description:
+      'Confira se o QR Code foi lido por completo ou se os 44 dígitos da chave estão corretos.',
+    recovery: 'correct-fields',
+  },
+  [API_ERROR_CODES.invalidFiscalNote]: {
+    title: 'Não foi possível validar esta nota fiscal',
+    description:
+      'Os dados desta nota fiscal não atendem às regras esperadas.',
+    recovery: 'none',
+  },
+  [API_ERROR_CODES.fiscalNoteNotFound]: {
+    title: 'Nota fiscal não encontrada',
+    description: 'Nenhuma nota fiscal está vinculada a esta despesa.',
+    recovery: 'none',
+  },
+  [API_ERROR_CODES.fiscalNoteSefazNotFound]: {
+    title: 'Nota fiscal não encontrada na SEFAZ',
+    description:
+      'Verifique se a nota já foi autorizada ou se a chave de acesso está correta.',
+    recovery: 'correct-fields',
+  },
+  [API_ERROR_CODES.fiscalNoteAlreadyImported]: {
+    title: 'Esta nota fiscal já foi importada',
+    description:
+      'Esta NFC-e já está vinculada a uma despesa ativa na sua conta.',
+    recovery: 'none',
+  },
+  [API_ERROR_CODES.transactionAlreadyHasFiscalNote]: {
+    title: 'Esta despesa já possui uma nota fiscal',
+    description: 'Desvincule a nota fiscal atual antes de anexar outra.',
+    recovery: 'none',
+  },
+  [API_ERROR_CODES.transactionTypeDoesNotSupportFiscalNote]: {
+    title: 'Apenas despesas aceitam NFC-e',
+    description:
+      'Escolha uma transação do tipo despesa para vincular esta nota fiscal.',
+    recovery: 'none',
+  },
+  [API_ERROR_CODES.fiscalNoteUnsupportedUf]: {
+    title: 'Estado ainda não suportado',
+    description:
+      'A leitura automática de NFC-e para o estado desta nota fiscal ainda não está disponível.',
+    recovery: 'none',
+  },
+  [API_ERROR_CODES.fiscalNoteHomologationNotAllowed]: {
+    title: 'Nota de teste não permitida',
+    description:
+      'Apenas notas fiscais emitidas em ambiente de produção podem ser importadas.',
+    recovery: 'none',
+  },
+  [API_ERROR_CODES.fiscalNoteCancelledOrDenied]: {
+    title: 'Nota fiscal cancelada ou denegada',
+    description:
+      'A SEFAZ informou que este documento fiscal não é mais válido.',
+    recovery: 'none',
+  },
+  [API_ERROR_CODES.fiscalNoteRateLimitExceeded]: {
+    title: 'Muitas consultas em sequência',
+    description:
+      'Você atingiu o limite temporário de consultas. Aguarde alguns instantes antes de consultar outra nota.',
+    recovery: 'retry',
+  },
+  [API_ERROR_CODES.fiscalNoteParseFailed]: {
+    title: 'Não conseguimos ler o retorno da SEFAZ',
+    description:
+      'O formato retornado pela SEFAZ não pôde ser processado agora. Tente novamente mais tarde.',
+    recovery: 'retry',
+  },
+  [API_ERROR_CODES.fiscalNoteResponseTooLarge]: {
+    title: 'Resposta da SEFAZ excedeu o limite suportado',
+    description:
+      'Não foi possível processar esta consulta agora. Tente novamente mais tarde.',
+    recovery: 'retry',
+  },
+  [API_ERROR_CODES.sefazTemporarilyUnavailable]: {
+    title: 'SEFAZ temporariamente indisponível',
+    description:
+      'Não foi possível consultar a SEFAZ agora. Tente novamente em instantes.',
+    recovery: 'retry',
+  },
+  [API_ERROR_CODES.sefazTimeout]: {
+    title: 'A SEFAZ demorou para responder',
+    description:
+      'A consulta excedeu o tempo esperado. Tente novamente em instantes.',
+    recovery: 'retry',
   },
 }
 
@@ -393,6 +529,11 @@ const contextFallbacks: Record<ApiErrorContext, Copy> = {
       'Ajuste a imagem ou tente outra foto. Sua foto atual foi preservada.',
     recovery: 'correct-fields',
   },
+  'user.changelog.seen': {
+    title: 'Não foi possível sincronizar suas notificações',
+    description: 'Confira sua conexão e tente novamente em instantes.',
+    recovery: 'retry',
+  },
   'user.profile.update': {
     title: 'Não foi possível salvar o perfil',
     description:
@@ -431,9 +572,39 @@ const contextFallbacks: Record<ApiErrorContext, Copy> = {
   'transactions.list': loadFailure('as transações'),
   'transactions.detail': loadFailure('os detalhes da transação'),
   'transactions.create': saveFailure('criar a transação'),
+  'transactions.balance-adjustment': {
+    title: 'Não foi possível aplicar o reajuste',
+    description:
+      'Seus dados continuam nesta tela. Revise as informações e tente novamente.',
+    recovery: 'retry',
+  },
   'transactions.update': saveFailure('salvar as alterações da transação'),
   'transactions.confirm': actionFailure('efetivar esta transação'),
   'transactions.delete': actionFailure('excluir esta transação'),
+  'transactions.attachments.list': loadFailure('os comprovantes da transação'),
+  'transactions.attachments.add': {
+    title: 'Não foi possível enviar os comprovantes',
+    description:
+      'Verifique se os arquivos são PNG, JPEG ou WebP de até 5 MB e tente novamente.',
+    recovery: 'retry',
+  },
+  'transactions.attachments.reorder': {
+    title: 'Não foi possível reordenar os comprovantes',
+    description: 'Tente alterar a posição novamente.',
+    recovery: 'retry',
+  },
+  'transactions.attachments.delete': actionFailure('excluir este comprovante'),
+  'fiscal-notes.preview': {
+    title: 'Não foi possível consultar a NFC-e',
+    description:
+      'Confira sua conexão ou os dados da nota e tente novamente.',
+    recovery: 'retry',
+  },
+  'fiscal-notes.import': saveFailure('importar a NFC-e'),
+  'fiscal-notes.link': actionFailure('vincular a NFC-e à despesa'),
+  'fiscal-notes.list': loadFailure('as notas fiscais'),
+  'fiscal-notes.get': loadFailure('a nota fiscal'),
+  'fiscal-notes.unlink': actionFailure('desvincular a nota fiscal'),
   generic: serviceUnavailable(),
 }
 
@@ -448,7 +619,13 @@ export const resolveApiError = (
   const isNetworkError = isApiNetworkError(error)
   const retryAfterSeconds = parseRetryAfterSeconds(error)
 
-  const copy = resolveCopy(code, statusCode, context, isNetworkError)
+  const copy = resolveCopy(
+    code,
+    statusCode,
+    context,
+    isNetworkError,
+    retryAfterSeconds
+  )
 
   return {
     code,
@@ -460,17 +637,79 @@ export const resolveApiError = (
   }
 }
 
+const formatRetrySeconds = (seconds: number): string =>
+  `${seconds} ${seconds === 1 ? 'segundo' : 'segundos'}`
+
 const resolveCopy = (
   code: string | null,
   statusCode: number | null,
   context: ApiErrorContext,
-  isNetworkError: boolean
+  isNetworkError: boolean,
+  retryAfterSeconds: number | null
 ): Copy => {
   if (
     context === 'auth.sign-in' &&
     (code === API_ERROR_CODES.unauthorized || statusCode === 401)
   ) {
     return contextFallbacks[context]
+  }
+
+  if (
+    context === 'transactions.balance-adjustment' &&
+    code === API_ERROR_CODES.transactionCategoryUnavailable
+  ) {
+    return {
+      title: 'Não foi possível registrar o reajuste',
+      description:
+        'A configuração técnica de ajuste não está disponível para sua conta no momento.',
+      recovery: 'retry',
+    }
+  }
+
+  if (
+    (context === 'transactions.update' || context === 'transactions.confirm') &&
+    code === API_ERROR_CODES.transactionTypeDoesNotSupportFiscalNote
+  ) {
+    return {
+      title: 'Tipo da transação não pode ser alterado',
+      description:
+        'Desvincule a nota fiscal antes de alterar o tipo desta transação.',
+      recovery: 'none',
+    }
+  }
+
+  if (
+    context === 'fiscal-notes.list' &&
+    code === API_ERROR_CODES.fiscalNoteInvalidInput
+  ) {
+    return {
+      title: 'Filtros inválidos',
+      description:
+        'Confira os filtros de data, valor ou CNPJ informados e tente novamente.',
+      recovery: 'correct-fields',
+    }
+  }
+
+  if (
+    code === API_ERROR_CODES.fiscalNoteRateLimitExceeded &&
+    retryAfterSeconds !== null
+  ) {
+    return {
+      title: 'Muitas consultas em sequência',
+      description: `Aguarde ${formatRetrySeconds(retryAfterSeconds)} para consultar outra nota fiscal.`,
+      recovery: 'retry',
+    }
+  }
+
+  if (
+    code === API_ERROR_CODES.sefazTemporarilyUnavailable &&
+    retryAfterSeconds !== null
+  ) {
+    return {
+      title: 'SEFAZ temporariamente indisponível',
+      description: `Aguarde ${formatRetrySeconds(retryAfterSeconds)} e tente novamente.`,
+      recovery: 'retry',
+    }
   }
 
   return (

@@ -14,6 +14,8 @@ export const AUTH_ROUTES = {
   accounts: '/accounts',
   categories: '/categories',
   transactions: '/transactions',
+  fiscalNotes: '/fiscal-notes',
+  notifications: '/notifications',
   emailVerification: '/verification-email',
   emailVerificationPending: '/email-verification-pending',
   settings: SETTINGS_BASE_ROUTE,
@@ -30,6 +32,7 @@ export const AUTH_QUICK_ACTION_ROUTES = {
   income: `${AUTH_ROUTES.transactions}?view=INCOME&create=INCOME`,
   expense: `${AUTH_ROUTES.transactions}?view=EXPENSE&create=EXPENSE`,
   transfer: `${AUTH_ROUTES.transactions}?view=TRANSFER&create=TRANSFER`,
+  fiscalNote: `${AUTH_ROUTES.transactions}?view=EXPENSE&create=FISCAL_NOTE`,
   category: `${AUTH_ROUTES.categories}?create=EXPENSE`,
 } as const
 
@@ -37,6 +40,7 @@ export const AUTH_API_ENDPOINTS = {
   signUp: '/auth/sign-up',
   signIn: '/auth/sign-in',
   me: '/users/me',
+  markChangelogSeen: '/users/me/changelog-seen',
   refresh: '/auth/refresh',
   logout: '/auth/logout',
   emailVerificationConfirm: '/auth/email-verification/confirm',

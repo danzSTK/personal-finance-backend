@@ -1,9 +1,9 @@
 import {
   ArrowLeftRight,
-  CircleDollarSign,
   HandCoins,
   ListChecks,
   ReceiptText,
+  SlidersHorizontal,
   WalletCards,
   type LucideIcon,
 } from 'lucide-react'
@@ -15,9 +15,17 @@ export const TRANSACTION_ROUTES = {
 } as const
 
 export const TRANSACTION_CREATE_INTENT_QUERY_PARAM = 'create'
+export const TRANSACTION_OPEN_ID_QUERY_PARAM = 'openTransaction'
 
 export const TRANSACTION_API_ENDPOINTS = {
   transactions: '/transactions',
+  balanceAdjustments: '/transactions/balance-adjustments',
+  attachments: (transactionId: string) =>
+    `/transactions/${transactionId}/attachments`,
+  attachmentPositions: (transactionId: string) =>
+    `/transactions/${transactionId}/attachments/positions`,
+  attachmentItem: (transactionId: string, attachmentId: string) =>
+    `/transactions/${transactionId}/attachments/${attachmentId}`,
 } as const
 
 const TRANSACTION_QUERY_ROOT = ['transactions'] as const
@@ -27,6 +35,8 @@ export const TRANSACTION_QUERY_KEYS = {
   list: (params: unknown) => [...TRANSACTION_QUERY_ROOT, 'list', params] as const,
   detail: (transactionId: string) =>
     [...TRANSACTION_QUERY_ROOT, 'detail', transactionId] as const,
+  attachments: (transactionId: string) =>
+    ['transaction-attachments', transactionId] as const,
 } as const
 
 export const TRANSACTION_PAGE_SIZE_OPTIONS = [10, 20, 50, 100] as const
@@ -71,22 +81,29 @@ export const TRANSACTION_VIEW_OPTIONS: Array<{
     icon: ArrowLeftRight,
     tone: 'info',
   },
+  {
+    value: 'ADJUSTMENT',
+    label: 'Ajustes',
+    icon: SlidersHorizontal,
+    tone: 'info',
+  },
 ]
 
 export const TRANSACTION_TYPE_ICONS: Record<TransactionType, LucideIcon> = {
   INCOME: HandCoins,
   EXPENSE: ReceiptText,
   TRANSFER: ArrowLeftRight,
-  ADJUSTMENT: CircleDollarSign,
+  ADJUSTMENT: SlidersHorizontal,
 }
 
 export const TRANSACTION_VIEW_CREATE_LABELS: Record<
-  Extract<TransactionView, 'EXPENSE' | 'INCOME' | 'TRANSFER'>,
+  Extract<TransactionView, 'EXPENSE' | 'INCOME' | 'TRANSFER' | 'ADJUSTMENT'>,
   string
 > = {
   EXPENSE: 'Nova despesa',
   INCOME: 'Nova receita',
   TRANSFER: 'Nova transferência',
+  ADJUSTMENT: 'Novo ajuste',
 }
 
 export const TRANSACTION_ACCOUNT_FALLBACK_ICON = WalletCards

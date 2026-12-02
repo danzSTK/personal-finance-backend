@@ -1,5 +1,13 @@
-import type { CSSProperties, ReactNode } from 'react'
-import { ArrowLeftRight, Edit3, Paperclip, Trash2 } from 'lucide-react'
+import { useMemo, type CSSProperties, type ReactNode } from 'react'
+import {
+  ArrowLeftRight,
+  Edit3,
+  QrCode,
+  SlidersHorizontal,
+  Trash2,
+  TrendingDown,
+  TrendingUp,
+} from 'lucide-react'
 import { AccountIdentity } from '@/features/accounts'
 import type { Account } from '@/features/accounts/types/account.types'
 import type { Category } from '@/features/categories/types/category.types'
@@ -9,8 +17,16 @@ import {
   getCategoryIconKey,
   getCategoryIconOption,
 } from '@/features/categories/utils/category.utils'
+import {
+  type FiscalNoteDetail,
+  FiscalNoteSummaryCard,
+  useTransactionFiscalNote,
+} from '@/features/fiscal-notes'
+import { ApiErrorAlert } from '@/shared/components/molecules/ApiErrorAlert'
+import { Button } from '@/shared/components/ui/button'
+import { Skeleton } from '@/shared/components/ui/skeleton'
+import { resolveApiError } from '@/shared/errors'
 import { useIsMobile } from '@/shared/hooks/use-mobile'
-import { Button } from '@/shared/lib/button'
 import { cn } from '@/shared/lib/utils'
 import { formatCurrencyFromCents } from '@/shared/utils/formatters'
 import {
@@ -21,6 +37,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from '@/shared/components/ui/sheet'
+import type { Transaction } from '../../types/transaction.types'
 import type { TransactionDetailsSheetState } from '../../types/transaction-ui.types'
 import {
   formatSignedTransactionAmount,
@@ -29,12 +46,16 @@ import {
   getCategoryName,
   getConfirmActionLabel,
   getTransactionAmountClassName,
+  getTransactionCreatedDescription,
+  getTransactionDateLabel,
   getTransactionDerivedStatus,
   getTransactionDescription,
+  getTransactionDirectionLabel,
   getTransactionTypeLabel,
   getTransactionTypeIcon,
 } from '../../utils/transaction.utils'
 import { TransactionStatusPill } from '../molecules/TransactionStatusPill'
+import { TransactionAttachmentsGallery } from './TransactionAttachmentsGallery'
 
 interface TransactionDetailsSheetProps {
   state: TransactionDetailsSheetState
@@ -44,6 +65,12 @@ interface TransactionDetailsSheetProps {
   onConfirm: () => void
   onDelete: () => void
   onEdit: () => void
+  onLinkFiscalNote?: (transaction: Transaction) => void
+  onViewFiscalNote?: (fiscalNote: FiscalNoteDetail) => void
+  onUnlinkFiscalNote?: (
+    transaction: Transaction,
+    fiscalNote: FiscalNoteDetail
+  ) => void
 }
 
 export function TransactionDetailsSheet({
@@ -54,9 +81,23 @@ export function TransactionDetailsSheet({
   onConfirm,
   onDelete,
   onEdit,
+  onLinkFiscalNote,
+  onViewFiscalNote,
+  onUnlinkFiscalNote,
 }: TransactionDetailsSheetProps) {
   const transaction = state?.transaction ?? null
   const isMobile = useIsMobile()
+  const isExpense = transaction?.type === 'EXPENSE'
+  const fiscalNoteQuery = useTransactionFiscalNote(transaction?.id, {
+    enabled: Boolean(transaction && isExpense && transaction.hasFiscalNote),
+  })
+  const fiscalNoteErrorPresentation = useMemo(
+    () =>
+      fiscalNoteQuery.error
+        ? resolveApiError(fiscalNoteQuery.error, 'fiscal-notes.get')
+        : null,
+    [fiscalNoteQuery.error]
+  )
   const derivedStatus = transaction
     ? getTransactionDerivedStatus(transaction)
     : 'PENDING'
@@ -70,13 +111,12 @@ export function TransactionDetailsSheet({
         {transaction ? (
           <>
             <div className="overflow-y-auto p-6">
-              <SheetHeader className="pr-8 text-left">
+              <SheetHeader className="p-0 pr-8 text-left">
                 <SheetTitle className="text-foreground">
                   {getTransactionDescription(transaction)}
                 </SheetTitle>
                 <SheetDescription className="text-muted-foreground">
-                  {getTransactionTypeLabel(transaction.type)} registrada em{' '}
-                  {formatTransactionDate(transaction.date)}.
+                  {getTransactionCreatedDescription(transaction)}
                 </SheetDescription>
               </SheetHeader>
 
@@ -84,7 +124,10 @@ export function TransactionDetailsSheet({
                 <p
                   className={cn(
                     'numeric text-2xl font-semibold',
-                    getTransactionAmountClassName(transaction.type)
+                    getTransactionAmountClassName(
+                      transaction.type,
+                      transaction.direction
+                    )
                   )}
                 >
                   {formatSignedTransactionAmount(
@@ -101,8 +144,38 @@ export function TransactionDetailsSheet({
                 <DetailItem label="Situação">
                   <TransactionStatusPill status={derivedStatus} />
                 </DetailItem>
-                <DetailItem label="Data">
-                  {formatTransactionDate(transaction.date)}
+                {transaction.type === 'ADJUSTMENT' ? (
+                  <DetailItem label="Direção">
+                    <span className="inline-flex min-w-0 items-center gap-2">
+                      <span
+                        className={cn(
+                          'inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg',
+                          transaction.direction === 'INCREASE'
+                            ? 'bg-state-income/10 text-state-income'
+                            : transaction.direction === 'DECREASE'
+                              ? 'bg-state-expense/10 text-state-expense'
+                              : 'bg-state-info/10 text-state-info'
+                        )}
+                      >
+                        {transaction.direction === 'DECREASE' ? (
+                          <TrendingDown className="h-4 w-4" />
+                        ) : (
+                          <TrendingUp className="h-4 w-4" />
+                        )}
+                      </span>
+                      <span className="truncate">
+                        {getTransactionDirectionLabel(
+                          transaction.direction,
+                          'full'
+                        )}
+                      </span>
+                    </span>
+                  </DetailItem>
+                ) : null}
+                <DetailItem label={getTransactionDateLabel(transaction.type)}>
+                  <span className="numeric">
+                    {formatTransactionDate(transaction.date)}
+                  </span>
                 </DetailItem>
                 <DetailItem label="Categoria">
                   <TransactionCategoryDetail
@@ -138,16 +211,86 @@ export function TransactionDetailsSheet({
                     />
                   </DetailItem>
                 ) : null}
-                <DetailItem label="Anexos">
-                  <span className="inline-flex items-center gap-2 text-muted-foreground">
-                    <Paperclip className="h-4 w-4" />
-                    Em breve
-                  </span>
-                </DetailItem>
-                <DetailItem label="Mais detalhes">
-                  <span className="text-muted-foreground">Em breve</span>
-                </DetailItem>
               </dl>
+
+              {transaction.type === 'INCOME' || transaction.type === 'EXPENSE' ? (
+                <div className="mt-6">
+                  <h4 className="mb-2 text-sm font-medium text-foreground">
+                    Comprovantes
+                  </h4>
+                  <TransactionAttachmentsGallery transaction={transaction} />
+                </div>
+              ) : null}
+
+              {transaction.type === 'EXPENSE' ? (
+                <div className="mt-6">
+                  <h4 className="mb-2 text-sm font-medium text-foreground">
+                    Nota fiscal
+                  </h4>
+                  {transaction.hasFiscalNote ? (
+                    fiscalNoteQuery.isLoading ? (
+                      <div
+                        role="status"
+                        aria-label="Carregando nota fiscal"
+                        className="space-y-3 rounded-2xl border border-border bg-secondary p-4"
+                      >
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="space-y-2">
+                            <Skeleton className="h-5 w-24 rounded-full bg-card" />
+                            <Skeleton className="h-4 w-44 rounded-lg bg-card" />
+                            <Skeleton className="h-3 w-32 rounded-lg bg-card" />
+                          </div>
+                          <Skeleton className="h-8 w-20 rounded-lg bg-card" />
+                        </div>
+                        <Skeleton className="h-20 w-full rounded-xl bg-card" />
+                        <Skeleton className="h-10 w-full rounded-xl bg-card" />
+                      </div>
+                    ) : fiscalNoteErrorPresentation ? (
+                      <ApiErrorAlert
+                        error={fiscalNoteErrorPresentation}
+                        onRetry={() => void fiscalNoteQuery.refetch()}
+                      />
+                    ) : fiscalNoteQuery.data ? (
+                      <FiscalNoteSummaryCard
+                        fiscalNote={fiscalNoteQuery.data}
+                        onViewFullList={() =>
+                          onViewFiscalNote?.(fiscalNoteQuery.data)
+                        }
+                        onUnlink={() =>
+                          onUnlinkFiscalNote?.(
+                            transaction,
+                            fiscalNoteQuery.data
+                          )
+                        }
+                      />
+                    ) : null
+                  ) : (
+                    <div className="flex flex-col gap-3 rounded-2xl border border-border bg-secondary p-4 sm:flex-row sm:items-center sm:justify-between">
+                      <div className="min-w-0">
+                        <p className="text-sm font-medium text-foreground">
+                          Nenhuma NFC-e vinculada
+                        </p>
+                        <p className="mt-0.5 text-xs text-muted-foreground">
+                          Leia o QR Code do cupom fiscal para anexar a lista de
+                          compras.
+                        </p>
+                      </div>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className="h-10 shrink-0 rounded-xl border-border bg-card text-foreground hover:bg-accent hover:text-foreground"
+                        onClick={() => onLinkFiscalNote?.(transaction)}
+                      >
+                        <QrCode
+                          className="h-4 w-4 text-brand"
+                          aria-hidden="true"
+                        />
+                        Vincular NFC-e
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              ) : null}
             </div>
 
             <SheetFooter className="mt-auto gap-2 border-t border-border bg-card p-4">
@@ -241,6 +384,19 @@ function TransactionCategoryDetail({
           <ArrowLeftRight className="h-4 w-4" />
         </span>
         <span className="truncate">Transferência</span>
+      </span>
+    )
+  }
+
+  if (transaction.type === 'ADJUSTMENT') {
+    return (
+      <span className="inline-flex min-w-0 items-center gap-2">
+        <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-state-info/10 text-state-info">
+          <SlidersHorizontal className="h-4 w-4" />
+        </span>
+        <span className="truncate">
+          {getCategoryName(categories, transaction)}
+        </span>
       </span>
     )
   }
