@@ -27,6 +27,7 @@ const mockUser: User = {
   status: AUTH_USER_STATUS.active,
   createdAt: '2026-08-26T00:00:00.000Z',
   updatedAt: '2026-08-26T00:00:00.000Z',
+  lastChangelogSeenAt: '2026-12-02T16:00:00.000Z',
   providers: [{ provider: 'EMAIL', linkedAt: '2026-08-26T00:00:00.000Z' }],
 }
 
@@ -36,7 +37,7 @@ function LocationPathname() {
 }
 
 const renderShell = (
-  activeSection: 'dashboard' | 'fiscal-notes' = 'dashboard',
+  activeSection: 'dashboard' | 'fiscal-notes' | 'notifications' = 'dashboard',
   initialEntry = '/dashboard'
 ) => {
   const queryClient = new QueryClient({
@@ -78,7 +79,14 @@ const renderShell = (
 describe('AuthAppShell', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    window.sessionStorage.clear()
     vi.mocked(api.get).mockResolvedValue({ data: mockUser })
+    vi.mocked(api.post).mockResolvedValue({
+      data: {
+        object: 'user.changelog_seen',
+        lastChangelogSeenAt: '2026-12-02T16:00:00.000Z',
+      },
+    })
     useAuthStore.setState({ user: mockUser, isAuthenticated: true })
 
     Object.defineProperty(window, 'matchMedia', {
@@ -98,6 +106,7 @@ describe('AuthAppShell', () => {
   })
 
   afterEach(() => {
+    window.sessionStorage.clear()
     useAuthStore.setState({ user: null, isAuthenticated: false })
   })
 
@@ -116,7 +125,7 @@ describe('AuthAppShell', () => {
     )
   })
 
-  it('mantém os 5 slots na barra mobile, destaca Mais quando activeSection é fiscal-notes e exibe Notas fiscais no topo do sheet Mais', async () => {
+  it('mantém os 5 slots na barra mobile, destaca Mais quando activeSection é fiscal-notes e exibe Notificações e Notas fiscais no sheet Mais', async () => {
     const user = userEvent.setup()
     renderShell('fiscal-notes', AUTH_ROUTES.fiscalNotes)
 
@@ -140,6 +149,9 @@ describe('AuthAppShell', () => {
 
     const dialog = await screen.findByRole('dialog')
     const menuButtons = within(dialog).getAllByRole('button')
+    const notificationsMenuItem = within(dialog).getByRole('button', {
+      name: /Notificações/i,
+    })
     const fiscalNotesMenuItem = within(dialog).getByRole('button', {
       name: /Notas fiscais/i,
     })
@@ -147,6 +159,10 @@ describe('AuthAppShell', () => {
       name: /Categorias/i,
     })
 
+    expect(notificationsMenuItem).toBeInTheDocument()
+    expect(menuButtons.indexOf(notificationsMenuItem)).toBeLessThan(
+      menuButtons.indexOf(fiscalNotesMenuItem)
+    )
     expect(fiscalNotesMenuItem).toBeInTheDocument()
     expect(menuButtons.indexOf(fiscalNotesMenuItem)).toBeLessThan(
       menuButtons.indexOf(categoriesMenuItem)
@@ -154,5 +170,59 @@ describe('AuthAppShell', () => {
     expect(
       within(dialog).getByText('NFC-e e histórico de compras')
     ).toBeInTheDocument()
+  })
+
+  it('abre o popup automático da v0.3.0 para usuário ACTIVE com novidades não lidas e dispara POST /users/me/changelog-seen ao fechar', async () => {
+    const user = userEvent.setup()
+    const unreadUser: User = {
+      ...mockUser,
+      lastChangelogSeenAt: '2026-11-27T00:00:00.000Z',
+    }
+    vi.mocked(api.get).mockResolvedValue({ data: unreadUser })
+    useAuthStore.setState({ user: unreadUser, isAuthenticated: true })
+
+    renderShell('dashboard', AUTH_ROUTES.dashboard)
+
+    const dialog = await screen.findByRole('dialog')
+    expect(
+      within(dialog).getByText(
+        'Leitor de Notas Fiscais (NFC-e) e Central de Notificações'
+      )
+    ).toBeInTheDocument()
+
+    await user.click(
+      within(dialog).getByRole('button', { name: /Ver todas as notificações/i })
+    )
+
+    expect(api.post).toHaveBeenCalledWith('/users/me/changelog-seen')
+    expect(screen.getByTestId('location-pathname')).toHaveTextContent(
+      AUTH_ROUTES.notifications
+    )
+  })
+
+  it('não abre popup automático para usuário com email pendente', () => {
+    const pendingUser: User = {
+      ...mockUser,
+      status: AUTH_USER_STATUS.pendingEmailVerification,
+      lastChangelogSeenAt: null,
+    }
+    vi.mocked(api.get).mockResolvedValue({ data: pendingUser })
+    useAuthStore.setState({ user: pendingUser, isAuthenticated: true })
+
+    renderShell('dashboard', AUTH_ROUTES.dashboard)
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('não abre popup automático quando o usuário já está em /notifications', () => {
+    const unreadActiveUser: User = {
+      ...mockUser,
+      status: AUTH_USER_STATUS.active,
+      lastChangelogSeenAt: '2026-11-27T00:00:00.000Z',
+    }
+    vi.mocked(api.get).mockResolvedValue({ data: unreadActiveUser })
+    useAuthStore.setState({ user: unreadActiveUser, isAuthenticated: true })
+
+    renderShell('notifications', AUTH_ROUTES.notifications)
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 })
