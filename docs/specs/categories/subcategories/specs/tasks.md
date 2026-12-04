@@ -59,8 +59,8 @@ related:
 ## Wave 5 — Testes E2E, Integração Real (PostgreSQL 16 + Redis 7) e Documentação Viva
 
 - [x] 11. Criar suíte E2E `api/test/categories-subcategories.e2e-spec.ts` cobrindo contratos HTTP de `categories` e `GET /transactions` (sem Docker) e documentar em `docs/tests/e2e/categories-subcategories.md` + `docs/tests/e2e/README.md`.
-- [ ] 12. Criar suíte de integração `api/test/categories-subcategories-postgres-redis.integration-spec.ts` validando migration `up -> down -> up`, compatibilidade N/N+1, trigger PostgreSQL contra SQL direto, `ON DELETE NO ACTION` com cascade de `users`, concorrência real, queries de árvore/busca, filtro hierárquico de transações e cache Redis `v2` (incluindo rollback); documentar em `docs/tests/integration/categories-subcategories-postgres-redis.md` + `docs/tests/integration/README.md`.
-- [ ] 13. Atualizar documentação viva do repositório:
+- [x] 12. Criar suíte de integração `api/test/categories-subcategories-postgres-redis.integration-spec.ts` validando migration `up -> down -> up`, compatibilidade N/N+1, trigger PostgreSQL contra SQL direto, `ON DELETE NO ACTION` com cascade de `users`, concorrência real, queries de árvore/busca, filtro hierárquico de transações e cache Redis `v2` (incluindo rollback); documentar em `docs/tests/integration/categories-subcategories-postgres-redis.md` + `docs/tests/integration/README.md`.
+- [x] 13. Atualizar documentação viva do repositório:
   - `docs/database/schema.md`;
   - `docs/categories/decisions/categories.md` e `docs/categories/decisions/subcategories.md` (consolidando as 18 decisões do Notion + `ON DELETE NO ACTION`) + `docs/categories/README.md`;
   - `docs/integrations/categories/*.md` e `docs/integrations/transactions/list-transactions.md`;
