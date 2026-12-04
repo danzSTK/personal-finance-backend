@@ -4,6 +4,7 @@ import { showApiErrorToast } from '@/shared/errors'
 import { toast } from '@/shared/hooks/use-toast'
 import {
   CATEGORY_API_ENDPOINTS,
+  CATEGORY_EXTERNAL_QUERY_KEY_PREFIXES,
   CATEGORY_QUERY_KEYS,
 } from '../constants/category.constants'
 import type {
@@ -12,6 +13,7 @@ import type {
   DeleteCategoryWithMergeDto,
   UpdateCategoryDto,
 } from '../types/category.types'
+import { isSubcategory } from '../utils/category.utils'
 
 const categoryPath = (categoryId: string) =>
   `${CATEGORY_API_ENDPOINTS.categories}/${categoryId}`
@@ -39,9 +41,12 @@ export const useCreateCategory = () => {
     },
     onSuccess: (category) => {
       void invalidateCategories()
+      const isChild = isSubcategory(category)
       toast({
-        title: 'Categoria criada',
-        description: `${category.displayName} já está disponível.`,
+        title: isChild ? 'Subcategoria criada' : 'Categoria criada',
+        description: isChild
+          ? `${category.displayName} já está disponível na categoria principal.`
+          : `${category.displayName} já está disponível.`,
       })
     },
   })
@@ -68,6 +73,26 @@ export const useUpdateCategory = () => {
         description: `${category.displayName} foi salva com sucesso.`,
       })
     },
+  })
+}
+
+export const usePromoteCategory = () => {
+  const invalidateCategories = useInvalidateCategories()
+
+  return useMutation({
+    mutationFn: async (categoryId: string) => {
+      const dto: UpdateCategoryDto = { parentId: null }
+      const { data } = await api.patch<Category>(categoryPath(categoryId), dto)
+      return data
+    },
+    onSuccess: (category) => {
+      void invalidateCategories()
+      toast({
+        title: 'Subcategoria promovida',
+        description: `${category.displayName} agora é uma categoria principal.`,
+      })
+    },
+    onError: (error) => showApiErrorToast(error, 'categories.update'),
   })
 }
 
@@ -125,6 +150,7 @@ export const useDeleteCategory = () => {
 }
 
 export const useDeleteCategoryWithMerge = () => {
+  const queryClient = useQueryClient()
   const invalidateCategories = useInvalidateCategories()
 
   return useMutation({
@@ -139,6 +165,10 @@ export const useDeleteCategoryWithMerge = () => {
     },
     onSuccess: () => {
       void invalidateCategories()
+      void queryClient.invalidateQueries({
+        queryKey: CATEGORY_EXTERNAL_QUERY_KEY_PREFIXES.transactions,
+        exact: false,
+      })
       toast({
         title: 'Categoria excluída',
         description: 'Os lançamentos foram movidos para a categoria escolhida.',

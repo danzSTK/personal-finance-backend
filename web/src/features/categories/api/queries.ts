@@ -7,9 +7,9 @@ import {
   CATEGORY_QUERY_KEYS,
 } from '../constants/category.constants'
 import type {
-  Category,
   CategoryListResponse,
   CategoryMetadataResponse,
+  GetCategoryResponse,
   ListCategoriesParams,
   ManageableCategoryType,
 } from '../types/category.types'
@@ -22,13 +22,19 @@ interface UseCategoriesParams {
   includeArchived: boolean
 }
 
-export const useCategories = ({
-  page,
-  limit,
-  type,
-  search,
-  includeArchived,
-}: UseCategoriesParams) =>
+export interface UseCategoriesOptions {
+  enabled?: boolean
+}
+
+export interface UseCategoryOptions {
+  includeArchived?: boolean
+  enabled?: boolean
+}
+
+export const useCategories = (
+  { page, limit, type, search, includeArchived }: UseCategoriesParams,
+  options?: UseCategoriesOptions
+) =>
   useQuery({
     queryKey: CATEGORY_QUERY_KEYS.list({
       page,
@@ -37,6 +43,7 @@ export const useCategories = ({
       search,
       includeArchived,
     }),
+    enabled: options?.enabled ?? true,
     queryFn: async () => {
       const params: ListCategoriesParams = {
         page,
@@ -60,15 +67,24 @@ export const useCategories = ({
     retry: (failureCount) => failureCount < 2,
   })
 
-export const useCategory = (categoryId: string | null) =>
+export const useCategory = (
+  categoryId: string | null,
+  options?: UseCategoryOptions
+) =>
   useQuery({
     queryKey: categoryId
-      ? CATEGORY_QUERY_KEYS.detail(categoryId)
+      ? CATEGORY_QUERY_KEYS.detail(categoryId, options?.includeArchived)
       : CATEGORY_QUERY_KEYS.detail('idle'),
-    enabled: categoryId !== null,
+    enabled: categoryId !== null && (options?.enabled ?? true),
     queryFn: async () => {
-      const { data } = await api.get<Category>(
-        `${CATEGORY_API_ENDPOINTS.categories}/${categoryId}`
+      const params =
+        options?.includeArchived !== undefined
+          ? { includeArchived: options.includeArchived }
+          : undefined
+
+      const { data } = await api.get<GetCategoryResponse>(
+        `${CATEGORY_API_ENDPOINTS.categories}/${categoryId}`,
+        params ? { params } : undefined
       )
 
       return data

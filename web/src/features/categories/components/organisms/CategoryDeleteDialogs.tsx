@@ -1,13 +1,6 @@
 import { useMemo, useState } from 'react'
-import { ArrowRight, Trash2 } from 'lucide-react'
+import { AlertTriangle, Trash2 } from 'lucide-react'
 import { ApiErrorAlert } from '@/shared/components/molecules/ApiErrorAlert'
-import {
-  API_ERROR_CODES,
-  isApiErrorCode,
-  resolveApiError,
-} from '@/shared/errors'
-import { Button } from '@/shared/components/ui/button'
-import { cn } from '@/shared/lib/utils'
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -17,6 +10,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/shared/components/ui/alert-dialog'
+import { Button } from '@/shared/components/ui/button'
 import {
   Dialog,
   DialogContent,
@@ -26,6 +20,11 @@ import {
   DialogTitle,
 } from '@/shared/components/ui/dialog'
 import {
+  API_ERROR_CODES,
+  isApiErrorCode,
+  resolveApiError,
+} from '@/shared/errors'
+import {
   useDeleteCategory,
   useDeleteCategoryWithMerge,
 } from '../../api/mutations'
@@ -34,11 +33,14 @@ import { CATEGORY_DEFAULT_PAGE } from '../../constants/category.constants'
 import type { ManageableCategoryType } from '../../types/category.types'
 import type { CategoryDeleteState } from '../../types/category-ui.types'
 import {
-  getCategoryIconKey,
-  getCategoryIconOption,
+  buildCategoryLookup,
+  canManageCategory,
+  filterActiveCategoryTree,
+  formatCategoryHierarchyLabel,
   getCategoryTypeLabel,
   isManagementType,
 } from '../../utils/category.utils'
+import { CategoryHierarchyCommand } from '../molecules/CategoryHierarchyCommand'
 
 interface CategoryDeleteDialogsProps {
   state: CategoryDeleteState
@@ -58,6 +60,9 @@ export function CategoryDeleteDialogs({
     category && isManagementType(category.type) ? category.type : 'EXPENSE'
   const isMergeOpen = state?.mode === 'merge' && category !== null
   const isConfirmOpen = state?.mode === 'confirm' && category !== null
+  const hasKnownChildren =
+    state?.mode === 'confirm' && Boolean(state.hasKnownChildren)
+
   const deleteError = deleteCategoryMutation.error
     ? resolveApiError(deleteCategoryMutation.error, 'categories.delete')
     : null
@@ -66,26 +71,65 @@ export function CategoryDeleteDialogs({
     : null
 
   const { data: targetCategoriesResponse, isLoading: isLoadingTargets } =
-    useCategories({
-      page: CATEGORY_DEFAULT_PAGE,
-      limit: 100,
-      type: targetType,
-      search: '',
-      includeArchived: false,
-    })
+    useCategories(
+      {
+        page: CATEGORY_DEFAULT_PAGE,
+        limit: 100,
+        type: targetType,
+        search: '',
+        includeArchived: false,
+      },
+      { enabled: isMergeOpen }
+    )
 
-  const targetCategories = useMemo(
-    () =>
-      (targetCategoriesResponse?.data ?? []).filter(
-        (target) =>
-          target.id !== category?.id &&
-          !target.isArchived &&
-          target.isEditable &&
-          target.isVisibleInManagement &&
-          target.type === targetType
-      ),
-    [category?.id, targetCategoriesResponse?.data, targetType]
+  const eligibleTargetTree = useMemo(() => {
+    const activeTree = filterActiveCategoryTree(
+      targetCategoriesResponse?.data ?? [],
+      targetType
+    )
+
+    return activeTree
+      .filter((root) => canManageCategory(root))
+      .map((root) => ({
+        ...root,
+        children: root.children.filter((child) => canManageCategory(child)),
+      }))
+  }, [targetCategoriesResponse?.data, targetType])
+
+  const visibleTargetCount = useMemo(() => {
+    if (!category) {
+      return 0
+    }
+
+    return eligibleTargetTree
+      .filter((root) => root.id !== category.id)
+      .reduce(
+        (total, root) =>
+          total +
+          1 +
+          root.children.filter((child) => child.id !== category.id).length,
+        0
+      )
+  }, [category, eligibleTargetTree])
+
+  const targetLookup = useMemo(
+    () => buildCategoryLookup(eligibleTargetTree),
+    [eligibleTargetTree]
   )
+
+  const selectedTargetLabel = useMemo(() => {
+    if (!targetCategoryId) {
+      return null
+    }
+
+    const selected = targetLookup.byId.get(targetCategoryId)
+    if (!selected) {
+      return null
+    }
+
+    const parent = targetLookup.parentById.get(selected.id) ?? null
+    return formatCategoryHierarchyLabel(selected, parent)
+  }, [targetCategoryId, targetLookup])
 
   const close = () => {
     setTargetCategoryId(null)
@@ -95,7 +139,7 @@ export function CategoryDeleteDialogs({
   }
 
   const handleDelete = () => {
-    if (!category) {
+    if (!category || hasKnownChildren) {
       return
     }
 
@@ -140,11 +184,30 @@ export function CategoryDeleteDialogs({
             <AlertDialogTitle>Excluir categoria?</AlertDialogTitle>
             <AlertDialogDescription className="text-muted-foreground">
               {category
-                ? `${category.displayName} será removida se não houver lançamentos vinculados.`
-                : 'A categoria será removida se não houver lançamentos vinculados.'}
+                ? `${category.displayName} será removida se não houver lançamentos ou subcategorias vinculados.`
+                : 'A categoria será removida se não houver lançamentos ou subcategorias vinculados.'}
             </AlertDialogDescription>
           </AlertDialogHeader>
+
+          {hasKnownChildren ? (
+            <div
+              role="alert"
+              className="flex items-start gap-2.5 rounded-2xl border border-state-warning/40 bg-state-warning/10 p-3 text-sm text-foreground"
+            >
+              <AlertTriangle
+                className="mt-0.5 h-4 w-4 shrink-0 text-state-warning"
+                aria-hidden="true"
+              />
+              <p className="leading-5">
+                Esta categoria possui subcategorias vinculadas. Mova ou exclua
+                todas as subcategorias primeiro para poder excluir esta
+                categoria principal.
+              </p>
+            </div>
+          ) : null}
+
           {deleteError ? <ApiErrorAlert error={deleteError} /> : null}
+
           <AlertDialogFooter>
             <AlertDialogCancel className="border-border bg-secondary text-foreground hover:bg-accent hover:text-foreground">
               Cancelar
@@ -152,7 +215,7 @@ export function CategoryDeleteDialogs({
             <Button
               type="button"
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-              disabled={deleteCategoryMutation.isPending}
+              disabled={deleteCategoryMutation.isPending || hasKnownChildren}
               onClick={handleDelete}
             >
               {deleteCategoryMutation.isPending ? 'Excluindo...' : 'Excluir'}
@@ -173,62 +236,52 @@ export function CategoryDeleteDialogs({
           <DialogHeader className="pr-10">
             <DialogTitle>Mover lançamentos antes de excluir</DialogTitle>
             <DialogDescription className="text-muted-foreground">
-              Escolha uma categoria ativa de {getCategoryTypeLabel(targetType)}
-              para receber os lançamentos de {category?.displayName}.
+              Escolha uma categoria ou subcategoria ativa de{' '}
+              {getCategoryTypeLabel(targetType).toLowerCase()} para receber os
+              lançamentos de {category?.displayName}.
             </DialogDescription>
           </DialogHeader>
 
           <div className="space-y-3">
             {mergeError ? <ApiErrorAlert error={mergeError} /> : null}
+
             {isLoadingTargets ? (
               <div className="rounded-2xl border border-border bg-secondary p-4 text-sm text-muted-foreground">
                 Carregando categorias disponíveis...
               </div>
             ) : null}
 
-            {!isLoadingTargets && targetCategories.length === 0 ? (
+            {!isLoadingTargets && visibleTargetCount === 0 ? (
               <div className="rounded-2xl border border-border bg-secondary p-4 text-sm leading-6 text-muted-foreground">
                 Nenhuma categoria ativa do mesmo tipo está disponível. Crie ou
                 restaure uma categoria antes de excluir esta.
               </div>
             ) : null}
 
-            {targetCategories.map((target) => {
-              const Icon = getCategoryIconOption(
-                getCategoryIconKey(target)
-              ).icon
-              const isSelected = targetCategoryId === target.id
+            {!isLoadingTargets && visibleTargetCount > 0 ? (
+              <div className="overflow-hidden rounded-2xl border border-border bg-secondary/30">
+                <CategoryHierarchyCommand
+                  categories={eligibleTargetTree}
+                  selectedId={targetCategoryId}
+                  onSelect={setTargetCategoryId}
+                  excludeCategoryId={category?.id}
+                  highlightParentId={category?.parentId ?? null}
+                  searchPlaceholder="Buscar categoria ou subcategoria destino..."
+                  emptyMessage="Nenhuma categoria destino encontrada."
+                  className="bg-transparent"
+                  listClassName="max-h-64"
+                />
+              </div>
+            ) : null}
 
-              return (
-                <button
-                  key={target.id}
-                  type="button"
-                  className={cn(
-                    'flex w-full items-center justify-between gap-3 rounded-2xl border p-4 text-left transition focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card',
-                    isSelected
-                      ? 'border-primary bg-primary/15 text-foreground'
-                      : 'border-border bg-secondary text-muted-foreground hover:border-primary/60 hover:bg-accent hover:text-foreground'
-                  )}
-                  onClick={() => setTargetCategoryId(target.id)}
-                  aria-pressed={isSelected}
-                >
-                  <span className="flex min-w-0 items-center gap-3">
-                    <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-card">
-                      <Icon className="h-4 w-4" />
-                    </span>
-                    <span className="min-w-0">
-                      <span className="block truncate text-sm font-medium">
-                        {target.displayName}
-                      </span>
-                      <span className="block truncate text-xs text-muted-foreground">
-                        {target.description || 'Sem descrição'}
-                      </span>
-                    </span>
-                  </span>
-                  <ArrowRight className="h-4 w-4 shrink-0" />
-                </button>
-              )
-            })}
+            {selectedTargetLabel ? (
+              <p className="text-xs text-muted-foreground">
+                Destino selecionado:{' '}
+                <span className="font-medium text-foreground">
+                  {selectedTargetLabel}
+                </span>
+              </p>
+            ) : null}
           </div>
 
           <DialogFooter className="gap-2">
@@ -246,11 +299,11 @@ export function CategoryDeleteDialogs({
               disabled={
                 !targetCategoryId ||
                 deleteWithMergeMutation.isPending ||
-                targetCategories.length === 0
+                visibleTargetCount === 0
               }
               onClick={handleMergeDelete}
             >
-              <Trash2 className="h-4 w-4" />
+              <Trash2 className="h-4 w-4" aria-hidden="true" />
               {deleteWithMergeMutation.isPending
                 ? 'Movendo...'
                 : 'Mover e excluir'}
