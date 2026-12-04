@@ -68,6 +68,6 @@ related:
 
 ## Validação Final (Orquestrador)
 
-- [ ] 14. Executar paridade completa de CI local (`format:check`, `email-templates:validate`, `lint:check`, `typecheck`, `build`, `test`, `test:e2e`, `test:integration`).
-- [ ] 15. Executar revisões (`danfy-review`, `database-review`, `security-review`).
-- [ ] 16. Subir API real localmente, aplicar migrations no PostgreSQL local e validar endpoints ponta a ponta como cliente autenticado (incluindo verificação de banco, Redis e Zero-PII nos logs).
+- [x] 14. Executar paridade completa de CI local (`format:check`, `email-templates:validate`, `lint:check`, `typecheck`, `build`, `test`, `test:e2e`, `test:integration`).
+- [x] 15. Executar revisões (`danfy-review`, `database-review`, `security-review`).
+- [x] 16. Subir API real localmente, aplicar migrations no PostgreSQL local e validar endpoints ponta a ponta como cliente autenticado (incluindo verificação de banco, Redis e Zero-PII nos logs).
