@@ -62,7 +62,7 @@ As regras e escolhas consolidadas são:
    - Transações aceitam tanto categorias pai quanto subcategorias ativas e gerenciáveis do tipo compatível.
    - Em `GET /transactions`, o parâmetro opcional `includeSubcategories` (default `true`) faz o filtro `categoryId` de uma categoria pai retornar transações da própria pai e de **todas** as suas subcategorias (incluindo subcategorias arquivadas) em `data`, `meta.total` e `summary`.
    - Com `includeSubcategories=false`, filtra apenas transações com `categoryId` exato. Sem `categoryId`, `includeSubcategories` é ignorado.
-   - A expansão de IDs ocorre na camada de aplicação (`ListTransactionsUseCase` consultando `ICategoryRepository.findSubcategoryIdsByParentId`), evitando `JOIN` entre `transactions` e `categories` no repositório de transações. O payload de cada transação permanece plano (`categoryId`).
+   - A expansão de IDs ocorre na camada de aplicação (`ListTransactionsUseCase` consultando a porta pública `CategoryHierarchyQueryPort.findSubcategoryIdsByParentId`, implementada por `CategoryHierarchyQueryAdapter`), evitando `JOIN` entre `transactions` e `categories` no repositório de transações e respeitando os limites entre módulos (`DT-01`). O payload de cada transação permanece plano (`categoryId`).
 
 10. **`FK_categories_parent` com `ON DELETE NO ACTION`:**
     - A FK auto-referenciada usa `ON DELETE NO ACTION` em vez de `ON DELETE RESTRICT`.
@@ -71,6 +71,7 @@ As regras e escolhas consolidadas são:
     - A trigger `trg_categories_validate_hierarchy` (`validate_category_hierarchy()`) dispara em `BEFORE INSERT OR UPDATE OF parent_id, user_id, type, is_system` utilizando `SELECT ... FOR SHARE` no registro pai.
     - Casos de uso de mutação hierárquica executam em transação com locks `FOR UPDATE` ordenados deterministicamente por UUID (`id ASC`).
     - As chaves Redis do módulo foram versionadas para `categories:v2:*`, com invalidação executada somente após o commit da transação (sem escrita em cache dentro de `EntityManager` transacional).
+    - O `down()` da migration `1789200000000-AddCategorySubcategories` possui gate explícito no início (antes de qualquer `DROP`) que aborta o downgrade se existirem subcategorias (`parent_id IS NOT NULL`) ou duplicatas ativas em `(user_id, type, name)`, protegendo o schema contra falha parcial de recriação do índice legado (`23505`).
 
 ## Motivos
 
@@ -93,8 +94,8 @@ As regras e escolhas consolidadas são:
    - Sem locks ordenados por UUID e `FOR SHARE` no pai, operações paralelas cruzadas (ex.: rebaixar pai enquanto cria filha, ou arquivar pai enquanto cria/desarquiva filha) poderiam violar a profundidade de 2 níveis ou causar deadlocks.
    - Versionar `categories:v2:*` isola payloads com `parentId` de instâncias legadas (`categories:*`) durante rolling deploy, e invalidar somente após o commit evita envenenar o Redis em caso de rollback.
 
-6. **Resolução hierárquica de transações na aplicação vs. `JOIN` em `TransactionRepository`:**
-   - Consultar os IDs filhos via `ICategoryRepository` em `ListTransactionsUseCase` e filtrar `category_id IN (...)` em `TransactionRepository` respeita os limites entre módulos (sem ampliar dívida técnica de joins entre tabelas de domínios distintos) e aproveita o índice parcial existente `idx_transactions_category_date`.
+6. **Resolução hierárquica de transações na aplicação via `CategoryHierarchyQueryPort` vs. `JOIN` em `TransactionRepository`:**
+   - Consultar os IDs filhos via `CategoryHierarchyQueryPort` (exposto por `CategoriesCoreModule` via `CategoryHierarchyQueryAdapter`) em `ListTransactionsUseCase` e filtrar `category_id IN (...)` em `TransactionRepository` respeita os limites entre módulos (sem injetar `ICategoryRepository` diretamente em `transactions` e sem ampliar `DT-01`/`DT-02`) e aproveita o índice parcial existente `idx_transactions_category_date`.
 
 ## Trade-offs e Riscos Aceitos
 

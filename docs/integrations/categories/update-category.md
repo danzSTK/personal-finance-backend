@@ -58,7 +58,30 @@ Todos os campos são opcionais, mas pelo menos um precisa ser enviado (enviar `{
 
 ## Resposta
 
-Retorna `CategoryResponseDto` (formato plano com `parentId`, sem `children`).
+Retorna `CategoryResponseDto` (`object: "category.item"`, formato plano com `parentId`, sem `children`).
+
+```json
+{
+  "object": "category.item",
+  "id": "7f3c8a10-4b22-4f88-9e12-1b8a42c90011",
+  "parentId": "38d192ba-1a87-4f34-a08d-9c51ad49b4a1",
+  "name": "mercado",
+  "displayName": "Mercado",
+  "description": "Supermercado e feira",
+  "type": "EXPENSE",
+  "colorToken": "green",
+  "iconKey": "shopping-cart",
+  "isSystem": false,
+  "includeInReports": true,
+  "isArchived": false,
+  "archivedAt": null,
+  "sortOrder": 1,
+  "isEditable": true,
+  "isVisibleInManagement": true,
+  "createdAt": "2026-05-23T18:05:00.000Z",
+  "updatedAt": "2026-05-23T18:10:00.000Z"
+}
+```
 
 ## Respostas
 

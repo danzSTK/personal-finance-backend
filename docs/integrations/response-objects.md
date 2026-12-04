@@ -37,6 +37,9 @@ Valores iniciais:
 | `transaction_summary.type`     | Summary simples quando `GET /transactions` recebe `type`.                            |
 | `transaction_summary.overview` | Summary agrupado quando `GET /transactions` não recebe `type`.                       |
 | `account.list`                 | Shape reservado para listagem de accounts.                                           |
+| `category.item`                | Categoria plana (`POST /categories`, `PATCH /categories/:id`, subcategoria em `GET /categories/:id` e elementos de `children[]`). |
+| `category.tree_item`           | Categoria raiz com `children[]` (itens de `GET /categories` e raiz em `GET /categories/:id`). |
+| `category.list`                | Response raiz paginado de `GET /categories`.                                         |
 | `fiscal_note.preview`          | Pré-visualização sanitizada e sugestão de despesa de `POST /fiscal-notes/preview`.   |
 | `fiscal_note.import`           | Resposta atômica (`transaction` + `fiscalNote`) de `POST /fiscal-notes/import`.       |
 | `fiscal_note.item`             | Detalhe completo de `FiscalNote` (`GET /fiscal-notes/:id`, `GET`/`POST /transactions/:id/fiscal-note` e `fiscalNote` de `import`). |

@@ -32,6 +32,7 @@ O `userId` sempre vem da sessão autenticada. Clientes não devem enviar `userId
 
 ```json
 {
+  "object": "category.item",
   "id": "38d192ba-1a87-4f34-a08d-9c51ad49b4a1",
   "parentId": null,
   "name": "alimentacao",
@@ -58,10 +59,10 @@ Categorias suportam uma hierarquia fixa de **2 níveis** (**Categoria Raiz -> Su
 
 - **Categoria Raiz:** `parentId: null`. Pode possuir 0 ou N subcategorias.
 - **Subcategoria:** `parentId: "<uuid>"` apontando para uma categoria raiz do mesmo usuário e do mesmo `type` (`INCOME`, `EXPENSE` ou `INVESTMENT`). Não pode possuir subcategorias filhas.
-- **Formato em árvore vs. plano:**
-  - `GET /categories` retorna `data[]` contendo apenas categorias raiz paginadas, cada uma com `children: CategoryResponseDto[]`.
-  - `GET /categories/:id` retorna `children: CategoryResponseDto[]` quando o registro consultado for raiz (`parentId: null`) e **omite** `children` quando for subcategoria (`parentId != null`).
-  - `POST /categories` e `PATCH /categories/:id` retornam o formato plano `CategoryResponseDto` com `parentId`.
+- **Formato em árvore vs. plano (discriminado por `object`):**
+  - `GET /categories` retorna `object: "category.list"` com `data[]` contendo apenas categorias raiz paginadas (`object: "category.tree_item"`), cada uma com `children: CategoryResponseDto[]` (`object: "category.item"`).
+  - `GET /categories/:id` retorna `CategoryTreeItemResponseDto` (`object: "category.tree_item"` com `children: CategoryResponseDto[]`) quando o registro consultado for raiz (`parentId: null`) e `CategoryResponseDto` (`object: "category.item"`, **omitindo** `children`) quando for subcategoria (`parentId != null`). Use o campo `object` para narrowing seguro.
+  - `POST /categories` e `PATCH /categories/:id` retornam o formato plano `CategoryResponseDto` (`object: "category.item"`) com `parentId`.
 - **Tokens visuais (`colorToken` e `iconKey`):** são persistidos e retornados crus como salvos no banco. Quando omitidos na criação ou limpos na edição de uma subcategoria, retornam `null`; a herança visual a partir da categoria pai é responsabilidade do frontend.
 
 ## Códigos De Erro Da Hierarquia

@@ -140,7 +140,7 @@ Reason:
 Evita que o frontend precise reconstruir árvores sobre páginas planas, impede quebra de pai/filhas entre páginas e facilita a tela de detalhe/edição de uma Categoria Pai em `GET /categories/:id`.
 
 Impact:
-Separação limpa entre `CategoryResponseDto` (plano), `CategoryTreeItemResponseDto` (`GET /categories`) e `CategoryDetailResponseDto` (`GET /categories/:id`).
+Separação limpa entre `CategoryResponseDto` (`object: 'category.item'`, plano em `POST`/`PATCH` e subcategoria em `GET /categories/:id`), `CategoryTreeItemResponseDto` (`object: 'category.tree_item'`, itens em `GET /categories` e raiz em `GET /categories/:id`) e `ListCategoriesResponseDto` (`object: 'category.list'`), permitindo narrowing seguro via `object`.
 
 ## DEC-010 — Lifecycle explícito (sem cascata) e bloqueios claros via `PlatformErrors`
 
@@ -159,18 +159,18 @@ Reason:
 Evita efeitos colaterais silenciosos em massa sobre finanças do usuário e mantém cada bloqueio acionável na UI por meio de códigos `PlatformErrors` distintos.
 
 Impact:
-6 novos códigos de erro estáveis registrados em `AppExceptionFilter`.
+6 novos códigos de erro estáveis centralizados em `CategoryErrorCodes` (`api/src/modules/categories/application/errors/category-error-codes.constants.ts`) e registrados em `AppExceptionFilter`.
 
 ## DEC-011 — Resolução hierárquica de `GET /transactions?categoryId=...` na camada de aplicação (sem `JOIN` em `TransactionRepository`)
 
 Status: accepted
 
 Decision:
-Em `ListTransactionsUseCase`, quando `categoryId` estiver presente e `includeSubcategories !== false`, consultar `ICategoryRepository.findSubcategoryIdsByParentId(categoryId, userId)` (incluindo subcategorias arquivadas) e filtrar `transaction.category_id IN (:...categoryIds)` em `TransactionRepository` (tanto na listagem quanto no `summary`). Quando `includeSubcategories` for enviado sem `categoryId`, o parâmetro é ignorado. `TransactionResponseDto` permanece inalterado (retorna apenas `categoryId`).
+Em `ListTransactionsUseCase`, quando `categoryId` estiver presente e `includeSubcategories !== false`, consultar a porta pública `CategoryHierarchyQueryPort.findSubcategoryIdsByParentId(categoryId, userId)` (implementada por `CategoryHierarchyQueryAdapter`, incluindo subcategorias arquivadas) e filtrar `transaction.category_id IN (:...categoryIds)` em `TransactionRepository` (tanto na listagem quanto no `summary`). Quando `includeSubcategories` for enviado sem `categoryId`, o parâmetro é ignorado. `TransactionResponseDto` permanece inalterado (retorna apenas `categoryId`).
 
 Reason:
-- Respeita `docs/architecture/module-boundaries.md`, evitando acoplar o SQL de `TransactionRepository` à tabela `categories` (não amplia `DT-02`).
-- Aproveita diretamente o índice `idx_transactions_category_date` em `transactions` e `idx_categories_user_parent` em `categories`.
+- Respeita `docs/architecture/module-boundaries.md`, evitando injetar `ICategoryRepository` diretamente em `transactions` (`DT-01`) e evitando acoplar o SQL de `TransactionRepository` à tabela `categories` (`DT-02`).
+- Aproveita diretamente o índice `idx_transactions_category_date` em `transactions` e `idx_categories_parent_user` em `categories`.
 - Incluir subcategorias arquivadas no filtro da Pai preserva a integridade do histórico financeiro agregado.
 
 Impact:

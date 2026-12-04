@@ -36,6 +36,9 @@ Use identifiers estáveis separados por módulo/shape:
 - `transaction_summary.type`
 - `transaction_summary.overview`
 - `account.list`
+- `category.item` (`RESPONSE_OBJECT_TYPES.CATEGORY_ITEM`) — `CategoryResponseDto` (`POST /categories`, `PATCH /categories/:id`, subcategorias em `GET /categories/:id` e itens em `children[]`)
+- `category.tree_item` (`RESPONSE_OBJECT_TYPES.CATEGORY_TREE_ITEM`) — `CategoryTreeItemResponseDto` (itens raiz em `GET /categories` e categoria raiz em `GET /categories/:id`)
+- `category.list` (`RESPONSE_OBJECT_TYPES.CATEGORY_LIST`) — `ListCategoriesResponseDto` (`GET /categories`)
 - `fiscal_note.list` (`RESPONSE_OBJECT_TYPES.FISCAL_NOTE_LIST`) — `ListFiscalNotesResponseDto` (`GET /api/v1/fiscal-notes`)
 - `fiscal_note.summary` (`RESPONSE_OBJECT_TYPES.FISCAL_NOTE_SUMMARY`) — `FiscalNoteSummaryResponseDto` (itens de `GET /api/v1/fiscal-notes`)
 - `fiscal_note.summary_totals` (`RESPONSE_OBJECT_TYPES.FISCAL_NOTE_SUMMARY_TOTALS`) — `ListFiscalNotesSummaryDto` (campo `summary` de `GET /api/v1/fiscal-notes`)

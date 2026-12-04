@@ -28,6 +28,7 @@ import { ListCategoriesUseCase } from '@/modules/categories/application/use-case
 import { UnarchiveCategoryUseCase } from '@/modules/categories/application/use-cases/unarchive-category/unarchive-category.use-case';
 import { UpdateCategoryUseCase } from '@/modules/categories/application/use-cases/update-category/update-category.use-case';
 import { CategoryFactory } from '@/modules/categories/domain/factories/category.factory';
+import { CategoryHierarchyQueryAdapter } from '@/modules/categories/infrastructure/adapters/category-hierarchy-query.adapter';
 import { CachedCategoryRepository } from '@/modules/categories/infrastructure/persistence/cached-category.repository';
 import { CategoryRepository } from '@/modules/categories/infrastructure/persistence/category.repository';
 import { CategoryOrmEntity } from '@/modules/categories/infrastructure/persistence/model/category.entity';
@@ -167,7 +168,7 @@ describe('Categories subcategories PostgreSQL 16 + Redis 7 integration', () => {
       transactionRepository,
       attachmentRepositoryStub,
       fiscalNoteLifecyclePortStub,
-      cachedCategoryRepository,
+      new CategoryHierarchyQueryAdapter(cachedCategoryRepository),
     );
   });
 
@@ -218,7 +219,7 @@ describe('Categories subcategories PostgreSQL 16 + Redis 7 integration', () => {
         expect(constraintsAfterDown.map(row => row.conname)).not.toContain('CHK_categories_parent_not_self');
 
         const indexesAfterDown = await loadCategoryIndexes();
-        expect(indexesAfterDown.map(row => row.indexname)).not.toContain('idx_categories_user_parent');
+        expect(indexesAfterDown.map(row => row.indexname)).not.toContain('idx_categories_parent_user');
 
         const uniqueAfterDown = indexesAfterDown.find(
           row => row.indexname === 'UQ_categories_user_type_name_not_archived',
@@ -242,6 +243,77 @@ describe('Categories subcategories PostgreSQL 16 + Redis 7 integration', () => {
         }
       }
 
+      await assertUpSchemaPresent();
+    });
+
+    it('blocks migration.down() before mutating schema when subcategories or scoped active duplicates exist', async () => {
+      const userId = await createUserFixture('down-gate');
+      const rootA = await createCategoryUseCase.execute({
+        userId,
+        displayName: 'Alimentação',
+        type: CategoryType.EXPENSE,
+      });
+      const rootB = await createCategoryUseCase.execute({
+        userId,
+        displayName: 'Transporte',
+        type: CategoryType.EXPENSE,
+      });
+      await createCategoryUseCase.execute({
+        userId,
+        parentId: rootA.id,
+        displayName: 'Outros',
+      });
+      await createCategoryUseCase.execute({
+        userId,
+        parentId: rootB.id,
+        displayName: 'Outros',
+      });
+
+      const migration = new AddCategorySubcategories1789200000000();
+      const queryRunner = dataSource!.createQueryRunner();
+      await queryRunner.connect();
+
+      try {
+        await expect(migration.down(queryRunner)).rejects.toThrow(
+          /Cannot revert AddCategorySubcategories1789200000000 while 2 subcategory row\(s\) exist/i,
+        );
+      } finally {
+        await queryRunner.release();
+      }
+
+      // Schema objects must remain completely intact (gate failed before any DROP)
+      await assertUpSchemaPresent();
+
+      // Also verify the duplicate-name gate independently when no subcategories exist
+      await dataSource!.query(`DELETE FROM "categories" WHERE "parent_id" IS NOT NULL`);
+      await dataSource!.query(`DROP INDEX IF EXISTS "UQ_categories_user_type_name_not_archived"`);
+      await dataSource!.query(
+        `
+          INSERT INTO "categories" ("id", "user_id", "parent_id", "name", "display_name", "type", "is_system", "is_archived")
+          VALUES ($1, $2, NULL, 'duplicada', 'Duplicada', 'EXPENSE', false, false),
+                 ($3, $2, NULL, 'duplicada', 'Duplicada 2', 'EXPENSE', false, false)
+        `,
+        [randomUUID(), userId, randomUUID()],
+      );
+
+      const dupQueryRunner = dataSource!.createQueryRunner();
+      await dupQueryRunner.connect();
+      try {
+        await expect(migration.down(dupQueryRunner)).rejects.toThrow(
+          /Cannot revert AddCategorySubcategories1789200000000 while duplicate active category names exist/i,
+        );
+      } finally {
+        await dupQueryRunner.release();
+      }
+
+      // Restore unique index and clean up duplicates before assertUpSchemaPresent
+      await dataSource!.query(`DELETE FROM "categories" WHERE "user_id" = $1 AND "name" = 'duplicada'`, [userId]);
+      await dataSource!.query(`
+        CREATE UNIQUE INDEX "UQ_categories_user_type_name_not_archived"
+        ON "categories" ("user_id", "type", "parent_id", "name")
+        NULLS NOT DISTINCT
+        WHERE "is_archived" = false
+      `);
       await assertUpSchemaPresent();
     });
 
@@ -1379,7 +1451,10 @@ describe('Categories subcategories PostgreSQL 16 + Redis 7 integration', () => {
     expect(chkSelf?.contype).toBe('c');
 
     const indexes = await loadCategoryIndexes();
-    expect(indexes.map(row => row.indexname)).toContain('idx_categories_user_parent');
+    const parentUserIndex = indexes.find(row => row.indexname === 'idx_categories_parent_user');
+    expect(parentUserIndex).toBeDefined();
+    expect(parentUserIndex?.indexdef).toMatch(/\(parent_id, user_id\)/i);
+    expect(parentUserIndex?.indexdef).toMatch(/WHERE \(parent_id IS NOT NULL\)/i);
 
     const uniqueIndex = indexes.find(row => row.indexname === 'UQ_categories_user_type_name_not_archived');
     expect(uniqueIndex).toBeDefined();

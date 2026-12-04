@@ -53,12 +53,13 @@ POST /categories
 
 ## Resposta
 
-Retorna `CategoryResponseDto` (`201 Created`).
+Retorna `CategoryResponseDto` (`object: "category.item"`, `201 Created`).
 
 ### Exemplo De Resposta — Subcategoria
 
 ```json
 {
+  "object": "category.item",
   "id": "7f3c8a10-4b22-4f88-9e12-1b8a42c90011",
   "parentId": "38d192ba-1a87-4f34-a08d-9c51ad49b4a1",
   "name": "delivery",

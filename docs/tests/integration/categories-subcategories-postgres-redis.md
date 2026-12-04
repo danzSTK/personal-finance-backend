@@ -10,7 +10,8 @@
 ## Comportamentos comprovados
 
 - **Bloco A — Migration `up -> down -> up`, compatibilidade N/N+1 e proteção em banco:**
-  - `AddCategorySubcategories1789200000000` executa `up -> down -> up` de forma limpa e idempotente, criando e removendo `parent_id`, `FK_categories_parent` (`ON DELETE NO ACTION`), `CHK_categories_parent_not_self`, `idx_categories_user_parent`, `UQ_categories_user_type_name_not_archived` (com `NULLS NOT DISTINCT`), `validate_category_hierarchy()` e `trg_categories_validate_hierarchy`;
+  - `AddCategorySubcategories1789200000000` executa `up -> down -> up` de forma limpa e idempotente, criando e removendo `parent_id`, `FK_categories_parent` (`ON DELETE NO ACTION`), `CHK_categories_parent_not_self`, `idx_categories_parent_user` (`(parent_id, user_id) WHERE parent_id IS NOT NULL`), `UQ_categories_user_type_name_not_archived` (com `NULLS NOT DISTINCT`), `validate_category_hierarchy()` e `trg_categories_validate_hierarchy`;
+  - `migration.down()` falha explicitamente no gate de pré-condição antes de executar qualquer `DROP` quando existirem subcategorias (`parent_id IS NOT NULL`) ou duplicatas ativas em `(user_id, type, name)`, mantendo `trg_categories_validate_hierarchy`, `validate_category_hierarchy()`, `idx_categories_parent_user` e `parent_id` intactos;
   - `INSERT` legado sem `parent_id` (Code N) grava `parent_id = NULL` e duplicação de nome ativo entre raízes colide com PostgreSQL `23505` em `UQ_categories_user_type_name_not_archived`;
   - mesmo nome ativo é permitido em subcategorias sob pais diferentes e entre raiz e subcategoria, mas proibido sob o mesmo pai (`23505`);
   - trigger `trg_categories_validate_hierarchy` rejeita 3º nível, `parent.user_id` divergente, `parent.type` divergente, pai ou filha sistêmico/técnico (`TRANSFER`/`ADJUSTMENT`), rebaixamento de raiz com filhas (ativas ou arquivadas) e alteração de `user_id`/`type`/`is_system` de raiz com filhas; `CHK_categories_parent_not_self` rejeita auto-referência (`23514`);
@@ -32,7 +33,7 @@
 
 ## Composição
 
-- Componentes reais: PostgreSQL 16 (`postgres:16-alpine`), Redis 7 (`redis:7-alpine`), `DataSource` + migrations TypeORM, `RedisService`, `CategoryRepository`, `CachedCategoryRepository`, `TransactionRepository`, `CreateCategoryUseCase`, `UpdateCategoryUseCase`, `ArchiveCategoryUseCase`, `UnarchiveCategoryUseCase`, `DeleteCategoryUseCase`, `DeleteCategoryWithMergeUseCase`, `ListCategoriesUseCase`, `GetCategoryUseCase`, `ListTransactionsUseCase`.
+- Componentes reais: PostgreSQL 16 (`postgres:16-alpine`), Redis 7 (`redis:7-alpine`), `DataSource` + migrations TypeORM, `RedisService`, `CategoryRepository`, `CachedCategoryRepository`, `CategoryHierarchyQueryAdapter`, `TransactionRepository`, `CreateCategoryUseCase`, `UpdateCategoryUseCase`, `ArchiveCategoryUseCase`, `UnarchiveCategoryUseCase`, `DeleteCategoryUseCase`, `DeleteCategoryWithMergeUseCase`, `ListCategoriesUseCase`, `GetCategoryUseCase`, `ListTransactionsUseCase`.
 - Componentes mockados: stubs mínimos para `ITransactionAttachmentRepository.countActiveByTransactionIds` (retornando `Map` vazio) e `FiscalNoteTransactionLifecyclePort.findActiveTransactionIds` (retornando `Set` vazio) em `ListTransactionsUseCase`.
 
 ## Dependências de execução

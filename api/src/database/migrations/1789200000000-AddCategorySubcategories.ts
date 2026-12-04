@@ -19,8 +19,8 @@ export class AddCategorySubcategories1789200000000 implements MigrationInterface
     `);
 
     await queryRunner.query(`
-      CREATE INDEX "idx_categories_user_parent"
-      ON "categories" ("user_id", "parent_id")
+      CREATE INDEX "idx_categories_parent_user"
+      ON "categories" ("parent_id", "user_id")
       WHERE "parent_id" IS NOT NULL
     `);
 
@@ -102,9 +102,34 @@ export class AddCategorySubcategories1789200000000 implements MigrationInterface
   }
 
   public async down(queryRunner: QueryRunner): Promise<void> {
+    const [{ count: subcategoryCount }] = (await queryRunner.query(
+      `SELECT COUNT(*)::int AS "count" FROM "categories" WHERE "parent_id" IS NOT NULL`,
+    )) as Array<{ count: number }>;
+
+    if (subcategoryCount > 0) {
+      throw new Error(
+        `Cannot revert AddCategorySubcategories1789200000000 while ${subcategoryCount} subcategory row(s) exist. Promote or remove subcategories before downgrading (in production, keep the expanded schema and roll back application code only).`,
+      );
+    }
+
+    const duplicates = (await queryRunner.query(`
+      SELECT 1
+      FROM "categories"
+      WHERE "is_archived" = false
+      GROUP BY "user_id", "type", "name"
+      HAVING COUNT(*) > 1
+      LIMIT 1
+    `)) as Array<unknown>;
+
+    if (duplicates.length > 0) {
+      throw new Error(
+        'Cannot revert AddCategorySubcategories1789200000000 while duplicate active category names exist for the same (user_id, type, name). Resolve duplicates before downgrading.',
+      );
+    }
+
     await queryRunner.query(`DROP TRIGGER IF EXISTS "trg_categories_validate_hierarchy" ON "categories"`);
     await queryRunner.query(`DROP FUNCTION IF EXISTS "validate_category_hierarchy"()`);
-    await queryRunner.query(`DROP INDEX IF EXISTS "idx_categories_user_parent"`);
+    await queryRunner.query(`DROP INDEX IF EXISTS "idx_categories_parent_user"`);
     await queryRunner.query(`DROP INDEX IF EXISTS "UQ_categories_user_type_name_not_archived"`);
 
     await queryRunner.query(`

@@ -23,20 +23,21 @@ GET /categories/:id
 
 - retorna apenas categoria do usuário autenticado;
 - retorna `404` (`CATEGORY_NOT_FOUND`) para categoria inexistente, sistêmica, técnica ou de outro usuário;
-- **Categoria Raiz (`parentId: null`):** retorna `CategoryDetailResponseDto` com `children: CategoryResponseDto[]` ordenadas por `sortOrder ASC, displayName ASC, createdAt ASC, id ASC`:
+- **Categoria Raiz (`parentId: null`):** retorna `CategoryTreeItemResponseDto` (`object: "category.tree_item"`) com `children: CategoryResponseDto[]` (`object: "category.item"`) ordenadas por `sortOrder ASC, displayName ASC, createdAt ASC, id ASC`:
   - quando `includeArchived=true`: inclui filhas ativas e arquivadas;
   - quando `includeArchived=false`: inclui apenas filhas ativas;
   - quando `includeArchived` é omitido: se a raiz estiver ativa, retorna apenas filhas ativas; se a raiz estiver arquivada, retorna suas filhas arquivadas;
-- **Subcategoria (`parentId: "<uuid>"`):** retorna `CategoryDetailResponseDto` com `parentId` preenchido e **omite** o campo `children`.
+- **Subcategoria (`parentId: "<uuid>"`):** retorna `CategoryResponseDto` (`object: "category.item"`) com `parentId` preenchido e **omite** o campo `children`.
 
 ## Resposta
 
-Retorna `CategoryDetailResponseDto`.
+Retorna `GetCategoryResponseDto` (`CategoryTreeItemResponseDto | CategoryResponseDto`), discriminado pela propriedade `object`.
 
-### Exemplo — Categoria Raiz
+### Exemplo — Categoria Raiz (`object: "category.tree_item"`)
 
 ```json
 {
+  "object": "category.tree_item",
   "id": "38d192ba-1a87-4f34-a08d-9c51ad49b4a1",
   "parentId": null,
   "name": "alimentacao",
@@ -56,6 +57,7 @@ Retorna `CategoryDetailResponseDto`.
   "updatedAt": "2026-05-23T18:00:00.000Z",
   "children": [
     {
+      "object": "category.item",
       "id": "7f3c8a10-4b22-4f88-9e12-1b8a42c90011",
       "parentId": "38d192ba-1a87-4f34-a08d-9c51ad49b4a1",
       "name": "delivery",
@@ -78,10 +80,11 @@ Retorna `CategoryDetailResponseDto`.
 }
 ```
 
-### Exemplo — Subcategoria
+### Exemplo — Subcategoria (`object: "category.item"`)
 
 ```json
 {
+  "object": "category.item",
   "id": "7f3c8a10-4b22-4f88-9e12-1b8a42c90011",
   "parentId": "38d192ba-1a87-4f34-a08d-9c51ad49b4a1",
   "name": "delivery",

@@ -1,3 +1,4 @@
+export * from './category-error-codes.constants';
 export * from './category-has-active-subcategories.error';
 export * from './category-has-subcategories.error';
 export * from './category-has-transactions.error';

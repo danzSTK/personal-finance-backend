@@ -392,7 +392,7 @@ Mesmo categorias técnicas pertencem a um usuário. Isso mantém isolamento mult
 | Nome | Colunas/filtro | Utilidade |
 | --- | --- | --- |
 | `UQ_categories_user_type_name_not_archived` | `(user_id, type, parent_id, name) NULLS NOT DISTINCT WHERE is_archived = false`, unique | Garante unicidade de nome canônico entre irmãs ativas no mesmo escopo de pai (incluindo raízes onde `parent_id IS NULL`). |
-| `idx_categories_user_parent` | `(user_id, parent_id) WHERE parent_id IS NOT NULL` | Acelera busca de subcategorias por categoria pai (árvore em `GET /categories`, detalhe em `GET /categories/:id`, expansão hierárquica em `GET /transactions` e checagens de filhas). |
+| `idx_categories_parent_user` | `(parent_id, user_id) WHERE parent_id IS NOT NULL` | Acelera busca de subcategorias por categoria pai (árvore em `GET /categories`, detalhe em `GET /categories/:id`, expansão hierárquica em `GET /transactions`, checagens de filhas, `FK_categories_parent` e trigger `validate_category_hierarchy()`). |
 | `idx_categories_user_type_not_archived` | `(user_id, type) WHERE is_archived = false` | Lista categorias não arquivadas por usuário e tipo. |
 | `idx_categories_user_not_archived` | `user_id WHERE is_archived = false` | Otimiza a listagem padrão de categorias visíveis/não arquivadas. |
 

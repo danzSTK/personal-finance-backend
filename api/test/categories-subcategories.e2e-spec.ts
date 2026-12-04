@@ -1,5 +1,6 @@
 import { Email } from '@/common/domain/value-objects/email.value-object';
 import { AppExceptionFilter } from '@/common/filters';
+import { RESPONSE_OBJECT_TYPES } from '@/common/models/constants';
 import {
   CategoryType,
   ColorToken,
@@ -11,6 +12,7 @@ import {
 import { toDateOnly } from '@/common/utils/date-only';
 import { createValidationException } from '@/common/validation';
 import {
+  CategoryErrorCodes,
   CategoryHasActiveSubcategoriesError,
   CategoryHasSubcategoriesError,
   CategoryHierarchyDepthExceededError,
@@ -251,6 +253,7 @@ describe('Categories and subcategories HTTP contract (e2e)', () => {
 
       expect(response.body).toEqual(
         expect.objectContaining({
+          object: RESPONSE_OBJECT_TYPES.CATEGORY_ITEM,
           id: ROOT_CATEGORY_ID,
           parentId: null,
           name: 'alimentacao',
@@ -314,6 +317,7 @@ describe('Categories and subcategories HTTP contract (e2e)', () => {
 
       expect(response.body).toEqual(
         expect.objectContaining({
+          object: RESPONSE_OBJECT_TYPES.CATEGORY_ITEM,
           id: SUBCATEGORY_ID,
           parentId: ROOT_CATEGORY_ID,
           name: 'restaurantes',
@@ -352,6 +356,7 @@ describe('Categories and subcategories HTTP contract (e2e)', () => {
 
       expect(response.body).toEqual(
         expect.objectContaining({
+          object: RESPONSE_OBJECT_TYPES.CATEGORY_ITEM,
           id: SUBCATEGORY_ID,
           parentId: ROOT_CATEGORY_ID,
           type: CategoryType.EXPENSE,
@@ -392,28 +397,28 @@ describe('Categories and subcategories HTTP contract (e2e)', () => {
 
     it.each([
       {
-        name: 'CategoryParentNotFoundError -> 404 CATEGORY_PARENT_NOT_FOUND',
+        name: `CategoryParentNotFoundError -> 404 ${CategoryErrorCodes.CATEGORY_PARENT_NOT_FOUND}`,
         error: () => new CategoryParentNotFoundError(),
         expectedStatus: 404,
-        expectedCode: 'CATEGORY_PARENT_NOT_FOUND',
+        expectedCode: CategoryErrorCodes.CATEGORY_PARENT_NOT_FOUND,
       },
       {
-        name: 'CategoryParentArchivedError -> 409 CATEGORY_PARENT_ARCHIVED',
+        name: `CategoryParentArchivedError -> 409 ${CategoryErrorCodes.CATEGORY_PARENT_ARCHIVED}`,
         error: () => new CategoryParentArchivedError(),
         expectedStatus: 409,
-        expectedCode: 'CATEGORY_PARENT_ARCHIVED',
+        expectedCode: CategoryErrorCodes.CATEGORY_PARENT_ARCHIVED,
       },
       {
-        name: 'CategoryParentTypeMismatchError -> 409 CATEGORY_PARENT_TYPE_MISMATCH',
+        name: `CategoryParentTypeMismatchError -> 409 ${CategoryErrorCodes.CATEGORY_PARENT_TYPE_MISMATCH}`,
         error: () => new CategoryParentTypeMismatchError(),
         expectedStatus: 409,
-        expectedCode: 'CATEGORY_PARENT_TYPE_MISMATCH',
+        expectedCode: CategoryErrorCodes.CATEGORY_PARENT_TYPE_MISMATCH,
       },
       {
-        name: 'CategoryHierarchyDepthExceededError -> 409 CATEGORY_HIERARCHY_DEPTH_EXCEEDED',
+        name: `CategoryHierarchyDepthExceededError -> 409 ${CategoryErrorCodes.CATEGORY_HIERARCHY_DEPTH_EXCEEDED}`,
         error: () => new CategoryHierarchyDepthExceededError(),
         expectedStatus: 409,
-        expectedCode: 'CATEGORY_HIERARCHY_DEPTH_EXCEEDED',
+        expectedCode: CategoryErrorCodes.CATEGORY_HIERARCHY_DEPTH_EXCEEDED,
       },
       {
         name: 'CategoryNameAlreadyExistsError -> 409 CATEGORY_NAME_ALREADY_EXISTS',
@@ -451,13 +456,16 @@ describe('Categories and subcategories HTTP contract (e2e)', () => {
       const response = await request(httpServer).get('/categories').set('Authorization', TEST_BEARER_TOKEN).expect(200);
 
       expect(response.body).toEqual({
+        object: RESPONSE_OBJECT_TYPES.CATEGORY_LIST,
         data: [
           expect.objectContaining({
+            object: RESPONSE_OBJECT_TYPES.CATEGORY_TREE_ITEM,
             id: ROOT_CATEGORY_ID,
             parentId: null,
             displayName: 'Alimentação',
             children: [
               expect.objectContaining({
+                object: RESPONSE_OBJECT_TYPES.CATEGORY_ITEM,
                 id: SUBCATEGORY_ID,
                 parentId: ROOT_CATEGORY_ID,
                 displayName: 'Restaurantes',
@@ -513,10 +521,12 @@ describe('Categories and subcategories HTTP contract (e2e)', () => {
 
       expect(response.body).toEqual(
         expect.objectContaining({
+          object: RESPONSE_OBJECT_TYPES.CATEGORY_TREE_ITEM,
           id: ROOT_CATEGORY_ID,
           parentId: null,
           children: [
             expect.objectContaining({
+              object: RESPONSE_OBJECT_TYPES.CATEGORY_ITEM,
               id: SUBCATEGORY_ID,
               parentId: ROOT_CATEGORY_ID,
             }),
@@ -543,6 +553,7 @@ describe('Categories and subcategories HTTP contract (e2e)', () => {
         .expect(200);
 
       const body = response.body as Record<string, unknown>;
+      expect(body.object).toBe(RESPONSE_OBJECT_TYPES.CATEGORY_ITEM);
       expect(body.id).toBe(SUBCATEGORY_ID);
       expect(body.parentId).toBe(ROOT_CATEGORY_ID);
       expect('children' in body).toBe(false);
@@ -609,6 +620,7 @@ describe('Categories and subcategories HTTP contract (e2e)', () => {
 
       expect(moveResponse.body).toEqual(
         expect.objectContaining({
+          object: RESPONSE_OBJECT_TYPES.CATEGORY_ITEM,
           id: SUBCATEGORY_ID,
           parentId: OTHER_ROOT_CATEGORY_ID,
         }),
@@ -627,6 +639,7 @@ describe('Categories and subcategories HTTP contract (e2e)', () => {
 
       expect(promoteResponse.body).toEqual(
         expect.objectContaining({
+          object: RESPONSE_OBJECT_TYPES.CATEGORY_ITEM,
           id: SUBCATEGORY_ID,
           parentId: null,
         }),
@@ -665,16 +678,16 @@ describe('Categories and subcategories HTTP contract (e2e)', () => {
         expectedCode: 'INVALID_CATEGORY',
       },
       {
-        name: 'CategoryHierarchyDepthExceededError -> 409 CATEGORY_HIERARCHY_DEPTH_EXCEEDED',
+        name: `CategoryHierarchyDepthExceededError -> 409 ${CategoryErrorCodes.CATEGORY_HIERARCHY_DEPTH_EXCEEDED}`,
         error: () => new CategoryHierarchyDepthExceededError(),
         expectedStatus: 409,
-        expectedCode: 'CATEGORY_HIERARCHY_DEPTH_EXCEEDED',
+        expectedCode: CategoryErrorCodes.CATEGORY_HIERARCHY_DEPTH_EXCEEDED,
       },
       {
-        name: 'CategoryParentNotFoundError -> 404 CATEGORY_PARENT_NOT_FOUND',
+        name: `CategoryParentNotFoundError -> 404 ${CategoryErrorCodes.CATEGORY_PARENT_NOT_FOUND}`,
         error: () => new CategoryParentNotFoundError(),
         expectedStatus: 404,
-        expectedCode: 'CATEGORY_PARENT_NOT_FOUND',
+        expectedCode: CategoryErrorCodes.CATEGORY_PARENT_NOT_FOUND,
       },
     ])('maps $name via AppExceptionFilter', async ({ error, expectedStatus, expectedCode }) => {
       updateCategoryExecute.mockRejectedValueOnce(error());
@@ -723,7 +736,7 @@ describe('Categories and subcategories HTTP contract (e2e)', () => {
       expect(response.body).toEqual(
         expect.objectContaining({
           statusCode: 409,
-          code: 'CATEGORY_HAS_ACTIVE_SUBCATEGORIES',
+          code: CategoryErrorCodes.CATEGORY_HAS_ACTIVE_SUBCATEGORIES,
           path: `/categories/${ROOT_CATEGORY_ID}/archive`,
         }),
       );
@@ -757,7 +770,7 @@ describe('Categories and subcategories HTTP contract (e2e)', () => {
       expect(response.body).toEqual(
         expect.objectContaining({
           statusCode: 409,
-          code: 'CATEGORY_PARENT_ARCHIVED',
+          code: CategoryErrorCodes.CATEGORY_PARENT_ARCHIVED,
           path: `/categories/${SUBCATEGORY_ID}/unarchive`,
         }),
       );
@@ -791,7 +804,7 @@ describe('Categories and subcategories HTTP contract (e2e)', () => {
       expect(response.body).toEqual(
         expect.objectContaining({
           statusCode: 409,
-          code: 'CATEGORY_HAS_SUBCATEGORIES',
+          code: CategoryErrorCodes.CATEGORY_HAS_SUBCATEGORIES,
           path: `/categories/${ROOT_CATEGORY_ID}`,
         }),
       );
@@ -826,7 +839,7 @@ describe('Categories and subcategories HTTP contract (e2e)', () => {
       expect(response.body).toEqual(
         expect.objectContaining({
           statusCode: 409,
-          code: 'CATEGORY_HAS_SUBCATEGORIES',
+          code: CategoryErrorCodes.CATEGORY_HAS_SUBCATEGORIES,
           path: `/categories/${ROOT_CATEGORY_ID}/delete-with-merge`,
         }),
       );

@@ -20,12 +20,12 @@ A solução segue o padrão DDD + Clean Architecture já adotado no repositório
 
 | Camada / Módulo | Arquivos / Componentes Principais | Responsabilidade |
 | --- | --- | --- |
-| **Database (PostgreSQL)** | Nova migration `AddCategorySubcategories`, `CategoryOrmEntity`, `docs/database/schema.md` | Coluna `parent_id`, `CHECK`, `FK_categories_parent` (`ON DELETE NO ACTION`), índice `idx_categories_user_parent`, recriação de `UQ_categories_user_type_name_not_archived` com `NULLS NOT DISTINCT`, função/trigger `validate_category_hierarchy()`. |
+| **Database (PostgreSQL)** | Nova migration `AddCategorySubcategories`, `CategoryOrmEntity`, `docs/database/schema.md` | Coluna `parent_id`, `CHECK`, `FK_categories_parent` (`ON DELETE NO ACTION`), índice `idx_categories_parent_user` (`(parent_id, user_id)`), recriação de `UQ_categories_user_type_name_not_archived` com `NULLS NOT DISTINCT`, função/trigger `validate_category_hierarchy()` e gate explícito no `down()`. |
 | **Categories — Domain** | `Category`, `CategoryFactory`, `ICategoryRepository` | Propriedade `parentId: string | null`, getters `isRoot` / `isSubcategory`, método `changeParentId(parentId)`, validação de auto-referência e bloqueio de pai em categorias técnicas/sistêmicas. |
-| **Categories — Application** | Errors (`CategoryParentNotFoundError`, `CategoryParentArchivedError`, `CategoryParentTypeMismatchError`, `CategoryHierarchyDepthExceededError`, `CategoryHasActiveSubcategoriesError`, `CategoryHasSubcategoriesError`), todos os use cases de mutação + `GetCategoryUseCase` + `ListCategoriesUseCase` + `ProvisionDefaultCategoriesUseCase` | Orquestração transacional com lock `FOR UPDATE` ordenado por UUID, regras de herança/lifecycle, validação de escopo de unicidade e montagem de árvore. |
-| **Categories — Infrastructure** | `CategoryMapper`, `CategoryRepository`, `CachedCategoryRepository`, `CacheKeys` | Mapeamento de `parent_id`, queries de árvore e lock, versionamento `categories:v2:*`, leitura de filhos e invalidação pós-commit. |
-| **Categories — Presentation** | `CreateCategoryDto`, `UpdateCategoryDto`, `GetCategoryQueryDto`, `CategoryResponseDto`, `CategoryTreeItemResponseDto`, `CategoryDetailResponseDto`, `ListCategoriesResponseDto`, `CategoriesController` | Contrato HTTP, validação de entrada (`type` condicional em `POST`), documentação OpenAPI/Swagger. |
-| **Transactions — Application / Presentation / Infrastructure** | `ListTransactionsQueryDto`, `ListTransactionsUseCase`, `ITransactionRepository`, `TransactionRepository`, `TransactionsController` | Parâmetro `includeSubcategories` (default `true`), resolução de `[categoryId, ...childIds]` via porta/repositório de `categories` e filtro `IN (:...categoryIds)`. |
+| **Categories — Application** | `CategoryErrorCodes`, errors (`CategoryParentNotFoundError`, `CategoryParentArchivedError`, `CategoryParentTypeMismatchError`, `CategoryHierarchyDepthExceededError`, `CategoryHasActiveSubcategoriesError`, `CategoryHasSubcategoriesError`), porta pública `CategoryHierarchyQueryPort`, todos os use cases de mutação + `GetCategoryUseCase` + `ListCategoriesUseCase` + `ProvisionDefaultCategoriesUseCase` | Orquestração transacional com lock `FOR UPDATE` ordenado por UUID, regras de herança/lifecycle, validação de escopo de unicidade, montagem de árvore e contrato público para leitura de subcategorias. |
+| **Categories — Infrastructure** | `CategoryMapper`, `CategoryRepository`, `CachedCategoryRepository`, `CategoryHierarchyQueryAdapter`, `CacheKeys` | Mapeamento de `parent_id`, queries de árvore e lock, adapter público da porta de hierarquia, versionamento `categories:v2:*`, leitura de filhos e invalidação pós-commit. |
+| **Categories — Presentation** | `CreateCategoryDto`, `UpdateCategoryDto`, `GetCategoryQueryDto`, `CategoryBaseResponseDto`, `CategoryResponseDto`, `CategoryTreeItemResponseDto`, `GetCategoryResponseDto`, `ListCategoriesResponseDto`, `CategoriesController` | Contrato HTTP com discriminadores `object` (`category.item`, `category.tree_item`, `category.list`), validação de entrada (`type` condicional em `POST`), documentação OpenAPI/Swagger (`oneOf` em `GET /categories/:id`). |
+| **Transactions — Application / Presentation / Infrastructure** | `ListTransactionsQueryDto`, `ListTransactionsUseCase`, `ITransactionRepository`, `TransactionRepository`, `TransactionsController` | Parâmetro `includeSubcategories` (default `true`), resolução de `[categoryId, ...childIds]` via `CategoryHierarchyQueryPort` e filtro `IN (:...categoryIds)`. |
 | **Common / Platform** | `AppExceptionFilter`, `CacheKeys` | Mapeamento HTTP dos novos códigos `PlatformErrors` e chaves Redis `categories:v2:*`. |
 
 ## Dependências entre Módulos (Module Boundaries)
@@ -36,8 +36,8 @@ O grafo permanece estritamente acíclico, respeitando `docs/architecture/module-
 TransactionsModule ──▶ CategoriesModule (CategoriesCoreModule)
 ```
 
-- **Sem `JOIN categories` em `TransactionRepository`:** para não ampliar a dívida técnica `DT-02` e manter os queries de `transactions` desacoplados da tabela `categories`, a resolução hierárquica acontece em `ListTransactionsUseCase`:
-  - Quando `input.categoryId` é informado e `input.includeSubcategories !== false`, `ListTransactionsUseCase` consulta `categoryRepository.findSubcategoryIdsByParentId(input.categoryId, input.userId)` (que retorna todas as subcategorias daquele pai para aquele `userId`, **inclusive arquivadas**).
+- **Sem `JOIN categories` em `TransactionRepository` e sem injetar `ICategoryRepository` em `transactions`:** para não ampliar a dívida técnica `DT-01`/`DT-02` e manter os queries de `transactions` desacoplados da tabela `categories`, `CategoriesCoreModule` expõe a porta pública `CategoryHierarchyQueryPort` (implementada por `CategoryHierarchyQueryAdapter`), e a resolução hierárquica acontece em `ListTransactionsUseCase`:
+  - Quando `input.categoryId` é informado e `input.includeSubcategories !== false`, `ListTransactionsUseCase` consulta `categoryHierarchyQueryPort.findSubcategoryIdsByParentId(input.categoryId, input.userId)` (que retorna todas as subcategorias daquele pai para aquele `userId`, **inclusive arquivadas**).
   - O use case passa `categoryIds: [input.categoryId, ...subcategoryIds]` para `ITransactionRepository.list(...)`.
   - `TransactionRepository.applyListFilters(...)` filtra `transaction.category_id IN (:...categoryIds)` tanto na query de listagem quanto nas agregações de `getTypeSummary` e `getGroupedSummary`, aproveitando diretamente o índice parcial já existente `idx_transactions_category_date (user_id, category_id, date DESC) WHERE deleted_at IS NULL`.
   - **Segurança multi-tenant:** como `findSubcategoryIdsByParentId` filtra estritamente por `user_id = :userId AND parent_id = :parentId`, se `categoryId` for de outro usuário ou inexistente, nenhuma subcategoria é retornada e `transactions` filtra apenas `user_id = :userId AND category_id IN (:categoryId)` (resultado vazio).
@@ -77,8 +77,8 @@ TransactionsModule ──▶ CategoriesModule (CategoriesCoreModule)
    - `FK_categories_parent`: `FOREIGN KEY ("parent_id") REFERENCES "categories"("id") ON DELETE NO ACTION`
    - *Justificativa crítica (`ON DELETE NO ACTION` vs. `ON DELETE RESTRICT`):* `categories.user_id` possui `FK_categories_user` com `ON DELETE CASCADE`. No PostgreSQL, `ON DELETE RESTRICT` valida imediatamente linha a linha e aborta `DELETE FROM users` com erro `23503` caso o cascade apague a linha Pai antes da Filha. Já `ON DELETE NO ACTION` valida ao final do statement: **bloqueia com `23503` exatamente igual** qualquer `DELETE FROM categories WHERE id = <pai>` que tenha filhas, mas permite que `DELETE FROM users` remova Pai e Filhas juntos no mesmo statement.
 4. **Novo índice parcial auxiliar:**
-   - `idx_categories_user_parent`: `CREATE INDEX "idx_categories_user_parent" ON "categories" ("user_id", "parent_id") WHERE "parent_id" IS NOT NULL`
-   - Otimiza carregamento de `children` em lote (`GET /categories`, `GET /categories/:id`), checagem de filhas (`hasActiveChildren` / `hasAnyChildren`), trigger e resolução de subcategorias em `GET /transactions`.
+   - `idx_categories_parent_user`: `CREATE INDEX "idx_categories_parent_user" ON "categories" ("parent_id", "user_id") WHERE "parent_id" IS NOT NULL`
+   - Com `parent_id` como coluna líder, atende tanto consultas da FK `FK_categories_parent` e da trigger `validate_category_hierarchy()` (`WHERE parent_id = ...`) quanto carregamentos/checagens por `(parent_id, user_id)` (`GET /categories`, `GET /categories/:id`, `hasActiveChildren`, `hasAnyChildren`, `GET /transactions`).
 5. **Índice único parcial (mesmo nome preservado):**
    - `DROP INDEX IF EXISTS "UQ_categories_user_type_name_not_archived";`
    - ```sql
@@ -115,8 +115,12 @@ Classificação: **Expand definitiva** (não requer migration de Contract poster
 | Code N+1 funciona depois da migration? | **Sim** | Estado alvo da entrega. |
 
 - **Lock na migration:** a migration roda dentro da transação padrão do TypeORM. A tabela `categories` possui baixa cardinalidade por usuário; `ADD COLUMN parent_id uuid NULL` é metadata-only no PostgreSQL 16, e `DROP INDEX` + `CREATE UNIQUE INDEX` dentro da mesma transação mantém atomicidade para que nenhuma consulta concorrente de Code N observe o índice ausente.
-- **`down()` da migration:** remove trigger, function, `idx_categories_user_parent`, recria `UQ_categories_user_type_name_not_archived` em `(user_id, type, name) WHERE is_archived = false`, remove `FK_categories_parent`, `CHK_categories_parent_not_self` e coluna `parent_id`.
-- **Sincronização do `CategoryOrmEntity`:** adicionar `@Column('uuid', { nullable: true }) parent_id: string | null`, relações self-referencing `@ManyToOne` (`FK_categories_parent`, `onDelete: 'NO ACTION'`) / `@OneToMany`, `@Check('CHK_categories_parent_not_self', ...)` e `@Index('idx_categories_user_parent', ...)` e atualizar `@Index('UQ_categories_user_type_name_not_archived', ['user_id', 'type', 'parent_id', 'name'], { unique: true, where: 'is_archived = false' })` (documentando em comentário que `NULLS NOT DISTINCT` é garantido pela migration SQL).
+- **`down()` da migration (com gate explícito de segurança):**
+  - Antes de executar qualquer `DROP`, valida:
+    1. se existe qualquer registro com `parent_id IS NOT NULL` — caso exista, falha imediatamente com erro explícito orientando promover/remover subcategorias (ou manter o schema expandido em produção);
+    2. se existem duplicatas ativas (`is_archived = false`) em `(user_id, type, name)` — caso existam, falha imediatamente antes de tentar recriar o índice único legado (evitando erro PostgreSQL `23505` no meio do downgrade após ter removido trigger/função/índices).
+  - Passando os gates, remove trigger, function, `idx_categories_parent_user`, recria `UQ_categories_user_type_name_not_archived` em `(user_id, type, name) WHERE is_archived = false`, remove `FK_categories_parent`, `CHK_categories_parent_not_self` e coluna `parent_id`.
+- **Sincronização do `CategoryOrmEntity`:** adicionar `@Column('uuid', { nullable: true }) parent_id: string | null`, relações self-referencing `@ManyToOne` (`FK_categories_parent`, `onDelete: 'NO ACTION'`) / `@OneToMany`, `@Check('CHK_categories_parent_not_self', ...)` e `@Index('idx_categories_parent_user', ['parent_id', 'user_id'], { where: 'parent_id IS NOT NULL' })` e atualizar `@Index('UQ_categories_user_type_name_not_archived', ['user_id', 'type', 'parent_id', 'name'], { unique: true, where: 'is_archived = false' })` (documentando em comentário que `NULLS NOT DISTINCT` é garantido pela migration SQL).
 
 ## Concorrência, Transações e Cache Redis
 
@@ -228,19 +232,20 @@ Executada em 2 queries SQL eficientes (sem N+1 e sem dividir pai/filha entre pá
    - `undefined` mantém o pai atual; `null` promove para raiz; `<uuid>` move ou rebaixa.
    - Retorno `200`: `CategoryResponseDto` (inclui `parentId: string | null`, sem `children`).
 
-3. **`CategoryResponseDto` (base plana):**
-   - Adiciona `@ApiProperty({ format: 'uuid', nullable: true }) parentId: string | null`.
-   - `colorToken` e `iconKey` mantêm os valores crus persistidos (`null` quando não sobrescritos na subcategoria).
+3. **`CategoryBaseResponseDto` e `CategoryResponseDto` (`object: 'category.item'`):**
+   - `CategoryBaseResponseDto` concentra os campos comuns da categoria (incluindo `@ApiProperty({ format: 'uuid', nullable: true }) parentId: string | null`), mantendo `colorToken` e `iconKey` crus (`null` quando não sobrescritos).
+   - `CategoryResponseDto extends CategoryBaseResponseDto` declara `object: 'category.item'` (`RESPONSE_OBJECT_TYPES.CATEGORY_ITEM`).
 
-4. **`CategoryTreeItemResponseDto extends CategoryResponseDto` (usado em `GET /categories`):**
-   - Adiciona `@ApiProperty({ type: [CategoryResponseDto] }) children: CategoryResponseDto[]`.
+4. **`CategoryTreeItemResponseDto extends CategoryBaseResponseDto` (`object: 'category.tree_item'`):**
+   - Declara `object: 'category.tree_item'` (`RESPONSE_OBJECT_TYPES.CATEGORY_TREE_ITEM`) e `@ApiProperty({ type: [CategoryResponseDto] }) children: CategoryResponseDto[]`.
 
-5. **`CategoryDetailResponseDto extends CategoryResponseDto` (usado em `GET /categories/:id`):**
-   - Adiciona `@ApiPropertyOptional({ type: [CategoryResponseDto] }) children?: CategoryResponseDto[]`.
-   - Presente (`children: [...]`) quando a categoria consultada for raiz (`parentId === null`); omitido quando for subcategoria (`parentId !== null`).
+5. **`GetCategoryResponseDto` (`CategoryTreeItemResponseDto | CategoryResponseDto` em `GET /categories/:id`):**
+   - Documentado no Swagger com `@ApiExtraModels(CategoryTreeItemResponseDto, CategoryResponseDto)` e `oneOf`.
+   - Retorna `CategoryTreeItemResponseDto` (`object: 'category.tree_item'` + `children: [...]`) quando a categoria consultada for raiz (`parentId === null`); retorna `CategoryResponseDto` (`object: 'category.item'`, omitindo `children`) quando for subcategoria (`parentId !== null`).
    - `GetCategoryQueryDto` em `GET /categories/:id`: `@IsOptional() @Transform(parseBooleanTransformValue) @IsBoolean() includeArchived?: boolean`.
 
 6. **`ListCategoriesResponseDto` (`GET /categories`):**
+   - `object: 'category.list'` (`RESPONSE_OBJECT_TYPES.CATEGORY_LIST`)
    - `data: CategoryTreeItemResponseDto[]`
    - `meta: ListCategoriesMetaDto` (`total` = contagem de categorias raiz).
 
@@ -284,7 +289,7 @@ Executada em 2 queries SQL eficientes (sem N+1 e sem dividir pai/filha entre pá
 
 ## Impacto Documental
 
-- `docs/database/schema.md`: atualizar seção `categories` (coluna `parent_id`, `CHK_categories_parent_not_self`, `FK_categories_parent`, `idx_categories_user_parent`, `UQ_categories_user_type_name_not_archived` com `NULLS NOT DISTINCT`, trigger `trg_categories_validate_hierarchy` e função `validate_category_hierarchy()` em Objetos Auxiliares).
+- `docs/database/schema.md`: atualizar seção `categories` (coluna `parent_id`, `CHK_categories_parent_not_self`, `FK_categories_parent`, `idx_categories_parent_user`, `UQ_categories_user_type_name_not_archived` com `NULLS NOT DISTINCT`, trigger `trg_categories_validate_hierarchy` e função `validate_category_hierarchy()` em Objetos Auxiliares).
 - `docs/categories/decisions/categories.md` (e/ou `docs/categories/decisions/subcategories.md` referenciado no `docs/categories/README.md`): consolidar todas as 18 decisões fechadas do Notion + decisão de `ON DELETE NO ACTION`.
 - `docs/integrations/categories/`: atualizar `README.md`, `create-category.md`, `list-categories.md`, `get-category.md`, `update-category.md`, `archive-category.md`, `unarchive-category.md`, `delete-category.md`, `delete-category-with-merge.md`.
 - `docs/integrations/transactions/list-transactions.md`: documentar comportamento hierárquico de `categoryId` e parâmetro `includeSubcategories`.

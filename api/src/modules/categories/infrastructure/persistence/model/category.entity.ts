@@ -19,7 +19,7 @@ import {
   unique: true,
   where: 'is_archived = false',
 })
-@Index('idx_categories_user_parent', ['user_id', 'parent_id'], {
+@Index('idx_categories_parent_user', ['parent_id', 'user_id'], {
   where: 'parent_id IS NOT NULL',
 })
 @Index('idx_categories_user_type_not_archived', ['user_id', 'type'], {

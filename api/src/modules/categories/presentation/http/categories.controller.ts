@@ -11,8 +11,10 @@ import { UnarchiveCategoryUseCase } from '@/modules/categories/application/use-c
 import { UpdateCategoryUseCase } from '@/modules/categories/application/use-cases/update-category/update-category.use-case';
 import { CategoryMetadataResponseDto } from '@/modules/categories/presentation/dto/category-metadata.response.dto';
 import {
-  CategoryDetailResponseDto,
   CategoryResponseDto,
+  CategoryTreeItemResponseDto,
+  type GetCategoryResponseDto,
+  toGetCategoryResponseDto,
 } from '@/modules/categories/presentation/dto/category.response.dto';
 import { CreateCategoryDto } from '@/modules/categories/presentation/dto/create-category.dto';
 import { DeleteCategoryWithMergeDto } from '@/modules/categories/presentation/dto/delete-category-with-merge.dto';
@@ -27,6 +29,7 @@ import {
   ApiBody,
   ApiConflictResponse,
   ApiCookieAuth,
+  ApiExtraModels,
   ApiNoContentResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
@@ -34,6 +37,7 @@ import {
   ApiParam,
   ApiResponse,
   ApiTags,
+  getSchemaPath,
 } from '@nestjs/swagger';
 
 @ApiTags('categories')
@@ -130,13 +134,20 @@ export class CategoriesController {
 
   @Get(':id')
   @ApiCookieAuth('accessToken')
+  @ApiExtraModels(CategoryTreeItemResponseDto, CategoryResponseDto)
   @ApiOperation({
     summary: 'Buscar categoria por id',
     description:
       'Retorna uma categoria gerenciável do usuário. Quando for categoria raiz, inclui children[]; quando for subcategoria, omite children. Categorias sistêmicas ou técnicas retornam 404.',
   })
   @ApiParam({ name: 'id', description: 'ID da categoria', format: 'uuid' })
-  @ApiOkResponse({ description: 'Categoria encontrada', type: CategoryDetailResponseDto })
+  @ApiOkResponse({
+    description:
+      'Categoria encontrada (category.tree_item para raiz com children[] ou category.item para subcategoria)',
+    schema: {
+      oneOf: [{ $ref: getSchemaPath(CategoryTreeItemResponseDto) }, { $ref: getSchemaPath(CategoryResponseDto) }],
+    },
+  })
   @ApiNotFoundResponse({
     description: 'Categoria não encontrada ou não gerenciável pelo usuário',
     type: PlatformErrorResponseDto,
@@ -145,14 +156,14 @@ export class CategoriesController {
     @CurrentUser() user: User,
     @Param('id') categoryId: string,
     @Query() query: GetCategoryQueryDto,
-  ): Promise<CategoryDetailResponseDto> {
+  ): Promise<GetCategoryResponseDto> {
     const output = await this.getCategoryUseCase.execute({
       userId: user.id,
       categoryId,
       includeArchived: query.includeArchived,
     });
 
-    return CategoryDetailResponseDto.fromGetCategoryOutput(output);
+    return toGetCategoryResponseDto(output);
   }
 
   @Patch(':id')

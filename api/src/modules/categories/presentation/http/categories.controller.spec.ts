@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/unbound-method */
+import { RESPONSE_OBJECT_TYPES } from '@/common/models/constants';
 import { CategoryType, ColorToken, IconKey } from '@/common/models/enums';
 import { ArchiveCategoryUseCase } from '@/modules/categories/application/use-cases/archive-category/archive-category.use-case';
 import { CreateCategoryUseCase } from '@/modules/categories/application/use-cases/create-category/create-category.use-case';
@@ -98,6 +99,7 @@ describe('CategoriesController', () => {
           type: undefined,
         }),
       );
+      expect(result.object).toBe(RESPONSE_OBJECT_TYPES.CATEGORY_ITEM);
       expect(result.id).toBe(childId);
       expect(result.parentId).toBe(rootId);
       expect('children' in result).toBe(false);
@@ -120,10 +122,13 @@ describe('CategoriesController', () => {
 
       const result = await controller.list(currentUser, {});
 
+      expect(result.object).toBe(RESPONSE_OBJECT_TYPES.CATEGORY_LIST);
       expect(result.data).toHaveLength(1);
+      expect(result.data[0].object).toBe(RESPONSE_OBJECT_TYPES.CATEGORY_TREE_ITEM);
       expect(result.data[0].id).toBe(rootId);
       expect(result.data[0].parentId).toBeNull();
       expect(result.data[0].children).toHaveLength(1);
+      expect(result.data[0].children[0].object).toBe(RESPONSE_OBJECT_TYPES.CATEGORY_ITEM);
       expect(result.data[0].children[0].id).toBe(childId);
       expect(result.data[0].children[0].parentId).toBe(rootId);
       expect(result.meta.total).toBe(1);
@@ -143,10 +148,15 @@ describe('CategoriesController', () => {
         categoryId: rootId,
         includeArchived: true,
       });
+      expect(result.object).toBe(RESPONSE_OBJECT_TYPES.CATEGORY_TREE_ITEM);
+      if (result.object !== RESPONSE_OBJECT_TYPES.CATEGORY_TREE_ITEM) {
+        throw new Error('Expected category.tree_item response');
+      }
       expect(result.id).toBe(rootId);
       expect(result.parentId).toBeNull();
       expect(result.children).toHaveLength(1);
-      expect(result.children?.[0].id).toBe(childId);
+      expect(result.children[0].object).toBe(RESPONSE_OBJECT_TYPES.CATEGORY_ITEM);
+      expect(result.children[0].id).toBe(childId);
     });
 
     it('omits children key when category is a subcategory', async () => {
@@ -155,6 +165,7 @@ describe('CategoriesController', () => {
 
       const result = await controller.getById(currentUser, childId, {});
 
+      expect(result.object).toBe(RESPONSE_OBJECT_TYPES.CATEGORY_ITEM);
       expect(result.id).toBe(childId);
       expect(result.parentId).toBe(rootId);
       expect('children' in result).toBe(false);
@@ -173,6 +184,7 @@ describe('CategoriesController', () => {
         categoryId: childId,
         patch: { parentId: null },
       });
+      expect(result.object).toBe(RESPONSE_OBJECT_TYPES.CATEGORY_ITEM);
       expect(result.parentId).toBeNull();
     });
   });

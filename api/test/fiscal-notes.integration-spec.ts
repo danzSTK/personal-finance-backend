@@ -17,6 +17,7 @@ import { AccountOrmEntity } from '@/modules/accounts/infrastructure/persistence/
 import { AccountRepository } from '@/modules/accounts/infrastructure/persistence/account.repository';
 import { AssetOrmEntity } from '@/modules/assets/infrastructure/persistence/asset-orm.entity';
 import { AssetRepository } from '@/modules/assets/infrastructure/persistence/asset.repository';
+import { CategoryHierarchyQueryAdapter } from '@/modules/categories/infrastructure/adapters/category-hierarchy-query.adapter';
 import { CategoryRepository } from '@/modules/categories/infrastructure/persistence/category.repository';
 import { CategoryOrmEntity } from '@/modules/categories/infrastructure/persistence/model/category.entity';
 import {
@@ -338,7 +339,7 @@ describe('Fiscal notes PostgreSQL + Redis + HTTP stub integration', () => {
       transactionRepository,
       attachmentRepository,
       fiscalNoteLifecyclePort,
-      categoryRepository,
+      new CategoryHierarchyQueryAdapter(categoryRepository),
     );
     const updateTransactionUseCase = new UpdateTransactionUseCase(
       dataSource!,

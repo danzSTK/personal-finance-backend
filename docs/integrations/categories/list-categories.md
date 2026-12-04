@@ -33,7 +33,7 @@ GET /categories?page=1&limit=20&type=EXPENSE&search=alimentacao
 
 ## Regras Da Árvore E Paginação
 
-- **`data[]` e paginação por raízes:** `data[]` retorna apenas categorias raiz (`parentId: null`), cada uma trazendo `children: CategoryResponseDto[]`. `meta.total`, `meta.totalPages`, `hasNextPage` e `hasPreviousPage` são calculados exclusivamente sobre as **categorias raiz**, garantindo que um pai nunca seja separado de suas subcategorias entre páginas.
+- **`data[]` e paginação por raízes:** retorna `ListCategoriesResponseDto` (`object: "category.list"`). `data[]` contém apenas categorias raiz (`object: "category.tree_item"`, `parentId: null`), cada uma trazendo `children: CategoryResponseDto[]` (`object: "category.item"`). `meta.total`, `meta.totalPages`, `hasNextPage` e `hasPreviousPage` são calculados exclusivamente sobre as **categorias raiz**, garantindo que um pai nunca seja separado de suas subcategorias entre páginas.
 - **Ordenação:** tanto as raízes quanto `children[]` dentro de cada raiz são ordenadas por `sortOrder ASC, displayName ASC, createdAt ASC, id ASC`.
 - **Comportamento de `includeArchived`:**
   - `false` (padrão): retorna apenas raízes ativas contendo apenas subcategorias ativas.
@@ -47,8 +47,10 @@ GET /categories?page=1&limit=20&type=EXPENSE&search=alimentacao
 
 ```json
 {
+  "object": "category.list",
   "data": [
     {
+      "object": "category.tree_item",
       "id": "38d192ba-1a87-4f34-a08d-9c51ad49b4a1",
       "parentId": null,
       "name": "alimentacao",
@@ -68,6 +70,7 @@ GET /categories?page=1&limit=20&type=EXPENSE&search=alimentacao
       "updatedAt": "2026-05-23T18:00:00.000Z",
       "children": [
         {
+          "object": "category.item",
           "id": "7f3c8a10-4b22-4f88-9e12-1b8a42c90011",
           "parentId": "38d192ba-1a87-4f34-a08d-9c51ad49b4a1",
           "name": "delivery",

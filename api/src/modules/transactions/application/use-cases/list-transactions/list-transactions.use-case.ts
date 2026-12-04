@@ -3,7 +3,7 @@ import {
   TRANSACTION_LIST_DEFAULT_PAGE,
   TRANSACTION_LIST_DEFAULT_SORT,
 } from '@/common/models/constants';
-import { ICategoryRepository } from '@/modules/categories/domain/repositories/category.repository.interface';
+import { CategoryHierarchyQueryPort } from '@/modules/categories/application/ports';
 import { FiscalNoteTransactionLifecyclePort } from '@/modules/fiscal-notes/application/ports';
 import {
   ListTransactionsUseCaseInput,
@@ -19,7 +19,7 @@ export class ListTransactionsUseCase {
     private readonly transactionRepository: ITransactionRepository,
     private readonly attachmentRepository: ITransactionAttachmentRepository,
     private readonly fiscalNoteLifecyclePort: FiscalNoteTransactionLifecyclePort,
-    private readonly categoryRepository: ICategoryRepository,
+    private readonly categoryHierarchyQueryPort: CategoryHierarchyQueryPort,
   ) {}
 
   async execute(input: ListTransactionsUseCaseInput): Promise<ListTransactionsUseCaseOutput> {
@@ -78,7 +78,7 @@ export class ListTransactionsUseCase {
       return [categoryId];
     }
 
-    const subcategoryIds = await this.categoryRepository.findSubcategoryIdsByParentId(categoryId, userId);
+    const subcategoryIds = await this.categoryHierarchyQueryPort.findSubcategoryIdsByParentId(categoryId, userId);
 
     return Array.from(new Set([categoryId, ...subcategoryIds]));
   }

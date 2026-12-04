@@ -11,14 +11,14 @@
 
 - rejeita requisições sem sessão autenticada em `GET /categories`, `POST /categories` e `GET /transactions` com `401 UNAUTHORIZED` antes de invocar os use cases;
 - `POST /categories`:
-  - cria categoria raiz com `type` obrigatório retornando `201` e `parentId: null`;
+  - cria categoria raiz com `type` obrigatório retornando `201`, `object: "category.item"` e `parentId: null`;
   - rejeita categoria raiz sem `type` com `400 VALIDATION_ERROR`;
   - aceita subcategoria com `parentId` e sem `type`, encaminha `type: undefined` ao use case e retorna `parentId`, `colorToken: null` e `iconKey: null` (valores crus);
   - aceita subcategoria com `parentId` e `type` explícito retornando `201`;
   - rejeita `parentId` não-UUID com `400 VALIDATION_ERROR`;
   - mapeia via `AppExceptionFilter` os erros `CategoryParentNotFoundError` (`404 CATEGORY_PARENT_NOT_FOUND`), `CategoryParentArchivedError` (`409 CATEGORY_PARENT_ARCHIVED`), `CategoryParentTypeMismatchError` (`409 CATEGORY_PARENT_TYPE_MISMATCH`), `CategoryHierarchyDepthExceededError` (`409 CATEGORY_HIERARCHY_DEPTH_EXCEEDED`) e `CategoryNameAlreadyExistsError` (`409 CATEGORY_NAME_ALREADY_EXISTS`);
-- `GET /categories` retorna `data[]` em árvore (`parentId: null` nas raízes e `children[]` com `parentId` apontando para o pai), `meta` de paginação e encaminha `includeArchived`, `type`, `search`, `page` e `limit` com tipos convertidos;
-- `GET /categories/:id` retorna `parentId: null` com `children[]` para categoria raiz, retorna `parentId` omitindo a chave `children` para subcategoria, encaminha `includeArchived=true`/`false` como booleano e rejeita `includeArchived=invalid` com `400 VALIDATION_ERROR`;
+- `GET /categories` retorna `object: "category.list"` com `data[]` em árvore (`object: "category.tree_item"`, `parentId: null` nas raízes e `children[]` com `object: "category.item"` e `parentId` apontando para o pai), `meta` de paginação e encaminha `includeArchived`, `type`, `search`, `page` e `limit` com tipos convertidos;
+- `GET /categories/:id` retorna `CategoryTreeItemResponseDto` (`object: "category.tree_item"`, `parentId: null` e `children[]`) para categoria raiz, retorna `CategoryResponseDto` (`object: "category.item"`, `parentId` preenchido e omitindo a chave `children`) para subcategoria, encaminha `includeArchived=true`/`false` como booleano e rejeita `includeArchived=invalid` com `400 VALIDATION_ERROR`;
 - `PATCH /categories/:id` aceita `parentId: "<uuid>"` (mover/rebaixar) e `parentId: null` (promover para raiz), rejeita `parentId` não-UUID com `400 VALIDATION_ERROR` e mapeia `InvalidCategoryError` (`400 INVALID_CATEGORY`), `CategoryHierarchyDepthExceededError` (`409 CATEGORY_HIERARCHY_DEPTH_EXCEEDED`) e `CategoryParentNotFoundError` (`404 CATEGORY_PARENT_NOT_FOUND`);
 - `PATCH /categories/:id/archive` retorna `204` no sucesso e mapeia `CategoryHasActiveSubcategoriesError` para `409 CATEGORY_HAS_ACTIVE_SUBCATEGORIES`;
 - `PATCH /categories/:id/unarchive` retorna `204` no sucesso e mapeia `CategoryParentArchivedError` para `409 CATEGORY_PARENT_ARCHIVED`;

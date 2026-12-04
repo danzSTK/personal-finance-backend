@@ -1,7 +1,7 @@
 import { TRANSACTION_LIST_DEFAULT_LIMIT, TRANSACTION_LIST_DEFAULT_PAGE } from '@/common/models/constants';
 import { TransactionDirection, TransactionStatus, TransactionType } from '@/common/models/enums';
 import { DateOnlyString } from '@/common/utils/date-only';
-import { ICategoryRepository } from '@/modules/categories/domain/repositories/category.repository.interface';
+import { CategoryHierarchyQueryPort } from '@/modules/categories/application/ports';
 import { FiscalNoteTransactionLifecyclePort } from '@/modules/fiscal-notes/application/ports';
 import { Transaction } from '@/modules/transactions/domain/entities/transaction.entity';
 import { ITransactionAttachmentRepository } from '@/modules/transactions/domain/repositories/transaction-attachment.repository.interface';
@@ -20,7 +20,7 @@ describe('ListTransactionsUseCase', () => {
   let transactionRepository: jest.Mocked<Pick<ITransactionRepository, 'list'>>;
   let attachmentRepository: jest.Mocked<Pick<ITransactionAttachmentRepository, 'countActiveByTransactionIds'>>;
   let fiscalNoteLifecyclePort: jest.Mocked<Pick<FiscalNoteTransactionLifecyclePort, 'findActiveTransactionIds'>>;
-  let categoryRepository: jest.Mocked<Pick<ICategoryRepository, 'findSubcategoryIdsByParentId'>>;
+  let categoryHierarchyQueryPort: jest.Mocked<Pick<CategoryHierarchyQueryPort, 'findSubcategoryIdsByParentId'>>;
 
   const emptySummaryResult = {
     items: [],
@@ -47,7 +47,7 @@ describe('ListTransactionsUseCase', () => {
       findActiveTransactionIds: jest.fn().mockResolvedValue(new Set()),
     };
 
-    categoryRepository = {
+    categoryHierarchyQueryPort = {
       findSubcategoryIdsByParentId: jest.fn().mockResolvedValue([]),
     };
 
@@ -67,8 +67,8 @@ describe('ListTransactionsUseCase', () => {
           useValue: fiscalNoteLifecyclePort,
         },
         {
-          provide: ICategoryRepository,
-          useValue: categoryRepository,
+          provide: CategoryHierarchyQueryPort,
+          useValue: categoryHierarchyQueryPort,
         },
       ],
     }).compile();
@@ -103,7 +103,7 @@ describe('ListTransactionsUseCase', () => {
 
       const output = await useCase.execute({ userId });
 
-      expect(categoryRepository.findSubcategoryIdsByParentId).not.toHaveBeenCalled();
+      expect(categoryHierarchyQueryPort.findSubcategoryIdsByParentId).not.toHaveBeenCalled();
       expect(transactionRepository.list).toHaveBeenCalledWith({
         userId,
         status: undefined,
@@ -185,7 +185,7 @@ describe('ListTransactionsUseCase', () => {
         sort: 'date:asc',
       });
 
-      expect(categoryRepository.findSubcategoryIdsByParentId).toHaveBeenCalledWith(categoryId, userId);
+      expect(categoryHierarchyQueryPort.findSubcategoryIdsByParentId).toHaveBeenCalledWith(categoryId, userId);
       expect(transactionRepository.list).toHaveBeenCalledWith({
         userId,
         status: TransactionStatus.PENDING,
@@ -201,13 +201,13 @@ describe('ListTransactionsUseCase', () => {
     });
 
     describe('hierarchical categoryId resolution', () => {
-      it('ignores includeSubcategories and does not query categoryRepository when categoryId is omitted', async () => {
+      it('ignores includeSubcategories and does not query CategoryHierarchyQueryPort when categoryId is omitted', async () => {
         transactionRepository.list.mockResolvedValue(emptySummaryResult);
 
         await useCase.execute({ userId, includeSubcategories: true });
         await useCase.execute({ userId, includeSubcategories: false });
 
-        expect(categoryRepository.findSubcategoryIdsByParentId).not.toHaveBeenCalled();
+        expect(categoryHierarchyQueryPort.findSubcategoryIdsByParentId).not.toHaveBeenCalled();
         expect(transactionRepository.list).toHaveBeenNthCalledWith(
           1,
           expect.objectContaining({ categoryIds: undefined }),
@@ -220,11 +220,11 @@ describe('ListTransactionsUseCase', () => {
 
       it('expands categoryId with all subcategories by default when includeSubcategories is omitted', async () => {
         transactionRepository.list.mockResolvedValue(emptySummaryResult);
-        categoryRepository.findSubcategoryIdsByParentId.mockResolvedValue([subcategoryIdA, subcategoryIdB]);
+        categoryHierarchyQueryPort.findSubcategoryIdsByParentId.mockResolvedValue([subcategoryIdA, subcategoryIdB]);
 
         await useCase.execute({ userId, categoryId });
 
-        expect(categoryRepository.findSubcategoryIdsByParentId).toHaveBeenCalledWith(categoryId, userId);
+        expect(categoryHierarchyQueryPort.findSubcategoryIdsByParentId).toHaveBeenCalledWith(categoryId, userId);
         expect(transactionRepository.list).toHaveBeenCalledWith(
           expect.objectContaining({
             categoryIds: [categoryId, subcategoryIdA, subcategoryIdB],
@@ -234,7 +234,7 @@ describe('ListTransactionsUseCase', () => {
 
       it('expands and deduplicates categoryId with subcategories when includeSubcategories is true', async () => {
         transactionRepository.list.mockResolvedValue(emptySummaryResult);
-        categoryRepository.findSubcategoryIdsByParentId.mockResolvedValue([
+        categoryHierarchyQueryPort.findSubcategoryIdsByParentId.mockResolvedValue([
           subcategoryIdA,
           categoryId,
           subcategoryIdB,
@@ -243,7 +243,7 @@ describe('ListTransactionsUseCase', () => {
 
         await useCase.execute({ userId, categoryId, includeSubcategories: true });
 
-        expect(categoryRepository.findSubcategoryIdsByParentId).toHaveBeenCalledWith(categoryId, userId);
+        expect(categoryHierarchyQueryPort.findSubcategoryIdsByParentId).toHaveBeenCalledWith(categoryId, userId);
         expect(transactionRepository.list).toHaveBeenCalledWith(
           expect.objectContaining({
             categoryIds: [categoryId, subcategoryIdA, subcategoryIdB],
@@ -253,11 +253,11 @@ describe('ListTransactionsUseCase', () => {
 
       it('passes only [categoryId] when categoryId is a subcategory (no children)', async () => {
         transactionRepository.list.mockResolvedValue(emptySummaryResult);
-        categoryRepository.findSubcategoryIdsByParentId.mockResolvedValue([]);
+        categoryHierarchyQueryPort.findSubcategoryIdsByParentId.mockResolvedValue([]);
 
         await useCase.execute({ userId, categoryId: subcategoryIdA });
 
-        expect(categoryRepository.findSubcategoryIdsByParentId).toHaveBeenCalledWith(subcategoryIdA, userId);
+        expect(categoryHierarchyQueryPort.findSubcategoryIdsByParentId).toHaveBeenCalledWith(subcategoryIdA, userId);
         expect(transactionRepository.list).toHaveBeenCalledWith(
           expect.objectContaining({
             categoryIds: [subcategoryIdA],
@@ -265,12 +265,12 @@ describe('ListTransactionsUseCase', () => {
         );
       });
 
-      it('does not query categoryRepository and passes only [categoryId] when includeSubcategories is false', async () => {
+      it('does not query CategoryHierarchyQueryPort and passes only [categoryId] when includeSubcategories is false', async () => {
         transactionRepository.list.mockResolvedValue(emptySummaryResult);
 
         await useCase.execute({ userId, categoryId, includeSubcategories: false });
 
-        expect(categoryRepository.findSubcategoryIdsByParentId).not.toHaveBeenCalled();
+        expect(categoryHierarchyQueryPort.findSubcategoryIdsByParentId).not.toHaveBeenCalled();
         expect(transactionRepository.list).toHaveBeenCalledWith(
           expect.objectContaining({
             categoryIds: [categoryId],

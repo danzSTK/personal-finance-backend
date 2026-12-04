@@ -37,7 +37,7 @@ Esta entrega corresponde à **Etapa 1** da evolução de planejamento financeiro
 - Evolução de `GET /categories` para retornar a árvore agrupada (paginada por categorias raiz, cada uma com `children[]` ordenadas por `sortOrder`), com suporte a `search`, `type` e `includeArchived`.
 - Evolução de `GET /categories/:id` para incluir `parentId` e, quando a categoria consultada for raiz (`parentId = null`), retornar também suas `children[]`.
 - Evolução de `GET /transactions` (listagem e `summary`) para que o filtro `categoryId` de uma categoria pai inclua automaticamente transações da pai e de todas as suas subcategorias (inclusive arquivadas) por padrão, com opt-out explícito via `includeSubcategories=false`.
-- Migration única de **Expand** 100% compatível com rollout/rollback N/N+1 (`parent_id`, `CHECK`, `FK_categories_parent`, `idx_categories_user_parent`, recriação de `UQ_categories_user_type_name_not_archived` com `NULLS NOT DISTINCT` e trigger de integridade hierárquica no PostgreSQL).
+- Migration única de **Expand** 100% compatível com rollout/rollback N/N+1 (`parent_id`, `CHECK`, `FK_categories_parent`, `idx_categories_parent_user`, recriação de `UQ_categories_user_type_name_not_archived` com `NULLS NOT DISTINCT` e trigger de integridade hierárquica no PostgreSQL).
 - Versionamento explícito das chaves Redis de `categories` (`categories:v2:*`) e invalidação segura pós-commit.
 - Cobertura de testes unitários, E2E (contrato HTTP) e integração real com PostgreSQL 16 + Redis 7.
 - Atualização da documentação viva (`docs/categories/decisions/`, `docs/database/schema.md`, `docs/integrations/categories/`, `docs/integrations/transactions/`, `docs/tests/`, `docs/specs/README.md`).

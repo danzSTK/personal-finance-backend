@@ -1,4 +1,5 @@
 import {
+  CategoryErrorCodes,
   CategoryHasActiveSubcategoriesError,
   CategoryHasSubcategoriesError,
   CategoryHierarchyDepthExceededError,
@@ -448,12 +449,12 @@ describe('AppExceptionFilter', () => {
       const filter = new AppExceptionFilter();
 
       const cases: Array<[unknown, number, string]> = [
-        [new CategoryParentNotFoundError(), 404, 'CATEGORY_PARENT_NOT_FOUND'],
-        [new CategoryParentArchivedError(), 409, 'CATEGORY_PARENT_ARCHIVED'],
-        [new CategoryParentTypeMismatchError(), 409, 'CATEGORY_PARENT_TYPE_MISMATCH'],
-        [new CategoryHierarchyDepthExceededError(), 409, 'CATEGORY_HIERARCHY_DEPTH_EXCEEDED'],
-        [new CategoryHasActiveSubcategoriesError(), 409, 'CATEGORY_HAS_ACTIVE_SUBCATEGORIES'],
-        [new CategoryHasSubcategoriesError(), 409, 'CATEGORY_HAS_SUBCATEGORIES'],
+        [new CategoryParentNotFoundError(), 404, CategoryErrorCodes.CATEGORY_PARENT_NOT_FOUND],
+        [new CategoryParentArchivedError(), 409, CategoryErrorCodes.CATEGORY_PARENT_ARCHIVED],
+        [new CategoryParentTypeMismatchError(), 409, CategoryErrorCodes.CATEGORY_PARENT_TYPE_MISMATCH],
+        [new CategoryHierarchyDepthExceededError(), 409, CategoryErrorCodes.CATEGORY_HIERARCHY_DEPTH_EXCEEDED],
+        [new CategoryHasActiveSubcategoriesError(), 409, CategoryErrorCodes.CATEGORY_HAS_ACTIVE_SUBCATEGORIES],
+        [new CategoryHasSubcategoriesError(), 409, CategoryErrorCodes.CATEGORY_HAS_SUBCATEGORIES],
       ];
 
       for (const [error, expectedStatus, expectedCode] of cases) {

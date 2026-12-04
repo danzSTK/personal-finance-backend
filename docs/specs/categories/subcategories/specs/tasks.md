@@ -12,10 +12,10 @@ related:
 
 ## Wave 1 — Banco de Dados, Domínio e Erros (`categories`)
 
-- [x] 1. Criar migration única de Expand `AddCategorySubcategories` em `api/src/database/migrations/` (coluna `parent_id`, `CHK_categories_parent_not_self`, `FK_categories_parent` com `ON DELETE NO ACTION`, `idx_categories_user_parent`, recriação de `UQ_categories_user_type_name_not_archived` com `NULLS NOT DISTINCT`, função `validate_category_hierarchy()` e trigger `trg_categories_validate_hierarchy`, além de `down()` completo).
+- [x] 1. Criar migration única de Expand `AddCategorySubcategories` em `api/src/database/migrations/` (coluna `parent_id`, `CHK_categories_parent_not_self`, `FK_categories_parent` com `ON DELETE NO ACTION`, `idx_categories_parent_user` em `(parent_id, user_id)`, recriação de `UQ_categories_user_type_name_not_archived` com `NULLS NOT DISTINCT`, função `validate_category_hierarchy()` e trigger `trg_categories_validate_hierarchy`, além de `down()` protegido por gates explícitos).
 - [x] 2. Atualizar `CategoryOrmEntity` (`api/src/modules/categories/infrastructure/persistence/model/category.entity.ts`) e `CategoryMapper` (`api/src/modules/categories/infrastructure/mappers/category.mapper.ts`) para mapear `parent_id` / `parentId`, constraints, índice parcial e self-relation.
 - [x] 3. Evoluir entidade de domínio `Category` e `CategoryFactory` com `parentId`, `isRoot`, `isSubcategory`, `changeParentId` e validações de invariantes de domínio (incluindo unit tests).
-- [x] 4. Criar os novos erros de aplicação em `api/src/modules/categories/application/errors/` (`CategoryParentNotFoundError`, `CategoryParentArchivedError`, `CategoryParentTypeMismatchError`, `CategoryHierarchyDepthExceededError`, `CategoryHasActiveSubcategoriesError`, `CategoryHasSubcategoriesError`) e mapear seus códigos em `AppExceptionFilter` (com unit tests).
+- [x] 4. Criar os novos erros de aplicação em `api/src/modules/categories/application/errors/` (`CategoryErrorCodes`, `CategoryParentNotFoundError`, `CategoryParentArchivedError`, `CategoryParentTypeMismatchError`, `CategoryHierarchyDepthExceededError`, `CategoryHasActiveSubcategoriesError`, `CategoryHasSubcategoriesError`) e mapear seus códigos em `AppExceptionFilter` (com unit tests).
 
 ## Wave 2 — Repositórios, Locks Transacionais e Cache Redis v2 (`categories`)
 
@@ -45,14 +45,14 @@ related:
   - `CreateCategoryDto` (`parentId`, `type` opcional quando `parentId` presente);
   - `UpdateCategoryDto` (`parentId`);
   - `GetCategoryQueryDto` (`includeArchived`);
-  - `CategoryResponseDto`, `CategoryTreeItemResponseDto`, `CategoryDetailResponseDto`, `ListCategoriesResponseDto`;
+  - `CategoryBaseResponseDto`, `CategoryResponseDto` (`object: 'category.item'`), `CategoryTreeItemResponseDto` (`object: 'category.tree_item'`), `GetCategoryResponseDto` (`CategoryTreeItemResponseDto | CategoryResponseDto`), `ListCategoriesResponseDto` (`object: 'category.list'`);
   - atualizar/criar testes unitários de todos os use cases, DTOs e controller.
 
 ## Wave 4 — Filtro Hierárquico em `transactions`
 
 - [x] 10. Evoluir `ListTransactionsQueryDto`, `TransactionsController`, `ListTransactionsUseCase`, `ITransactionRepository` e `TransactionRepository`:
   - adicionar `includeSubcategories` (boolean opcional, default `true`; ignorado quando `categoryId` ausente);
-  - resolver `[categoryId, ...subcategoryIds]` via `ICategoryRepository.findSubcategoryIdsByParentId` (incluindo subcategorias arquivadas);
+  - resolver `[categoryId, ...subcategoryIds]` via `CategoryHierarchyQueryPort.findSubcategoryIdsByParentId` (exposto por `CategoriesCoreModule` via `CategoryHierarchyQueryAdapter`, incluindo subcategorias arquivadas);
   - aplicar `transaction.category_id IN (:...categoryIds)` na listagem e nos resumos (`getTypeSummary` e `getGroupedSummary`);
   - atualizar/criar testes unitários do módulo `transactions`.
 
