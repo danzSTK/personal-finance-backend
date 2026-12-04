@@ -14,9 +14,13 @@ import {
   UpdateDateColumn,
 } from 'typeorm';
 @Entity('categories')
-@Index('UQ_categories_user_type_name_not_archived', ['user_id', 'type', 'name'], {
+// NULLS NOT DISTINCT is guaranteed by the SQL migration AddCategorySubcategories1789200000000.
+@Index('UQ_categories_user_type_name_not_archived', ['user_id', 'type', 'parent_id', 'name'], {
   unique: true,
   where: 'is_archived = false',
+})
+@Index('idx_categories_user_parent', ['user_id', 'parent_id'], {
+  where: 'parent_id IS NOT NULL',
 })
 @Index('idx_categories_user_type_not_archived', ['user_id', 'type'], {
   where: 'is_archived = false',
@@ -32,12 +36,16 @@ import {
   'CHK_categories_archive_state',
   `(is_archived = false AND archived_at IS NULL) OR (is_archived = true AND archived_at IS NOT NULL)`,
 )
+@Check('CHK_categories_parent_not_self', `"parent_id" IS NULL OR "parent_id" <> "id"`)
 export class CategoryOrmEntity {
   @PrimaryGeneratedColumn('uuid')
   id: string;
 
   @Column('uuid')
   user_id: string;
+
+  @Column('uuid', { nullable: true })
+  parent_id: string | null;
 
   @Column({ type: 'varchar', length: 255 })
   name: string;
@@ -84,6 +92,16 @@ export class CategoryOrmEntity {
     foreignKeyConstraintName: 'FK_categories_user',
   })
   user: UserOrmEntity;
+
+  @ManyToOne(() => CategoryOrmEntity, category => category.children, { onDelete: 'NO ACTION', nullable: true })
+  @JoinColumn({
+    name: 'parent_id',
+    foreignKeyConstraintName: 'FK_categories_parent',
+  })
+  parent: CategoryOrmEntity | null;
+
+  @OneToMany(() => CategoryOrmEntity, category => category.parent)
+  children: CategoryOrmEntity[];
 
   @OneToMany(() => TransactionOrmEntity, transaction => transaction.category)
   transactions: TransactionOrmEntity[];

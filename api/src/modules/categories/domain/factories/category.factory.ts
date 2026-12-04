@@ -30,6 +30,7 @@ export class CategoryFactory {
     return Category.create(
       {
         userId: data.userId,
+        parentId: null,
         displayName: template.displayName,
         type: template.type,
         colorToken: template.colorToken,

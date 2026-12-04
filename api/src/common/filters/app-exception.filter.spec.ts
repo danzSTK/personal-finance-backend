@@ -1,4 +1,12 @@
 import {
+  CategoryHasActiveSubcategoriesError,
+  CategoryHasSubcategoriesError,
+  CategoryHierarchyDepthExceededError,
+  CategoryParentArchivedError,
+  CategoryParentNotFoundError,
+  CategoryParentTypeMismatchError,
+} from '@/modules/categories/application/errors';
+import {
   TransactionTypeDoesNotSupportAttachmentsError,
   TransactionAttachmentLimitExceededError,
   InvalidAttachmentPositionError,
@@ -433,6 +441,32 @@ describe('AppExceptionFilter', () => {
         response.status.mockClear();
         filter.catch(error, host);
         expect(response.status).toHaveBeenCalledWith(expectedStatus);
+      }
+    });
+
+    it('maps category hierarchy application errors to expected HTTP statuses', () => {
+      const filter = new AppExceptionFilter();
+
+      const cases: Array<[unknown, number, string]> = [
+        [new CategoryParentNotFoundError(), 404, 'CATEGORY_PARENT_NOT_FOUND'],
+        [new CategoryParentArchivedError(), 409, 'CATEGORY_PARENT_ARCHIVED'],
+        [new CategoryParentTypeMismatchError(), 409, 'CATEGORY_PARENT_TYPE_MISMATCH'],
+        [new CategoryHierarchyDepthExceededError(), 409, 'CATEGORY_HIERARCHY_DEPTH_EXCEEDED'],
+        [new CategoryHasActiveSubcategoriesError(), 409, 'CATEGORY_HAS_ACTIVE_SUBCATEGORIES'],
+        [new CategoryHasSubcategoriesError(), 409, 'CATEGORY_HAS_SUBCATEGORIES'],
+      ];
+
+      for (const [error, expectedStatus, expectedCode] of cases) {
+        response.status.mockClear();
+        response.json.mockClear();
+        filter.catch(error, host);
+        expect(response.status).toHaveBeenCalledWith(expectedStatus);
+        expect(response.json).toHaveBeenCalledWith(
+          expect.objectContaining({
+            statusCode: expectedStatus,
+            code: expectedCode,
+          }),
+        );
       }
     });
   });

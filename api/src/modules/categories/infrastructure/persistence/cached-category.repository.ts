@@ -14,6 +14,7 @@ import { CategoryRepository } from './category.repository';
 interface CachedCategory {
   id: string;
   userId: string;
+  parentId: string | null;
   name: string;
   displayName: string;
   description: string | null;
@@ -216,6 +217,7 @@ export class CachedCategoryRepository implements ICategoryRepository {
     return {
       id: category.id,
       userId: category.userId,
+      parentId: category.parentId,
       name: category.name,
       displayName: category.displayName,
       description: category.description,
@@ -236,6 +238,7 @@ export class CachedCategoryRepository implements ICategoryRepository {
     return Category.reconstitute(
       {
         userId: cached.userId,
+        parentId: cached.parentId ?? null,
         name: cached.name,
         displayName: cached.displayName,
         description: cached.description,
