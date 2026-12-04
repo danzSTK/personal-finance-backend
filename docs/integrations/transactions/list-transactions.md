@@ -12,17 +12,26 @@ Lista transactions não deletadas do usuário autenticado.
 
 ## Query
 
-| Campo        | Tipo                                          | Descrição                                                 |
-| ------------ | --------------------------------------------- | --------------------------------------------------------- |
-| `status`     | `PENDING \| EFFECTIVE`                        | Filtra por status.                                        |
-| `type`       | `INCOME \| EXPENSE \| TRANSFER \| ADJUSTMENT` | Filtra por type.                                          |
-| `accountId`  | `uuid`                                        | Filtra transactions em que a account é origem ou destino. |
-| `categoryId` | `uuid`                                        | Filtra por category.                                      |
-| `dateFrom`   | `YYYY-MM-DD`                                  | Data inicial inclusiva.                                   |
-| `dateTo`     | `YYYY-MM-DD`                                  | Data final inclusiva.                                     |
-| `page`       | `number`                                      | Página, default `1`.                                      |
-| `limit`      | `number`                                      | Limite por página, default `20`, máximo `100`.            |
-| `sort`       | `date:desc \| date:asc`                       | Ordenação por data. Default `date:desc`.                  |
+| Campo | Tipo | Descrição |
+| --- | --- | --- |
+| `status` | `PENDING \| EFFECTIVE` | Filtra por status. |
+| `type` | `INCOME \| EXPENSE \| TRANSFER \| ADJUSTMENT` | Filtra por type. |
+| `accountId` | `uuid` | Filtra transactions em que a account é origem ou destino. |
+| `categoryId` | `uuid` | Filtra por category. Quando é uma categoria pai e `includeSubcategories` é `true` (padrão), inclui suas subcategorias. |
+| `includeSubcategories` | `boolean` | Opcional, default `true`. Controla a expansão hierárquica quando `categoryId` é informado; ignorado sem `categoryId`. |
+| `dateFrom` | `YYYY-MM-DD` | Data inicial inclusiva. |
+| `dateTo` | `YYYY-MM-DD` | Data final inclusiva. |
+| `page` | `number` | Página, default `1`. |
+| `limit` | `number` | Limite por página, default `20`, máximo `100`. |
+| `sort` | `date:desc \| date:asc` | Ordenação por data. Default `date:desc`. |
+
+## Filtro Hierárquico Por Categoria
+
+- Quando `categoryId` for uma **categoria pai** e `includeSubcategories=true` (ou omitido), a consulta retorna transações ligadas diretamente ao `categoryId` **e** a **todas** as suas subcategorias pertencentes ao mesmo usuário — **incluindo subcategorias arquivadas**, preservando a integridade do histórico financeiro. Esse mesmo conjunto expandido é refletido de forma consistente em `data`, `meta.total` e `summary`.
+- Quando `includeSubcategories=false`, o filtro considera apenas transações com `categoryId` exato.
+- Quando `categoryId` for uma **subcategoria**, a consulta retorna apenas transações dessa subcategoria (sem expandir para o pai ou irmãs).
+- Quando `categoryId` não for informado, `includeSubcategories` é ignorado.
+- O payload de cada item em `data[]` permanece plano (`categoryId` apenas, sem embutir objeto `category` nem `parentCategoryId`).
 
 ## Response Sem `type`
 

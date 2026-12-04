@@ -356,6 +356,7 @@ Mesmo categorias técnicas pertencem a um usuário. Isso mantém isolamento mult
 | --- | --- | --- | --- |
 | `id` | `uuid` | `default gen_random_uuid()` | Identificador da categoria. |
 | `user_id` | `uuid` | `not null` | Dono da categoria. |
+| `parent_id` | `uuid` | `nullable` | Categoria pai opcional para subcategorias (profundidade máxima de 2 níveis: raiz -> subcategoria). |
 | `name` | `varchar(255)` | `not null` | Nome canônico normalizado usado para busca, agrupamento e unicidade. Exemplo: `alimentacao`. |
 | `display_name` | `varchar(255)` | `not null` | Nome exibido para o usuário, preservando acento, espaços e capitalização. Exemplo: `Alimentação`. |
 | `description` | `text` | `nullable` | Descrição opcional da categoria. |
@@ -376,6 +377,7 @@ Mesmo categorias técnicas pertencem a um usuário. Isso mantém isolamento mult
 | --- | --- | --- | --- |
 | `PK_categories` | primary key | `id` | Garante identidade única da categoria. |
 | `FK_categories_user` | foreign key | `user_id -> users.id ON DELETE CASCADE` | Garante que toda categoria pertença a um usuário existente. |
+| `FK_categories_parent` | foreign key | `parent_id -> categories.id ON DELETE NO ACTION` | Impede remover diretamente uma categoria pai que ainda possua subcategorias, sem quebrar o `ON DELETE CASCADE` de `users`. |
 | `CHK_categories_type` | check | `type IN ('INCOME', 'EXPENSE', 'TRANSFER', 'ADJUSTMENT', 'INVESTMENT')` | Impede categorias fora dos tipos financeiros suportados pelo domínio atual. |
 | `CHK_categories_name_normalized` | check | `name ~ '^[a-z]+(-[a-z]+)*$'` | Garante que o nome canônico esteja normalizado para busca e unicidade. |
 | `CHK_categories_display_name_not_empty` | check | `length(btrim(display_name)) > 0` | Impede rótulo vazio ou composto só por espaços. |
@@ -383,20 +385,30 @@ Mesmo categorias técnicas pertencem a um usuário. Isso mantém isolamento mult
 | `CHK_categories_icon_key_not_empty` | check | `icon_key IS NULL OR length(btrim(icon_key)) > 0` | Impede token de ícone vazio quando informado. |
 | `CHK_categories_sort_order` | check | `sort_order >= 0` | Mantém ordem de apresentação como inteiro não negativo. |
 | `CHK_categories_archive_state` | check | `(is_archived = false AND archived_at IS NULL) OR (is_archived = true AND archived_at IS NOT NULL)` | Mantém coerência entre estado arquivado e momento de arquivamento. |
+| `CHK_categories_parent_not_self` | check | `parent_id IS NULL OR parent_id <> id` | Impede que uma categoria aponte para si mesma como pai. |
 
 ### Índices
 
 | Nome | Colunas/filtro | Utilidade |
 | --- | --- | --- |
-| `UQ_categories_user_type_name_not_archived` | `(user_id, type, name) WHERE is_archived = false`, unique | Garante que não existam duas categorias não arquivadas com mesmo nome canônico e tipo para o mesmo usuário. |
+| `UQ_categories_user_type_name_not_archived` | `(user_id, type, parent_id, name) NULLS NOT DISTINCT WHERE is_archived = false`, unique | Garante unicidade de nome canônico entre irmãs ativas no mesmo escopo de pai (incluindo raízes onde `parent_id IS NULL`). |
+| `idx_categories_user_parent` | `(user_id, parent_id) WHERE parent_id IS NOT NULL` | Acelera busca de subcategorias por categoria pai (árvore em `GET /categories`, detalhe em `GET /categories/:id`, expansão hierárquica em `GET /transactions` e checagens de filhas). |
 | `idx_categories_user_type_not_archived` | `(user_id, type) WHERE is_archived = false` | Lista categorias não arquivadas por usuário e tipo. |
 | `idx_categories_user_not_archived` | `user_id WHERE is_archived = false` | Otimiza a listagem padrão de categorias visíveis/não arquivadas. |
+
+### Relacionamentos
+
+| Relacionamento | Regra | Utilidade |
+| --- | --- | --- |
+| `categories.user_id -> users.id` | `ON DELETE CASCADE` | Remove categorias quando o usuário é removido. |
+| `categories.parent_id -> categories.id` | `ON DELETE NO ACTION` | Impede exclusão direta de categoria pai que ainda possui subcategorias, preservando exclusão em cascata via `users.id` (`ON DELETE CASCADE`). |
 
 ### Triggers
 
 | Nome | Função | Utilidade |
 | --- | --- | --- |
 | `trg_categories_updated_at` | `set_updated_at()` | Atualiza `updated_at` automaticamente em updates. |
+| `trg_categories_validate_hierarchy` | `validate_category_hierarchy()` | `BEFORE INSERT OR UPDATE OF parent_id, user_id, type, is_system` — garante no banco profundidade máxima de 2 níveis, mesmo `user_id`, mesmo `type`, pai não sistêmico/não técnico, impossibilidade de categoria sistêmica/técnica ter pai e impedimento de alterar `user_id`, `type` ou `is_system` de raiz com filhas (com `SELECT ... FOR SHARE` no pai). |
 
 Mais detalhes de domínio estão em [Categories](../categories/README.md).
 
@@ -831,6 +843,19 @@ Usada por:
 - `trg_assets_updated_at`
 - `trg_email_messages_updated_at`
 - `trg_outbox_messages_updated_at`
+
+### `validate_category_hierarchy()`
+
+Função PL/pgSQL criada pela migration `1789200000000-AddCategorySubcategories.ts` para garantir integridade da hierarquia de categorias em 2 níveis diretamente no PostgreSQL.
+
+Responsabilidade:
+
+- Quando `NEW.parent_id IS NOT NULL`: impedir que categoria sistêmica (`is_system = true`) ou técnica (`type IN ('TRANSFER', 'ADJUSTMENT')`) tenha pai; bloquear o registro pai com `SELECT ... FOR SHARE`; validar que o pai existe, pertence ao mesmo `user_id`, possui o mesmo `type`, não é sistêmico nem técnico e é raiz (`parent_id IS NULL`); e, em `UPDATE`, impedir rebaixar uma raiz que já possua subcategorias.
+- Em `UPDATE` que altere `user_id`, `type` ou `is_system`: impedir a alteração quando a categoria já possuir subcategorias vinculadas (`parent_id = NEW.id`).
+
+Usada por:
+
+- `trg_categories_validate_hierarchy` (`BEFORE INSERT OR UPDATE OF parent_id, user_id, type, is_system ON categories FOR EACH ROW`)
 
 ### `accounts_account_type_enum`
 

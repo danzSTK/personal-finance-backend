@@ -8,7 +8,7 @@ status: current
 
 Este diretório descreve como o frontend deve consumir o módulo HTTP de categories.
 
-Para regras de negócio e decisões arquiteturais, use [Categories architecture](../../categories/README.md).
+Para regras de negócio e decisões arquiteturais, use [Categories architecture](../../categories/README.md) e [Subcategories decisions](../../categories/decisions/subcategories.md).
 
 ## Autenticação
 
@@ -33,6 +33,7 @@ O `userId` sempre vem da sessão autenticada. Clientes não devem enviar `userId
 ```json
 {
   "id": "38d192ba-1a87-4f34-a08d-9c51ad49b4a1",
+  "parentId": null,
   "name": "alimentacao",
   "displayName": "Alimentação",
   "description": "Gastos com mercado, restaurantes e delivery",
@@ -50,6 +51,31 @@ O `userId` sempre vem da sessão autenticada. Clientes não devem enviar `userId
   "updatedAt": "2026-05-23T18:00:00.000Z"
 }
 ```
+
+## Subcategorias Em 2 Níveis
+
+Categorias suportam uma hierarquia fixa de **2 níveis** (**Categoria Raiz -> Subcategorias**), representada por `parentId`:
+
+- **Categoria Raiz:** `parentId: null`. Pode possuir 0 ou N subcategorias.
+- **Subcategoria:** `parentId: "<uuid>"` apontando para uma categoria raiz do mesmo usuário e do mesmo `type` (`INCOME`, `EXPENSE` ou `INVESTMENT`). Não pode possuir subcategorias filhas.
+- **Formato em árvore vs. plano:**
+  - `GET /categories` retorna `data[]` contendo apenas categorias raiz paginadas, cada uma com `children: CategoryResponseDto[]`.
+  - `GET /categories/:id` retorna `children: CategoryResponseDto[]` quando o registro consultado for raiz (`parentId: null`) e **omite** `children` quando for subcategoria (`parentId != null`).
+  - `POST /categories` e `PATCH /categories/:id` retornam o formato plano `CategoryResponseDto` com `parentId`.
+- **Tokens visuais (`colorToken` e `iconKey`):** são persistidos e retornados crus como salvos no banco. Quando omitidos na criação ou limpos na edição de uma subcategoria, retornam `null`; a herança visual a partir da categoria pai é responsabilidade do frontend.
+
+## Códigos De Erro Da Hierarquia
+
+| Código | HTTP | Quando ocorre |
+| --- | :---: | --- |
+| `INVALID_CATEGORY` | `400` | Auto-referência (`parentId === id`) ou invariante de domínio violada. |
+| `CATEGORY_PARENT_NOT_FOUND` | `404` | `parentId` não existe, pertence a outro usuário ou é categoria sistêmica/técnica. |
+| `CATEGORY_PARENT_ARCHIVED` | `409` | Criar/mover subcategoria sob pai arquivado, ou desarquivar subcategoria cujo pai está arquivado. |
+| `CATEGORY_PARENT_TYPE_MISMATCH` | `409` | `type` informado na criação ou `category.type` na reorganização difere de `parent.type`. |
+| `CATEGORY_HIERARCHY_DEPTH_EXCEEDED` | `409` | `parentId` aponta para outra subcategoria (3º nível) ou tentativa de rebaixar raiz que possui subcategorias (ativas ou arquivadas). |
+| `CATEGORY_HAS_ACTIVE_SUBCATEGORIES` | `409` | Tentativa de arquivar categoria raiz que possui ao menos uma subcategoria ativa. |
+| `CATEGORY_HAS_SUBCATEGORIES` | `409` | Tentativa de `DELETE /categories/:id` ou `POST /categories/:id/delete-with-merge` em categoria raiz que possui subcategorias (ativas ou arquivadas). |
+| `CATEGORY_NAME_ALREADY_EXISTS` | `409` | Nome canônico duplicado no escopo ativo `(userId, type, parentId, name)`. |
 
 ## Tipos
 

@@ -1,0 +1,103 @@
+---
+area: categories
+type: decision
+status: current
+related:
+  - ../README.md
+  - ./categories.md
+  - ../../database/schema.md
+  - ../../integrations/categories/README.md
+  - ../../integrations/transactions/list-transactions.md
+---
+
+# Subcategorias em 2 Níveis (N1)
+
+## Decisão
+
+Adotar uma hierarquia fixa de **2 níveis** (**Categoria Pai -> N Subcategorias**) na própria tabela `categories` por meio da coluna auto-referenciada `parent_id UUID NULL`, sem criação de tabela separada, com blindagem dupla (domínio/aplicação e PostgreSQL), ciclo de vida explícito sem cascata e filtro hierárquico transparente em transações.
+
+As regras e escolhas consolidadas são:
+
+1. **Hierarquia fixa em 2 níveis (`parent_id` na mesma tabela):**
+   - Categorias sem pai (`parentId = null`) são **Categorias Raiz** e podem possuir 0 ou N subcategorias.
+   - Categorias com pai (`parentId != null`) são **Subcategorias** e nunca podem ser pai de outra categoria nem pai de si mesmas (`parentId !== id`).
+   - `transactions` continua referenciando apenas `category_id` (aceitando tanto categorias raiz quanto subcategorias), sem `subcategory_id` paralelo e sem mudança de schema em `transactions`.
+
+2. **Elegibilidade de categorias gerenciáveis:**
+   - Categorias sistêmicas (`isSystem = true`) e técnicas (`TRANSFER`, `ADJUSTMENT`) nunca podem ter pai nem possuir subcategorias.
+   - Pai e filha devem pertencer obrigatoriamente ao mesmo `userId` e ter tipo gerenciável compatível (`INCOME`, `EXPENSE` ou `INVESTMENT`).
+   - Quando `parentId` aponta para registro inexistente, de outro usuário, sistêmico ou técnico, a API rejeita com `404 CATEGORY_PARENT_NOT_FOUND` (sem vazar existência de recursos internos ou de outros tenants).
+
+3. **Herança de `type` e imutabilidade:**
+   - Em `POST /categories`, `type` é obrigatório para categorias raiz e opcional quando `parentId` é informado, herdando automaticamente `parent.type`.
+   - Caso `type` seja informado junto de `parentId` e divirja de `parent.type`, a operação falha com `409 CATEGORY_PARENT_TYPE_MISMATCH`.
+   - Na edição (`PATCH /categories/:id`), `type` permanece imutável.
+
+4. **Herança de `includeInReports` e tokens visuais crus:**
+   - `includeInReports` continua independente por categoria; quando omitido na criação de uma subcategoria, herda como default o valor atual de `parent.includeInReports`, podendo ser sobrescrito depois de forma independente.
+   - `colorToken` e `iconKey` são opcionais e independentes: são persistidos e retornados crus como salvos no banco (`null` na subcategoria quando não sobrescritos). O backend não computa campos efetivos extras; a herança visual quando `null` é responsabilidade do frontend.
+
+5. **Unicidade de nome canônico por escopo do pai:**
+   - A unicidade ativa vale para a tupla `(user_id, type, parent_id, name)` com `NULLS NOT DISTINCT WHERE is_archived = false`.
+   - Irmãs ativas sob o mesmo pai (incluindo raízes onde `parent_id IS NULL`) não podem repetir `name` canônico.
+   - Subcategorias sob pais diferentes podem repetir o mesmo `name` (ex.: `Alimentação > Outros` e `Transporte > Outros`), assim como uma subcategoria pode ter o mesmo `name` de uma raiz.
+   - O nome físico do índice `UQ_categories_user_type_name_not_archived` foi preservado para manter compatibilidade N/N+1 durante deploy e rollback.
+
+6. **Reorganização (`PATCH /categories/:id`: mover, promover e rebaixar):**
+   - Subcategorias podem ser movidas para outra categoria raiz ativa, gerenciável e do mesmo `type`, ou promovidas para raiz enviando `parentId: null`, preservando o mesmo `id` e todo o histórico de transações.
+   - Uma categoria raiz só pode ser rebaixada para subcategoria se **não** possuir nenhuma subcategoria vinculada (nem ativa nem arquivada); caso contrário, falha com `409 CATEGORY_HIERARCHY_DEPTH_EXCEEDED` (mesmo código aplicado ao tentar vincular um pai que já é subcategoria).
+   - Auto-referência (`parentId === id`) falha com `400 INVALID_CATEGORY`.
+
+7. **Arquivamento e desarquivamento explícitos (sem cascata):**
+   - Arquivar uma categoria pai que possua ao menos uma subcategoria ativa (`isArchived = false`) é bloqueado com `409 CATEGORY_HAS_ACTIVE_SUBCATEGORIES`.
+   - Quando todas as filhas já estiverem arquivadas (ou não houver filhas), o arquivamento da raiz é permitido.
+   - Desarquivar uma subcategoria cujo pai esteja arquivado é bloqueado com `409 CATEGORY_PARENT_ARCHIVED`.
+   - Desarquivar uma categoria pai **não** desarquiva automaticamente suas subcategorias.
+
+8. **Exclusão simples e exclusão com merge:**
+   - `DELETE /categories/:id` e `POST /categories/:id/delete-with-merge` são bloqueados para qualquer categoria pai que possua subcategorias vinculadas (ativas **ou** arquivadas) com `409 CATEGORY_HAS_SUBCATEGORIES`.
+   - Uma subcategoria pode ser deletada diretamente se não possuir transações, ou removida via `delete-with-merge` movendo suas transações para qualquer categoria ativa e gerenciável do mesmo `userId` e mesmo `type` — inclusive outra subcategoria, outra raiz ou a **própria categoria pai**.
+
+9. **Lançamentos e filtro hierárquico em transações:**
+   - Transações aceitam tanto categorias pai quanto subcategorias ativas e gerenciáveis do tipo compatível.
+   - Em `GET /transactions`, o parâmetro opcional `includeSubcategories` (default `true`) faz o filtro `categoryId` de uma categoria pai retornar transações da própria pai e de **todas** as suas subcategorias (incluindo subcategorias arquivadas) em `data`, `meta.total` e `summary`.
+   - Com `includeSubcategories=false`, filtra apenas transações com `categoryId` exato. Sem `categoryId`, `includeSubcategories` é ignorado.
+   - A expansão de IDs ocorre na camada de aplicação (`ListTransactionsUseCase` consultando `ICategoryRepository.findSubcategoryIdsByParentId`), evitando `JOIN` entre `transactions` e `categories` no repositório de transações. O payload de cada transação permanece plano (`categoryId`).
+
+10. **`FK_categories_parent` com `ON DELETE NO ACTION`:**
+    - A FK auto-referenciada usa `ON DELETE NO ACTION` em vez de `ON DELETE RESTRICT`.
+
+11. **Integridade no banco, concorrência e versionamento de cache:**
+    - A trigger `trg_categories_validate_hierarchy` (`validate_category_hierarchy()`) dispara em `BEFORE INSERT OR UPDATE OF parent_id, user_id, type, is_system` utilizando `SELECT ... FOR SHARE` no registro pai.
+    - Casos de uso de mutação hierárquica executam em transação com locks `FOR UPDATE` ordenados deterministicamente por UUID (`id ASC`).
+    - As chaves Redis do módulo foram versionadas para `categories:v2:*`, com invalidação executada somente após o commit da transação (sem escrita em cache dentro de `EntityManager` transacional).
+
+## Motivos
+
+1. **Modelo único com `parent_id` vs. tabela separada de subcategorias:**
+   - Uma tabela separada duplicaria FKs (`category_id` e `subcategory_id`) em `transactions` e em futuras evoluções (orçamentos, itens de NFC-e e recorrências), criando risco de estados inconsistentes.
+   - Com `parent_id` na própria `categories`, promover ou rebaixar categorias preserva `id` e histórico sem migrar transações, mantendo queries simples sem CTE recursiva graças ao limite de 2 níveis.
+
+2. **`ON DELETE NO ACTION` vs. `ON DELETE RESTRICT` na FK auto-referenciada:**
+   - `categories.user_id` referencia `users.id` com `ON DELETE CASCADE`. No PostgreSQL, `ON DELETE RESTRICT` é verificado imediatamente linha a linha e aborta `DELETE FROM users` com erro `23503` se o cascade apagar a linha pai antes da filha.
+   - `ON DELETE NO ACTION` posterga a verificação para o fim do statement: continua bloqueando com `23503` qualquer `DELETE FROM categories WHERE id = <pai>` com filhas, mas permite que `DELETE FROM users` remova pai e filhas no mesmo statement.
+
+3. **Preservação do nome `UQ_categories_user_type_name_not_archived` com `NULLS NOT DISTINCT`:**
+   - O código anterior (Code N) inspeciona o nome exato `UQ_categories_user_type_name_not_archived` ao capturar erros `23505`.
+   - Recriar o índice com `(user_id, type, parent_id, name) NULLS NOT DISTINCT WHERE is_archived = false` mantendo o mesmo nome permite expandir o schema em uma única migration sem fase Contract posterior e sem quebrar instâncias Code N em deploy ou rollback.
+
+4. **Lifecycle explícito sem cascata:**
+   - Arquivar, desarquivar ou mesclar em cascata produziria efeitos colaterais silenciosos em massa sobre classificações e histórico financeiro do usuário. Bloqueios explícitos via códigos `PlatformErrors` tornam cada restrição previsível e acionável na interface.
+
+5. **Concorrência (`FOR SHARE` na trigger + `FOR UPDATE` ordenado) e cache `v2` pós-commit:**
+   - Sem locks ordenados por UUID e `FOR SHARE` no pai, operações paralelas cruzadas (ex.: rebaixar pai enquanto cria filha, ou arquivar pai enquanto cria/desarquiva filha) poderiam violar a profundidade de 2 níveis ou causar deadlocks.
+   - Versionar `categories:v2:*` isola payloads com `parentId` de instâncias legadas (`categories:*`) durante rolling deploy, e invalidar somente após o commit evita envenenar o Redis em caso de rollback.
+
+6. **Resolução hierárquica de transações na aplicação vs. `JOIN` em `TransactionRepository`:**
+   - Consultar os IDs filhos via `ICategoryRepository` em `ListTransactionsUseCase` e filtrar `category_id IN (...)` em `TransactionRepository` respeita os limites entre módulos (sem ampliar dívida técnica de joins entre tabelas de domínios distintos) e aproveita o índice parcial existente `idx_transactions_category_date`.
+
+## Trade-offs e Riscos Aceitos
+
+- **Profundidade travada em 2 níveis:** caso o produto decida suportar árvores N-níveis no futuro, será necessário remover a trava da trigger/domínio e adaptar consultas de árvore e expansão para busca recursiva.
+- **Invalidação de cache em lote por usuário:** mutações hierárquicas invalidam as entradas de listagem e itens do usuário no Redis após o commit, priorizando consistência forte após escrita em troca de menor taxa de hit imediato após edições.
+- **Ausência de cascata no arquivamento/exclusão de pais:** exige que o usuário ou o frontend trate as subcategorias antes de arquivar, deletar ou mesclar uma categoria raiz, compensado por códigos de erro granulares para guiar a interface.
