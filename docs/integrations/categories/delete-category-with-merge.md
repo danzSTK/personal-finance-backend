@@ -25,14 +25,16 @@ POST /categories/:id/delete-with-merge
 
 - origem e destino precisam pertencer ao usuário autenticado;
 - origem não pode ser sistêmica ou técnica;
-- destino precisa ser categoria ativa e gerenciável;
+- **hierarquia:** se a categoria origem for uma categoria raiz e possuir qualquer subcategoria vinculada (ativa ou arquivada), a operação é bloqueada com `409 CATEGORY_HAS_SUBCATEGORIES`;
+- destino precisa ser uma categoria ativa e gerenciável (pode ser outra categoria raiz ou outra subcategoria do mesmo `type`);
+- uma subcategoria pode sofrer merge para qualquer categoria ativa compatível do mesmo `userId` e mesmo `type` — inclusive outra subcategoria, outra raiz ou a **própria categoria pai**;
 - destino não pode ser a própria origem;
 - destino precisa ter o mesmo `type` da origem;
 - a operação é atômica: move todas as transactions e deleta a origem, ou não faz nada.
 
 ## UX Recomendada
 
-Quando o frontend detectar que a categoria possui transactions, exiba um fluxo de confirmação pedindo a categoria destino.
+Quando o frontend detectar que a categoria possui transactions, exiba um fluxo de confirmação pedindo a categoria destino (impedindo o envio caso a categoria raiz ainda possua subcategorias).
 
 Depois de sucesso:
 
@@ -42,10 +44,10 @@ Depois de sucesso:
 
 ## Respostas
 
-| Status | Quando |
+| Status | Código / Quando |
 |---:|---|
 | `204` | Transactions movidas e categoria deletada |
 | `400` | Body inválido |
 | `401` | Sessão ausente ou inválida |
-| `404` | Categoria origem não encontrada |
-| `409` | Destino inválido, arquivado, incompatível ou igual à origem |
+| `404` | `CATEGORY_NOT_FOUND` — categoria origem não encontrada ou não gerenciável |
+| `409` | `CATEGORY_HAS_SUBCATEGORIES` (origem possui subcategorias) ou `CATEGORY_INVALID_MERGE` (destino inválido, arquivado, incompatível ou igual à origem) |

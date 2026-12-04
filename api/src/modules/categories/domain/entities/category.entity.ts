@@ -13,6 +13,7 @@ import { CategoryNotManageableError, InvalidCategoryError } from '@/modules/cate
 
 export interface CategoryProps {
   userId: string;
+  parentId: string | null;
   name: string;
   displayName: string;
   description: string | null;
@@ -30,6 +31,7 @@ export interface CategoryProps {
 
 export interface CreateCategoryProps {
   userId: string;
+  parentId?: string | null;
   displayName: string;
   type: CategoryType;
   description?: string | null;
@@ -48,6 +50,18 @@ export class Category {
 
   get userId(): string {
     return this.props.userId;
+  }
+
+  get parentId(): string | null {
+    return this.props.parentId;
+  }
+
+  get isRoot(): boolean {
+    return this.props.parentId === null;
+  }
+
+  get isSubcategory(): boolean {
+    return this.props.parentId !== null;
   }
 
   get name(): string {
@@ -134,9 +148,12 @@ export class Category {
 
   static create(props: CreateCategoryProps, id: string): Category {
     const now = new Date();
+    const parentId = props.parentId ?? null;
+    const isSystem = props.isSystem ?? false;
     const displayName = Category.validateDisplayName(props.displayName);
     const name = Category.generateName(displayName);
 
+    Category.validateParentRelation(id, parentId, props.type, isSystem);
     Category.validateDescription(props.description ?? null);
     Category.validateColorToken(props.colorToken ?? null);
     Category.validateIconKey(props.iconKey ?? null);
@@ -145,13 +162,14 @@ export class Category {
     return new Category(
       {
         userId: props.userId,
+        parentId,
         name,
         displayName,
         description: props.description ?? null,
         type: props.type,
         colorToken: props.colorToken ?? null,
         iconKey: props.iconKey ?? null,
-        isSystem: props.isSystem ?? false,
+        isSystem,
         includeInReports: props.includeInReports ?? true,
         isArchived: false,
         archivedAt: null,
@@ -229,6 +247,19 @@ export class Category {
     Category.validateSortOrder(sortOrder);
 
     this.props.sortOrder = sortOrder;
+    this.props.updatedAt = new Date();
+  }
+
+  changeParentId(parentId: string | null): void {
+    if (!this.isEditable) {
+      throw new CategoryNotManageableError('Cannot change parent of a system or non-editable category.');
+    }
+
+    if (parentId === this.id) {
+      throw new InvalidCategoryError('Category cannot be its own parent.');
+    }
+
+    this.props.parentId = parentId;
     this.props.updatedAt = new Date();
   }
 
@@ -327,6 +358,25 @@ export class Category {
   private static validateSortOrder(sortOrder: number): void {
     if (!Number.isInteger(sortOrder) || sortOrder < 0) {
       throw new InvalidCategoryError('Sort order must be a non-negative integer.');
+    }
+  }
+
+  private static validateParentRelation(
+    id: string,
+    parentId: string | null,
+    type: CategoryType,
+    isSystem: boolean,
+  ): void {
+    if (parentId === null) {
+      return;
+    }
+
+    if (parentId === id) {
+      throw new InvalidCategoryError('Category cannot be its own parent.');
+    }
+
+    if (isSystem || Category.isTechnicalType(type)) {
+      throw new InvalidCategoryError('System or technical categories cannot have a parent category.');
     }
   }
 }

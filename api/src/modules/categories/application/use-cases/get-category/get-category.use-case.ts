@@ -17,6 +17,17 @@ export class GetCategoryUseCase {
       throw new CategoryNotFoundError();
     }
 
-    return category;
+    if (category.isRoot) {
+      const effectiveIncludeArchived = data.includeArchived ?? category.isArchived;
+      const children = await this.categoryRepository.listChildrenByParentId(
+        category.id,
+        data.userId,
+        effectiveIncludeArchived,
+      );
+
+      return { category, children };
+    }
+
+    return { category };
   }
 }

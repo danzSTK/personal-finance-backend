@@ -1,3 +1,4 @@
+import { CategoryErrorCodes } from '@/modules/categories/application/errors';
 import { FiscalNoteErrorCodes } from '@/modules/fiscal-notes/domain/constants/fiscal-notes.constants';
 import { TRANSACTION_TYPE_DOES_NOT_SUPPORT_FISCAL_NOTE_CODE } from '@/modules/transactions/domain/errors';
 import { ApplicationError, RetryAfterApplicationError } from '@/shared/application';
@@ -55,12 +56,18 @@ const ERROR_STATUS_BY_CODE: Record<string, HttpStatus> = {
   ACCOUNT_NOT_FOUND: HttpStatus.NOT_FOUND,
   ACCOUNT_TEMPLATE_NOT_FOUND: HttpStatus.NOT_FOUND,
   ACCOUNT_UPDATE_EMPTY: HttpStatus.CONFLICT,
+  [CategoryErrorCodes.CATEGORY_HAS_ACTIVE_SUBCATEGORIES]: HttpStatus.CONFLICT,
+  [CategoryErrorCodes.CATEGORY_HAS_SUBCATEGORIES]: HttpStatus.CONFLICT,
   CATEGORY_HAS_TRANSACTIONS: HttpStatus.CONFLICT,
+  [CategoryErrorCodes.CATEGORY_HIERARCHY_DEPTH_EXCEEDED]: HttpStatus.CONFLICT,
   CATEGORY_INVALID_LIST_QUERY: HttpStatus.BAD_REQUEST,
   CATEGORY_INVALID_MERGE: HttpStatus.CONFLICT,
   CATEGORY_NAME_ALREADY_EXISTS: HttpStatus.CONFLICT,
   CATEGORY_NOT_FOUND: HttpStatus.NOT_FOUND,
   CATEGORY_NOT_MANAGEABLE: HttpStatus.CONFLICT,
+  [CategoryErrorCodes.CATEGORY_PARENT_ARCHIVED]: HttpStatus.CONFLICT,
+  [CategoryErrorCodes.CATEGORY_PARENT_NOT_FOUND]: HttpStatus.NOT_FOUND,
+  [CategoryErrorCodes.CATEGORY_PARENT_TYPE_MISMATCH]: HttpStatus.CONFLICT,
   CATEGORY_UPDATE_EMPTY: HttpStatus.CONFLICT,
   INVALID_USERNAME_FORMAT: HttpStatus.BAD_REQUEST,
   INVALID_AVATAR_IMAGE: HttpStatus.UNPROCESSABLE_ENTITY,

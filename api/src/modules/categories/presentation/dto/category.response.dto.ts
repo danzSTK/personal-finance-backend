@@ -1,10 +1,20 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { RESPONSE_OBJECT_TYPES } from '@/common/models/constants';
 import { CategoryType, ColorToken, IconKey } from '@/common/models/enums';
+import { GetCategoryUseCaseOutput } from '@/modules/categories/application/use-cases/get-category/get-category.dto';
 import { Category } from '@/modules/categories/domain/entities/category.entity';
+import { CategoryTreeItem } from '@/modules/categories/domain/repositories/category.repository.interface';
+import { ApiProperty } from '@nestjs/swagger';
 
-export class CategoryResponseDto {
+export class CategoryBaseResponseDto {
   @ApiProperty({ format: 'uuid' })
   id: string;
+
+  @ApiProperty({
+    format: 'uuid',
+    nullable: true,
+    description: 'ID da categoria pai quando for subcategoria, ou null para categoria raiz',
+  })
+  parentId: string | null;
 
   @ApiProperty({
     description: 'Nome canônico usado para busca e unicidade. Não é o texto exibido ao usuário.',
@@ -60,9 +70,10 @@ export class CategoryResponseDto {
   @ApiProperty({ format: 'date-time' })
   updatedAt: Date;
 
-  static fromDomain(category: Category): CategoryResponseDto {
+  protected static fromDomainBase(category: Category): CategoryBaseResponseDto {
     return {
       id: category.id,
+      parentId: category.parentId,
       name: category.name,
       displayName: category.displayName,
       description: category.description,
@@ -80,4 +91,48 @@ export class CategoryResponseDto {
       updatedAt: category.updatedAt,
     };
   }
+}
+
+export class CategoryResponseDto extends CategoryBaseResponseDto {
+  @ApiProperty({ example: RESPONSE_OBJECT_TYPES.CATEGORY_ITEM })
+  object: typeof RESPONSE_OBJECT_TYPES.CATEGORY_ITEM;
+
+  static fromDomain(category: Category): CategoryResponseDto {
+    return {
+      object: RESPONSE_OBJECT_TYPES.CATEGORY_ITEM,
+      ...CategoryBaseResponseDto.fromDomainBase(category),
+    };
+  }
+}
+
+export class CategoryTreeItemResponseDto extends CategoryBaseResponseDto {
+  @ApiProperty({ example: RESPONSE_OBJECT_TYPES.CATEGORY_TREE_ITEM })
+  object: typeof RESPONSE_OBJECT_TYPES.CATEGORY_TREE_ITEM;
+
+  @ApiProperty({
+    type: [CategoryResponseDto],
+    description: 'Subcategorias vinculadas a esta categoria raiz',
+  })
+  children: CategoryResponseDto[];
+
+  static fromTreeItem(item: CategoryTreeItem): CategoryTreeItemResponseDto {
+    return {
+      object: RESPONSE_OBJECT_TYPES.CATEGORY_TREE_ITEM,
+      ...CategoryBaseResponseDto.fromDomainBase(item.category),
+      children: item.children.map(child => CategoryResponseDto.fromDomain(child)),
+    };
+  }
+}
+
+export type GetCategoryResponseDto = CategoryTreeItemResponseDto | CategoryResponseDto;
+
+export function toGetCategoryResponseDto(output: GetCategoryUseCaseOutput): GetCategoryResponseDto {
+  if (output.children !== undefined) {
+    return CategoryTreeItemResponseDto.fromTreeItem({
+      category: output.category,
+      children: output.children,
+    });
+  }
+
+  return CategoryResponseDto.fromDomain(output.category);
 }

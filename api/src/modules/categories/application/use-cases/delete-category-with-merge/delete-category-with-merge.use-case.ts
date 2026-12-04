@@ -1,5 +1,9 @@
+import {
+  CategoryHasSubcategoriesError,
+  CategoryInvalidMergeError,
+  CategoryNotFoundError,
+} from '@/modules/categories/application/errors';
 import { DeleteCategoryWithMergeUseCaseInput } from '@/modules/categories/application/use-cases/delete-category-with-merge/delete-category-with-merge.dto';
-import { CategoryInvalidMergeError, CategoryNotFoundError } from '@/modules/categories/application/errors';
 import { ICategoryRepository } from '@/modules/categories/domain/repositories/category.repository.interface';
 import { Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
@@ -15,6 +19,7 @@ export class DeleteCategoryWithMergeUseCase {
 
   async execute(data: DeleteCategoryWithMergeUseCaseInput): Promise<void> {
     await this.dataSource.transaction(manager => this.executeWithManager(data, manager));
+    await this.categoryRepository.invalidateUserCache(data.userId, [data.categoryId]);
   }
 
   private async executeWithManager(data: DeleteCategoryWithMergeUseCaseInput, manager: EntityManager): Promise<void> {
@@ -22,13 +27,24 @@ export class DeleteCategoryWithMergeUseCase {
       throw new CategoryInvalidMergeError('Target category must be different from source category.');
     }
 
-    const [sourceCategory, targetCategory] = await Promise.all([
-      this.categoryRepository.findByIdAndUserId(data.categoryId, data.userId, { manager }),
-      this.categoryRepository.findByIdAndUserId(data.targetCategoryId, data.userId, { manager }),
-    ]);
+    const locked = await this.categoryRepository.findByIdsAndUserIdForUpdate(
+      [data.categoryId, data.targetCategoryId],
+      data.userId,
+      { manager },
+    );
+
+    const sourceCategory = locked.find(category => category.id === data.categoryId) ?? null;
+    const targetCategory = locked.find(category => category.id === data.targetCategoryId) ?? null;
 
     if (!sourceCategory || !sourceCategory.canBeManagedByUser) {
       throw new CategoryNotFoundError();
+    }
+
+    if (
+      sourceCategory.isRoot &&
+      (await this.categoryRepository.hasAnyChildren(sourceCategory.id, data.userId, { manager }))
+    ) {
+      throw new CategoryHasSubcategoriesError('Category has subcategories and cannot be merged or deleted.');
     }
 
     if (!targetCategory || !targetCategory.canBeManagedByUser || targetCategory.isArchived) {

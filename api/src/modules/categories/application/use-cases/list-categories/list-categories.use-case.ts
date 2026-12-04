@@ -42,7 +42,7 @@ export class ListCategoriesUseCase {
       page,
       limit,
     });
-    const totalPages = Math.ceil(total / limit);
+    const totalPages = total === 0 ? 0 : Math.ceil(total / limit);
 
     return {
       items,

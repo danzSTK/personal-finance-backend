@@ -47,11 +47,18 @@ export const CacheKeys = {
   },
 
   categories: {
-    byId: (categoryId: string) => `categories:id:${categoryId}`,
+    byId: (categoryId: string) => `categories:v2:id:${categoryId}`,
     listByUserId: (userId: string, includeArchived: boolean = false) =>
-      `categories:list:user:${userId}:archived:${includeArchived ? '1' : '0'}`,
+      `categories:v2:list:user:${userId}:archived:${includeArchived ? '1' : '0'}`,
     listByUserIdAndType: (userId: string, type: CategoryType, includeArchived: boolean = false) =>
-      `categories:list:user:${userId}:type:${type}:archived:${includeArchived ? '1' : '0'}`,
+      `categories:v2:list:user:${userId}:type:${type}:archived:${includeArchived ? '1' : '0'}`,
+    legacy: {
+      byId: (categoryId: string) => `categories:id:${categoryId}`,
+      listByUserId: (userId: string, includeArchived: boolean = false) =>
+        `categories:list:user:${userId}:archived:${includeArchived ? '1' : '0'}`,
+      listByUserIdAndType: (userId: string, type: CategoryType, includeArchived: boolean = false) =>
+        `categories:list:user:${userId}:type:${type}:archived:${includeArchived ? '1' : '0'}`,
+    },
   },
 
   observability: {

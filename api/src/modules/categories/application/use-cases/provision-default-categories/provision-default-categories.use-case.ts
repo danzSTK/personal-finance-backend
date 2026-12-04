@@ -24,9 +24,10 @@ export class ProvisionDefaultCategoriesUseCase {
         template,
       });
 
-      const alreadyExists = await this.categoryRepository.existsActiveByNameAndType(
+      const alreadyExists = await this.categoryRepository.existsActiveByNameAndScope(
         category.userId,
         category.type,
+        null,
         category.name,
       );
 

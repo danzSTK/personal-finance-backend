@@ -21,6 +21,7 @@ Todas as suítes `api/test/*.integration-spec.ts` executam pelo comando agregado
 | [process-config](./process-config.md)                                         |    não     |     não     |     não      |    não    |  subprocessos  |
 | [worker-health-recovery](./worker-health-recovery.md)                         |     1      |      1      |      1       |     1     |      não       |
 | [account-templates-postgres](./account-templates-postgres.md)                 |     1      |     não     |     não      |    não    |      não       |
+| [categories-subcategories-postgres-redis](./categories-subcategories-postgres-redis.md) |     1      |      1      |     não      |    não    |      não       |
 | [v0-3-migrations-postgres](./v0-3-migrations-postgres.md)                     |     1      |     não     |     não      |    não    |      não       |
 
 As imagens atuais são `postgres:16-alpine`, `redis:7-alpine` e a imagem padrão do

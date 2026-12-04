@@ -9,6 +9,7 @@ export interface ListTransactionsUseCaseInput {
   type?: TransactionType;
   accountId?: string;
   categoryId?: string;
+  includeSubcategories?: boolean;
   dateFrom?: DateOnlyString;
   dateTo?: DateOnlyString;
   page?: number;

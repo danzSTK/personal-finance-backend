@@ -9,7 +9,7 @@ export interface ListTransactionsInput {
   status?: TransactionStatus;
   type?: TransactionType;
   accountId?: string;
-  categoryId?: string;
+  categoryIds?: string[];
   dateFrom?: DateOnlyString;
   dateTo?: DateOnlyString;
   page: number;

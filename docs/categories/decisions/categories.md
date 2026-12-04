@@ -4,6 +4,7 @@ type: decision
 status: current
 related:
   - ../README.md
+  - ./subcategories.md
   - ../reference/visual-tokens.md
   - ../../events/user-created.md
   - ../../integrations/categories/README.md
@@ -83,12 +84,14 @@ O `name` não aceita números. O padrão esperado é:
 Uma categoria ativa deve ser única por:
 
 ```text
-userId + type + name
+userId + type + parentId + name (NULLS NOT DISTINCT para parentId = null)
 ```
+
+Categorias raiz (`parentId = null`) não podem repetir `name` ativo dentro do mesmo `(userId, type)`. Subcategorias sob o mesmo pai também não podem repetir `name` ativo, mas pais diferentes podem ter subcategorias com o mesmo nome (ex.: `Alimentação > Outros` e `Transporte > Outros`), e uma subcategoria pode ter o mesmo `name` de uma raiz.
 
 Categorias arquivadas podem ter o mesmo nome canônico de uma categoria ativa. Isso permite corrigir uma categoria criada errada sem bloquear uma nova categoria ativa.
 
-Ao desarquivar, a mesma regra volta a valer. Se já existir uma categoria ativa com o mesmo `userId`, `type` e `name`, o backend retorna conflito.
+Ao desarquivar, a mesma regra volta a valer no escopo do pai atual. Se já existir uma categoria ativa com o mesmo `userId`, `type`, `parentId` e `name`, o backend retorna conflito. Veja mais detalhes de hierarquia em [Subcategories](./subcategories.md).
 
 ## Tipos
 
@@ -167,7 +170,9 @@ Hoje são técnicas:
 - `TRANSFER`;
 - `ADJUSTMENT`.
 
-Essas categorias não aparecem em `GET /categories` nem em `GET /categories/:id`, porque essas rotas são de gerenciamento do usuário.
+Essas categorias não aparecem em `GET /categories` nem em `GET /categories/:id`, porque essas rotas são de gerenciamento do usuário. Categorias sistêmicas e técnicas também não podem ter `parentId` nem possuir subcategorias.
+
+Em `GET /categories`, o backend retorna categorias raiz paginadas com suas subcategorias aninhadas em `children[]`; em `GET /categories/:id`, categorias raiz incluem `children[]` e subcategorias omitem esse campo. Detalhes completos da hierarquia estão em [Subcategories](./subcategories.md).
 
 ## Visibilidade
 
@@ -191,6 +196,7 @@ Uma categoria é editável quando:
 
 Campos editáveis:
 
+- `parentId` (reorganização: mover subcategoria, promover para raiz ou rebaixar raiz sem filhas);
 - `displayName`;
 - `description`;
 - `colorToken`;
@@ -198,7 +204,7 @@ Campos editáveis:
 - `includeInReports`;
 - `sortOrder`.
 
-O tipo não é editável. Trocar uma categoria de `EXPENSE` para `INCOME`, por exemplo, alteraria a semântica das transactions antigas.
+O tipo não é editável. Trocar uma categoria de `EXPENSE` para `INCOME`, por exemplo, alteraria a semântica das transactions antigas e da hierarquia pai/filha. Para subcategorias, `colorToken` e `iconKey` são retornados crus como salvos no banco (`null` quando não sobrescritos), cabendo ao frontend aplicar herança visual a partir do pai.
 
 ## Tokens Visuais
 
@@ -225,7 +231,13 @@ Uma categoria arquivada:
 - não deve ser usada em novas transactions manuais;
 - pode aparecer apenas quando o usuário pedir explicitamente categorias arquivadas;
 - não é editável enquanto arquivada;
-- pode ser desarquivada se não houver conflito de nome ativo.
+- pode ser desarquivada se não houver conflito de nome ativo no escopo do pai e se o pai (quando subcategoria) estiver ativo.
+
+Regras hierárquicas de arquivamento (sem cascata):
+
+- uma categoria raiz não pode ser arquivada enquanto possuir subcategorias ativas (`CATEGORY_HAS_ACTIVE_SUBCATEGORIES`), mas pode ser arquivada se todas as filhas já estiverem arquivadas;
+- uma subcategoria não pode ser desarquivada enquanto sua categoria pai estiver arquivada (`CATEGORY_PARENT_ARCHIVED`);
+- desarquivar uma categoria pai não desarquiva suas subcategorias automaticamente.
 
 Categorias sistêmicas e técnicas não podem ser arquivadas.
 
@@ -236,6 +248,7 @@ Uma categoria pode ser deletada diretamente quando:
 - pertence ao usuário autenticado;
 - não é sistêmica;
 - não é técnica;
+- não possui subcategorias vinculadas (ativas ou arquivadas); caso contrário retorna `CATEGORY_HAS_SUBCATEGORIES`;
 - não possui transactions vinculadas.
 
 Essa rota existe para casos em que o usuário criou uma categoria errada e quer remover antes de qualquer uso.
@@ -246,11 +259,12 @@ Se a categoria possui transactions, ela não pode ser deletada diretamente.
 
 Nesse caso o usuário pode deletar com merge:
 
-1. escolhe uma categoria destino;
-2. o backend valida se destino pertence ao mesmo usuário;
-3. o backend valida se destino é ativa, gerenciável e do mesmo tipo;
-4. todas as transactions da origem são movidas para o destino;
-5. a categoria origem é deletada.
+1. o backend valida que a categoria origem não possui subcategorias vinculadas (ativas ou arquivadas; caso possua, bloqueia com `CATEGORY_HAS_SUBCATEGORIES`);
+2. escolhe uma categoria destino (raiz ou subcategoria ativa compatível — no caso de uma subcategoria, inclusive o próprio pai);
+3. o backend valida se destino pertence ao mesmo usuário;
+4. o backend valida se destino é ativa, gerenciável e do mesmo tipo;
+5. todas as transactions da origem são movidas para o destino;
+6. a categoria origem é deletada.
 
 Essa operação deve ser atômica. Ou move todas as transactions e deleta a origem, ou não faz nada.
 
@@ -264,16 +278,12 @@ Mesmo que exista algum erro operacional, `TRANSFER` nunca deve ser tratada como 
 
 ## Onboarding E Categorias Default
 
-Quando o evento [user.created](../../events/user-created.md) for consumido por categories, o backend deve criar categorias iniciais para o usuário.
+O evento [user.created](../../events/user-created.md) é consumido pelo módulo `categories` (`ProvisionDefaultCategoriesOnUserHandler` / `ProvisionDefaultCategoriesUseCase`) para criar as categorias iniciais do usuário de forma idempotente:
 
-Ainda não definimos a lista final de nomes, mas o desenho esperado é:
-
-- categorias default visíveis de `INCOME`, `EXPENSE` e possivelmente `INVESTMENT`;
-- categorias técnicas `TRANSFER` e `ADJUSTMENT`;
+- categorias default visíveis de `INCOME`, `EXPENSE` e `INVESTMENT` com `isSystem=false` e `parentId=null` (planas, somente raízes);
+- categorias técnicas `TRANSFER` e `ADJUSTMENT` com `isSystem=true` e `parentId=null`;
 - tokens visuais oficiais para cada categoria default;
-- idempotência por usuário e nome canônico;
-- categorias default visíveis com `isSystem=false`;
-- categorias técnicas com `isSystem=true`.
+- idempotência por usuário, tipo, escopo de raiz (`parentId=null`) e nome canônico.
 
 ## Segurança
 
@@ -283,8 +293,9 @@ O frontend não deve enviar `userId`, e o backend não deve confiar em `userId` 
 
 ## Questões Abertas
 
-- nomes exatos das categorias default do onboarding;
 - semântica final de `INVESTMENT`;
-- como budgets/orçamentos serão vinculados às categorias;
+- como budgets/orçamentos serão vinculados às categorias e subcategorias (Etapa 2);
+- como itens de NFC-e serão associados a subcategorias (Etapa 3);
+- evolução futura do onboarding com subcategorias pré-configuradas, caso desejado;
 - como categorias técnicas aparecerão em telas de detalhe de transaction;
 - se relatórios terão telas específicas para `TRANSFER` e `ADJUSTMENT`.
