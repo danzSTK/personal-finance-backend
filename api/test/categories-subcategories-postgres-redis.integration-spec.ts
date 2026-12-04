@@ -1344,14 +1344,19 @@ describe('Categories subcategories PostgreSQL 16 + Redis 7 integration', () => {
         displayName: 'Delivery',
       });
 
-      // Plant legacy v1-style keys to confirm zero interference with categories:v2:*
+      // Plant legacy v1 keys to confirm zero interference on v2 reads and invalidation on mutations
+      const legacyByIdKey = CacheKeys.categories.legacy.byId(sub.id);
+      const legacyListKey = CacheKeys.categories.legacy.listByUserId(userId, false);
+      const legacyListByTypeKey = CacheKeys.categories.legacy.listByUserIdAndType(userId, CategoryType.EXPENSE, false);
+
       await redisClient!.set(
-        `categories:id:${sub.id}`,
+        legacyByIdKey,
         JSON.stringify({ id: sub.id, userId, name: 'legacy-corrupted', displayName: 'Legacy' }),
       );
+      await redisClient!.set(legacyListKey, JSON.stringify([{ id: sub.id, userId, name: 'legacy-list' }]));
       await redisClient!.set(
-        `categories:list:user:${userId}:archived:0`,
-        JSON.stringify([{ id: sub.id, userId, name: 'legacy-list' }]),
+        legacyListByTypeKey,
+        JSON.stringify([{ id: sub.id, userId, name: 'legacy-list-by-type' }]),
       );
 
       // Populate v2 cache via read methods
@@ -1375,6 +1380,11 @@ describe('Categories subcategories PostgreSQL 16 + Redis 7 integration', () => {
       expect(rawV2ById).not.toBeNull();
       expect(JSON.parse(rawV2ById!) as { parentId: string | null }).toMatchObject({ parentId: root.id });
 
+      // Prove reads/writes never overwrite legacy v1 keys
+      expect(JSON.parse((await redisClient!.get(legacyByIdKey))!) as { name: string }).toMatchObject({
+        name: 'legacy-corrupted',
+      });
+
       // Prove cache hit preserves parentId without hitting DB
       const dbFindSpy = jest.spyOn(baseCategoryRepository, 'findByIdAndUserId');
       const cachedHit = await cachedCategoryRepository.findByIdAndUserId(sub.id, userId);
@@ -1382,7 +1392,7 @@ describe('Categories subcategories PostgreSQL 16 + Redis 7 integration', () => {
       expect(dbFindSpy).not.toHaveBeenCalled();
       dbFindSpy.mockRestore();
 
-      // Post-commit invalidation on mutation
+      // Post-commit invalidation on mutation clears BOTH v2 and legacy v1 keys
       await updateCategoryUseCase.execute({
         userId,
         categoryId: sub.id,
@@ -1392,12 +1402,38 @@ describe('Categories subcategories PostgreSQL 16 + Redis 7 integration', () => {
       await expect(redisClient!.exists(v2ByIdKey)).resolves.toBe(0);
       await expect(redisClient!.exists(v2ListKey)).resolves.toBe(0);
       await expect(redisClient!.exists(v2ListByTypeKey)).resolves.toBe(0);
+      await expect(redisClient!.exists(legacyByIdKey)).resolves.toBe(0);
+      await expect(redisClient!.exists(legacyListKey)).resolves.toBe(0);
+      await expect(redisClient!.exists(legacyListByTypeKey)).resolves.toBe(0);
 
       const reloadedAfterMutation = await cachedCategoryRepository.findByIdAndUserId(sub.id, userId);
       const reloadedListAfterMutation = await cachedCategoryRepository.listByUserId(userId, false);
       expect(reloadedAfterMutation?.displayName).toBe('Delivery Express');
       expect(reloadedAfterMutation?.parentId).toBe(root.id);
       expect(reloadedListAfterMutation.find(item => item.id === sub.id)?.displayName).toBe('Delivery Express');
+
+      // Deleting a category also invalidates its legacy v1 key so Code N cannot serve a deleted category after rollback
+      await redisClient!.set(
+        legacyByIdKey,
+        JSON.stringify({ id: sub.id, userId, name: 'legacy-before-delete', displayName: 'Delivery Express' }),
+      );
+      await redisClient!.set(
+        legacyListKey,
+        JSON.stringify([{ id: sub.id, userId, name: 'legacy-list-before-delete' }]),
+      );
+      await redisClient!.set(
+        legacyListByTypeKey,
+        JSON.stringify([{ id: sub.id, userId, name: 'legacy-type-before-delete' }]),
+      );
+
+      await deleteCategoryUseCase.execute({ userId, categoryId: sub.id });
+
+      await expect(redisClient!.exists(v2ByIdKey)).resolves.toBe(0);
+      await expect(redisClient!.exists(v2ListKey)).resolves.toBe(0);
+      await expect(redisClient!.exists(v2ListByTypeKey)).resolves.toBe(0);
+      await expect(redisClient!.exists(legacyByIdKey)).resolves.toBe(0);
+      await expect(redisClient!.exists(legacyListKey)).resolves.toBe(0);
+      await expect(redisClient!.exists(legacyListByTypeKey)).resolves.toBe(0);
 
       // Rollback safety: saving inside a transaction that fails must NOT pollute Redis
       const rolledBackCategory = CategoryFactory.createManualCategory({

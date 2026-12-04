@@ -140,10 +140,15 @@ Para eliminar race conditions e deadlocks em operações simultâneas sobre a hi
 
 ### Versionamento e Invalidação de Cache Redis (`CachedCategoryRepository`)
 
-- **Chaves versionadas em `CacheKeys.categories`:**
+- **Chaves versionadas em `CacheKeys.categories` (leitura e escrita exclusivas do Code N+1):**
   - `byId: (categoryId: string) => \`categories:v2:id:${categoryId}\``
   - `listByUserId: (userId: string, includeArchived = false) => \`categories:v2:list:user:${userId}:archived:${includeArchived ? '1' : '0'}\``
   - `listByUserIdAndType: (userId: string, type: CategoryType, includeArchived = false) => \`categories:v2:list:user:${userId}:type:${type}:archived:${includeArchived ? '1' : '0'}\``
+- **Chaves legadas em `CacheKeys.categories.legacy` (exclusivas para invalidação `DEL` durante janela de deploy/rollback):**
+  - `byId: (categoryId: string) => \`categories:id:${categoryId}\``
+  - `listByUserId: (userId: string, includeArchived = false) => \`categories:list:user:${userId}:archived:${includeArchived ? '1' : '0'}\``
+  - `listByUserIdAndType: (userId: string, type: CategoryType, includeArchived = false) => \`categories:list:user:${userId}:type:${type}:archived:${includeArchived ? '1' : '0'}\``
+  - O `CachedCategoryRepository` **nunca** escreve (`cache.set`) nem lê (`cache.get`) em `CacheKeys.categories.legacy.*`, garantindo isolamento do payload v2 com `parentId`, mas invalida (`cache.del`) ambos os namespaces (`v2` e `legacy`) em `invalidateUserCache(...)` para impedir que o Code N sirva dados desatualizados ou categorias excluídas em eventual rollback antes do TTL de 5 minutos.
 - **Payload serializado (`CachedCategory`):** adiciona `parentId: string | null`.
 - **Unicidade por escopo do pai no cache:**
   - Substituir/evoluir `findActiveByNameAndType` e `existsActiveByNameAndType` para incluir `parentId: string | null`:

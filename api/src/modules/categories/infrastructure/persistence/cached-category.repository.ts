@@ -263,16 +263,23 @@ export class CachedCategoryRepository implements ICategoryRepository {
   async invalidateUserCache(userId: string, extraCategoryIds: string[] = []): Promise<void> {
     const categories = await this.categoryRepository.listByUserId(userId, true);
     const categoryTypes = Object.values(CategoryType);
-    const categoryIds = new Set<string>([...categories.map(category => category.id), ...extraCategoryIds]);
+    const categoryIds = Array.from(new Set<string>([...categories.map(category => category.id), ...extraCategoryIds]));
 
     await Promise.all([
       this.cache.del(CacheKeys.categories.listByUserId(userId, false)),
       this.cache.del(CacheKeys.categories.listByUserId(userId, true)),
+      this.cache.del(CacheKeys.categories.legacy.listByUserId(userId, false)),
+      this.cache.del(CacheKeys.categories.legacy.listByUserId(userId, true)),
       ...categoryTypes.flatMap(type => [
         this.cache.del(CacheKeys.categories.listByUserIdAndType(userId, type, false)),
         this.cache.del(CacheKeys.categories.listByUserIdAndType(userId, type, true)),
+        this.cache.del(CacheKeys.categories.legacy.listByUserIdAndType(userId, type, false)),
+        this.cache.del(CacheKeys.categories.legacy.listByUserIdAndType(userId, type, true)),
       ]),
-      ...Array.from(categoryIds, id => this.cache.del(CacheKeys.categories.byId(id))),
+      ...categoryIds.flatMap(id => [
+        this.cache.del(CacheKeys.categories.byId(id)),
+        this.cache.del(CacheKeys.categories.legacy.byId(id)),
+      ]),
     ]);
   }
 

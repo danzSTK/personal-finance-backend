@@ -86,18 +86,19 @@ Reason:
 Impact:
 `ICategoryRepository` expõe métodos de lock `ForUpdate` e `invalidateUserCache`.
 
-## DEC-006 — Versionamento explícito de chaves Redis (`categories:v2:*`)
+## DEC-006 — Versionamento explícito de chaves Redis (`categories:v2:*`) e invalidação de chaves legadas (`categories:*`)
 
 Status: accepted
 
 Decision:
-Versionar todas as chaves de cache de `categories` em `CacheKeys` de `categories:*` para `categories:v2:*` ao adicionar `parentId` ao payload `CachedCategory`.
+Versionar todas as chaves de leitura e escrita de cache de `categories` em `CacheKeys` de `categories:*` para `categories:v2:*` ao adicionar `parentId` ao payload `CachedCategory`, mantendo `CacheKeys.categories.legacy.*` (`categories:id:*` e `categories:list:*`) exclusivamente para invalidação (`DEL`) em `CachedCategoryRepository.invalidateUserCache(...)` durante a janela de deploy/rollback.
 
 Reason:
-Isola completamente instâncias antigas (Code N, sem `parentId` no payload) de instâncias novas (Code N+1) durante rolling deploy e rollback, seguindo o padrão já consolidado em `CacheKeys.accounts` (`accounts:v2:*`).
+- `categories:v2:*` isola completamente leituras e escritas do Code N+1 (com `parentId` no payload) de instâncias antigas (Code N, sem `parentId`), seguindo o padrão de `CacheKeys.accounts` (`accounts:v2:*`).
+- Invalidar também as chaves legadas `categories:*` nas mutações do Code N+1 (sem nunca escrever nelas) impede que um rollback para o Code N antes do TTL de 5 minutos sirva dados desatualizados ou categorias já excluídas que estavam em cache legado.
 
 Impact:
-Zero risco de desserialização incompleta durante rollout.
+Zero risco de desserialização incompleta durante rollout e coerência das chaves legadas preservada na janela de rollback.
 
 ## DEC-007 — `type` opcional em `POST /categories` quando `parentId` for informado
 

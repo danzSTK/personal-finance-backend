@@ -27,8 +27,8 @@
   - `ListTransactionsUseCase` + `TransactionRepository` com `categoryId` de raiz retornam por padrão transações da raiz, de subcategorias ativas e de subcategorias arquivadas (excluindo soft-deleted, outras raízes e outros usuários), refletindo o conjunto exato em `total`, `items` e `summary` (agrupado e por `type`);
   - `includeSubcategories: false` restringe listagem e `summary` apenas à categoria informada; filtro por subcategoria retorna apenas suas próprias transações; `includeSubcategories: false` sem `categoryId` é ignorado.
 - **Bloco D — Cache Redis `categories:v2:*`, pós-commit e rollback safety:**
-  - chaves `categories:v2:*` são isoladas de chaves legadas `categories:*`, preservam `parentId` em JSON no ciclo serialize → Redis → hydrate e atendem leituras subsequentes via cache hit;
-  - mutações transacionais invalidam `categories:v2:*` pós-commit;
+  - chaves `categories:v2:*` são isoladas em leitura/escrita de chaves legadas `categories:*` (`byId`, `listByUserId`, `listByUserIdAndType`), preservam `parentId` em JSON no ciclo serialize → Redis → hydrate, nunca sobrescrevem chaves legadas e atendem leituras subsequentes via cache hit;
+  - mutações transacionais (`updateCategoryUseCase`, `deleteCategoryUseCase`) invalidam pós-commit **tanto** `categories:v2:*` **quanto** as chaves legadas `categories:*` (`DEL`), impedindo que um rollback para o Code N sirva dados desatualizados ou categorias excluídas antes do TTL de 5 minutos;
   - rollback após `cachedCategoryRepository.save(category, { manager })` não persiste no PostgreSQL nem polui o Redis.
 
 ## Composição

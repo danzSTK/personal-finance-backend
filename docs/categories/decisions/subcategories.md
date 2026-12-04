@@ -70,7 +70,7 @@ As regras e escolhas consolidadas são:
 11. **Integridade no banco, concorrência e versionamento de cache:**
     - A trigger `trg_categories_validate_hierarchy` (`validate_category_hierarchy()`) dispara em `BEFORE INSERT OR UPDATE OF parent_id, user_id, type, is_system` utilizando `SELECT ... FOR SHARE` no registro pai.
     - Casos de uso de mutação hierárquica executam em transação com locks `FOR UPDATE` ordenados deterministicamente por UUID (`id ASC`).
-    - As chaves Redis do módulo foram versionadas para `categories:v2:*`, com invalidação executada somente após o commit da transação (sem escrita em cache dentro de `EntityManager` transacional).
+    - As chaves Redis de leitura/escrita do módulo foram versionadas para `categories:v2:*`, com invalidação executada somente após o commit da transação (sem escrita em cache dentro de `EntityManager` transacional); na janela de deploy/rollback, `invalidateUserCache` também executa `DEL` nas chaves legadas `categories:*` (`CacheKeys.categories.legacy.*`, sem nunca escrever nelas) para impedir que o Code N sirva dados desatualizados ou categorias já excluídas antes do TTL de 5 minutos.
     - O `down()` da migration `1789200000000-AddCategorySubcategories` possui gate explícito no início (antes de qualquer `DROP`) que aborta o downgrade se existirem subcategorias (`parent_id IS NOT NULL`) ou duplicatas ativas em `(user_id, type, name)`, protegendo o schema contra falha parcial de recriação do índice legado (`23505`).
 
 ## Motivos
@@ -92,7 +92,7 @@ As regras e escolhas consolidadas são:
 
 5. **Concorrência (`FOR SHARE` na trigger + `FOR UPDATE` ordenado) e cache `v2` pós-commit:**
    - Sem locks ordenados por UUID e `FOR SHARE` no pai, operações paralelas cruzadas (ex.: rebaixar pai enquanto cria filha, ou arquivar pai enquanto cria/desarquiva filha) poderiam violar a profundidade de 2 níveis ou causar deadlocks.
-   - Versionar `categories:v2:*` isola payloads com `parentId` de instâncias legadas (`categories:*`) durante rolling deploy, e invalidar somente após o commit evita envenenar o Redis em caso de rollback.
+   - Versionar `categories:v2:*` isola leituras/escritas com `parentId` de instâncias legadas (`categories:*`) durante rolling deploy, invalidar chaves legadas `categories:*` via `DEL` em mutações evita servir dados obsoletos ou categorias excluídas ao Code N em caso de rollback antes do TTL de 5 minutos, e invalidar somente após o commit evita envenenar o Redis em caso de rollback de transação.
 
 6. **Resolução hierárquica de transações na aplicação via `CategoryHierarchyQueryPort` vs. `JOIN` em `TransactionRepository`:**
    - Consultar os IDs filhos via `CategoryHierarchyQueryPort` (exposto por `CategoriesCoreModule` via `CategoryHierarchyQueryAdapter`) em `ListTransactionsUseCase` e filtrar `category_id IN (...)` em `TransactionRepository` respeita os limites entre módulos (sem injetar `ICategoryRepository` diretamente em `transactions` e sem ampliar `DT-01`/`DT-02`) e aproveita o índice parcial existente `idx_transactions_category_date`.

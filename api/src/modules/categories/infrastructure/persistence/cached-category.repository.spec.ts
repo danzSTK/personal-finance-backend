@@ -102,9 +102,52 @@ describe('CachedCategoryRepository', () => {
       const result = await repository.findByIdAndUserId(childIdA, userId);
 
       expect(cache.get).toHaveBeenCalledWith(`categories:v2:id:${childIdA}`);
+      expect(cache.get).not.toHaveBeenCalledWith(CacheKeys.categories.legacy.byId(childIdA));
       expect(result?.parentId).toBe(rootIdA);
       expect(result?.isSubcategory).toBe(true);
       expect(baseRepository.findByIdAndUserId).not.toHaveBeenCalled();
+    });
+
+    it('reads and writes exclusively on categories:v2:* keys in findByIdAndUserId, listByUserId, and listByUserIdAndType', async () => {
+      const category = buildCategory({ id: childIdA, parentId: rootIdA });
+      cache.get.mockResolvedValue(null);
+      baseRepository.findByIdAndUserId.mockResolvedValue(category);
+      baseRepository.listByUserId.mockResolvedValue([category]);
+      baseRepository.listByUserIdAndType.mockResolvedValue([category]);
+
+      await repository.findByIdAndUserId(childIdA, userId);
+      await repository.listByUserId(userId, false);
+      await repository.listByUserIdAndType(userId, CategoryType.EXPENSE, false);
+
+      expect(cache.get).toHaveBeenCalledWith(CacheKeys.categories.byId(childIdA));
+      expect(cache.get).toHaveBeenCalledWith(CacheKeys.categories.listByUserId(userId, false));
+      expect(cache.get).toHaveBeenCalledWith(
+        CacheKeys.categories.listByUserIdAndType(userId, CategoryType.EXPENSE, false),
+      );
+      expect(cache.get).not.toHaveBeenCalledWith(CacheKeys.categories.legacy.byId(childIdA));
+      expect(cache.get).not.toHaveBeenCalledWith(CacheKeys.categories.legacy.listByUserId(userId, false));
+      expect(cache.get).not.toHaveBeenCalledWith(
+        CacheKeys.categories.legacy.listByUserIdAndType(userId, CategoryType.EXPENSE, false),
+      );
+
+      for (const [writtenKey] of cache.set.mock.calls) {
+        expect(writtenKey).toMatch(/^categories:v2:/);
+      }
+      expect(cache.set).not.toHaveBeenCalledWith(
+        CacheKeys.categories.legacy.byId(childIdA),
+        expect.anything(),
+        expect.anything(),
+      );
+      expect(cache.set).not.toHaveBeenCalledWith(
+        CacheKeys.categories.legacy.listByUserId(userId, false),
+        expect.anything(),
+        expect.anything(),
+      );
+      expect(cache.set).not.toHaveBeenCalledWith(
+        CacheKeys.categories.legacy.listByUserIdAndType(userId, CategoryType.EXPENSE, false),
+        expect.anything(),
+        expect.anything(),
+      );
     });
   });
 
@@ -177,10 +220,18 @@ describe('CachedCategoryRepository', () => {
 
       expect(cache.del).toHaveBeenCalledWith(CacheKeys.categories.listByUserId(userId, false));
       expect(cache.del).toHaveBeenCalledWith(CacheKeys.categories.byId(childIdA));
+      expect(cache.del).toHaveBeenCalledWith(CacheKeys.categories.legacy.listByUserId(userId, false));
+      expect(cache.del).toHaveBeenCalledWith(CacheKeys.categories.legacy.byId(childIdA));
+      expect(cache.set).toHaveBeenCalledTimes(1);
       expect(cache.set).toHaveBeenCalledWith(
         CacheKeys.categories.byId(childIdA),
         expect.objectContaining({ parentId: rootIdA }),
         300000,
+      );
+      expect(cache.set).not.toHaveBeenCalledWith(
+        CacheKeys.categories.legacy.byId(childIdA),
+        expect.anything(),
+        expect.anything(),
       );
     });
 
@@ -198,11 +249,14 @@ describe('CachedCategoryRepository', () => {
 
       expect(baseRepository.delete).toHaveBeenCalledWith(childIdA, userId);
       expect(cache.del).toHaveBeenCalledWith(CacheKeys.categories.byId(childIdA));
+      expect(cache.del).toHaveBeenCalledWith(CacheKeys.categories.legacy.byId(childIdA));
+      expect(cache.del).toHaveBeenCalledWith(CacheKeys.categories.legacy.listByUserId(userId, false));
+      expect(cache.set).not.toHaveBeenCalled();
     });
   });
 
   describe('invalidateUserCache', () => {
-    it('deletes list keys, type keys, active category ids and extraCategoryIds', async () => {
+    it('deletes v2 and legacy list keys, type keys, active category ids and extraCategoryIds without writing legacy keys', async () => {
       const existing = buildCategory({ id: rootIdA });
       baseRepository.listByUserId.mockResolvedValue([existing]);
 
@@ -210,12 +264,19 @@ describe('CachedCategoryRepository', () => {
 
       expect(cache.del).toHaveBeenCalledWith(CacheKeys.categories.listByUserId(userId, false));
       expect(cache.del).toHaveBeenCalledWith(CacheKeys.categories.listByUserId(userId, true));
+      expect(cache.del).toHaveBeenCalledWith(CacheKeys.categories.legacy.listByUserId(userId, false));
+      expect(cache.del).toHaveBeenCalledWith(CacheKeys.categories.legacy.listByUserId(userId, true));
       for (const type of Object.values(CategoryType)) {
         expect(cache.del).toHaveBeenCalledWith(CacheKeys.categories.listByUserIdAndType(userId, type, false));
         expect(cache.del).toHaveBeenCalledWith(CacheKeys.categories.listByUserIdAndType(userId, type, true));
+        expect(cache.del).toHaveBeenCalledWith(CacheKeys.categories.legacy.listByUserIdAndType(userId, type, false));
+        expect(cache.del).toHaveBeenCalledWith(CacheKeys.categories.legacy.listByUserIdAndType(userId, type, true));
       }
       expect(cache.del).toHaveBeenCalledWith(CacheKeys.categories.byId(rootIdA));
       expect(cache.del).toHaveBeenCalledWith(CacheKeys.categories.byId(childIdA));
+      expect(cache.del).toHaveBeenCalledWith(CacheKeys.categories.legacy.byId(rootIdA));
+      expect(cache.del).toHaveBeenCalledWith(CacheKeys.categories.legacy.byId(childIdA));
+      expect(cache.set).not.toHaveBeenCalled();
     });
   });
 });
