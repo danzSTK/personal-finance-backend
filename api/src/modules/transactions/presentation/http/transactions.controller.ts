@@ -137,7 +137,8 @@ export class TransactionsController {
   @ApiCookieAuth('accessToken')
   @ApiOperation({
     summary: 'Listar transactions',
-    description: 'Lista transactions não deletadas do usuário autenticado com paginação e filtros básicos.',
+    description:
+      'Lista transactions não deletadas do usuário autenticado com paginação e filtros básicos. Quando categoryId é informado, inclui por padrão transações de suas subcategorias (controlado por includeSubcategories).',
   })
   @ApiOkResponse({ description: 'Lista paginada de transactions', type: ListTransactionsResponseDto })
   @ApiBadRequestResponse({ description: 'Query inválida', type: PlatformErrorResponseDto })
@@ -151,6 +152,7 @@ export class TransactionsController {
       type: query.type,
       accountId: query.accountId,
       categoryId: query.categoryId,
+      includeSubcategories: query.includeSubcategories,
       dateFrom: query.dateFrom,
       dateTo: query.dateTo,
       page: query.page,

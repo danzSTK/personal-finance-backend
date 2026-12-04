@@ -338,6 +338,7 @@ describe('Fiscal notes PostgreSQL + Redis + HTTP stub integration', () => {
       transactionRepository,
       attachmentRepository,
       fiscalNoteLifecyclePort,
+      categoryRepository,
     );
     const updateTransactionUseCase = new UpdateTransactionUseCase(
       dataSource!,

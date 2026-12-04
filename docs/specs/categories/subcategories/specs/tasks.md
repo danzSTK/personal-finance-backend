@@ -50,7 +50,7 @@ related:
 
 ## Wave 4 — Filtro Hierárquico em `transactions`
 
-- [ ] 10. Evoluir `ListTransactionsQueryDto`, `TransactionsController`, `ListTransactionsUseCase`, `ITransactionRepository` e `TransactionRepository`:
+- [x] 10. Evoluir `ListTransactionsQueryDto`, `TransactionsController`, `ListTransactionsUseCase`, `ITransactionRepository` e `TransactionRepository`:
   - adicionar `includeSubcategories` (boolean opcional, default `true`; ignorado quando `categoryId` ausente);
   - resolver `[categoryId, ...subcategoryIds]` via `ICategoryRepository.findSubcategoryIdsByParentId` (incluindo subcategorias arquivadas);
   - aplicar `transaction.category_id IN (:...categoryIds)` na listagem e nos resumos (`getTypeSummary` e `getGroupedSummary`);

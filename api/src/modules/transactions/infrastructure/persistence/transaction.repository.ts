@@ -130,7 +130,7 @@ export class TransactionRepository implements ITransactionRepository {
     queryBuilder: SelectQueryBuilder<TransactionOrmEntity>,
     input: Pick<
       ListTransactionsInput,
-      'userId' | 'status' | 'type' | 'accountId' | 'categoryId' | 'dateFrom' | 'dateTo'
+      'userId' | 'status' | 'type' | 'accountId' | 'categoryIds' | 'dateFrom' | 'dateTo'
     >,
   ): SelectQueryBuilder<TransactionOrmEntity> {
     queryBuilder
@@ -159,8 +159,12 @@ export class TransactionRepository implements ITransactionRepository {
       );
     }
 
-    if (input.categoryId) {
-      queryBuilder.andWhere('transaction.category_id = :categoryId', { categoryId: input.categoryId });
+    if (input.categoryIds && input.categoryIds.length > 0) {
+      if (input.categoryIds.length === 1) {
+        queryBuilder.andWhere('transaction.category_id = :categoryId', { categoryId: input.categoryIds[0] });
+      } else {
+        queryBuilder.andWhere('transaction.category_id IN (:...categoryIds)', { categoryIds: input.categoryIds });
+      }
     }
 
     if (input.dateFrom) {
