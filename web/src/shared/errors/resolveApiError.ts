@@ -246,11 +246,29 @@ const codeCopy: Partial<Record<ApiErrorCode, Copy>> = {
     recovery: 'correct-fields',
   },
   [API_ERROR_CODES.invalidAccountName]: invalidAccount(),
+  [API_ERROR_CODES.categoryHasActiveSubcategories]: {
+    title: 'Existem subcategorias ativas',
+    description:
+      'Arquive ou mova todas as subcategorias ativas antes de arquivar esta categoria principal.',
+    recovery: 'none',
+  },
+  [API_ERROR_CODES.categoryHasSubcategories]: {
+    title: 'Esta categoria possui subcategorias',
+    description:
+      'Mova ou exclua todas as subcategorias vinculadas (ativas e arquivadas) antes de excluir esta categoria principal.',
+    recovery: 'none',
+  },
   [API_ERROR_CODES.categoryHasTransactions]: {
     title: 'Esta categoria possui lançamentos',
     description:
       'Escolha outra categoria para receber os lançamentos antes de excluir.',
     recovery: 'choose-target',
+  },
+  [API_ERROR_CODES.categoryHierarchyDepthExceeded]: {
+    title: 'Limite de níveis atingido',
+    description:
+      'Subcategorias aceitam apenas 2 níveis. Escolha uma categoria principal ou mova/remova subcategorias vinculadas (inclusive arquivadas) antes de rebaixar esta categoria.',
+    recovery: 'correct-fields',
   },
   [API_ERROR_CODES.categoryInvalidListQuery]: {
     title: 'Não foi possível aplicar estes filtros',
@@ -276,6 +294,24 @@ const codeCopy: Partial<Record<ApiErrorCode, Copy>> = {
     title: 'Esta categoria não pode ser alterada',
     description: 'Atualize a lista para verificar o estado atual da categoria.',
     recovery: 'retry',
+  },
+  [API_ERROR_CODES.categoryParentArchived]: {
+    title: 'Categoria principal arquivada',
+    description:
+      'Restaure a categoria principal antes de criar, mover ou restaurar uma subcategoria nela.',
+    recovery: 'correct-fields',
+  },
+  [API_ERROR_CODES.categoryParentNotFound]: {
+    title: 'Categoria principal indisponível',
+    description:
+      'A categoria principal escolhida não existe mais ou não pode receber subcategorias. Escolha outra opção.',
+    recovery: 'correct-fields',
+  },
+  [API_ERROR_CODES.categoryParentTypeMismatch]: {
+    title: 'Tipo incompatível com a categoria principal',
+    description:
+      'Escolha uma categoria principal do mesmo tipo (receita ou despesa).',
+    recovery: 'correct-fields',
   },
   [API_ERROR_CODES.categoryUpdateEmpty]: {
     title: 'Nenhuma alteração para salvar',

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { API_ERROR_CODES } from './apiErrorCodes'
+import { isKnownApiErrorCode } from './parseApiError'
 import { resolveApiError } from './resolveApiError'
 
 const makeApiError = (
@@ -437,6 +438,115 @@ describe('resolveApiError em user.changelog.seen', () => {
     expect(network.recovery).toBe('retry')
     expect(fallback.title).toBe(
       'Não foi possível sincronizar suas notificações'
+    )
+    expect(fallback.recovery).toBe('retry')
+    expect(fallback.description).not.toContain('técnica')
+  })
+})
+
+describe('resolveApiError em categories (subcategorias)', () => {
+  it.each([
+    {
+      code: API_ERROR_CODES.categoryParentNotFound,
+      status: 404,
+      context: 'categories.create' as const,
+      expectedTitle: 'Categoria principal indisponível',
+      expectedDescription:
+        'A categoria principal escolhida não existe mais ou não pode receber subcategorias. Escolha outra opção.',
+      expectedRecovery: 'correct-fields' as const,
+    },
+    {
+      code: API_ERROR_CODES.categoryParentArchived,
+      status: 409,
+      context: 'categories.unarchive' as const,
+      expectedTitle: 'Categoria principal arquivada',
+      expectedDescription:
+        'Restaure a categoria principal antes de criar, mover ou restaurar uma subcategoria nela.',
+      expectedRecovery: 'correct-fields' as const,
+    },
+    {
+      code: API_ERROR_CODES.categoryParentTypeMismatch,
+      status: 409,
+      context: 'categories.create' as const,
+      expectedTitle: 'Tipo incompatível com a categoria principal',
+      expectedDescription:
+        'Escolha uma categoria principal do mesmo tipo (receita ou despesa).',
+      expectedRecovery: 'correct-fields' as const,
+    },
+    {
+      code: API_ERROR_CODES.categoryHierarchyDepthExceeded,
+      status: 409,
+      context: 'categories.update' as const,
+      expectedTitle: 'Limite de níveis atingido',
+      expectedDescription:
+        'Subcategorias aceitam apenas 2 níveis. Escolha uma categoria principal ou mova/remova subcategorias vinculadas (inclusive arquivadas) antes de rebaixar esta categoria.',
+      expectedRecovery: 'correct-fields' as const,
+    },
+    {
+      code: API_ERROR_CODES.categoryHasActiveSubcategories,
+      status: 409,
+      context: 'categories.archive' as const,
+      expectedTitle: 'Existem subcategorias ativas',
+      expectedDescription:
+        'Arquive ou mova todas as subcategorias ativas antes de arquivar esta categoria principal.',
+      expectedRecovery: 'none' as const,
+    },
+    {
+      code: API_ERROR_CODES.categoryHasSubcategories,
+      status: 409,
+      context: 'categories.delete' as const,
+      expectedTitle: 'Esta categoria possui subcategorias',
+      expectedDescription:
+        'Mova ou exclua todas as subcategorias vinculadas (ativas e arquivadas) antes de excluir esta categoria principal.',
+      expectedRecovery: 'none' as const,
+    },
+  ])(
+    'resolve $code com copy acionável e sem vazar mensagem bruta',
+    ({
+      code,
+      status,
+      context,
+      expectedTitle,
+      expectedDescription,
+      expectedRecovery,
+    }) => {
+      expect(isKnownApiErrorCode(code)).toBe(true)
+
+      const error = resolveApiError(makeApiError(code, status), context)
+
+      expect(error.code).toBe(code)
+      expect(error.statusCode).toBe(status)
+      expect(error.title).toBe(expectedTitle)
+      expect(error.description).toBe(expectedDescription)
+      expect(error.recovery).toBe(expectedRecovery)
+      expect(error.title).not.toContain('técnica')
+      expect(error.description).not.toContain('técnica')
+      expect(error.description).not.toContain('/transactions/')
+      expect(error.description).not.toContain(code)
+    }
+  )
+
+  it('trata rede, 500 e fallback seguro nos contextos de categorias', () => {
+    const network = resolveApiError(
+      { isAxiosError: true, message: 'ECONNREFUSED technical' },
+      'categories.update'
+    )
+    const server = resolveApiError(
+      makeApiError(API_ERROR_CODES.internalServer, 500),
+      'categories.archive'
+    )
+    const fallback = resolveApiError(
+      makeApiError('UNKNOWN_CATEGORY_ERROR', 422),
+      'categories.merge-delete'
+    )
+
+    expect(network.isNetworkError).toBe(true)
+    expect(network.recovery).toBe('retry')
+    expect(server.title).toBe('Serviço indisponível no momento')
+    expect(server.recovery).toBe('retry')
+    expect(server.description).not.toContain('técnica')
+    expect(fallback.title).toBe(
+      'Não foi possível mover os lançamentos e excluir a categoria'
     )
     expect(fallback.recovery).toBe('retry')
     expect(fallback.description).not.toContain('técnica')
