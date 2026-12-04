@@ -66,9 +66,20 @@ export const CATEGORY_QUERY_KEYS = {
     search: string
     includeArchived: boolean
   }) => [...CATEGORY_QUERY_ROOT, params] as const,
-  detail: (categoryId: string) =>
-    [...CATEGORY_QUERY_ROOT, 'detail', categoryId] as const,
+  detail: (categoryId: string, includeArchived?: boolean) =>
+    includeArchived === undefined
+      ? ([...CATEGORY_QUERY_ROOT, 'detail', categoryId] as const)
+      : ([
+          ...CATEGORY_QUERY_ROOT,
+          'detail',
+          categoryId,
+          { includeArchived },
+        ] as const),
   metadata: [...CATEGORY_QUERY_ROOT, 'metadata'] as const,
+} as const
+
+export const CATEGORY_EXTERNAL_QUERY_KEY_PREFIXES = {
+  transactions: ['transactions'] as const,
 } as const
 
 export const CATEGORY_TYPE_LABELS: Record<CategoryType, string> = {

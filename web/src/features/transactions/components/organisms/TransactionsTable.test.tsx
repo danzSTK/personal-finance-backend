@@ -2,7 +2,11 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import type { Account } from '@/features/accounts/types/account.types'
-import type { Category } from '@/features/categories/types/category.types'
+import {
+  resolveCategoryColorOption,
+  type Category,
+  type CategoryTreeItem,
+} from '@/features/categories'
 import type { Transaction } from '../../types/transaction.types'
 import { TransactionsTable } from './TransactionsTable'
 
@@ -46,7 +50,8 @@ const accounts: Account[] = [
 const categories: Category[] = [
   {
     id: 'cat-1',
-    name: 'Restaurante',
+    parentId: null,
+    name: 'restaurante',
     displayName: 'Restaurante',
     description: null,
     type: 'EXPENSE',
@@ -349,5 +354,128 @@ describe('TransactionsTable', () => {
     expect(onDelete).toHaveBeenCalledTimes(1)
     expect(onDelete).toHaveBeenCalledWith(expenseWithoutNote)
     expect(onOpenDetails).not.toHaveBeenCalled()
+  })
+
+  it('exibe Pai › Subcategoria com herança visual em desktop e mobile inclusive para subcategoria arquivada', () => {
+    const hierarchicalCategories: CategoryTreeItem[] = [
+      {
+        object: 'category.tree_item',
+        id: 'root-food',
+        parentId: null,
+        name: 'alimentacao',
+        displayName: 'Alimentação',
+        description: null,
+        type: 'EXPENSE',
+        colorToken: 'orange',
+        iconKey: 'utensils',
+        isSystem: false,
+        includeInReports: true,
+        isArchived: false,
+        archivedAt: null,
+        sortOrder: 1,
+        isEditable: true,
+        isVisibleInManagement: true,
+        createdAt: '2026-10-01T10:00:00.000Z',
+        updatedAt: '2026-10-01T10:00:00.000Z',
+        children: [
+          {
+            object: 'category.item',
+            id: 'child-food-market',
+            parentId: 'root-food',
+            name: 'supermercado',
+            displayName: 'Supermercado',
+            description: null,
+            type: 'EXPENSE',
+            colorToken: null,
+            iconKey: null,
+            isSystem: false,
+            includeInReports: true,
+            isArchived: false,
+            archivedAt: null,
+            sortOrder: 1,
+            isEditable: true,
+            isVisibleInManagement: true,
+            createdAt: '2026-10-01T10:00:00.000Z',
+            updatedAt: '2026-10-01T10:00:00.000Z',
+          },
+          {
+            object: 'category.item',
+            id: 'child-food-archived',
+            parentId: 'root-food',
+            name: 'delivery-antigo',
+            displayName: 'Delivery antigo',
+            description: null,
+            type: 'EXPENSE',
+            colorToken: null,
+            iconKey: null,
+            isSystem: false,
+            includeInReports: true,
+            isArchived: true,
+            archivedAt: '2026-10-15T10:00:00.000Z',
+            sortOrder: 2,
+            isEditable: true,
+            isVisibleInManagement: true,
+            createdAt: '2026-10-01T10:00:00.000Z',
+            updatedAt: '2026-10-15T10:00:00.000Z',
+          },
+        ],
+      },
+    ]
+
+    const expectedInheritedColor = resolveCategoryColorOption(
+      hierarchicalCategories[0].children[0],
+      hierarchicalCategories[0],
+      'EXPENSE'
+    ).hex
+
+    const subTransactions: Transaction[] = [
+      {
+        ...transactions[0],
+        id: 'tx-sub-active',
+        categoryId: 'child-food-market',
+        description: 'Feira mensal',
+      },
+      {
+        ...transactions[0],
+        id: 'tx-sub-archived',
+        categoryId: 'child-food-archived',
+        description: 'Pedido antigo',
+      },
+    ]
+
+    render(
+      <TransactionsTable
+        transactions={subTransactions}
+        accounts={accounts}
+        categories={hierarchicalCategories}
+        isMutating={false}
+        onConfirm={vi.fn()}
+        onDelete={vi.fn()}
+        onEdit={vi.fn()}
+        onOpenDetails={vi.fn()}
+      />
+    )
+
+    const activeDesktopLabel = screen.getByTitle('Alimentação › Supermercado')
+    expect(activeDesktopLabel).toHaveTextContent('Alimentação › Supermercado')
+    expect(activeDesktopLabel.previousElementSibling).toHaveStyle({
+      backgroundColor: expectedInheritedColor,
+    })
+    expect(
+      screen.getByTitle('Alimentação › Supermercado | Conta principal')
+    ).toBeInTheDocument()
+
+    const archivedDesktopLabel = screen.getByTitle(
+      'Alimentação › Delivery antigo'
+    )
+    expect(archivedDesktopLabel).toHaveTextContent(
+      'Alimentação › Delivery antigo'
+    )
+    expect(archivedDesktopLabel.previousElementSibling).toHaveStyle({
+      backgroundColor: expectedInheritedColor,
+    })
+    expect(
+      screen.getByTitle('Alimentação › Delivery antigo | Conta principal')
+    ).toBeInTheDocument()
   })
 })

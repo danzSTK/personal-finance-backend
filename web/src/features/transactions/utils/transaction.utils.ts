@@ -1,5 +1,10 @@
 import type { Account } from '@/features/accounts/types/account.types'
-import type { Category } from '@/features/categories/types/category.types'
+import {
+  buildCategoryLookup,
+  formatCategoryHierarchyLabel,
+  type Category,
+  type CategoryTreeItem,
+} from '@/features/categories'
 import {
   compareDateOnly,
   formatDateOnlyForDisplay,
@@ -159,7 +164,7 @@ export const getAccountName = (
 }
 
 export const getCategoryName = (
-  categories: Category[],
+  categories: ReadonlyArray<Category | CategoryTreeItem>,
   transaction: Pick<Transaction, 'categoryId' | 'type'> & {
     direction?: TransactionDirection | null
   }
@@ -172,10 +177,14 @@ export const getCategoryName = (
       : 'Ajuste'
   }
 
-  return (
-    categories.find((category) => category.id === transaction.categoryId)
-      ?.displayName ?? 'Categoria'
-  )
+  const lookup = buildCategoryLookup(categories)
+  const category = lookup.byId.get(transaction.categoryId)
+  if (!category) {
+    return 'Categoria'
+  }
+
+  const parent = lookup.parentById.get(category.id) ?? null
+  return formatCategoryHierarchyLabel(category, parent)
 }
 
 export const sortDateOnlyDescending = (a: string, b: string): number =>

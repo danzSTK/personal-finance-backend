@@ -81,6 +81,7 @@ export interface ListTransactionsParams {
   status?: TransactionStatus
   accountId?: string
   categoryId?: string
+  includeSubcategories?: boolean
 }
 
 export interface CreateTransactionDto {

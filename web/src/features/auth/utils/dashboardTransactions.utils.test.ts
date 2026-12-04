@@ -11,6 +11,7 @@ const transactionState: TransactionUrlState = {
   filters: {
     accountId: 'account-id',
     categoryId: 'category-id',
+    includeSubcategories: true,
     status: null,
     dateFrom: '2025-06-01',
     dateTo: '2025-06-30',
@@ -51,6 +52,7 @@ describe('buildPendingDashboardTransactionsUrl', () => {
           filters: {
             accountId: null,
             categoryId: null,
+            includeSubcategories: true,
             status: null,
             dateFrom: '2025-06-01',
             dateTo: '2025-06-30',

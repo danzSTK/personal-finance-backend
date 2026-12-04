@@ -28,6 +28,7 @@ export interface TransactionUrlState {
   filters: {
     accountId: string | null
     categoryId: string | null
+    includeSubcategories: boolean
     status: TransactionStatus | null
     dateFrom: string
     dateTo: string
@@ -42,6 +43,7 @@ export type TransactionUrlPatch = Partial<{
   search: string
   accountId: string | null
   categoryId: string | null
+  includeSubcategories: boolean
   status: TransactionStatus | null
   dateFrom: string
   dateTo: string
@@ -119,6 +121,14 @@ export const parseTransactionUrlState = (
   const view = parseView(searchParams.get('view'))
   const dateFrom = parseDateOnlyParam(searchParams.get('dateFrom')) ?? defaultDateFrom
   const dateTo = parseDateOnlyParam(searchParams.get('dateTo')) ?? defaultDateTo
+  const categoryId =
+    view === 'TRANSFER' || view === 'ADJUSTMENT'
+      ? null
+      : parseNullableString(searchParams.get('categoryId'))
+  const includeSubcategories =
+    categoryId !== null && searchParams.get('includeSubcategories') === 'false'
+      ? false
+      : true
 
   return {
     view,
@@ -128,10 +138,8 @@ export const parseTransactionUrlState = (
     search: searchParams.get('q')?.trim() ?? '',
     filters: {
       accountId: parseNullableString(searchParams.get('accountId')),
-      categoryId:
-        view === 'TRANSFER' || view === 'ADJUSTMENT'
-          ? null
-          : parseNullableString(searchParams.get('categoryId')),
+      categoryId,
+      includeSubcategories,
       status: parseStatus(searchParams.get('status')),
       dateFrom,
       dateTo,
@@ -160,9 +168,20 @@ export const buildTransactionSearchParams = (
   const nextAccountId = hasPatchKey(patch, 'accountId')
     ? patch.accountId
     : state.filters.accountId
-  const nextCategoryId = hasPatchKey(patch, 'categoryId')
+  const rawNextCategoryId = hasPatchKey(patch, 'categoryId')
     ? patch.categoryId
     : state.filters.categoryId
+  const nextCategoryId =
+    nextView === 'TRANSFER' || nextView === 'ADJUSTMENT'
+      ? null
+      : parseNullableString(rawNextCategoryId ?? null)
+  const nextIncludeSubcategories =
+    nextCategoryId === null
+      ? true
+      : hasPatchKey(patch, 'includeSubcategories') &&
+          typeof patch.includeSubcategories === 'boolean'
+        ? patch.includeSubcategories
+        : state.filters.includeSubcategories
   const nextStatus = hasPatchKey(patch, 'status')
     ? patch.status
     : state.filters.status
@@ -193,13 +212,10 @@ export const buildTransactionSearchParams = (
   )
   setStringParam(params, 'q', nextSearch)
   setStringParam(params, 'accountId', nextAccountId)
-  setStringParam(
-    params,
-    'categoryId',
-    nextView === 'TRANSFER' || nextView === 'ADJUSTMENT'
-      ? null
-      : nextCategoryId
-  )
+  setStringParam(params, 'categoryId', nextCategoryId)
+  if (nextCategoryId !== null && !nextIncludeSubcategories) {
+    params.set('includeSubcategories', 'false')
+  }
   setStringParam(params, 'status', nextStatus)
   setStringParam(
     params,
