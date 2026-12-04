@@ -25,6 +25,7 @@ export type BalanceAdjustmentSheetState =
 export interface TransactionAdvancedFilters {
   accountId: string | null
   categoryId: string | null
+  includeSubcategories: boolean
   status: TransactionStatus | null
   dateFrom: string
   dateTo: string

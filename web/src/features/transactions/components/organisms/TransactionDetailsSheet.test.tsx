@@ -3,6 +3,10 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  resolveCategoryColorOption,
+  type CategoryTreeItem,
+} from '@/features/categories'
 import type { FiscalNoteDetail } from '@/features/fiscal-notes'
 import { api as axiosApi } from '@/shared/config/axios'
 import type { Transaction } from '../../types/transaction.types'
@@ -307,5 +311,79 @@ describe('TransactionDetailsSheet', () => {
     expect(
       screen.queryByRole('button', { name: 'Vincular NFC-e' })
     ).not.toBeInTheDocument()
+  })
+
+  it('exibe Pai › Subcategoria com herança visual inclusive para subcategoria arquivada', () => {
+    const parentCategory: CategoryTreeItem = {
+      object: 'category.tree_item',
+      id: 'root-food',
+      parentId: null,
+      name: 'alimentacao',
+      displayName: 'Alimentação',
+      description: null,
+      type: 'EXPENSE',
+      colorToken: 'orange',
+      iconKey: 'utensils',
+      isSystem: false,
+      includeInReports: true,
+      isArchived: false,
+      archivedAt: null,
+      sortOrder: 1,
+      isEditable: true,
+      isVisibleInManagement: true,
+      createdAt: '2026-10-01T10:00:00.000Z',
+      updatedAt: '2026-10-01T10:00:00.000Z',
+      children: [
+        {
+          object: 'category.item',
+          id: 'child-food-archived',
+          parentId: 'root-food',
+          name: 'delivery-antigo',
+          displayName: 'Delivery antigo',
+          description: null,
+          type: 'EXPENSE',
+          colorToken: null,
+          iconKey: null,
+          isSystem: false,
+          includeInReports: true,
+          isArchived: true,
+          archivedAt: '2026-10-15T10:00:00.000Z',
+          sortOrder: 2,
+          isEditable: true,
+          isVisibleInManagement: true,
+          createdAt: '2026-10-01T10:00:00.000Z',
+          updatedAt: '2026-10-15T10:00:00.000Z',
+        },
+      ],
+    }
+    const expectedColor = resolveCategoryColorOption(
+      parentCategory.children[0],
+      parentCategory,
+      'EXPENSE'
+    ).hex
+
+    render(
+      <TransactionDetailsSheet
+        state={{
+          transaction: {
+            ...mockExpense,
+            categoryId: 'child-food-archived',
+          },
+        }}
+        accounts={[]}
+        categories={[parentCategory]}
+        onOpenChange={vi.fn()}
+        onConfirm={vi.fn()}
+        onDelete={vi.fn()}
+        onEdit={vi.fn()}
+      />,
+      { wrapper: createWrapper() }
+    )
+
+    const label = screen.getByTitle('Alimentação › Delivery antigo')
+    expect(label).toHaveTextContent('Alimentação › Delivery antigo')
+
+    const badge = label.previousElementSibling
+    expect(badge).toHaveStyle({ backgroundColor: expectedColor })
   })
 })

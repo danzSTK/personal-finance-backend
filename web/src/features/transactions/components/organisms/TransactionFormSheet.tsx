@@ -11,7 +11,11 @@ import {
   TrendingUp,
 } from 'lucide-react'
 import type { Account } from '@/features/accounts/types/account.types'
-import type { Category } from '@/features/categories/types/category.types'
+import {
+  filterActiveCategoryTree,
+  type Category,
+  type CategoryTreeItem,
+} from '@/features/categories'
 import { CurrencyInput } from '@/shared/components/atoms/CurrencyInput'
 import { ApiErrorAlert } from '@/shared/components/molecules/ApiErrorAlert'
 import { DateOnlyPicker } from '@/shared/components/molecules/DateOnlyPicker'
@@ -69,7 +73,7 @@ import {
 interface TransactionFormSheetProps {
   state: TransactionFormSheetState
   accounts: Account[]
-  categories: Category[]
+  categories: ReadonlyArray<Category | CategoryTreeItem>
   onOpenChange: (isOpen: boolean) => void
   onImportFiscalNote?: () => void
 }
@@ -195,11 +199,12 @@ export function TransactionFormSheet({
   const selectedStatus = form.watch('status')
   const supportsAttachments =
     effectiveType === 'INCOME' || effectiveType === 'EXPENSE'
-  const availableCategories = categories.filter(
-    (category) =>
-      !category.isArchived &&
-      (effectiveType === 'INCOME' || effectiveType === 'EXPENSE') &&
-      category.type === effectiveType
+  const availableCategories = useMemo(
+    () =>
+      effectiveType === 'INCOME' || effectiveType === 'EXPENSE'
+        ? filterActiveCategoryTree(categories, effectiveType)
+        : [],
+    [categories, effectiveType]
   )
   const activeAccounts = accounts.filter((account) => !account.isArchived)
   const destinationAccounts = activeAccounts.filter(

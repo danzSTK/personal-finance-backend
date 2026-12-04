@@ -94,6 +94,9 @@ const compactParams = (params: ListTransactionsParams) => {
   if (!compacted.status) delete compacted.status
   if (!compacted.accountId) delete compacted.accountId
   if (!compacted.categoryId) delete compacted.categoryId
+  if (!compacted.categoryId || compacted.includeSubcategories === undefined) {
+    delete compacted.includeSubcategories
+  }
   if (!compacted.dateFrom) delete compacted.dateFrom
   if (!compacted.dateTo) delete compacted.dateTo
 

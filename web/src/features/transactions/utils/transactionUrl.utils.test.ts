@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import {
+  buildTransactionSearchParams,
   clearTransactionCreateParam,
   clearTransactionOpenParam,
   parseTransactionCreateIntent,
   parseTransactionOpenId,
+  parseTransactionUrlState,
   parseYearMonthFromDateOnly,
 } from './transactionUrl.utils'
 
@@ -86,5 +88,111 @@ describe('transactionUrl.utils (create intents & cleanup)', () => {
     })
     expect(parseYearMonthFromDateOnly('2026-02-30')).toBeNull()
     expect(parseYearMonthFromDateOnly(null)).toBeNull()
+  })
+})
+
+describe('transactionUrl.utils (includeSubcategories)', () => {
+  it('interpreta includeSubcategories=false apenas quando categoryId está presente fora de visões técnicas', () => {
+    const parsedFalse = parseTransactionUrlState(
+      new URLSearchParams(
+        'view=EXPENSE&categoryId=cat-food&includeSubcategories=false'
+      )
+    )
+    expect(parsedFalse.filters.categoryId).toBe('cat-food')
+    expect(parsedFalse.filters.includeSubcategories).toBe(false)
+
+    const parsedDefault = parseTransactionUrlState(
+      new URLSearchParams('view=EXPENSE&categoryId=cat-food')
+    )
+    expect(parsedDefault.filters.includeSubcategories).toBe(true)
+
+    const parsedExplicitTrue = parseTransactionUrlState(
+      new URLSearchParams(
+        'view=EXPENSE&categoryId=cat-food&includeSubcategories=true'
+      )
+    )
+    expect(parsedExplicitTrue.filters.includeSubcategories).toBe(true)
+
+    const parsedWithoutCategory = parseTransactionUrlState(
+      new URLSearchParams('view=EXPENSE&includeSubcategories=false')
+    )
+    expect(parsedWithoutCategory.filters.categoryId).toBeNull()
+    expect(parsedWithoutCategory.filters.includeSubcategories).toBe(true)
+
+    const parsedTransfer = parseTransactionUrlState(
+      new URLSearchParams(
+        'view=TRANSFER&categoryId=cat-food&includeSubcategories=false'
+      )
+    )
+    expect(parsedTransfer.filters.categoryId).toBeNull()
+    expect(parsedTransfer.filters.includeSubcategories).toBe(true)
+
+    const parsedAdjustment = parseTransactionUrlState(
+      new URLSearchParams(
+        'view=ADJUSTMENT&categoryId=cat-food&includeSubcategories=false'
+      )
+    )
+    expect(parsedAdjustment.filters.categoryId).toBeNull()
+    expect(parsedAdjustment.filters.includeSubcategories).toBe(true)
+  })
+
+  it('grava includeSubcategories=false somente quando categoryId está ativo e omite quando true', () => {
+    const baseState = parseTransactionUrlState(
+      new URLSearchParams('period=2026-11&view=EXPENSE')
+    )
+
+    const withFalse = buildTransactionSearchParams(baseState, {
+      categoryId: 'cat-food',
+      includeSubcategories: false,
+    })
+    expect(withFalse.get('categoryId')).toBe('cat-food')
+    expect(withFalse.get('includeSubcategories')).toBe('false')
+
+    const withTrue = buildTransactionSearchParams(baseState, {
+      categoryId: 'cat-food',
+      includeSubcategories: true,
+    })
+    expect(withTrue.get('categoryId')).toBe('cat-food')
+    expect(withTrue.get('includeSubcategories')).toBeNull()
+
+    const withoutCategory = buildTransactionSearchParams(baseState, {
+      categoryId: null,
+      includeSubcategories: false,
+    })
+    expect(withoutCategory.get('categoryId')).toBeNull()
+    expect(withoutCategory.get('includeSubcategories')).toBeNull()
+  })
+
+  it('preserva includeSubcategories=false em paginação e limpa ao remover categoria ou trocar para TRANSFER/ADJUSTMENT', () => {
+    const activeState = parseTransactionUrlState(
+      new URLSearchParams(
+        'period=2026-11&view=EXPENSE&categoryId=cat-food&includeSubcategories=false'
+      )
+    )
+
+    const paginated = buildTransactionSearchParams(activeState, { page: 2 })
+    expect(paginated.get('categoryId')).toBe('cat-food')
+    expect(paginated.get('includeSubcategories')).toBe('false')
+    expect(paginated.get('page')).toBe('2')
+
+    const clearedCategory = buildTransactionSearchParams(activeState, {
+      categoryId: null,
+    })
+    expect(clearedCategory.get('categoryId')).toBeNull()
+    expect(clearedCategory.get('includeSubcategories')).toBeNull()
+
+    const switchedToTransfer = buildTransactionSearchParams(activeState, {
+      view: 'TRANSFER',
+    })
+    expect(switchedToTransfer.get('view')).toBe('TRANSFER')
+    expect(switchedToTransfer.get('categoryId')).toBeNull()
+    expect(switchedToTransfer.get('includeSubcategories')).toBeNull()
+
+    const switchedToAdjustment = buildTransactionSearchParams(activeState, {
+      view: 'ADJUSTMENT',
+    })
+    expect(switchedToAdjustment.get('view')).toBe('ADJUSTMENT')
+    expect(switchedToAdjustment.get('categoryId')).toBeNull()
+    expect(switchedToAdjustment.get('includeSubcategories')).toBeNull()
   })
 })

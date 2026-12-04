@@ -58,6 +58,7 @@ const buildTransactionUrlState = (period: YearMonth): TransactionUrlState => ({
   filters: {
     accountId: null,
     categoryId: null,
+    includeSubcategories: true,
     status: null,
     dateFrom: getMonthStartDateOnly(period),
     dateTo: getMonthEndDateOnly(period),

@@ -1,4 +1,4 @@
-import { Fragment, type CSSProperties } from 'react'
+import { Fragment, useMemo, type CSSProperties } from 'react'
 import {
   ArrowLeftRight,
   CheckCircle2,
@@ -9,14 +9,16 @@ import {
   Trash2,
 } from 'lucide-react'
 import type { Account } from '@/features/accounts/types/account.types'
-import type { Category } from '@/features/categories/types/category.types'
-import { FiscalNoteBadge } from '@/features/fiscal-notes'
 import {
-  getCategoryColorOption,
-  getCategoryColorToken,
-  getCategoryIconKey,
-  getCategoryIconOption,
-} from '@/features/categories/utils/category.utils'
+  buildCategoryLookup,
+  formatCategoryHierarchyLabel,
+  resolveCategoryColorOption,
+  resolveCategoryIconOption,
+  type Category,
+  type CategoryLookup,
+  type CategoryTreeItem,
+} from '@/features/categories'
+import { FiscalNoteBadge } from '@/features/fiscal-notes'
 import { Button } from '@/shared/components/ui/button'
 import { cn } from '@/shared/lib/utils'
 import { formatCurrencyFromCents } from '@/shared/utils/formatters'
@@ -41,11 +43,11 @@ import {
   formatSignedTransactionAmount,
   formatTransactionDate,
   getAccountName,
-  getCategoryName,
   getConfirmActionLabel,
   getTransactionAmountClassName,
   getTransactionDerivedStatus,
   getTransactionDescription,
+  getTransactionDirectionLabel,
   getTransactionTypeIcon,
   groupTransactionsByDate,
 } from '../../utils/transaction.utils'
@@ -55,7 +57,7 @@ import { TransactionAttachmentBadge } from '../atoms/TransactionAttachmentBadge'
 interface TransactionsTableProps {
   transactions: Transaction[]
   accounts: Account[]
-  categories: Category[]
+  categories: ReadonlyArray<Category | CategoryTreeItem>
   isMutating: boolean
   onConfirm: (transaction: Transaction) => void
   onDelete: (transaction: Transaction) => void
@@ -76,6 +78,10 @@ export function TransactionsTable({
   onLinkFiscalNote,
 }: TransactionsTableProps) {
   const dayGroups = groupTransactionsByDate(transactions)
+  const categoryLookup = useMemo(
+    () => buildCategoryLookup(categories),
+    [categories]
+  )
 
   return (
     <>
@@ -107,7 +113,7 @@ export function TransactionsTable({
                     key={transaction.id}
                     transaction={transaction}
                     accounts={accounts}
-                    categories={categories}
+                    categoryLookup={categoryLookup}
                     isMutating={isMutating}
                     onConfirm={onConfirm}
                     onDelete={onDelete}
@@ -132,7 +138,7 @@ export function TransactionsTable({
                   key={transaction.id}
                   transaction={transaction}
                   accounts={accounts}
-                  categories={categories}
+                  categoryLookup={categoryLookup}
                   onOpenDetails={onOpenDetails}
                 />
               ))}
@@ -167,7 +173,7 @@ function TransactionDayDivider({ label }: TransactionDayDividerProps) {
 interface TransactionItemProps {
   transaction: Transaction
   accounts: Account[]
-  categories: Category[]
+  categoryLookup: CategoryLookup
 }
 
 interface TransactionRowProps extends TransactionItemProps {
@@ -182,7 +188,7 @@ interface TransactionRowProps extends TransactionItemProps {
 function TransactionRow({
   transaction,
   accounts,
-  categories,
+  categoryLookup,
   isMutating,
   onConfirm,
   onDelete,
@@ -217,10 +223,10 @@ function TransactionRow({
           ) : null}
         </div>
       </TableCell>
-      <TableCell>
+      <TableCell className="max-w-60">
         <TransactionCategory
           transaction={transaction}
-          categories={categories}
+          categoryLookup={categoryLookup}
         />
       </TableCell>
       <TableCell className="max-w-52">
@@ -260,12 +266,21 @@ interface TransactionMobileItemProps extends TransactionItemProps {
 function TransactionMobileItem({
   transaction,
   accounts,
-  categories,
+  categoryLookup,
   onOpenDetails,
 }: TransactionMobileItemProps) {
   const derivedStatus = getTransactionDerivedStatus(transaction)
-  const CategoryIcon = resolveTransactionCategoryIcon(transaction, categories)
-  const categoryStyle = getTransactionCategoryStyle(transaction, categories)
+  const CategoryIcon = resolveTransactionCategoryIcon(
+    transaction,
+    categoryLookup
+  )
+  const categoryStyle = getTransactionCategoryStyle(transaction, categoryLookup)
+  const categoryLabel = resolveTransactionCategoryLabel(
+    transaction,
+    categoryLookup
+  )
+  const accountName = getAccountName(accounts, transaction.accountId)
+  const subtitle = `${categoryLabel} | ${accountName}`
 
   return (
     <button
@@ -285,9 +300,8 @@ function TransactionMobileItem({
           {getTransactionDescription(transaction)}
         </span>
         <span className="mt-0.5 flex items-center gap-2 truncate text-xs text-muted-foreground">
-          <span className="truncate">
-            {getCategoryName(categories, transaction)} |{' '}
-            {getAccountName(accounts, transaction.accountId)}
+          <span className="truncate" title={subtitle}>
+            {subtitle}
           </span>
           {transaction.attachmentsCount ? (
             <TransactionAttachmentBadge
@@ -317,15 +331,16 @@ function TransactionMobileItem({
 
 interface TransactionCategoryProps {
   transaction: Transaction
-  categories: Category[]
+  categoryLookup: CategoryLookup
 }
 
 function TransactionCategory({
   transaction,
-  categories,
+  categoryLookup,
 }: TransactionCategoryProps) {
-  const Icon = resolveTransactionCategoryIcon(transaction, categories)
-  const style = getTransactionCategoryStyle(transaction, categories)
+  const Icon = resolveTransactionCategoryIcon(transaction, categoryLookup)
+  const style = getTransactionCategoryStyle(transaction, categoryLookup)
+  const label = resolveTransactionCategoryLabel(transaction, categoryLookup)
 
   return (
     <span className="flex min-w-0 items-center gap-2">
@@ -336,8 +351,11 @@ function TransactionCategory({
       >
         <Icon className="h-4 w-4" />
       </span>
-      <span className="min-w-0 truncate text-sm text-foreground">
-        {getCategoryName(categories, transaction)}
+      <span
+        className="min-w-0 truncate text-sm text-foreground"
+        title={label}
+      >
+        {label}
       </span>
     </span>
   )
@@ -456,40 +474,64 @@ const getAccountLabel = (transaction: Transaction, accounts: Account[]) => {
   return getAccountName(accounts, transaction.accountId)
 }
 
+const resolveTransactionCategoryLabel = (
+  transaction: Transaction,
+  categoryLookup: CategoryLookup
+): string => {
+  if (transaction.type === 'TRANSFER') {
+    return 'Transferência'
+  }
+
+  if (transaction.type === 'ADJUSTMENT') {
+    return transaction.direction
+      ? `Ajuste · ${getTransactionDirectionLabel(transaction.direction)}`
+      : 'Ajuste'
+  }
+
+  const category = categoryLookup.byId.get(transaction.categoryId)
+  if (!category) {
+    return 'Categoria'
+  }
+
+  const parent = categoryLookup.parentById.get(category.id) ?? null
+  return formatCategoryHierarchyLabel(category, parent)
+}
+
 const resolveTransactionCategoryIcon = (
   transaction: Transaction,
-  categories: Category[]
+  categoryLookup: CategoryLookup
 ) => {
   if (transaction.type === 'TRANSFER') {
     return ArrowLeftRight
   }
 
-  const category = categories.find((item) => item.id === transaction.categoryId)
-
+  const category = categoryLookup.byId.get(transaction.categoryId)
   if (!category) {
     return getTransactionTypeIcon(transaction.type)
   }
 
-  return getCategoryIconOption(getCategoryIconKey(category)).icon
+  const parent = categoryLookup.parentById.get(category.id) ?? null
+  return resolveCategoryIconOption(category, parent).icon
 }
 
 const getTransactionCategoryStyle = (
   transaction: Transaction,
-  categories: Category[]
+  categoryLookup: CategoryLookup
 ): CSSProperties | undefined => {
   if (transaction.type !== 'INCOME' && transaction.type !== 'EXPENSE') {
     return undefined
   }
 
-  const category = categories.find((item) => item.id === transaction.categoryId)
-
+  const category = categoryLookup.byId.get(transaction.categoryId)
   if (!category) {
     return undefined
   }
 
+  const parent = categoryLookup.parentById.get(category.id) ?? null
   return {
-    backgroundColor: getCategoryColorOption(
-      getCategoryColorToken(category),
+    backgroundColor: resolveCategoryColorOption(
+      category,
+      parent,
       transaction.type
     ).hex,
   }

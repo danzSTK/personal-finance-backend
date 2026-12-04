@@ -897,6 +897,7 @@ const buildDashboardTransactionState = (
   filters: {
     accountId: null,
     categoryId: null,
+    includeSubcategories: true,
     status: null,
     dateFrom,
     dateTo,

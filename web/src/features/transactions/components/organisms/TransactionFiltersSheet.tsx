@@ -1,8 +1,15 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import { CheckCircle2, Clock3, CircleDashed } from 'lucide-react'
 import type { Account } from '@/features/accounts/types/account.types'
-import type { Category } from '@/features/categories/types/category.types'
+import {
+  CategoryCombobox,
+  buildCategoryLookup,
+  filterActiveCategoryTree,
+  isRootCategory,
+  type Category,
+  type CategoryTreeItem,
+} from '@/features/categories'
 import { DateOnlyPicker } from '@/shared/components/molecules/DateOnlyPicker'
 import { Button } from '@/shared/components/ui/button'
 import { cn } from '@/shared/lib/utils'
@@ -27,14 +34,13 @@ import type {
   TransactionView,
 } from '../../types/transaction-ui.types'
 import { AccountSelectLabel } from '../molecules/TransactionAccountSelect'
-import { CategorySelectLabel } from '../molecules/TransactionCategorySelect'
 
 interface TransactionFiltersSheetProps {
   open: boolean
   view: TransactionView
   filters: TransactionAdvancedFilters
   accounts: Account[]
-  categories: Category[]
+  categories: ReadonlyArray<Category | CategoryTreeItem>
   onApply: (filters: TransactionAdvancedFilters) => void
   onOpenChange: (isOpen: boolean) => void
 }
@@ -63,13 +69,45 @@ export function TransactionFiltersSheet({
     }
   }, [filters, open])
 
-  const availableCategories = categories.filter((category) => {
-    if (category.isArchived) return false
-    if (view === 'TRANSFER' || view === 'ADJUSTMENT') return false
-    if (view === 'INCOME') return category.type === 'INCOME'
-    if (view === 'EXPENSE') return category.type === 'EXPENSE'
-    return category.type === 'INCOME' || category.type === 'EXPENSE'
-  })
+  const isTechnicalView = view === 'TRANSFER' || view === 'ADJUSTMENT'
+
+  const availableCategories = useMemo(() => {
+    if (isTechnicalView) {
+      return []
+    }
+
+    if (view === 'INCOME' || view === 'EXPENSE') {
+      return filterActiveCategoryTree(categories, view)
+    }
+
+    return filterActiveCategoryTree(categories).filter(
+      (root) => root.type === 'INCOME' || root.type === 'EXPENSE'
+    )
+  }, [categories, isTechnicalView, view])
+
+  const categoryLookup = useMemo(
+    () => buildCategoryLookup(availableCategories),
+    [availableCategories]
+  )
+
+  const selectedCategory = draft.categoryId
+    ? (categoryLookup.byId.get(draft.categoryId) ?? null)
+    : null
+  const isRootCategorySelected =
+    selectedCategory !== null && isRootCategory(selectedCategory)
+
+  const handleCategoryChange = (nextCategoryId: string | null) => {
+    const nextCategory = nextCategoryId
+      ? (categoryLookup.byId.get(nextCategoryId) ?? null)
+      : null
+    const nextIsRoot = nextCategory !== null && isRootCategory(nextCategory)
+
+    setDraft((current) => ({
+      ...current,
+      categoryId: nextCategoryId,
+      includeSubcategories: nextIsRoot ? current.includeSubcategories : true,
+    }))
+  }
 
   const apply = () => {
     if (compareDateOnly(draft.dateFrom, draft.dateTo) === 1) {
@@ -77,7 +115,13 @@ export function TransactionFiltersSheet({
       return
     }
 
-    onApply(draft)
+    onApply({
+      ...draft,
+      includeSubcategories:
+        isTechnicalView || !isRootCategorySelected
+          ? true
+          : draft.includeSubcategories,
+    })
     onOpenChange(false)
   }
 
@@ -149,53 +193,52 @@ export function TransactionFiltersSheet({
             </Select>
           </FilterField>
 
-          {view !== 'TRANSFER' && view !== 'ADJUSTMENT' ? (
-            <FilterField label="Categoria">
-              <Select
-                value={draft.categoryId ?? ALL_VALUE}
-                onValueChange={(value) =>
-                  setDraft((current) => ({
-                    ...current,
-                    categoryId: value === ALL_VALUE ? null : value,
-                  }))
-                }
-              >
-                <SelectTrigger className={selectClassName}>
-                  <CategorySelectLabel
-                    category={
-                      availableCategories.find(
-                        (category) => category.id === draft.categoryId
-                      ) ?? null
+          {!isTechnicalView ? (
+            <div className="space-y-3">
+              <FilterField label="Categoria">
+                <CategoryCombobox
+                  categories={availableCategories}
+                  value={draft.categoryId}
+                  onValueChange={handleCategoryChange}
+                  allOption={{
+                    value: ALL_VALUE,
+                    label: 'Todas as categorias',
+                  }}
+                  ariaLabel="Categoria"
+                  triggerClassName={selectClassName}
+                />
+              </FilterField>
+
+              {isRootCategorySelected ? (
+                <label className="group flex min-h-20 cursor-pointer items-center justify-between gap-4 rounded-2xl border border-border bg-secondary p-4 transition hover:border-state-info/50 hover:bg-accent has-[:checked]:border-state-info has-[:checked]:bg-state-info/10">
+                  <input
+                    type="checkbox"
+                    role="switch"
+                    className="peer sr-only"
+                    checked={draft.includeSubcategories}
+                    onChange={(event) =>
+                      setDraft((current) => ({
+                        ...current,
+                        includeSubcategories: event.target.checked,
+                      }))
                     }
-                    fallback="Todas as categorias"
                   />
-                </SelectTrigger>
-                <SelectContent className="border-border bg-card text-foreground">
-                  <SelectItem
-                    value={ALL_VALUE}
-                    hideIndicator
-                    className="focus:bg-accent focus:text-foreground"
-                  >
-                    <span className="flex items-center gap-2">
-                      <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-state-info/10 text-state-info">
-                        <CircleDashed className="h-4 w-4" />
-                      </span>
-                      Todas as categorias
+                  <span className="min-w-0">
+                    <span className="block text-sm font-medium text-foreground">
+                      Incluir subcategorias
                     </span>
-                  </SelectItem>
-                  {availableCategories.map((category) => (
-                    <SelectItem
-                      key={category.id}
-                      value={category.id}
-                      hideIndicator
-                      className="focus:bg-accent focus:text-foreground"
-                    >
-                      <CategorySelectLabel category={category} />
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </FilterField>
+                    <span className="block text-xs leading-5 text-muted-foreground">
+                      Inclui lançamentos desta categoria e de todas as
+                      subcategorias dela.
+                    </span>
+                  </span>
+                  <span
+                    className="relative inline-flex h-7 w-12 shrink-0 rounded-full border border-border bg-card transition after:absolute after:left-1 after:top-1 after:h-5 after:w-5 after:rounded-full after:bg-muted-foreground after:transition peer-checked:border-state-info peer-checked:bg-state-info peer-checked:after:translate-x-5 peer-checked:after:bg-foreground peer-focus-visible:ring-2 peer-focus-visible:ring-ring peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-secondary"
+                    aria-hidden
+                  />
+                </label>
+              ) : null}
+            </div>
           ) : (
             <div className="rounded-2xl border border-border bg-secondary p-4 text-sm text-muted-foreground">
               {view === 'ADJUSTMENT'
