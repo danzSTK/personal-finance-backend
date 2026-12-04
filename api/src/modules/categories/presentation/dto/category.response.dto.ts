@@ -1,10 +1,19 @@
-import { ApiProperty } from '@nestjs/swagger';
 import { CategoryType, ColorToken, IconKey } from '@/common/models/enums';
+import { GetCategoryUseCaseOutput } from '@/modules/categories/application/use-cases/get-category/get-category.dto';
 import { Category } from '@/modules/categories/domain/entities/category.entity';
+import { CategoryTreeItem } from '@/modules/categories/domain/repositories/category.repository.interface';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class CategoryResponseDto {
   @ApiProperty({ format: 'uuid' })
   id: string;
+
+  @ApiProperty({
+    format: 'uuid',
+    nullable: true,
+    description: 'ID da categoria pai quando for subcategoria, ou null para categoria raiz',
+  })
+  parentId: string | null;
 
   @ApiProperty({
     description: 'Nome canônico usado para busca e unicidade. Não é o texto exibido ao usuário.',
@@ -63,6 +72,7 @@ export class CategoryResponseDto {
   static fromDomain(category: Category): CategoryResponseDto {
     return {
       id: category.id,
+      parentId: category.parentId,
       name: category.name,
       displayName: category.displayName,
       description: category.description,
@@ -79,5 +89,41 @@ export class CategoryResponseDto {
       createdAt: category.createdAt,
       updatedAt: category.updatedAt,
     };
+  }
+}
+
+export class CategoryTreeItemResponseDto extends CategoryResponseDto {
+  @ApiProperty({
+    type: [CategoryResponseDto],
+    description: 'Subcategorias vinculadas a esta categoria raiz',
+  })
+  children: CategoryResponseDto[];
+
+  static fromTreeItem(item: CategoryTreeItem): CategoryTreeItemResponseDto {
+    return {
+      ...CategoryResponseDto.fromDomain(item.category),
+      children: item.children.map(child => CategoryResponseDto.fromDomain(child)),
+    };
+  }
+}
+
+export class CategoryDetailResponseDto extends CategoryResponseDto {
+  @ApiPropertyOptional({
+    type: [CategoryResponseDto],
+    description: 'Presente quando a categoria consultada for uma categoria raiz; omitido para subcategorias',
+  })
+  children?: CategoryResponseDto[];
+
+  static fromGetCategoryOutput(output: GetCategoryUseCaseOutput): CategoryDetailResponseDto {
+    const base = CategoryResponseDto.fromDomain(output.category);
+
+    if (output.children !== undefined) {
+      return {
+        ...base,
+        children: output.children.map(child => CategoryResponseDto.fromDomain(child)),
+      };
+    }
+
+    return base;
   }
 }

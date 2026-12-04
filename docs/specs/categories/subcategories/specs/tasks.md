@@ -12,15 +12,15 @@ related:
 
 ## Wave 1 — Banco de Dados, Domínio e Erros (`categories`)
 
-- [ ] 1. Criar migration única de Expand `AddCategorySubcategories` em `api/src/database/migrations/` (coluna `parent_id`, `CHK_categories_parent_not_self`, `FK_categories_parent` com `ON DELETE NO ACTION`, `idx_categories_user_parent`, recriação de `UQ_categories_user_type_name_not_archived` com `NULLS NOT DISTINCT`, função `validate_category_hierarchy()` e trigger `trg_categories_validate_hierarchy`, além de `down()` completo).
-- [ ] 2. Atualizar `CategoryOrmEntity` (`api/src/modules/categories/infrastructure/persistence/model/category.entity.ts`) e `CategoryMapper` (`api/src/modules/categories/infrastructure/mappers/category.mapper.ts`) para mapear `parent_id` / `parentId`, constraints, índice parcial e self-relation.
-- [ ] 3. Evoluir entidade de domínio `Category` e `CategoryFactory` com `parentId`, `isRoot`, `isSubcategory`, `changeParentId` e validações de invariantes de domínio (incluindo unit tests).
-- [ ] 4. Criar os novos erros de aplicação em `api/src/modules/categories/application/errors/` (`CategoryParentNotFoundError`, `CategoryParentArchivedError`, `CategoryParentTypeMismatchError`, `CategoryHierarchyDepthExceededError`, `CategoryHasActiveSubcategoriesError`, `CategoryHasSubcategoriesError`) e mapear seus códigos em `AppExceptionFilter` (com unit tests).
+- [x] 1. Criar migration única de Expand `AddCategorySubcategories` em `api/src/database/migrations/` (coluna `parent_id`, `CHK_categories_parent_not_self`, `FK_categories_parent` com `ON DELETE NO ACTION`, `idx_categories_user_parent`, recriação de `UQ_categories_user_type_name_not_archived` com `NULLS NOT DISTINCT`, função `validate_category_hierarchy()` e trigger `trg_categories_validate_hierarchy`, além de `down()` completo).
+- [x] 2. Atualizar `CategoryOrmEntity` (`api/src/modules/categories/infrastructure/persistence/model/category.entity.ts`) e `CategoryMapper` (`api/src/modules/categories/infrastructure/mappers/category.mapper.ts`) para mapear `parent_id` / `parentId`, constraints, índice parcial e self-relation.
+- [x] 3. Evoluir entidade de domínio `Category` e `CategoryFactory` com `parentId`, `isRoot`, `isSubcategory`, `changeParentId` e validações de invariantes de domínio (incluindo unit tests).
+- [x] 4. Criar os novos erros de aplicação em `api/src/modules/categories/application/errors/` (`CategoryParentNotFoundError`, `CategoryParentArchivedError`, `CategoryParentTypeMismatchError`, `CategoryHierarchyDepthExceededError`, `CategoryHasActiveSubcategoriesError`, `CategoryHasSubcategoriesError`) e mapear seus códigos em `AppExceptionFilter` (com unit tests).
 
 ## Wave 2 — Repositórios, Locks Transacionais e Cache Redis v2 (`categories`)
 
-- [ ] 5. Atualizar `CacheKeys.categories` em `api/src/common/utils/cache-keys.factory.ts` para namespace `categories:v2:*`.
-- [ ] 6. Evoluir `ICategoryRepository`, `CategoryRepository` e `CachedCategoryRepository`:
+- [x] 5. Atualizar `CacheKeys.categories` em `api/src/common/utils/cache-keys.factory.ts` para namespace `categories:v2:*`.
+- [x] 6. Evoluir `ICategoryRepository`, `CategoryRepository` e `CachedCategoryRepository`:
   - locks `findByIdAndUserIdForUpdate` e `findByIdsAndUserIdForUpdate` (ordenado por `id ASC`);
   - consultas `listChildrenByParentId`, `findSubcategoryIdsByParentId`, `hasActiveChildren`, `hasAnyChildren`;
   - unicidade por escopo do pai (`existsActiveByNameAndScope` / `findActiveByNameAndScope`);
@@ -30,7 +30,7 @@ related:
 
 ## Wave 3 — Use Cases e Camada HTTP (`categories`)
 
-- [ ] 7. Evoluir os use cases de escrita de `categories` com transação, locks `FOR UPDATE` determinísticos e invalidação pós-commit:
+- [x] 7. Evoluir os use cases de escrita de `categories` com transação, locks `FOR UPDATE` determinísticos e invalidação pós-commit:
   - `CreateCategoryUseCase` (herança de `type` quando omitido com `parentId`, validação de divergência de `type`, herança default de `includeInReports`, validação do pai);
   - `UpdateCategoryUseCase` (mover, promover com `parentId: null`, rebaixar raiz somente sem filhas ativas/arquivadas, unicidade no novo escopo);
   - `ArchiveCategoryUseCase` (bloquear pai com filhas ativas);
@@ -38,10 +38,10 @@ related:
   - `DeleteCategoryUseCase` (bloquear pai com qualquer filha ativa/arquivada);
   - `DeleteCategoryWithMergeUseCase` (bloquear pai com qualquer filha; permitir merge de subcategoria para qualquer destino compatível inclusive o próprio pai);
   - `ProvisionDefaultCategoriesUseCase` (adaptar chamada de unicidade para `parentId = null`).
-- [ ] 8. Evoluir use cases de leitura de `categories`:
+- [x] 8. Evoluir use cases de leitura de `categories`:
   - `ListCategoriesUseCase` (árvore agrupada paginada por raízes);
   - `GetCategoryUseCase` (retornar `children[]` quando raiz, respeitando `includeArchived` e regra de raiz arquivada; omitir `children` quando subcategoria).
-- [ ] 9. Atualizar DTOs e `CategoriesController` (incluindo Swagger/OpenAPI):
+- [x] 9. Atualizar DTOs e `CategoriesController` (incluindo Swagger/OpenAPI):
   - `CreateCategoryDto` (`parentId`, `type` opcional quando `parentId` presente);
   - `UpdateCategoryDto` (`parentId`);
   - `GetCategoryQueryDto` (`includeArchived`);

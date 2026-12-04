@@ -66,6 +66,22 @@ export class CachedCategoryRepository implements ICategoryRepository {
     return category;
   }
 
+  async findByIdAndUserIdForUpdate(
+    categoryId: string,
+    userId: string,
+    options: Required<IRepositoryOptions>,
+  ): Promise<Category | null> {
+    return this.categoryRepository.findByIdAndUserIdForUpdate(categoryId, userId, options);
+  }
+
+  async findByIdsAndUserIdForUpdate(
+    categoryIds: string[],
+    userId: string,
+    options: Required<IRepositoryOptions>,
+  ): Promise<Category[]> {
+    return this.categoryRepository.findByIdsAndUserIdForUpdate(categoryIds, userId, options);
+  }
+
   async listByUserId(userId: string, includeArchived: boolean, options?: IRepositoryOptions): Promise<Category[]> {
     if (options?.manager) {
       return this.categoryRepository.listByUserId(userId, includeArchived, { manager: options.manager });
@@ -128,19 +144,47 @@ export class CachedCategoryRepository implements ICategoryRepository {
     return this.categoryRepository.listManagementCategories(input, options);
   }
 
-  async findActiveByNameAndType(
+  async listChildrenByParentId(
+    parentId: string,
+    userId: string,
+    includeArchived: boolean,
+    options?: IRepositoryOptions,
+  ): Promise<Category[]> {
+    return this.categoryRepository.listChildrenByParentId(parentId, userId, includeArchived, options);
+  }
+
+  async findSubcategoryIdsByParentId(
+    parentId: string,
+    userId: string,
+    options?: IRepositoryOptions,
+  ): Promise<string[]> {
+    return this.categoryRepository.findSubcategoryIdsByParentId(parentId, userId, options);
+  }
+
+  async hasActiveChildren(parentId: string, userId: string, options?: IRepositoryOptions): Promise<boolean> {
+    return this.categoryRepository.hasActiveChildren(parentId, userId, options);
+  }
+
+  async hasAnyChildren(parentId: string, userId: string, options?: IRepositoryOptions): Promise<boolean> {
+    return this.categoryRepository.hasAnyChildren(parentId, userId, options);
+  }
+
+  async findActiveByNameAndScope(
     userId: string,
     type: CategoryType,
+    parentId: string | null,
     name: string,
     options?: IRepositoryOptions,
   ): Promise<Category | null> {
     if (options?.manager) {
-      return this.categoryRepository.findActiveByNameAndType(userId, type, name, { manager: options.manager });
+      return this.categoryRepository.findActiveByNameAndScope(userId, type, parentId, name, {
+        manager: options.manager,
+      });
     }
 
     const categories = await this.listByUserIdAndType(userId, type, false);
 
-    return categories.find(category => category.name === name) ?? null;
+    return categories.find(category => category.name === name && category.parentId === parentId) ?? null;
   }
 
   async findActiveSystemByType(
@@ -157,20 +201,21 @@ export class CachedCategoryRepository implements ICategoryRepository {
     return categories.find(category => category.isSystem) ?? null;
   }
 
-  async existsActiveByNameAndType(
+  async existsActiveByNameAndScope(
     userId: string,
     type: CategoryType,
+    parentId: string | null,
     name: string,
     excludeCategoryId?: string,
     options?: IRepositoryOptions,
   ): Promise<boolean> {
     if (options?.manager) {
-      return this.categoryRepository.existsActiveByNameAndType(userId, type, name, excludeCategoryId, {
+      return this.categoryRepository.existsActiveByNameAndScope(userId, type, parentId, name, excludeCategoryId, {
         manager: options.manager,
       });
     }
 
-    const category = await this.findActiveByNameAndType(userId, type, name);
+    const category = await this.findActiveByNameAndScope(userId, type, parentId, name);
 
     if (!category) {
       return false;
@@ -195,22 +240,40 @@ export class CachedCategoryRepository implements ICategoryRepository {
   async save(category: Category, options?: IRepositoryOptions): Promise<Category> {
     const saved = await this.categoryRepository.save(category, options);
 
-    await this.invalidateUserCategoryCache(saved.userId, options);
+    if (options?.manager) {
+      return saved;
+    }
+
+    await this.invalidateUserCache(saved.userId);
     await this.cache.set(CacheKeys.categories.byId(saved.id), this.serializeCategory(saved), this.cacheTtl);
 
     return saved;
   }
 
   async delete(categoryId: string, userId: string, options?: IRepositoryOptions): Promise<void> {
-    const category = await this.categoryRepository.findByIdAndUserId(categoryId, userId, options);
-
-    await this.categoryRepository.delete(categoryId, userId, options);
-
-    if (category) {
-      await this.invalidateUserCategoryCache(category.userId, options);
+    if (options?.manager) {
+      await this.categoryRepository.delete(categoryId, userId, options);
+      return;
     }
 
-    await this.cache.del(CacheKeys.categories.byId(categoryId));
+    await this.categoryRepository.delete(categoryId, userId);
+    await this.invalidateUserCache(userId, [categoryId]);
+  }
+
+  async invalidateUserCache(userId: string, extraCategoryIds: string[] = []): Promise<void> {
+    const categories = await this.categoryRepository.listByUserId(userId, true);
+    const categoryTypes = Object.values(CategoryType);
+    const categoryIds = new Set<string>([...categories.map(category => category.id), ...extraCategoryIds]);
+
+    await Promise.all([
+      this.cache.del(CacheKeys.categories.listByUserId(userId, false)),
+      this.cache.del(CacheKeys.categories.listByUserId(userId, true)),
+      ...categoryTypes.flatMap(type => [
+        this.cache.del(CacheKeys.categories.listByUserIdAndType(userId, type, false)),
+        this.cache.del(CacheKeys.categories.listByUserIdAndType(userId, type, true)),
+      ]),
+      ...Array.from(categoryIds, id => this.cache.del(CacheKeys.categories.byId(id))),
+    ]);
   }
 
   private serializeCategory(category: Category): CachedCategory {
@@ -255,20 +318,5 @@ export class CachedCategoryRepository implements ICategoryRepository {
       },
       cached.id,
     );
-  }
-
-  private async invalidateUserCategoryCache(userId: string, options?: IRepositoryOptions): Promise<void> {
-    const categories = await this.categoryRepository.listByUserId(userId, true, options);
-    const categoryTypes = Object.values(CategoryType);
-
-    await Promise.all([
-      this.cache.del(CacheKeys.categories.listByUserId(userId, false)),
-      this.cache.del(CacheKeys.categories.listByUserId(userId, true)),
-      ...categoryTypes.flatMap(type => [
-        this.cache.del(CacheKeys.categories.listByUserIdAndType(userId, type, false)),
-        this.cache.del(CacheKeys.categories.listByUserIdAndType(userId, type, true)),
-      ]),
-      ...categories.map(category => this.cache.del(CacheKeys.categories.byId(category.id))),
-    ]);
   }
 }

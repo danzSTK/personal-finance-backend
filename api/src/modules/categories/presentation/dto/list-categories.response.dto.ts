@@ -1,6 +1,6 @@
-import { ApiProperty } from '@nestjs/swagger';
 import { ListCategoriesUseCaseOutput } from '@/modules/categories/application/use-cases/list-categories/list-categories.dto';
-import { CategoryResponseDto } from './category.response.dto';
+import { ApiProperty } from '@nestjs/swagger';
+import { CategoryTreeItemResponseDto } from './category.response.dto';
 
 class ListCategoriesMetaDto {
   @ApiProperty()
@@ -23,15 +23,15 @@ class ListCategoriesMetaDto {
 }
 
 export class ListCategoriesResponseDto {
-  @ApiProperty({ type: [CategoryResponseDto] })
-  data: CategoryResponseDto[];
+  @ApiProperty({ type: [CategoryTreeItemResponseDto] })
+  data: CategoryTreeItemResponseDto[];
 
   @ApiProperty({ type: ListCategoriesMetaDto })
   meta: ListCategoriesMetaDto;
 
   static fromUseCaseOutput(output: ListCategoriesUseCaseOutput): ListCategoriesResponseDto {
     return {
-      data: output.items.map(category => CategoryResponseDto.fromDomain(category)),
+      data: output.items.map(item => CategoryTreeItemResponseDto.fromTreeItem(item)),
       meta: {
         total: output.total,
         page: output.page,
