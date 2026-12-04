@@ -2,10 +2,11 @@
 area: transactions
 type: index
 status: current
-last_reviewed: 2026-11-27
+last_reviewed: 2026-12-04
 related:
   - ../README.md
   - ../architecture/module-boundaries.md
+  - ../categories/README.md
   - ../fiscal-notes/README.md
   - ./concepts/transaction-model-and-types.md
   - ./concepts/transaction-attachments-model.md
@@ -37,7 +38,7 @@ Todo o código proprietário reside em `src/features/transactions/`, com instru�
 - [Modelo de Anexos e Comprovantes](./concepts/transaction-attachments-model.md) — Elegibilidade por tipo, limites técnicos, presigned URLs (300s / `staleTime: 240s`) e staging na criação.
 
 ### Fluxos (`flows/`)
-- [Listagem, Filtros em URL, KPIs e Agrupamento por Dia](./flows/list-filter-and-kpis.md) — Tela `/transactions`, `transactionUrl.utils.ts`, KPIs overview vs. tipo e deep link `?create=`.
+- [Listagem, Filtros em URL, KPIs e Agrupamento por Dia](./flows/list-filter-and-kpis.md) — Tela `/transactions`, `transactionUrl.utils.ts`, filtro `includeSubcategories`, KPIs overview vs. tipo e deep link `?create=`.
 - [Navegação das Pendências da Dashboard](./flows/dashboard-pending-navigation.md) — Consultas `usePendingTransactionRange` e deep link completo de pendências passadas e futuras.
 - [Criar, Editar e Transferir Lançamentos](./flows/create-edit-and-transfer.md) — `TransactionFormSheet`, entrada cent-first, diff-only `PATCH` e regras de `TRANSFER`.
 - [Reajuste de Saldo (Saldo Alvo e Ajuste Manual)](./flows/balance-adjustment.md) — `BalanceAdjustmentSheet`, modos `target` e `manual`, prévia em `BigInt` e visão `ADJUSTMENT`.
@@ -62,13 +63,14 @@ Todo o código proprietário reside em `src/features/transactions/`, com instru�
 
 - **Código proprietário:** `src/features/transactions/`
 - **API pública (`src/features/transactions/index.ts`):** exporta `BalanceAdjustmentSheet`, `BalanceAdjustmentSheetState`, `BalanceAdjustmentMode`, `TransactionAccountSelect`, `TransactionCategorySelect`, `TransactionStagedAttachmentsField`, `StagedTransactionAttachment`, `uploadTransactionAttachments`, `TRANSACTION_QUERY_KEYS` e `ATTACHMENT_MAX_FILES`.
-- **Dependências de entrada:** `api` e `AuthAppShell` de `auth` (`DT-01`, `DT-02`); `useAccounts`, `useAccountSummary`, `ACCOUNT_QUERY_KEYS`, `AccountIdentity` e `Account` de `accounts`; `useCategories`, `Category` e utilitários visuais de `categories`; `FiscalNoteBadge`, `FiscalNoteSummaryCard`, `FiscalNoteReaderSheet`, `FiscalNoteDetailsSheet`, `FiscalNoteUnlinkDialog`, `useTransactionFiscalNote`, `FISCAL_NOTES_QUERY_KEYS` e tipos `FiscalNote*` via API pública `@/features/fiscal-notes`.
+- **Dependências de entrada:** `api` e `AuthAppShell` de `auth` (`DT-01`, `DT-02`); `useAccounts`, `useAccountSummary`, `ACCOUNT_QUERY_KEYS`, `AccountIdentity` e `Account` de `accounts`; `useCategories`, `Category`, `CategoryTreeItem`, `CategoryCombobox`, `CategoryVisualBadge` e utilitários de árvore/herança exclusivamente via API pública `@/features/categories`; `FiscalNoteBadge`, `FiscalNoteSummaryCard`, `FiscalNoteReaderSheet`, `FiscalNoteDetailsSheet`, `FiscalNoteUnlinkDialog`, `useTransactionFiscalNote`, `FISCAL_NOTES_QUERY_KEYS` e tipos `FiscalNote*` via API pública `@/features/fiscal-notes`.
 - **Consumidores cross-feature e de rota:** `AccountsPage` (`BalanceAdjustmentSheet` via `@/features/transactions`), `FiscalNotesRoutePage` em `src/app/pages/` (seletores, staging/upload de anexos e `TRANSACTION_QUERY_KEYS` via `@/features/transactions`), `AccountCard` (`useTransactions` e `TransactionView`) e `DashboardPage` (em `auth`).
 
 ## Estado Atual de Implementação
 
 ### Implementado e Documentado
-- [x] Listagem paginada com filtros sincronizados na URL, agrupamento por dia (`dd/MM/yyyy`), tabela desktop e cards mobile.
+- [x] Listagem paginada com filtros sincronizados na URL (incluindo `includeSubcategories` para categorias pai), agrupamento por dia (`dd/MM/yyyy`), tabela desktop e cards mobile com exibição `Pai › Subcategoria` e herança visual.
+- [x] Seletor pesquisável hierárquico (`CategoryCombobox` via `@/features/categories`) no formulário, no sheet de filtros e no slot de NFC-e.
 - [x] KPIs adaptativos (`transaction_summary.overview` com 4 cards; `transaction_summary.type` com 3 cards) e trilha com scroll horizontal responsivo.
 - [x] Criação e edição (`INCOME`, `EXPENSE`, `TRANSFER`, `ADJUSTMENT`), confirmação de `PENDING` e exclusão de lançamentos elegíveis com invalidação conjunta de `transactions` e `accounts`.
 - [x] Reajuste de saldo completo (`BalanceAdjustmentSheet` com modo por saldo alvo `POST /transactions/balance-adjustments` e ajuste manual `POST /transactions` `type=ADJUSTMENT`) e visão `ADJUSTMENT` (`?view=ADJUSTMENT`, `?create=ADJUSTMENT`).

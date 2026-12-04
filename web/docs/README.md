@@ -2,7 +2,7 @@
 area: documentation
 type: index
 status: current
-last_reviewed: 2026-12-02
+last_reviewed: 2026-12-04
 related:
   - ./architecture/module-boundaries.md
   - ./architecture/api-error-handling.md
@@ -35,10 +35,10 @@ Cada módulo segue a estrutura modular A1 (`README.md`, `concepts/`, `flows/`, `
 
 - [Módulo `accounts`](./accounts/README.md) — Contas financeiras, templates institucionais/personalizados, saldo derivado, filtro de período e resumo detalhado.
 - [Módulo `auth`](./auth/README.md) — Autenticação por cookies HttpOnly, OAuth Google, verificação de e-mail, sessões, providers, alteração de senha, perfil/avatar, configurações e shell autenticado.
-- [Módulo `categories`](./categories/README.md) — Categorias de receitas e despesas (sistema e personalizadas), metadados visuais, arquivamento, exclusão e merge seguro.
+- [Módulo `categories`](./categories/README.md) — Categorias e subcategorias em 2 níveis de receitas e despesas (sistema e personalizadas), herança visual, reorganização sem DnD, arquivamento sem cascata, exclusão e merge pesquisável.
 - [Módulo `fiscal-notes`](./fiscal-notes/README.md) — Leitor de NFC-e (SEFAZ multi-UF) via câmera, foto ou chave/URL, página dedicada `/fiscal-notes` com busca/filtros/KPIs, lista de compras vinculada 1:1 a despesas (`EXPENSE`), importação atômica e desvínculo.
 - [Módulo `notifications`](./notifications/README.md) — Central de Notificações (`/notifications`), catálogo estático de novidades/releases (com vídeo loop/GIF e fallbacks visuais), Popover desktop na sidebar, entrada no menu Mais mobile e popup automático de release sincronizado com `POST /users/me/changelog-seen`.
-- [Módulo `transactions`](./transactions/README.md) — Lançamentos (`INCOME`, `EXPENSE`, `TRANSFER`, `ADJUSTMENT`), filtros em URL, KPIs, confirmação de pendências, integração NFC-e e galeria de anexos.
+- [Módulo `transactions`](./transactions/README.md) — Lançamentos (`INCOME`, `EXPENSE`, `TRANSFER`, `ADJUSTMENT`), filtros em URL (incluindo `includeSubcategories` e seletores hierárquicos), exibição `Pai › Subcategoria`, KPIs, confirmação de pendências, integração NFC-e e galeria de anexos.
 
 ### Especificações (Contratos de Mudança)
 - `docs/specs/<modulo>/<feature>/specs/` — Contratos de Spec-Driven Development (`requirements.md`, `design.md`, `tasks.md`, `decisions.md`) governados pela skill `spec-driven-development`.

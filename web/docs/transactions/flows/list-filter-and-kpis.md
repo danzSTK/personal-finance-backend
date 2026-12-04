@@ -2,18 +2,19 @@
 area: transactions
 type: flow
 status: current
-last_reviewed: 2026-11-27
+last_reviewed: 2026-12-04
 related:
   - ../README.md
   - ../concepts/transaction-model-and-types.md
   - ./dashboard-pending-navigation.md
   - ../components/transaction-screen-components.md
   - ../reference/api-and-contracts.md
+  - ../../categories/README.md
 ---
 
 # Listagem, Filtros em URL, KPIs e Agrupamento por Dia
 
-Descreve o funcionamento da tela principal `/transactions`, incluindo sincronização de filtros na URL, KPIs por visão, agrupamento diário e consumo das intenções transitórias `?create=` e `?openTransaction=`.
+Descreve o funcionamento da tela principal `/transactions`, incluindo sincronização de filtros na URL (com suporte a categorias hierárquicas e `includeSubcategories`), KPIs por visão, agrupamento diário, exibição `Pai › Subcategoria` e consumo das intenções transitórias `?create=` e `?openTransaction=`.
 
 ## Atores, Pré-condições e Pontos de Entrada
 
@@ -31,11 +32,18 @@ Descreve o funcionamento da tela principal `/transactions`, incluindo sincroniza
 | `view` | `ALL \| EXPENSE \| INCOME \| TRANSFER \| ADJUSTMENT` (omitido se `ALL`) | Controla `type` enviado à API e formato dos KPIs |
 | `page` / `limit` | `page: 1`, `limit: 10 \| 20 \| 50 \| 100` (padrão `20`) | Qualquer alteração de período, visão, filtro, limite ou busca reseta `page` para `1` |
 | `q` | Texto livre (debounce `300ms`) | Filtragem de substring por descrição **no cliente** sobre a página atual (não enviado ao backend) |
-| `accountId` / `categoryId` | UUID opcional | `categoryId` é limpo automaticamente quando `view === 'TRANSFER'` ou `'ADJUSTMENT'` |
+| `accountId` / `categoryId` | UUID opcional | Selecionável via `CategoryCombobox` pesquisável com indentação hierárquica (Categoria Pai + Subcategorias). `categoryId` é limpo automaticamente quando `view === 'TRANSFER'` ou `'ADJUSTMENT'` |
+| `includeSubcategories` | `false` *(omitido quando `true` ou sem `categoryId`)* | Exposto no `TransactionFiltersSheet` como controle **`Incluir subcategorias`** (padrão `true`) **exclusivamente** quando `categoryId` corresponde a uma **Categoria Pai** (`parentId === null`). Persistido na URL e enviado em `GET /transactions` apenas como `includeSubcategories=false`. Ocultado e normalizado para `true` ao selecionar `"Todas as categorias"`, uma **Subcategoria** (`parentId !== null`), ao limpar filtros ou ao alternar para `TRANSFER`/`ADJUSTMENT` |
 | `status` | `PENDING \| EFFECTIVE` | Filtra lançamentos pendentes ou efetivados |
 | `dateFrom` / `dateTo` | `DateOnly` (`YYYY-MM-DD`) | Omitidos na URL quando coincidem com início/fim do mês selecionado; `compareDateOnly(dateFrom, dateTo) === 1` bloqueia aplicação no `TransactionFiltersSheet` |
 | `create` *(transitório)* | `INCOME \| EXPENSE \| TRANSFER \| ADJUSTMENT \| FISCAL_NOTE` | Abre `TransactionFormSheet` (`INCOME`/`EXPENSE`/`TRANSFER`), `BalanceAdjustmentSheet` (`ADJUSTMENT`) ou `FiscalNoteReaderSheet` em modo `import` (`FISCAL_NOTE`), removendo `create` da URL com `replace: true` |
 | `openTransaction` *(transitório)* | ID seguro (`/^[a-zA-Z0-9_-]{1,128}$/`, `parseTransactionOpenId`) | Remove `openTransaction` da URL via `clearTransactionOpenParam` (`{ replace: true }`), busca `GET /transactions/:id` (`TRANSACTION_QUERY_KEYS.detail(id)`), sincroniza automaticamente `period`, `dateFrom` e `dateTo` (e reseta `page` para `1`) para o mês de `transaction.date` caso difira do período atual, e abre `TransactionDetailsSheet`. Em falha, exibe `showApiErrorToast(error, 'transactions.detail')` |
+
+## Filtros Hierárquicos e Exibição de Subcategorias
+
+- **Seletor pesquisável (`TransactionFiltersSheet` e `TransactionCategorySelect`):** usa `CategoryCombobox` (`@/features/categories`) baseado em `Popover + Command`, exibindo cada Categoria Pai clicável seguida de suas subcategorias ativas indentadas com guia visual e herança de cor/ícone. Suporta busca instantânea sem acento tanto pelo nome do Pai quanto da Subcategoria, desambiguando nomes repetidos sob pais diferentes.
+- **Toggle condicional `Incluir subcategorias` (`TransactionFiltersSheet`):** exibido somente quando a categoria escolhida no rascunho é uma Categoria Pai (`parentId === null`). Marcado por padrão (`true`); ao desmarcar (`false`), restringe `GET /transactions` aos lançamentos diretos da Categoria Pai, persiste `includeSubcategories=false` na URL e conta como filtro avançado ativo.
+- **Exibição `Pai › Subcategoria` (`TransactionsTable` e `TransactionDetailsSheet`):** `TransactionsPage` consulta `useCategories` (`EXPENSE` e `INCOME`) com **`includeArchived: true`** (`limit: 100`) para construir o índice hierárquico completo (`buildCategoryLookup`). Assim, lançamentos ligados a subcategorias — **inclusive subcategorias arquivadas** retornadas ao filtrar por Categoria Pai — exibem o rótulo completo **`Pai › Subcategoria`** (`formatCategoryHierarchyLabel`, com `title` completo e truncamento seguro) e cor/ícone efetivos (`resolveCategoryColorOption` / `resolveCategoryIconOption`). Para os seletores (`TransactionFormSheet`, `TransactionFiltersSheet` e `FiscalNoteReaderSheet`), a árvore é filtrada estritamente para nós ativos (`filterActiveCategoryTree`).
 
 ## KPIs (`TransactionsKpiGrid`) e Agrupamento (`TransactionsTable`)
 
@@ -56,6 +64,6 @@ Descreve o funcionamento da tela principal `/transactions`, incluindo sincroniza
 
 | Operação | Autenticação | Contrato relevante | Efeito / Cache | Erros e recuperação | Fonte |
 | --- | --- | --- | --- | --- | --- |
-| `GET /transactions` | Cookie HttpOnly | `page`, `limit`, `sort`, `dateFrom?`, `dateTo?`, `type?`, `status?`, `accountId?`, `categoryId?` | `['transactions', 'list', params]` (`staleTime: 30s`, `retry < 2`) | `TransactionsErrorState` (`ApiErrorAlert` + retry) | `personal-finance-backend:docs/integrations/transactions/list-transactions.md` |
+| `GET /transactions` | Cookie HttpOnly | `page`, `limit`, `sort`, `dateFrom?`, `dateTo?`, `type?`, `status?`, `accountId?`, `categoryId?`, `includeSubcategories?` (`false` quando desativado na Pai; omitido para default `true`) | `['transactions', 'list', params]` (`staleTime: 30s`, `retry < 2`) | `TransactionsErrorState` (`ApiErrorAlert` + retry) | `personal-finance-backend:docs/integrations/transactions/list-transactions.md` |
 | `GET /accounts` + `GET /accounts/summary` *(cross-feature)* | Cookie HttpOnly | Contas ativas + saldo atual para KPI `Saldo atual` | `['accounts', ...]` (`staleTime: 30s`) | Alerta inline `accounts.summary` quando `view === 'ALL'` | `personal-finance-backend:docs/integrations/accounts/list-accounts.md` |
-| `GET /categories` *(cross-feature)* | Cookie HttpOnly | 2 chamadas (`EXPENSE` e `INCOME`, `limit: 100`, `includeArchived: false`) | `['categories', params]` (`staleTime: 30s`) | Seletores usam lista disponível | `personal-finance-backend:docs/integrations/categories/list-categories.md` |
+| `GET /categories` *(cross-feature via `@/features/categories`)* | Cookie HttpOnly | 2 chamadas em árvore (`EXPENSE` e `INCOME`, `limit: 100`, `includeArchived: true`) para lookup completo de exibição (`Pai › Subcategoria`, inclusive arquivadas); filtrado para ativas nos seletores | `['categories', params]` (`staleTime: 30s`) | Seletores usam árvore ativa disponível | `personal-finance-backend:docs/integrations/categories/list-categories.md` |
