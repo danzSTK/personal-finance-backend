@@ -56,20 +56,21 @@ Quatro use cases do código anterior (`CreateCategoryUseCase`, `UpdateCategoryUs
 Impact:
 Rollback N/N+1 100% preservado sem necessidade de criar contrato temporário pendente em `docs/architecture/compatibility.md`.
 
-## DEC-004 — Trigger `BEFORE INSERT OR UPDATE OF parent_id, user_id, type, is_system` com `FOR SHARE`
+## DEC-004 — Trigger `BEFORE INSERT OR UPDATE OF parent_id, user_id, type, is_system, is_archived` com `FOR SHARE`
 
 Status: accepted
 
 Decision:
-Criar trigger `trg_categories_validate_hierarchy` disparando apenas em `INSERT` ou `UPDATE OF parent_id, user_id, type, is_system`, utilizando `SELECT ... FOR SHARE` no registro pai.
+Criar trigger `trg_categories_validate_hierarchy` disparando em `INSERT` ou `UPDATE OF parent_id, user_id, type, is_system, is_archived`, utilizando `SELECT ... FOR SHARE` no registro pai e protegendo também as regras de arquivamento pai/filha (`is_archived`).
 
 Reason:
-- Garante segunda linha de defesa diretamente no banco (mesmo `user_id`, mesmo `type`, pai gerenciável/não sistêmico, profundidade máxima = 1 e proteção contra mutação de `user_id`/`type`/`is_system` em pais com filhas).
-- O `FOR SHARE` na trigger serializa corridas entre criação de filha e rebaixamento/alteração do pai mesmo fora dos use cases da API.
-- Restringir o disparo às 4 colunas estruturais evita overhead e locks desnecessários em edições comuns (`display_name`, `description`, `color_token`, `icon_key`, `sort_order`, `include_in_reports`, `is_archived`).
+- Garante segunda linha de defesa diretamente no banco (mesmo `user_id`, mesmo `type`, pai gerenciável/não sistêmico, profundidade máxima = 1, proteção contra mutação de `user_id`/`type`/`is_system` em pais com filhas, bloqueio de arquivamento de pai com subcategoria ativa e bloqueio de criação/reativação de subcategoria ativa sob pai arquivado).
+- Leva intencionalmente essa regra de ciclo de vida/negócio para o PostgreSQL como defense-in-depth e proteção durante janelas de rollback para o código legado `N` (cujo `ArchiveCategoryUseCase` não conhece subcategorias e poderia arquivar um pai deixando filhas ativas órfãs).
+- O `FOR SHARE` na trigger serializa corridas entre criação/reativação de filha e rebaixamento/arquivamento/alteração do pai mesmo fora dos use cases da API.
+- Restringir o disparo às 5 colunas estruturais/ciclo de vida evita overhead e locks desnecessários em edições visuais/descritivas comuns (`display_name`, `description`, `color_token`, `icon_key`, `sort_order`, `include_in_reports`).
 
 Impact:
-Integridade estrutural garantida em qualquer caminho de escrita no PostgreSQL.
+Integridade estrutural e de arquivamento pai/filha garantida em qualquer caminho de escrita no PostgreSQL; futuras evoluções nas regras de arquivamento de `categories` devem manter aplicação e trigger sincronizadas (documentado explicitamente em `docs/database/schema.md`).
 
 ## DEC-005 — Transações com `FOR UPDATE` ordenado por UUID e invalidação de cache Redis pós-commit
 
@@ -94,11 +95,12 @@ Decision:
 Versionar todas as chaves de leitura e escrita de cache de `categories` em `CacheKeys` de `categories:*` para `categories:v2:*` ao adicionar `parentId` ao payload `CachedCategory`, mantendo `CacheKeys.categories.legacy.*` (`categories:id:*` e `categories:list:*`) exclusivamente para invalidação (`DEL`) em `CachedCategoryRepository.invalidateUserCache(...)` durante a janela de deploy/rollback.
 
 Reason:
-- `categories:v2:*` isola completamente leituras e escritas do Code N+1 (com `parentId` no payload) de instâncias antigas (Code N, sem `parentId`), seguindo o padrão de `CacheKeys.accounts` (`accounts:v2:*`).
+- `categories:v2:*` isola completamente leituras e escritas do Code N+1 (com `parentId` no payload) de instâncias antigas (Code N, sem `parentId`), seguindo o padrão de `CacheKeys.accounts` (`accounts:v2:*`), sem flush automático de cache no boot de `N+1`.
 - Invalidar também as chaves legadas `categories:*` nas mutações do Code N+1 (sem nunca escrever nelas) impede que um rollback para o Code N antes do TTL de 5 minutos sirva dados desatualizados ou categorias já excluídas que estavam em cache legado.
+- **Nota operacional (janela inversa `N+1 -> N -> N+1`):** caso ocorra rollback `N+1 -> N` seguido de re-deploy de `N+1` dentro da janela de TTL de 5 minutos, mutações feitas pelo Code `N` não invalidam `categories:v2:*`; por isso, deve-se limpar as chaves `categories:v2:*` no Redis (ou aguardar a expiração do TTL de 5 minutos) antes de reativar `N+1`.
 
 Impact:
-Zero risco de desserialização incompleta durante rollout e coerência das chaves legadas preservada na janela de rollback.
+Zero risco de desserialização incompleta durante rollout, coerência das chaves legadas preservada na janela de rollback e procedimento operacional explícito para re-deploy rápido após rollback.
 
 ## DEC-007 — `type` opcional em `POST /categories` quando `parentId` for informado
 

@@ -89,19 +89,23 @@ TransactionsModule ──▶ CategoriesModule (CategoriesCoreModule)
      ```
    - Preservando exatamente o nome `UQ_categories_user_type_name_not_archived`, os 4 use cases de **Code N** que inspecionam `constraint === 'UQ_categories_user_type_name_not_archived'` continuam traduzindo `23505` em `409 Conflict` durante deploy e rollback.
 6. **Função e Trigger de integridade hierárquica (`validate_category_hierarchy()` / `trg_categories_validate_hierarchy`):**
-   - Dispara em `BEFORE INSERT OR UPDATE OF parent_id, user_id, type, is_system ON "categories" FOR EACH ROW`.
-   - Não executa em updates comuns de `display_name`, `description`, `color_token`, `icon_key`, `sort_order`, `include_in_reports` ou `is_archived`.
+   - Dispara em `BEFORE INSERT OR UPDATE OF parent_id, user_id, type, is_system, is_archived ON "categories" FOR EACH ROW`.
+   - Não executa em updates comuns de `display_name`, `description`, `color_token`, `icon_key`, `sort_order` ou `include_in_reports`.
+   - Leva intencionalmente a trava de arquivamento pai/filha para o banco (defense-in-depth + proteção durante janela de rollback para Code `N`, cujo `ArchiveCategoryUseCase` desconhece subcategorias).
    - Valida:
      1. Se `NEW.parent_id IS NOT NULL`:
         - `NEW.is_system = false` e `NEW.type NOT IN ('TRANSFER', 'ADJUSTMENT')`;
-        - carrega o pai com `SELECT id, user_id, type, is_system, parent_id FROM categories WHERE id = NEW.parent_id FOR SHARE` (serializando concorrência contra `UPDATE` no pai mesmo via SQL direto);
+        - carrega o pai com `SELECT id, user_id, type, is_system, parent_id, is_archived FROM categories WHERE id = NEW.parent_id FOR SHARE` (serializando concorrência contra `UPDATE` no pai mesmo via SQL direto);
         - exige `v_parent.user_id = NEW.user_id`;
         - exige `v_parent.type = NEW.type`;
         - exige `v_parent.is_system = false` e `v_parent.type NOT IN ('TRANSFER', 'ADJUSTMENT')`;
         - exige `v_parent.parent_id IS NULL` (profundidade máxima = 1 abaixo da raiz);
+        - se `NEW.is_archived = false`, exige `v_parent.is_archived = false` (impede criar ou reativar subcategoria ativa sob pai arquivado);
         - em `UPDATE`, exige `NOT EXISTS (SELECT 1 FROM categories WHERE parent_id = NEW.id)` (impede rebaixar raiz com filhas).
      2. Em `UPDATE`, se `NEW.user_id`, `NEW.type` ou `NEW.is_system` mudarem:
         - exige `NOT EXISTS (SELECT 1 FROM categories WHERE parent_id = NEW.id)` (impede corromper filhas já existentes).
+     3. Em `UPDATE`, se `NEW.is_archived = true` e `OLD.is_archived IS DISTINCT FROM NEW.is_archived`:
+        - exige `NOT EXISTS (SELECT 1 FROM categories WHERE parent_id = NEW.id AND is_archived = false)` (impede arquivar pai com subcategoria ativa).
 
 ### Análise de Rollout N/N+1 (`docs/database/migration-rollout.md`)
 
@@ -149,6 +153,7 @@ Para eliminar race conditions e deadlocks em operações simultâneas sobre a hi
   - `listByUserId: (userId: string, includeArchived = false) => \`categories:list:user:${userId}:archived:${includeArchived ? '1' : '0'}\``
   - `listByUserIdAndType: (userId: string, type: CategoryType, includeArchived = false) => \`categories:list:user:${userId}:type:${type}:archived:${includeArchived ? '1' : '0'}\``
   - O `CachedCategoryRepository` **nunca** escreve (`cache.set`) nem lê (`cache.get`) em `CacheKeys.categories.legacy.*`, garantindo isolamento do payload v2 com `parentId`, mas invalida (`cache.del`) ambos os namespaces (`v2` e `legacy`) em `invalidateUserCache(...)` para impedir que o Code N sirva dados desatualizados ou categorias excluídas em eventual rollback antes do TTL de 5 minutos.
+  - **Nota operacional (`N+1 -> N -> N+1`):** mantendo o padrão de `accounts:v2:*` (sem flush de cache no boot de `N+1`), em caso de rollback `N+1 -> N` seguido de re-deploy de `N+1` dentro da janela de TTL de 5 minutos, limpar as chaves `categories:v2:*` no Redis (ou aguardar o TTL expirar) antes de reativar `N+1`.
 - **Payload serializado (`CachedCategory`):** adiciona `parentId: string | null`.
 - **Unicidade por escopo do pai no cache:**
   - Substituir/evoluir `findActiveByNameAndType` e `existsActiveByNameAndType` para incluir `parentId: string | null`:
@@ -285,7 +290,7 @@ Executada em 2 queries SQL eficientes (sem N+1 e sem dividir pai/filha entre pá
 3. **Integração (`api/test/categories-subcategories-postgres-redis.integration-spec.ts` — `npm run test:integration`, Testcontainers `postgres:16-alpine` + `redis:7-alpine`):**
    - Migration `up -> down -> up`.
    - Compatibilidade N/N+1: SQL equivalente ao Code N (sem `parent_id`) + captura de erro `23505` com constraint `UQ_categories_user_type_name_not_archived`.
-   - Blindagem real no PostgreSQL: `CHK_categories_parent_not_self`, `FK_categories_parent` (`ON DELETE NO ACTION` bloqueando `DELETE FROM categories` com `23503` e permitindo `DELETE FROM users` em cascata), e trigger `trg_categories_validate_hierarchy` contra SQL direto (3º nível, `user_id` diferente, `type` diferente, pai técnico/`is_system`, rebaixar pai com filha, alterar `type`/`is_system` de pai com filha).
+   - Blindagem real no PostgreSQL: `CHK_categories_parent_not_self`, `FK_categories_parent` (`ON DELETE NO ACTION` bloqueando `DELETE FROM categories` com `23503` e permitindo `DELETE FROM users` em cascata), e trigger `trg_categories_validate_hierarchy` contra SQL direto (3º nível, `user_id` diferente, `type` diferente, pai técnico/`is_system`, rebaixar pai com filha, alterar `type`/`is_system` de pai com filha, arquivar pai com subcategoria ativa e criar/reativar subcategoria ativa sob pai arquivado).
    - Concorrência real no PostgreSQL (operações paralelas de rebaixamento vs. criação de filha; arquivamento de pai vs. criação/desarquivamento de filha).
    - Queries reais de `GET /categories` (paginação por raiz, `search` em raiz/filha com acentos e caracteres especiais, `includeArchived`) e `GET /transactions` (listagem + `summary` com subcategorias ativas e arquivadas + `includeSubcategories=false`).
    - Cache Redis real (`categories:v2:*`, isolamento de payloads legados `categories:*`, invalidação pós-commit e ausência de poluição em rollback).

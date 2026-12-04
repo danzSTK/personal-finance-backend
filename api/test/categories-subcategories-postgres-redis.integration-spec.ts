@@ -533,6 +533,13 @@ describe('Categories subcategories PostgreSQL 16 + Redis 7 integration', () => {
         ]),
       ).rejects.toThrow(/Cannot demote a category that already has subcategories/i);
 
+      // Archive root while it still has an active subcategory
+      await expect(
+        dataSource!.query(`UPDATE "categories" SET "is_archived" = true, "archived_at" = NOW() WHERE "id" = $1`, [
+          rootExpenseId,
+        ]),
+      ).rejects.toThrow(/Cannot archive a category that has active subcategories/i);
+
       // Demote root that already has archived child
       await dataSource!.query(`UPDATE "categories" SET "is_archived" = true, "archived_at" = NOW() WHERE "id" = $1`, [
         subExpenseId,
@@ -562,6 +569,47 @@ describe('Categories subcategories PostgreSQL 16 + Redis 7 integration', () => {
           constraint: 'CHK_categories_parent_not_self',
         },
       });
+
+      // Archive root after all subcategories are archived -> passes
+      await dataSource!.query(`UPDATE "categories" SET "is_archived" = true, "archived_at" = NOW() WHERE "id" = $1`, [
+        rootExpenseId,
+      ]);
+      const archivedParentRow = await dataSource!.query<Array<{ is_archived: boolean }>>(
+        `SELECT "is_archived" FROM "categories" WHERE "id" = $1`,
+        [rootExpenseId],
+      );
+      expect(archivedParentRow).toEqual([{ is_archived: true }]);
+
+      // Insert new active subcategory under archived parent -> fails
+      await expect(
+        dataSource!.query(
+          `
+            INSERT INTO "categories" ("id", "user_id", "parent_id", "name", "display_name", "type", "is_system", "is_archived")
+            VALUES ($1, $2, $3, 'nova-sob-arquivado', 'Nova Sob Arquivado', 'EXPENSE', false, false)
+          `,
+          [randomUUID(), userId, rootExpenseId],
+        ),
+      ).rejects.toThrow(/Cannot create or activate a subcategory under an archived parent category/i);
+
+      // Reactivate archived subcategory while parent is archived -> fails
+      await expect(
+        dataSource!.query(`UPDATE "categories" SET "is_archived" = false, "archived_at" = NULL WHERE "id" = $1`, [
+          subExpenseId,
+        ]),
+      ).rejects.toThrow(/Cannot create or activate a subcategory under an archived parent category/i);
+
+      // Unarchive parent first, then unarchive subcategory -> passes
+      await dataSource!.query(`UPDATE "categories" SET "is_archived" = false, "archived_at" = NULL WHERE "id" = $1`, [
+        rootExpenseId,
+      ]);
+      await dataSource!.query(`UPDATE "categories" SET "is_archived" = false, "archived_at" = NULL WHERE "id" = $1`, [
+        subExpenseId,
+      ]);
+      const unarchivedRows = await dataSource!.query<Array<{ id: string; is_archived: boolean }>>(
+        `SELECT "id", "is_archived" FROM "categories" WHERE "id" = ANY($1::uuid[]) ORDER BY "id" ASC`,
+        [[rootExpenseId, subExpenseId]],
+      );
+      expect(unarchivedRows).toEqual([rootExpenseId, subExpenseId].sort().map(id => ({ id, is_archived: false })));
     });
 
     it('blocks deleting parent category via FK_categories_parent (23503) while allowing cascade delete from users', async () => {

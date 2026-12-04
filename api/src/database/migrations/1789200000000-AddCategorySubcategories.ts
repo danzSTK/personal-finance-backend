@@ -46,7 +46,7 @@ export class AddCategorySubcategories1789200000000 implements MigrationInterface
             RAISE EXCEPTION 'System or technical category cannot be a subcategory';
           END IF;
 
-          SELECT id, user_id, type, is_system, parent_id
+          SELECT id, user_id, type, is_system, parent_id, is_archived
           INTO v_parent
           FROM "categories"
           WHERE id = NEW.parent_id
@@ -72,6 +72,10 @@ export class AddCategorySubcategories1789200000000 implements MigrationInterface
             RAISE EXCEPTION 'Category hierarchy maximum depth of 2 levels exceeded';
           END IF;
 
+          IF NEW.is_archived = false AND v_parent.is_archived = true THEN
+            RAISE EXCEPTION 'Cannot create or activate a subcategory under an archived parent category';
+          END IF;
+
           IF TG_OP = 'UPDATE' AND EXISTS (SELECT 1 FROM "categories" WHERE parent_id = NEW.id) THEN
             RAISE EXCEPTION 'Cannot demote a category that already has subcategories';
           END IF;
@@ -87,6 +91,17 @@ export class AddCategorySubcategories1789200000000 implements MigrationInterface
           END IF;
         END IF;
 
+        IF TG_OP = 'UPDATE' AND NEW.is_archived = true AND OLD.is_archived IS DISTINCT FROM NEW.is_archived THEN
+          IF EXISTS (
+            SELECT 1
+            FROM "categories"
+            WHERE parent_id = NEW.id
+              AND is_archived = false
+          ) THEN
+            RAISE EXCEPTION 'Cannot archive a category that has active subcategories';
+          END IF;
+        END IF;
+
         RETURN NEW;
       END;
       $$
@@ -94,7 +109,7 @@ export class AddCategorySubcategories1789200000000 implements MigrationInterface
 
     await queryRunner.query(`
       CREATE TRIGGER "trg_categories_validate_hierarchy"
-      BEFORE INSERT OR UPDATE OF "parent_id", "user_id", "type", "is_system"
+      BEFORE INSERT OR UPDATE OF "parent_id", "user_id", "type", "is_system", "is_archived"
       ON "categories"
       FOR EACH ROW
       EXECUTE FUNCTION "validate_category_hierarchy"()
