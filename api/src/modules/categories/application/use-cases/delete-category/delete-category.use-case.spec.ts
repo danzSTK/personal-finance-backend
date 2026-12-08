@@ -1,6 +1,8 @@
 /* eslint-disable @typescript-eslint/unbound-method */
+import { BudgetCategoryLifecyclePort } from '@/modules/budgets/application/ports';
 import { CategoryType } from '@/common/models/enums';
 import {
+  CategoryHasBudgetsError,
   CategoryHasSubcategoriesError,
   CategoryHasTransactionsError,
   CategoryNotFoundError,
@@ -21,6 +23,7 @@ describe('DeleteCategoryUseCase', () => {
 
   let useCase: DeleteCategoryUseCase;
   let categoryRepository: jest.Mocked<ICategoryRepository>;
+  let budgetCategoryLifecyclePort: jest.Mocked<BudgetCategoryLifecyclePort>;
 
   const buildCategory = (overrides: { parentId?: string | null; isSystem?: boolean } = {}) => {
     const now = new Date('2026-01-01T00:00:00.000Z');
@@ -76,11 +79,19 @@ describe('DeleteCategoryUseCase', () => {
       ),
     } as unknown as DataSource;
 
+    budgetCategoryLifecyclePort = {
+      countByCategoryId: jest.fn().mockResolvedValue(0),
+      findTargetParentIdForLock: jest.fn(),
+      validateAndMoveBudgetsForMerge: jest.fn(),
+      validateMoveParentForBudgets: jest.fn(),
+    } as unknown as jest.Mocked<BudgetCategoryLifecyclePort>;
+
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         DeleteCategoryUseCase,
         { provide: ICategoryRepository, useValue: categoryRepository },
         { provide: getDataSourceToken(), useValue: dataSource },
+        { provide: BudgetCategoryLifecyclePort, useValue: budgetCategoryLifecyclePort },
       ],
     }).compile();
 
@@ -95,6 +106,7 @@ describe('DeleteCategoryUseCase', () => {
 
       expect(categoryRepository.hasAnyChildren).toHaveBeenCalledWith(categoryId, userId, { manager });
       expect(categoryRepository.hasTransactions).toHaveBeenCalledWith(categoryId, userId, { manager });
+      expect(budgetCategoryLifecyclePort.countByCategoryId).toHaveBeenCalledWith(categoryId, userId, { manager });
       expect(categoryRepository.delete).toHaveBeenCalledWith(categoryId, userId, { manager });
       expect(categoryRepository.invalidateUserCache).toHaveBeenCalledWith(userId, [categoryId]);
     });
@@ -121,6 +133,19 @@ describe('DeleteCategoryUseCase', () => {
       categoryRepository.hasTransactions.mockResolvedValue(true);
 
       await expect(useCase.execute({ userId, categoryId })).rejects.toThrow(CategoryHasTransactionsError);
+      expect(budgetCategoryLifecyclePort.countByCategoryId).not.toHaveBeenCalled();
+    });
+
+    it('blocks deleting a category that has linked budgets with CategoryHasBudgetsError and count details', async () => {
+      categoryRepository.findByIdAndUserIdForUpdate.mockResolvedValue(buildCategory({ parentId }));
+      budgetCategoryLifecyclePort.countByCategoryId.mockResolvedValue(2);
+
+      const error = await useCase.execute({ userId, categoryId }).catch((err: unknown) => err);
+
+      expect(error).toBeInstanceOf(CategoryHasBudgetsError);
+      expect((error as CategoryHasBudgetsError).details).toEqual({ budgetsCount: 2 });
+      expect(categoryRepository.delete).not.toHaveBeenCalled();
+      expect(categoryRepository.invalidateUserCache).not.toHaveBeenCalled();
     });
 
     it('throws CategoryNotFoundError and CategoryNotManageableApplicationError appropriately', async () => {

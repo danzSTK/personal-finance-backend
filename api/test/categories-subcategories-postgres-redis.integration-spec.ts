@@ -28,6 +28,7 @@ import { ListCategoriesUseCase } from '@/modules/categories/application/use-case
 import { UnarchiveCategoryUseCase } from '@/modules/categories/application/use-cases/unarchive-category/unarchive-category.use-case';
 import { UpdateCategoryUseCase } from '@/modules/categories/application/use-cases/update-category/update-category.use-case';
 import { CategoryFactory } from '@/modules/categories/domain/factories/category.factory';
+import { BudgetCategoryLifecycleAdapter } from '@/modules/budgets/infrastructure/adapters/budget-category-lifecycle.adapter';
 import { CategoryHierarchyQueryAdapter } from '@/modules/categories/infrastructure/adapters/category-hierarchy-query.adapter';
 import { CachedCategoryRepository } from '@/modules/categories/infrastructure/persistence/cached-category.repository';
 import { CategoryRepository } from '@/modules/categories/infrastructure/persistence/category.repository';
@@ -145,12 +146,26 @@ describe('Categories subcategories PostgreSQL 16 + Redis 7 integration', () => {
     cachedCategoryRepository = new CachedCategoryRepository(baseCategoryRepository, redisService);
     transactionRepository = new TransactionRepository(dataSource.getRepository(TransactionOrmEntity));
 
+    const budgetCategoryLifecycleAdapter = new BudgetCategoryLifecycleAdapter();
+
     createCategoryUseCase = new CreateCategoryUseCase(cachedCategoryRepository, dataSource);
-    updateCategoryUseCase = new UpdateCategoryUseCase(cachedCategoryRepository, dataSource);
+    updateCategoryUseCase = new UpdateCategoryUseCase(
+      cachedCategoryRepository,
+      dataSource,
+      budgetCategoryLifecycleAdapter,
+    );
     archiveCategoryUseCase = new ArchiveCategoryUseCase(cachedCategoryRepository, dataSource);
     unarchiveCategoryUseCase = new UnarchiveCategoryUseCase(cachedCategoryRepository, dataSource);
-    deleteCategoryUseCase = new DeleteCategoryUseCase(cachedCategoryRepository, dataSource);
-    deleteCategoryWithMergeUseCase = new DeleteCategoryWithMergeUseCase(cachedCategoryRepository, dataSource);
+    deleteCategoryUseCase = new DeleteCategoryUseCase(
+      cachedCategoryRepository,
+      dataSource,
+      budgetCategoryLifecycleAdapter,
+    );
+    deleteCategoryWithMergeUseCase = new DeleteCategoryWithMergeUseCase(
+      cachedCategoryRepository,
+      dataSource,
+      budgetCategoryLifecycleAdapter,
+    );
     listCategoriesUseCase = new ListCategoriesUseCase(cachedCategoryRepository);
     getCategoryUseCase = new GetCategoryUseCase(cachedCategoryRepository);
 

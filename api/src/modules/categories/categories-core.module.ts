@@ -1,3 +1,4 @@
+import { BudgetsCoreModule } from '@/modules/budgets/budgets-core.module';
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { CategoryHierarchyQueryPort } from './application/ports';
@@ -18,7 +19,7 @@ import { CategoryRepository } from './infrastructure/persistence/category.reposi
 import { CategoryOrmEntity } from './infrastructure/persistence/model/category.entity';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([CategoryOrmEntity])],
+  imports: [TypeOrmModule.forFeature([CategoryOrmEntity]), BudgetsCoreModule],
   providers: [
     { provide: ICategoryRepository, useClass: CachedCategoryRepository },
     { provide: CategoryHierarchyQueryPort, useClass: CategoryHierarchyQueryAdapter },

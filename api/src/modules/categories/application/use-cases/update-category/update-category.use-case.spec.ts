@@ -1,7 +1,9 @@
 /* eslint-disable @typescript-eslint/unbound-method */
+import { BudgetCategoryLifecyclePort } from '@/modules/budgets/application/ports';
 import { CategoryType, ColorToken, IconKey } from '@/common/models/enums';
 import {
   CategoryHierarchyDepthExceededError,
+  CategoryMoveBudgetLimitExceededError,
   CategoryNameAlreadyExistsError,
   CategoryNotFoundError,
   CategoryNotManageableApplicationError,
@@ -28,6 +30,7 @@ describe('UpdateCategoryUseCase', () => {
   let useCase: UpdateCategoryUseCase;
   let categoryRepository: jest.Mocked<ICategoryRepository>;
   let dataSource: DataSource;
+  let budgetCategoryLifecyclePort: jest.Mocked<BudgetCategoryLifecyclePort>;
 
   const buildCategory = (
     overrides: {
@@ -92,11 +95,19 @@ describe('UpdateCategoryUseCase', () => {
     );
     dataSource = { transaction } as unknown as DataSource;
 
+    budgetCategoryLifecyclePort = {
+      countByCategoryId: jest.fn(),
+      findTargetParentIdForLock: jest.fn(),
+      validateAndMoveBudgetsForMerge: jest.fn(),
+      validateMoveParentForBudgets: jest.fn().mockResolvedValue({ ok: true }),
+    } as unknown as jest.Mocked<BudgetCategoryLifecyclePort>;
+
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         UpdateCategoryUseCase,
         { provide: ICategoryRepository, useValue: categoryRepository },
         { provide: getDataSourceToken(), useValue: dataSource },
+        { provide: BudgetCategoryLifecyclePort, useValue: budgetCategoryLifecyclePort },
       ],
     }).compile();
 
@@ -115,6 +126,7 @@ describe('UpdateCategoryUseCase', () => {
       });
 
       expect(result.parentId).toBeNull();
+      expect(budgetCategoryLifecyclePort.validateMoveParentForBudgets).not.toHaveBeenCalled();
       expect(categoryRepository.existsActiveByNameAndScope).toHaveBeenCalledWith(
         userId,
         CategoryType.EXPENSE,
@@ -140,6 +152,14 @@ describe('UpdateCategoryUseCase', () => {
       expect(categoryRepository.findByIdsAndUserIdForUpdate).toHaveBeenCalledWith([categoryId, newParentId], userId, {
         manager,
       });
+      expect(budgetCategoryLifecyclePort.validateMoveParentForBudgets).toHaveBeenCalledWith(
+        {
+          userId,
+          categoryId,
+          newParentId,
+        },
+        { manager },
+      );
       expect(result.parentId).toBe(newParentId);
       expect(categoryRepository.existsActiveByNameAndScope).toHaveBeenCalledWith(
         userId,
@@ -260,6 +280,33 @@ describe('UpdateCategoryUseCase', () => {
       await expect(useCase.execute({ userId, categoryId, patch: { parentId: newParentId } })).rejects.toThrow(
         CategoryNameAlreadyExistsError,
       );
+    });
+
+    it('blocks moving category under new parent when budget limit would be exceeded', async () => {
+      const subcategory = buildCategory({ parentId: oldParentId, type: CategoryType.EXPENSE });
+      const newParent = buildCategory({ id: newParentId, parentId: null, type: CategoryType.EXPENSE });
+      const conflicts = [
+        {
+          yearMonth: '2026-12',
+          parentCategoryId: newParentId,
+          parentLimitCents: 40000,
+          projectedChildrenSumCents: 55000,
+        },
+      ];
+      categoryRepository.findByIdsAndUserIdForUpdate.mockResolvedValue([subcategory, newParent]);
+      budgetCategoryLifecyclePort.validateMoveParentForBudgets.mockResolvedValue({
+        ok: false,
+        conflicts,
+      });
+
+      const error = await useCase
+        .execute({ userId, categoryId, patch: { parentId: newParentId } })
+        .catch((err: unknown) => err);
+
+      expect(error).toBeInstanceOf(CategoryMoveBudgetLimitExceededError);
+      expect((error as CategoryMoveBudgetLimitExceededError).details).toEqual({ conflicts });
+      expect(categoryRepository.save).not.toHaveBeenCalled();
+      expect(categoryRepository.invalidateUserCache).not.toHaveBeenCalled();
     });
   });
 });
