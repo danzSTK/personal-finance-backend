@@ -24,6 +24,7 @@ import { CreateCategoryUseCase } from '@/modules/categories/application/use-case
 import { DeleteCategoryWithMergeUseCase } from '@/modules/categories/application/use-cases/delete-category-with-merge/delete-category-with-merge.use-case';
 import { DeleteCategoryUseCase } from '@/modules/categories/application/use-cases/delete-category/delete-category.use-case';
 import { UpdateCategoryUseCase } from '@/modules/categories/application/use-cases/update-category/update-category.use-case';
+import { CategoryBudgetLockQueryAdapter } from '@/modules/categories/infrastructure/adapters/category-budget-lock-query.adapter';
 import { CategoryRepository } from '@/modules/categories/infrastructure/persistence/category.repository';
 import { CategoryOrmEntity } from '@/modules/categories/infrastructure/persistence/model/category.entity';
 import { PostgreSqlContainer, StartedPostgreSqlContainer } from '@testcontainers/postgresql';
@@ -107,12 +108,13 @@ describe('Budgets PostgreSQL 16 integration', () => {
     budgetRepository = new BudgetRepository(dataSource.getRepository(BudgetOrmEntity));
     budgetOverviewQueryRepository = new BudgetOverviewQueryRepository(dataSource);
     categoryRepository = new CategoryRepository(dataSource.getRepository(CategoryOrmEntity));
+    const categoryBudgetLockQueryAdapter = new CategoryBudgetLockQueryAdapter(categoryRepository);
     const budgetCategoryLifecycleAdapter = new BudgetCategoryLifecycleAdapter();
 
-    createBudgetUseCase = new CreateBudgetUseCase(budgetRepository, categoryRepository, dataSource);
-    updateBudgetUseCase = new UpdateBudgetUseCase(budgetRepository, categoryRepository, dataSource);
+    createBudgetUseCase = new CreateBudgetUseCase(budgetRepository, categoryBudgetLockQueryAdapter, dataSource);
+    updateBudgetUseCase = new UpdateBudgetUseCase(budgetRepository, categoryBudgetLockQueryAdapter, dataSource);
     deleteBudgetUseCase = new DeleteBudgetUseCase(budgetRepository, dataSource);
-    copyBudgetsUseCase = new CopyBudgetsUseCase(budgetRepository, categoryRepository, dataSource);
+    copyBudgetsUseCase = new CopyBudgetsUseCase(budgetRepository, categoryBudgetLockQueryAdapter, dataSource);
     getBudgetsOverviewUseCase = new GetBudgetsOverviewUseCase(budgetOverviewQueryRepository);
 
     createCategoryUseCase = new CreateCategoryUseCase(categoryRepository, dataSource);

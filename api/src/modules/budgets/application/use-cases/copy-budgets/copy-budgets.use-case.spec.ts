@@ -7,8 +7,7 @@ import { Budget } from '@/modules/budgets/domain/entities/budget.entity';
 import { BudgetCopySkipReason } from '@/modules/budgets/domain/enums';
 import { InvalidBudgetError } from '@/modules/budgets/domain/errors';
 import { IBudgetRepository } from '@/modules/budgets/domain/repositories';
-import { Category } from '@/modules/categories/domain/entities/category.entity';
-import { ICategoryRepository } from '@/modules/categories/domain/repositories/category.repository.interface';
+import { CategoryBudgetEligibilitySnapshot, CategoryBudgetLockQueryPort } from '@/modules/categories/application/ports';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getDataSourceToken } from '@nestjs/typeorm';
 import type { DataSource, EntityManager } from 'typeorm';
@@ -22,40 +21,26 @@ describe('CopyBudgetsUseCase', () => {
   const existingRootId = '66666666-6666-4666-a666-666666666666';
   const conflictRootId = '77777777-7777-4777-a777-777777777777';
   const conflictChildId = '88888888-8888-4888-a888-888888888888';
+  const lateRootId = '99999999-9999-4999-a999-999999999999';
   const manager = {} as EntityManager;
 
   let useCase: CopyBudgetsUseCase;
   let budgetRepository: jest.Mocked<IBudgetRepository>;
-  let categoryRepository: jest.Mocked<ICategoryRepository>;
+  let categoryBudgetLockQueryPort: jest.Mocked<CategoryBudgetLockQueryPort>;
 
-  const buildCategory = (
+  const buildCategorySnapshot = (
     id: string,
     displayName: string,
     parentId: string | null = null,
     isArchived = false,
-  ): Category => {
-    const now = new Date('2026-12-01T00:00:00.000Z');
-    return Category.reconstitute(
-      {
-        userId,
-        parentId,
-        name: displayName.toLowerCase(),
-        displayName,
-        description: null,
-        type: CategoryType.EXPENSE,
-        colorToken: null,
-        iconKey: null,
-        isSystem: false,
-        includeInReports: true,
-        isArchived,
-        archivedAt: isArchived ? now : null,
-        sortOrder: 0,
-        createdAt: now,
-        updatedAt: now,
-      },
-      id,
-    );
-  };
+  ): CategoryBudgetEligibilitySnapshot => ({
+    id,
+    parentId,
+    displayName,
+    type: CategoryType.EXPENSE,
+    canBeManagedByUser: true,
+    isArchived,
+  });
 
   const buildBudget = (id: string, categoryId: string, yearMonth: string, limitCents: number): Budget =>
     Budget.reconstitute(
@@ -85,25 +70,9 @@ describe('CopyBudgetsUseCase', () => {
       delete: jest.fn(),
     };
 
-    categoryRepository = {
-      findByIdAndUserId: jest.fn(),
-      findByIdAndUserIdForUpdate: jest.fn(),
-      findByIdsAndUserIdForUpdate: jest.fn(),
-      listByUserId: jest.fn(),
-      listByUserIdAndType: jest.fn(),
-      listManagementCategories: jest.fn(),
-      listChildrenByParentId: jest.fn(),
-      findSubcategoryIdsByParentId: jest.fn(),
-      hasActiveChildren: jest.fn(),
-      hasAnyChildren: jest.fn(),
-      findActiveByNameAndScope: jest.fn(),
-      findActiveSystemByType: jest.fn(),
-      existsActiveByNameAndScope: jest.fn(),
-      hasTransactions: jest.fn(),
-      moveTransactionsToCategory: jest.fn(),
-      save: jest.fn(),
-      delete: jest.fn(),
-      invalidateUserCache: jest.fn(),
+    categoryBudgetLockQueryPort = {
+      lockCategoryWithParentForBudget: jest.fn(),
+      lockCategoriesWithParentsForBudget: jest.fn(),
     };
 
     const dataSource = {
@@ -116,7 +85,7 @@ describe('CopyBudgetsUseCase', () => {
       providers: [
         CopyBudgetsUseCase,
         { provide: IBudgetRepository, useValue: budgetRepository },
-        { provide: ICategoryRepository, useValue: categoryRepository },
+        { provide: CategoryBudgetLockQueryPort, useValue: categoryBudgetLockQueryPort },
         { provide: getDataSourceToken(), useValue: dataSource },
       ],
     }).compile();
@@ -160,13 +129,13 @@ describe('CopyBudgetsUseCase', () => {
     });
 
     it('copies roots before children and skips archived, existing, and hierarchy conflicts with detailed report', async () => {
-      const rootCat = buildCategory(rootId, 'Alimentação', null);
-      const child1Cat = buildCategory(child1Id, 'Mercado', rootId);
-      const child2Cat = buildCategory(child2Id, 'Delivery', rootId);
-      const archivedCat = buildCategory(archivedId, 'Antiga', null, true);
-      const existingRootCat = buildCategory(existingRootId, 'Moradia', null);
-      const conflictRootCat = buildCategory(conflictRootId, 'Transporte', null);
-      const conflictChildCat = buildCategory(conflictChildId, 'Uber', conflictRootId);
+      const rootCat = buildCategorySnapshot(rootId, 'Alimentação', null);
+      const child1Cat = buildCategorySnapshot(child1Id, 'Mercado', rootId);
+      const child2Cat = buildCategorySnapshot(child2Id, 'Delivery', rootId);
+      const archivedCat = buildCategorySnapshot(archivedId, 'Antiga', null, true);
+      const existingRootCat = buildCategorySnapshot(existingRootId, 'Moradia', null);
+      const conflictRootCat = buildCategorySnapshot(conflictRootId, 'Transporte', null);
+      const conflictChildCat = buildCategorySnapshot(conflictChildId, 'Uber', conflictRootId);
 
       const allCategories = [
         rootCat,
@@ -196,8 +165,9 @@ describe('CopyBudgetsUseCase', () => {
       budgetRepository.listByUserAndMonth.mockImplementation((_userId, yearMonth) => {
         return Promise.resolve(yearMonth === '2026-12' ? sourceBudgets : targetBudgets);
       });
-      categoryRepository.listByUserId.mockResolvedValue(allCategories);
-      categoryRepository.findByIdsAndUserIdForUpdate.mockResolvedValue(allCategories);
+      categoryBudgetLockQueryPort.lockCategoriesWithParentsForBudget.mockResolvedValue(
+        new Map(allCategories.map(category => [category.id, category])),
+      );
 
       const result = await useCase.execute({
         userId,
@@ -205,7 +175,8 @@ describe('CopyBudgetsUseCase', () => {
         targetYearMonth: '2027-01',
       });
 
-      expect(categoryRepository.findByIdsAndUserIdForUpdate).toHaveBeenCalledWith(
+      expect(categoryBudgetLockQueryPort.lockCategoriesWithParentsForBudget).toHaveBeenCalledTimes(1);
+      expect(categoryBudgetLockQueryPort.lockCategoriesWithParentsForBudget).toHaveBeenCalledWith(
         expect.arrayContaining([
           rootId,
           child1Id,
@@ -254,10 +225,52 @@ describe('CopyBudgetsUseCase', () => {
       ]);
     });
 
+    it('locks missing categories created concurrently between initial read and post-lock read', async () => {
+      const rootCat = buildCategorySnapshot(rootId, 'Alimentação', null);
+      const lateRootCat = buildCategorySnapshot(lateRootId, 'Saúde', null);
+
+      const initialSourceBudgets = [buildBudget('b-root', rootId, '2026-12', 50000)];
+      const updatedSourceBudgets = [
+        buildBudget('b-root', rootId, '2026-12', 50000),
+        buildBudget('b-late', lateRootId, '2026-12', 30000),
+      ];
+
+      budgetRepository.listByUserAndMonth
+        .mockResolvedValueOnce(initialSourceBudgets)
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce(updatedSourceBudgets)
+        .mockResolvedValueOnce([]);
+
+      categoryBudgetLockQueryPort.lockCategoriesWithParentsForBudget
+        .mockResolvedValueOnce(new Map([[rootCat.id, rootCat]]))
+        .mockResolvedValueOnce(new Map([[lateRootCat.id, lateRootCat]]));
+
+      const result = await useCase.execute({
+        userId,
+        sourceYearMonth: '2026-12',
+        targetYearMonth: '2027-01',
+      });
+
+      expect(categoryBudgetLockQueryPort.lockCategoriesWithParentsForBudget).toHaveBeenNthCalledWith(
+        1,
+        [rootId],
+        userId,
+        { manager },
+      );
+      expect(categoryBudgetLockQueryPort.lockCategoriesWithParentsForBudget).toHaveBeenNthCalledWith(
+        2,
+        [lateRootId],
+        userId,
+        { manager },
+      );
+      expect(result.copiedCount).toBe(2);
+      expect(result.copied.map(item => item.categoryId)).toEqual([rootId, lateRootId]);
+    });
+
     it('accumulates and compares target children limits in BigInt without precision loss near Number.MAX_SAFE_INTEGER', async () => {
-      const rootCat = buildCategory(rootId, 'Alimentação', null);
-      const child1Cat = buildCategory(child1Id, 'Mercado', rootId);
-      const child2Cat = buildCategory(child2Id, 'Delivery', rootId);
+      const rootCat = buildCategorySnapshot(rootId, 'Alimentação', null);
+      const child1Cat = buildCategorySnapshot(child1Id, 'Mercado', rootId);
+      const child2Cat = buildCategorySnapshot(child2Id, 'Delivery', rootId);
       const allCategories = [rootCat, child1Cat, child2Cat];
 
       // Target already has two children summing Number.MAX_SAFE_INTEGER + 2 (9007199254740993n),
@@ -271,8 +284,9 @@ describe('CopyBudgetsUseCase', () => {
       budgetRepository.listByUserAndMonth.mockImplementation((_userId, yearMonth) => {
         return Promise.resolve(yearMonth === '2026-12' ? sourceBudgets : targetBudgets);
       });
-      categoryRepository.listByUserId.mockResolvedValue(allCategories);
-      categoryRepository.findByIdsAndUserIdForUpdate.mockResolvedValue(allCategories);
+      categoryBudgetLockQueryPort.lockCategoriesWithParentsForBudget.mockResolvedValue(
+        new Map(allCategories.map(category => [category.id, category])),
+      );
 
       const result = await useCase.execute({
         userId,

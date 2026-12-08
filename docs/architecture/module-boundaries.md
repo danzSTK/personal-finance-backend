@@ -112,8 +112,10 @@ BudgetsCoreModule ──▶ CategoriesCoreModule ──▶ BudgetsModule ──�
    - Encapsula `BudgetOrmEntity`, `IBudgetRepository` (`BudgetRepository`) e exporta `BudgetCategoryLifecyclePort` (`BudgetCategoryLifecycleAdapter`).
 2. **`CategoriesCoreModule` (`api/src/modules/categories/categories-core.module.ts`):**
    - Importa `BudgetsCoreModule` e injeta `BudgetCategoryLifecyclePort` em `DeleteCategoryUseCase`, `DeleteCategoryWithMergeUseCase` e `UpdateCategoryUseCase`, executando validações (`CATEGORY_HAS_BUDGETS`, `CATEGORY_MERGE_BUDGET_CONFLICT`, `CATEGORY_MERGE_BUDGET_LIMIT_EXCEEDED`, `CATEGORY_MOVE_BUDGET_LIMIT_EXCEEDED`) e movimentações de orçamentos dentro do mesmo `EntityManager` transacional.
+   - Exporta `CategoryBudgetLockQueryPort` (`CategoryBudgetLockQueryAdapter`) para consultas e aquisições de locks `FOR UPDATE` sobre categorias e seus pais na criação, edição e cópia de orçamentos (impedindo qualquer acesso direto a `ICategoryRepository` fora de `categories`).
 3. **`BudgetsModule` (`api/src/modules/budgets/budgets.module.ts`):**
    - Importa `BudgetsCoreModule` e `CategoriesCoreModule`.
+   - Consome `CategoryBudgetLockQueryPort` (exposta por `CategoriesCoreModule`) em `CreateBudgetUseCase`, `UpdateBudgetUseCase` e `CopyBudgetsUseCase`, sem importar `ICategoryRepository` nem `Category` na camada de aplicação de `budgets`.
    - Expõe `BudgetsController`, todos os casos de uso de `budgets` e o repositório analítico CQRS `BudgetOverviewQueryRepository` (leitura agregada em tempo real via `DataSource` sobre `budgets`, `categories`, `accounts` e `transactions`, no mesmo padrão de `AccountBalanceRepository`).
    - Registrado em `ApiModule` (`api/src/app/api/api.module.ts`).
 

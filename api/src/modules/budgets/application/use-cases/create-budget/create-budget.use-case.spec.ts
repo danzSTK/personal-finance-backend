@@ -12,8 +12,7 @@ import { CreateBudgetUseCase } from '@/modules/budgets/application/use-cases/cre
 import { Budget } from '@/modules/budgets/domain/entities/budget.entity';
 import { InvalidBudgetError } from '@/modules/budgets/domain/errors';
 import { IBudgetRepository } from '@/modules/budgets/domain/repositories';
-import { Category } from '@/modules/categories/domain/entities/category.entity';
-import { ICategoryRepository } from '@/modules/categories/domain/repositories/category.repository.interface';
+import { CategoryBudgetEligibilitySnapshot, CategoryBudgetLockQueryPort } from '@/modules/categories/application/ports';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getDataSourceToken } from '@nestjs/typeorm';
 import { QueryFailedError, type DataSource, type EntityManager } from 'typeorm';
@@ -22,44 +21,29 @@ describe('CreateBudgetUseCase', () => {
   const userId = '11111111-1111-4111-a111-111111111111';
   const rootCategoryId = '22222222-2222-4222-a222-222222222222';
   const childCategoryId = '33333333-3333-4333-a333-333333333333';
-  const newParentId = '44444444-4444-4444-a444-444444444444';
   const manager = {} as EntityManager;
 
   let useCase: CreateBudgetUseCase;
   let budgetRepository: jest.Mocked<IBudgetRepository>;
-  let categoryRepository: jest.Mocked<ICategoryRepository>;
+  let categoryBudgetLockQueryPort: jest.Mocked<CategoryBudgetLockQueryPort>;
 
-  const buildCategory = (
+  const buildCategorySnapshot = (
     overrides: Partial<{
       id: string;
       parentId: string | null;
+      displayName: string;
       type: CategoryType;
-      isSystem: boolean;
+      canBeManagedByUser: boolean;
       isArchived: boolean;
     }> = {},
-  ): Category => {
-    const now = new Date('2026-12-01T00:00:00.000Z');
-    return Category.reconstitute(
-      {
-        userId,
-        parentId: overrides.parentId !== undefined ? overrides.parentId : null,
-        name: 'alimentacao',
-        displayName: 'Alimentação',
-        description: null,
-        type: overrides.type ?? CategoryType.EXPENSE,
-        colorToken: null,
-        iconKey: null,
-        isSystem: overrides.isSystem ?? false,
-        includeInReports: true,
-        isArchived: overrides.isArchived ?? false,
-        archivedAt: overrides.isArchived ? now : null,
-        sortOrder: 0,
-        createdAt: now,
-        updatedAt: now,
-      },
-      overrides.id ?? rootCategoryId,
-    );
-  };
+  ): CategoryBudgetEligibilitySnapshot => ({
+    id: overrides.id ?? rootCategoryId,
+    parentId: overrides.parentId !== undefined ? overrides.parentId : null,
+    displayName: overrides.displayName ?? 'Alimentação',
+    type: overrides.type ?? CategoryType.EXPENSE,
+    canBeManagedByUser: overrides.canBeManagedByUser ?? true,
+    isArchived: overrides.isArchived ?? false,
+  });
 
   beforeEach(async () => {
     jest.clearAllMocks();
@@ -76,25 +60,9 @@ describe('CreateBudgetUseCase', () => {
       delete: jest.fn(),
     };
 
-    categoryRepository = {
-      findByIdAndUserId: jest.fn(),
-      findByIdAndUserIdForUpdate: jest.fn(),
-      findByIdsAndUserIdForUpdate: jest.fn(),
-      listByUserId: jest.fn(),
-      listByUserIdAndType: jest.fn(),
-      listManagementCategories: jest.fn(),
-      listChildrenByParentId: jest.fn(),
-      findSubcategoryIdsByParentId: jest.fn(),
-      hasActiveChildren: jest.fn(),
-      hasAnyChildren: jest.fn(),
-      findActiveByNameAndScope: jest.fn(),
-      findActiveSystemByType: jest.fn(),
-      existsActiveByNameAndScope: jest.fn(),
-      hasTransactions: jest.fn(),
-      moveTransactionsToCategory: jest.fn(),
-      save: jest.fn(),
-      delete: jest.fn(),
-      invalidateUserCache: jest.fn(),
+    categoryBudgetLockQueryPort = {
+      lockCategoryWithParentForBudget: jest.fn(),
+      lockCategoriesWithParentsForBudget: jest.fn(),
     };
 
     const dataSource = {
@@ -107,7 +75,7 @@ describe('CreateBudgetUseCase', () => {
       providers: [
         CreateBudgetUseCase,
         { provide: IBudgetRepository, useValue: budgetRepository },
-        { provide: ICategoryRepository, useValue: categoryRepository },
+        { provide: CategoryBudgetLockQueryPort, useValue: categoryBudgetLockQueryPort },
         { provide: getDataSourceToken(), useValue: dataSource },
       ],
     }).compile();
@@ -117,9 +85,8 @@ describe('CreateBudgetUseCase', () => {
 
   describe('execute', () => {
     it('creates a root budget when category is active EXPENSE and limit >= children sum', async () => {
-      const root = buildCategory({ id: rootCategoryId, parentId: null });
-      categoryRepository.findByIdAndUserId.mockResolvedValue(root);
-      categoryRepository.findByIdsAndUserIdForUpdate.mockResolvedValue([root]);
+      const root = buildCategorySnapshot({ id: rootCategoryId, parentId: null });
+      categoryBudgetLockQueryPort.lockCategoryWithParentForBudget.mockResolvedValue(root);
       budgetRepository.sumChildrenLimitsByParentAndMonth.mockResolvedValue(20000);
 
       const saved = await useCase.execute({
@@ -129,7 +96,7 @@ describe('CreateBudgetUseCase', () => {
         limitCents: 50000,
       });
 
-      expect(categoryRepository.findByIdsAndUserIdForUpdate).toHaveBeenCalledWith([rootCategoryId], userId, {
+      expect(categoryBudgetLockQueryPort.lockCategoryWithParentForBudget).toHaveBeenCalledWith(rootCategoryId, userId, {
         manager,
       });
       expect(budgetRepository.save).toHaveBeenCalledWith(expect.any(Budget), { manager });
@@ -138,11 +105,9 @@ describe('CreateBudgetUseCase', () => {
       expect(saved.limitCents).toBe(50000);
     });
 
-    it('creates a subcategory budget locking both category and parentId deterministically', async () => {
-      const child = buildCategory({ id: childCategoryId, parentId: rootCategoryId });
-      const root = buildCategory({ id: rootCategoryId, parentId: null });
-      categoryRepository.findByIdAndUserId.mockResolvedValue(child);
-      categoryRepository.findByIdsAndUserIdForUpdate.mockResolvedValue([root, child]);
+    it('creates a subcategory budget locking category with parent via CategoryBudgetLockQueryPort', async () => {
+      const child = buildCategorySnapshot({ id: childCategoryId, parentId: rootCategoryId });
+      categoryBudgetLockQueryPort.lockCategoryWithParentForBudget.mockResolvedValue(child);
       budgetRepository.findParentLimitByChildCategoryAndMonth.mockResolvedValue(50000);
       budgetRepository.sumChildrenLimitsByParentAndMonth.mockResolvedValue(30000);
 
@@ -153,29 +118,18 @@ describe('CreateBudgetUseCase', () => {
         limitCents: 20000,
       });
 
-      expect(categoryRepository.findByIdsAndUserIdForUpdate).toHaveBeenCalledWith(
-        [childCategoryId, rootCategoryId],
+      expect(categoryBudgetLockQueryPort.lockCategoryWithParentForBudget).toHaveBeenCalledWith(
+        childCategoryId,
         userId,
         { manager },
       );
-      expect(saved.limitCents).toBe(20000);
-    });
-
-    it('acquires lock on new parentId if parentId changed concurrently before lock', async () => {
-      const initialChild = buildCategory({ id: childCategoryId, parentId: rootCategoryId });
-      const movedChild = buildCategory({ id: childCategoryId, parentId: newParentId });
-      categoryRepository.findByIdAndUserId.mockResolvedValue(initialChild);
-      categoryRepository.findByIdsAndUserIdForUpdate.mockResolvedValue([movedChild]);
-      budgetRepository.findParentLimitByChildCategoryAndMonth.mockResolvedValue(null);
-
-      await useCase.execute({
+      expect(budgetRepository.findParentLimitByChildCategoryAndMonth).toHaveBeenCalledWith(
         userId,
-        categoryId: childCategoryId,
-        yearMonth: '2026-12',
-        limitCents: 15000,
-      });
-
-      expect(categoryRepository.findByIdAndUserIdForUpdate).toHaveBeenCalledWith(newParentId, userId, { manager });
+        rootCategoryId,
+        '2026-12',
+        { manager },
+      );
+      expect(saved.limitCents).toBe(20000);
     });
 
     it('rejects invalid yearMonth or limitCents with InvalidBudgetError', async () => {
@@ -199,7 +153,7 @@ describe('CreateBudgetUseCase', () => {
     });
 
     it('throws BudgetCategoryNotFoundError when category does not exist for user', async () => {
-      categoryRepository.findByIdAndUserId.mockResolvedValue(null);
+      categoryBudgetLockQueryPort.lockCategoryWithParentForBudget.mockResolvedValue(null);
 
       await expect(
         useCase.execute({
@@ -211,10 +165,9 @@ describe('CreateBudgetUseCase', () => {
       ).rejects.toThrow(BudgetCategoryNotFoundError);
     });
 
-    it('throws BudgetCategoryIneligibleError for INCOME, INVESTMENT, or system categories', async () => {
-      const incomeCat = buildCategory({ type: CategoryType.INCOME });
-      categoryRepository.findByIdAndUserId.mockResolvedValue(incomeCat);
-      categoryRepository.findByIdsAndUserIdForUpdate.mockResolvedValue([incomeCat]);
+    it('throws BudgetCategoryIneligibleError for non-EXPENSE or non-user-managed categories', async () => {
+      const incomeCat = buildCategorySnapshot({ type: CategoryType.INCOME });
+      categoryBudgetLockQueryPort.lockCategoryWithParentForBudget.mockResolvedValue(incomeCat);
 
       await expect(
         useCase.execute({
@@ -225,9 +178,8 @@ describe('CreateBudgetUseCase', () => {
         }),
       ).rejects.toThrow(BudgetCategoryIneligibleError);
 
-      const sysCat = buildCategory({ isSystem: true });
-      categoryRepository.findByIdAndUserId.mockResolvedValue(sysCat);
-      categoryRepository.findByIdsAndUserIdForUpdate.mockResolvedValue([sysCat]);
+      const sysCat = buildCategorySnapshot({ canBeManagedByUser: false });
+      categoryBudgetLockQueryPort.lockCategoryWithParentForBudget.mockResolvedValue(sysCat);
 
       await expect(
         useCase.execute({
@@ -240,9 +192,8 @@ describe('CreateBudgetUseCase', () => {
     });
 
     it('throws BudgetCategoryArchivedError when category is archived', async () => {
-      const archived = buildCategory({ isArchived: true });
-      categoryRepository.findByIdAndUserId.mockResolvedValue(archived);
-      categoryRepository.findByIdsAndUserIdForUpdate.mockResolvedValue([archived]);
+      const archived = buildCategorySnapshot({ isArchived: true });
+      categoryBudgetLockQueryPort.lockCategoryWithParentForBudget.mockResolvedValue(archived);
 
       await expect(
         useCase.execute({
@@ -255,9 +206,8 @@ describe('CreateBudgetUseCase', () => {
     });
 
     it('throws BudgetAlreadyExistsError when budget already exists in month or unique constraint fires', async () => {
-      const root = buildCategory();
-      categoryRepository.findByIdAndUserId.mockResolvedValue(root);
-      categoryRepository.findByIdsAndUserIdForUpdate.mockResolvedValue([root]);
+      const root = buildCategorySnapshot();
+      categoryBudgetLockQueryPort.lockCategoryWithParentForBudget.mockResolvedValue(root);
       budgetRepository.findByUserCategoryAndMonth.mockResolvedValue(
         Budget.create({ userId, categoryId: rootCategoryId, yearMonth: '2026-12', limitCents: 10000 }, 'b1'),
       );
@@ -289,9 +239,8 @@ describe('CreateBudgetUseCase', () => {
     });
 
     it('throws BudgetLimitBelowSubcategoriesSumError with exact details when root limit < children sum', async () => {
-      const root = buildCategory({ id: rootCategoryId, parentId: null });
-      categoryRepository.findByIdAndUserId.mockResolvedValue(root);
-      categoryRepository.findByIdsAndUserIdForUpdate.mockResolvedValue([root]);
+      const root = buildCategorySnapshot({ id: rootCategoryId, parentId: null });
+      categoryBudgetLockQueryPort.lockCategoryWithParentForBudget.mockResolvedValue(root);
       budgetRepository.sumChildrenLimitsByParentAndMonth.mockResolvedValue(60000);
 
       await expect(
@@ -312,9 +261,8 @@ describe('CreateBudgetUseCase', () => {
     });
 
     it('throws BudgetParentLimitExceededError with exact details when child + siblings > parent limit', async () => {
-      const child = buildCategory({ id: childCategoryId, parentId: rootCategoryId });
-      categoryRepository.findByIdAndUserId.mockResolvedValue(child);
-      categoryRepository.findByIdsAndUserIdForUpdate.mockResolvedValue([child]);
+      const child = buildCategorySnapshot({ id: childCategoryId, parentId: rootCategoryId });
+      categoryBudgetLockQueryPort.lockCategoryWithParentForBudget.mockResolvedValue(child);
       budgetRepository.findParentLimitByChildCategoryAndMonth.mockResolvedValue(50000);
       budgetRepository.sumChildrenLimitsByParentAndMonth.mockResolvedValue(35000);
 
@@ -338,9 +286,8 @@ describe('CreateBudgetUseCase', () => {
     });
 
     it('uses exact BigInt comparison near Number.MAX_SAFE_INTEGER for hierarchy limit validation', async () => {
-      const child = buildCategory({ id: childCategoryId, parentId: rootCategoryId });
-      categoryRepository.findByIdAndUserId.mockResolvedValue(child);
-      categoryRepository.findByIdsAndUserIdForUpdate.mockResolvedValue([child]);
+      const child = buildCategorySnapshot({ id: childCategoryId, parentId: rootCategoryId });
+      categoryBudgetLockQueryPort.lockCategoryWithParentForBudget.mockResolvedValue(child);
       budgetRepository.findParentLimitByChildCategoryAndMonth.mockResolvedValue(Number.MAX_SAFE_INTEGER);
       budgetRepository.sumChildrenLimitsByParentAndMonth.mockResolvedValue(Number.MAX_SAFE_INTEGER - 1);
 

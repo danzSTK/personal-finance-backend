@@ -3,6 +3,7 @@ import { CategoryType } from '@/common/models/enums';
 import {
   BudgetCategoryArchivedError,
   BudgetCategoryIneligibleError,
+  BudgetCategoryNotFoundError,
   BudgetLimitBelowSubcategoriesSumError,
   BudgetNotFoundError,
   BudgetParentLimitExceededError,
@@ -11,8 +12,7 @@ import { UpdateBudgetUseCase } from '@/modules/budgets/application/use-cases/upd
 import { Budget } from '@/modules/budgets/domain/entities/budget.entity';
 import { InvalidBudgetError } from '@/modules/budgets/domain/errors';
 import { IBudgetRepository } from '@/modules/budgets/domain/repositories';
-import { Category } from '@/modules/categories/domain/entities/category.entity';
-import { ICategoryRepository } from '@/modules/categories/domain/repositories/category.repository.interface';
+import { CategoryBudgetEligibilitySnapshot, CategoryBudgetLockQueryPort } from '@/modules/categories/application/ports';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getDataSourceToken } from '@nestjs/typeorm';
 import type { DataSource, EntityManager } from 'typeorm';
@@ -26,33 +26,24 @@ describe('UpdateBudgetUseCase', () => {
 
   let useCase: UpdateBudgetUseCase;
   let budgetRepository: jest.Mocked<IBudgetRepository>;
-  let categoryRepository: jest.Mocked<ICategoryRepository>;
+  let categoryBudgetLockQueryPort: jest.Mocked<CategoryBudgetLockQueryPort>;
 
-  const buildCategory = (
-    overrides: Partial<{ id: string; parentId: string | null; isArchived: boolean; type: CategoryType }> = {},
-  ): Category => {
-    const now = new Date('2026-12-01T00:00:00.000Z');
-    return Category.reconstitute(
-      {
-        userId,
-        parentId: overrides.parentId !== undefined ? overrides.parentId : null,
-        name: 'alimentacao',
-        displayName: 'Alimentação',
-        description: null,
-        type: overrides.type ?? CategoryType.EXPENSE,
-        colorToken: null,
-        iconKey: null,
-        isSystem: false,
-        includeInReports: true,
-        isArchived: overrides.isArchived ?? false,
-        archivedAt: overrides.isArchived ? now : null,
-        sortOrder: 0,
-        createdAt: now,
-        updatedAt: now,
-      },
-      overrides.id ?? rootCategoryId,
-    );
-  };
+  const buildCategorySnapshot = (
+    overrides: Partial<{
+      id: string;
+      parentId: string | null;
+      isArchived: boolean;
+      type: CategoryType;
+      canBeManagedByUser: boolean;
+    }> = {},
+  ): CategoryBudgetEligibilitySnapshot => ({
+    id: overrides.id ?? rootCategoryId,
+    parentId: overrides.parentId !== undefined ? overrides.parentId : null,
+    displayName: 'Alimentação',
+    type: overrides.type ?? CategoryType.EXPENSE,
+    canBeManagedByUser: overrides.canBeManagedByUser ?? true,
+    isArchived: overrides.isArchived ?? false,
+  });
 
   const buildBudget = (categoryId = rootCategoryId, limitCents = 50000): Budget =>
     Budget.reconstitute(
@@ -82,25 +73,9 @@ describe('UpdateBudgetUseCase', () => {
       delete: jest.fn(),
     };
 
-    categoryRepository = {
-      findByIdAndUserId: jest.fn(),
-      findByIdAndUserIdForUpdate: jest.fn(),
-      findByIdsAndUserIdForUpdate: jest.fn(),
-      listByUserId: jest.fn(),
-      listByUserIdAndType: jest.fn(),
-      listManagementCategories: jest.fn(),
-      listChildrenByParentId: jest.fn(),
-      findSubcategoryIdsByParentId: jest.fn(),
-      hasActiveChildren: jest.fn(),
-      hasAnyChildren: jest.fn(),
-      findActiveByNameAndScope: jest.fn(),
-      findActiveSystemByType: jest.fn(),
-      existsActiveByNameAndScope: jest.fn(),
-      hasTransactions: jest.fn(),
-      moveTransactionsToCategory: jest.fn(),
-      save: jest.fn(),
-      delete: jest.fn(),
-      invalidateUserCache: jest.fn(),
+    categoryBudgetLockQueryPort = {
+      lockCategoryWithParentForBudget: jest.fn(),
+      lockCategoriesWithParentsForBudget: jest.fn(),
     };
 
     const dataSource = {
@@ -113,7 +88,7 @@ describe('UpdateBudgetUseCase', () => {
       providers: [
         UpdateBudgetUseCase,
         { provide: IBudgetRepository, useValue: budgetRepository },
-        { provide: ICategoryRepository, useValue: categoryRepository },
+        { provide: CategoryBudgetLockQueryPort, useValue: categoryBudgetLockQueryPort },
         { provide: getDataSourceToken(), useValue: dataSource },
       ],
     }).compile();
@@ -124,14 +99,13 @@ describe('UpdateBudgetUseCase', () => {
   describe('execute', () => {
     it('locks categories before locking budget and updates limitCents', async () => {
       const budget = buildBudget(childCategoryId, 20000);
-      const child = buildCategory({ id: childCategoryId, parentId: rootCategoryId });
+      const child = buildCategorySnapshot({ id: childCategoryId, parentId: rootCategoryId });
       const callOrder: string[] = [];
 
       budgetRepository.findByIdAndUserId.mockResolvedValue(budget);
-      categoryRepository.findByIdAndUserId.mockResolvedValue(child);
-      categoryRepository.findByIdsAndUserIdForUpdate.mockImplementation(() => {
+      categoryBudgetLockQueryPort.lockCategoryWithParentForBudget.mockImplementation(() => {
         callOrder.push('lock_categories');
-        return Promise.resolve([child]);
+        return Promise.resolve(child);
       });
       budgetRepository.findByIdAndUserIdForUpdate.mockImplementation(() => {
         callOrder.push('lock_budget');
@@ -143,8 +117,8 @@ describe('UpdateBudgetUseCase', () => {
       const updated = await useCase.execute({ userId, budgetId, limitCents: 25000 });
 
       expect(callOrder).toEqual(['lock_categories', 'lock_budget']);
-      expect(categoryRepository.findByIdsAndUserIdForUpdate).toHaveBeenCalledWith(
-        [childCategoryId, rootCategoryId],
+      expect(categoryBudgetLockQueryPort.lockCategoryWithParentForBudget).toHaveBeenCalledWith(
+        childCategoryId,
         userId,
         { manager },
       );
@@ -170,21 +144,29 @@ describe('UpdateBudgetUseCase', () => {
       await expect(useCase.execute({ userId, budgetId, limitCents: 10000 })).rejects.toThrow(BudgetNotFoundError);
 
       const budget = buildBudget(rootCategoryId, 50000);
-      const root = buildCategory({ id: rootCategoryId, parentId: null });
+      const root = buildCategorySnapshot({ id: rootCategoryId, parentId: null });
       budgetRepository.findByIdAndUserId.mockResolvedValue(budget);
-      categoryRepository.findByIdAndUserId.mockResolvedValue(root);
-      categoryRepository.findByIdsAndUserIdForUpdate.mockResolvedValue([root]);
+      categoryBudgetLockQueryPort.lockCategoryWithParentForBudget.mockResolvedValue(root);
       budgetRepository.findByIdAndUserIdForUpdate.mockResolvedValue(null);
 
       await expect(useCase.execute({ userId, budgetId, limitCents: 10000 })).rejects.toThrow(BudgetNotFoundError);
     });
 
+    it('throws BudgetCategoryNotFoundError when linked category is not found during lock', async () => {
+      const budget = buildBudget(rootCategoryId, 50000);
+      budgetRepository.findByIdAndUserId.mockResolvedValue(budget);
+      categoryBudgetLockQueryPort.lockCategoryWithParentForBudget.mockResolvedValue(null);
+
+      await expect(useCase.execute({ userId, budgetId, limitCents: 40000 })).rejects.toThrow(
+        BudgetCategoryNotFoundError,
+      );
+    });
+
     it('throws BudgetCategoryArchivedError when linked category is archived', async () => {
       const budget = buildBudget(rootCategoryId, 50000);
-      const archived = buildCategory({ id: rootCategoryId, parentId: null, isArchived: true });
+      const archived = buildCategorySnapshot({ id: rootCategoryId, parentId: null, isArchived: true });
       budgetRepository.findByIdAndUserId.mockResolvedValue(budget);
-      categoryRepository.findByIdAndUserId.mockResolvedValue(archived);
-      categoryRepository.findByIdsAndUserIdForUpdate.mockResolvedValue([archived]);
+      categoryBudgetLockQueryPort.lockCategoryWithParentForBudget.mockResolvedValue(archived);
       budgetRepository.findByIdAndUserIdForUpdate.mockResolvedValue(budget);
 
       await expect(useCase.execute({ userId, budgetId, limitCents: 40000 })).rejects.toThrow(
@@ -194,10 +176,9 @@ describe('UpdateBudgetUseCase', () => {
 
     it('throws BudgetCategoryIneligibleError when linked category is not EXPENSE', async () => {
       const budget = buildBudget(rootCategoryId, 50000);
-      const incomeCat = buildCategory({ id: rootCategoryId, parentId: null, type: CategoryType.INCOME });
+      const incomeCat = buildCategorySnapshot({ id: rootCategoryId, parentId: null, type: CategoryType.INCOME });
       budgetRepository.findByIdAndUserId.mockResolvedValue(budget);
-      categoryRepository.findByIdAndUserId.mockResolvedValue(incomeCat);
-      categoryRepository.findByIdsAndUserIdForUpdate.mockResolvedValue([incomeCat]);
+      categoryBudgetLockQueryPort.lockCategoryWithParentForBudget.mockResolvedValue(incomeCat);
       budgetRepository.findByIdAndUserIdForUpdate.mockResolvedValue(budget);
 
       await expect(useCase.execute({ userId, budgetId, limitCents: 40000 })).rejects.toThrow(
@@ -207,10 +188,9 @@ describe('UpdateBudgetUseCase', () => {
 
     it('throws BudgetLimitBelowSubcategoriesSumError when reducing root below children sum', async () => {
       const budget = buildBudget(rootCategoryId, 80000);
-      const root = buildCategory({ id: rootCategoryId, parentId: null });
+      const root = buildCategorySnapshot({ id: rootCategoryId, parentId: null });
       budgetRepository.findByIdAndUserId.mockResolvedValue(budget);
-      categoryRepository.findByIdAndUserId.mockResolvedValue(root);
-      categoryRepository.findByIdsAndUserIdForUpdate.mockResolvedValue([root]);
+      categoryBudgetLockQueryPort.lockCategoryWithParentForBudget.mockResolvedValue(root);
       budgetRepository.findByIdAndUserIdForUpdate.mockResolvedValue(budget);
       budgetRepository.sumChildrenLimitsByParentAndMonth.mockResolvedValue(50000);
 
@@ -221,10 +201,9 @@ describe('UpdateBudgetUseCase', () => {
 
     it('throws BudgetParentLimitExceededError when increasing child beyond parent limit', async () => {
       const budget = buildBudget(childCategoryId, 20000);
-      const child = buildCategory({ id: childCategoryId, parentId: rootCategoryId });
+      const child = buildCategorySnapshot({ id: childCategoryId, parentId: rootCategoryId });
       budgetRepository.findByIdAndUserId.mockResolvedValue(budget);
-      categoryRepository.findByIdAndUserId.mockResolvedValue(child);
-      categoryRepository.findByIdsAndUserIdForUpdate.mockResolvedValue([child]);
+      categoryBudgetLockQueryPort.lockCategoryWithParentForBudget.mockResolvedValue(child);
       budgetRepository.findByIdAndUserIdForUpdate.mockResolvedValue(budget);
       budgetRepository.findParentLimitByChildCategoryAndMonth.mockResolvedValue(50000);
       budgetRepository.sumChildrenLimitsByParentAndMonth.mockResolvedValue(25000);
@@ -240,26 +219,28 @@ describe('UpdateBudgetUseCase', () => {
 
       const initialBudget = buildBudget(rootCategoryId, 20000);
       const movedBudget = buildBudget(targetSubcategoryId, 20000);
-      const initialRoot = buildCategory({ id: rootCategoryId, parentId: null });
-      const targetSubcategory = buildCategory({ id: targetSubcategoryId, parentId: targetParentId });
+      const initialRoot = buildCategorySnapshot({ id: rootCategoryId, parentId: null });
+      const targetSubcategory = buildCategorySnapshot({ id: targetSubcategoryId, parentId: targetParentId });
 
       budgetRepository.findByIdAndUserId.mockResolvedValue(initialBudget);
-      categoryRepository.findByIdAndUserId.mockResolvedValueOnce(initialRoot).mockResolvedValueOnce(targetSubcategory);
-      categoryRepository.findByIdsAndUserIdForUpdate
-        .mockResolvedValueOnce([initialRoot])
-        .mockResolvedValueOnce([targetSubcategory]);
+      categoryBudgetLockQueryPort.lockCategoryWithParentForBudget
+        .mockResolvedValueOnce(initialRoot)
+        .mockResolvedValueOnce(targetSubcategory);
       budgetRepository.findByIdAndUserIdForUpdate.mockResolvedValue(movedBudget);
       budgetRepository.findParentLimitByChildCategoryAndMonth.mockResolvedValue(50000);
       budgetRepository.sumChildrenLimitsByParentAndMonth.mockResolvedValue(20000);
 
       const updated = await useCase.execute({ userId, budgetId, limitCents: 25000 });
 
-      expect(categoryRepository.findByIdsAndUserIdForUpdate).toHaveBeenNthCalledWith(1, [rootCategoryId], userId, {
-        manager,
-      });
-      expect(categoryRepository.findByIdsAndUserIdForUpdate).toHaveBeenNthCalledWith(
+      expect(categoryBudgetLockQueryPort.lockCategoryWithParentForBudget).toHaveBeenNthCalledWith(
+        1,
+        rootCategoryId,
+        userId,
+        { manager },
+      );
+      expect(categoryBudgetLockQueryPort.lockCategoryWithParentForBudget).toHaveBeenNthCalledWith(
         2,
-        [targetSubcategoryId, targetParentId],
+        targetSubcategoryId,
         userId,
         { manager },
       );
@@ -280,14 +261,22 @@ describe('UpdateBudgetUseCase', () => {
       expect(updated.categoryId).toBe(targetSubcategoryId);
 
       // Also validates hierarchy rejection against the moved category's new parent
-      categoryRepository.findByIdAndUserId.mockResolvedValueOnce(initialRoot).mockResolvedValueOnce(targetSubcategory);
-      categoryRepository.findByIdsAndUserIdForUpdate
-        .mockResolvedValueOnce([initialRoot])
-        .mockResolvedValueOnce([targetSubcategory]);
+      categoryBudgetLockQueryPort.lockCategoryWithParentForBudget
+        .mockResolvedValueOnce(initialRoot)
+        .mockResolvedValueOnce(targetSubcategory);
       budgetRepository.sumChildrenLimitsByParentAndMonth.mockResolvedValue(30000);
 
       await expect(useCase.execute({ userId, budgetId, limitCents: 25000 })).rejects.toThrow(
         BudgetParentLimitExceededError,
+      );
+
+      // Throws BudgetCategoryNotFoundError if moved category disappears before re-lock
+      categoryBudgetLockQueryPort.lockCategoryWithParentForBudget
+        .mockResolvedValueOnce(initialRoot)
+        .mockResolvedValueOnce(null);
+
+      await expect(useCase.execute({ userId, budgetId, limitCents: 25000 })).rejects.toThrow(
+        BudgetCategoryNotFoundError,
       );
     });
   });

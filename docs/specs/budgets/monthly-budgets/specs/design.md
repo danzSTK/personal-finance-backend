@@ -22,8 +22,8 @@ Seguindo `docs/architecture/module-boundaries.md` (§5 — padrão `FiscalNotesC
 ```mermaid
 flowchart LR
   BudgetsCoreModule["BudgetsCoreModule\n(BudgetOrmEntity, BudgetRepository,\nBudgetCategoryLifecyclePort)"]
-  CategoriesCoreModule["CategoriesCoreModule\n(Delete/Merge/Update Category UseCases\nusando BudgetCategoryLifecyclePort)"]
-  BudgetsModule["BudgetsModule\n(BudgetsController, UseCases,\nBudgetOverviewQueryRepository)"]
+  CategoriesCoreModule["CategoriesCoreModule\n(UseCases com BudgetCategoryLifecyclePort\n+ CategoryBudgetLockQueryPort)"]
+  BudgetsModule["BudgetsModule\n(BudgetsController, UseCases usando\nCategoryBudgetLockQueryPort,\nBudgetOverviewQueryRepository)"]
   ApiModule["ApiModule"]
 
   BudgetsCoreModule --> CategoriesCoreModule
@@ -39,8 +39,10 @@ flowchart LR
 - **`CategoriesCoreModule`** (`api/src/modules/categories/categories-core.module.ts`):
   - Passa a importar `BudgetsCoreModule`.
   - Injeta `BudgetCategoryLifecyclePort` em `DeleteCategoryUseCase`, `DeleteCategoryWithMergeUseCase` e `UpdateCategoryUseCase`, executando todas as validações e movimentações dentro do mesmo `EntityManager` transacional.
+  - Provê e exporta `CategoryBudgetLockQueryPort` (`CategoryBudgetLockQueryAdapter`) para encapsular consultas e aquisições de locks `FOR UPDATE` de categorias e pais sem expor `ICategoryRepository` para fora de `categories`.
 - **`BudgetsModule`** (`api/src/modules/budgets/budgets.module.ts`):
   - Importa `BudgetsCoreModule` e `CategoriesCoreModule`.
+  - Consome `CategoryBudgetLockQueryPort` em `CreateBudgetUseCase`, `UpdateBudgetUseCase` e `CopyBudgetsUseCase`, mantendo a camada de aplicação de `budgets` desacoplada de `categories/domain` e `categories/infrastructure`.
   - Expõe `BudgetsController`, todos os use cases de `budgets` e o repositório analítico `BudgetOverviewQueryRepository` (leitura CQRS sobre `budgets`, `categories`, `accounts` e `transactions` via `DataSource`, no mesmo padrão de `AccountBalanceRepository`).
   - Registrado em `ApiModule` (`api/src/app/api/api.module.ts`) e `BudgetOrmEntity` registrado em `ENTITIES` (`api/src/config/entities.ts`).
 - **Sem cache Redis em `budgets` na V1** (DEC-005).

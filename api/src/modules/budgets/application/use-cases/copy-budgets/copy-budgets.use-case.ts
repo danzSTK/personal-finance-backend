@@ -11,18 +11,17 @@ import { Budget } from '@/modules/budgets/domain/entities/budget.entity';
 import { BudgetCopySkipReason } from '@/modules/budgets/domain/enums';
 import { InvalidBudgetError } from '@/modules/budgets/domain/errors';
 import { IBudgetRepository } from '@/modules/budgets/domain/repositories';
-import { Category } from '@/modules/categories/domain/entities/category.entity';
-import { ICategoryRepository } from '@/modules/categories/domain/repositories/category.repository.interface';
+import { CategoryBudgetLockQueryPort } from '@/modules/categories/application/ports';
 import { Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { randomUUID } from 'crypto';
-import { DataSource, EntityManager } from 'typeorm';
+import { DataSource } from 'typeorm';
 
 @Injectable()
 export class CopyBudgetsUseCase {
   constructor(
     private readonly budgetRepository: IBudgetRepository,
-    private readonly categoryRepository: ICategoryRepository,
+    private readonly categoryBudgetLockQueryPort: CategoryBudgetLockQueryPort,
     @InjectDataSource()
     private readonly dataSource: DataSource,
   ) {}
@@ -43,10 +42,11 @@ export class CopyBudgetsUseCase {
         manager,
       });
 
-      const categoryById = await this.lockInvolvedCategories(
+      const initialCategoryIds = [...initialSourceBudgets, ...initialTargetBudgets].map(budget => budget.categoryId);
+      const categoryById = await this.categoryBudgetLockQueryPort.lockCategoriesWithParentsForBudget(
+        initialCategoryIds,
         input.userId,
-        [...initialSourceBudgets, ...initialTargetBudgets],
-        manager,
+        { manager },
       );
 
       const sourceBudgets = await this.budgetRepository.listByUserAndMonth(input.userId, input.sourceYearMonth, {
@@ -66,7 +66,11 @@ export class CopyBudgetsUseCase {
         .filter(categoryId => !categoryById.has(categoryId));
 
       if (missingCategoryIds.length > 0) {
-        const extraLocked = await this.lockCategoryIdsWithParents(input.userId, missingCategoryIds, manager);
+        const extraLocked = await this.categoryBudgetLockQueryPort.lockCategoriesWithParentsForBudget(
+          missingCategoryIds,
+          input.userId,
+          { manager },
+        );
         for (const [id, category] of extraLocked.entries()) {
           categoryById.set(id, category);
         }
@@ -253,54 +257,6 @@ export class CopyBudgetsUseCase {
     if (sourceYearMonth === targetYearMonth) {
       throw new BudgetCopySameMonthError();
     }
-  }
-
-  private async lockInvolvedCategories(
-    userId: string,
-    budgets: Budget[],
-    manager: EntityManager,
-  ): Promise<Map<string, Category>> {
-    const allCategories = await this.categoryRepository.listByUserId(userId, true, { manager });
-    const initialById = new Map(allCategories.map(category => [category.id, category]));
-    const idsToLock = new Set<string>();
-
-    for (const budget of budgets) {
-      idsToLock.add(budget.categoryId);
-      const parentId = initialById.get(budget.categoryId)?.parentId;
-      if (parentId) {
-        idsToLock.add(parentId);
-      }
-    }
-
-    return this.lockCategoryIdsWithParents(userId, [...idsToLock], manager);
-  }
-
-  private async lockCategoryIdsWithParents(
-    userId: string,
-    categoryIds: string[],
-    manager: EntityManager,
-  ): Promise<Map<string, Category>> {
-    if (categoryIds.length === 0) {
-      return new Map();
-    }
-
-    const locked = await this.categoryRepository.findByIdsAndUserIdForUpdate(categoryIds, userId, { manager });
-    const categoryById = new Map(locked.map(category => [category.id, category]));
-
-    const missingParentIds = locked
-      .map(category => category.parentId)
-      .filter((parentId): parentId is string => parentId !== null && !categoryById.has(parentId));
-
-    if (missingParentIds.length > 0) {
-      const lockedParents = await this.categoryRepository.findByIdsAndUserIdForUpdate(missingParentIds, userId, {
-        manager,
-      });
-      for (const parent of lockedParents) {
-        categoryById.set(parent.id, parent);
-      }
-    }
-
-    return categoryById;
   }
 
   private buildEmptyResult(sourceYearMonth: string, targetYearMonth: string): CopyBudgetsUseCaseOutput {

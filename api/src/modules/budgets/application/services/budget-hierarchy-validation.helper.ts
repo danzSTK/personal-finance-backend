@@ -6,10 +6,10 @@ import {
   BudgetParentLimitExceededError,
 } from '@/modules/budgets/application/errors';
 import { IBudgetRepository } from '@/modules/budgets/domain/repositories';
-import { Category } from '@/modules/categories/domain/entities/category.entity';
+import { CategoryBudgetEligibilitySnapshot } from '@/modules/categories/application/ports';
 import { EntityManager } from 'typeorm';
 
-export function assertCategoryEligibleForBudgetMutation(category: Category): void {
+export function assertCategoryEligibleForBudgetMutation(category: CategoryBudgetEligibilitySnapshot): void {
   if (!category.canBeManagedByUser || category.type !== CategoryType.EXPENSE) {
     throw new BudgetCategoryIneligibleError();
   }
@@ -22,7 +22,7 @@ export function assertCategoryEligibleForBudgetMutation(category: Category): voi
 export async function assertBudgetHierarchyLimitRespected(input: {
   budgetRepository: IBudgetRepository;
   userId: string;
-  category: Category;
+  category: Pick<CategoryBudgetEligibilitySnapshot, 'id' | 'parentId'>;
   yearMonth: string;
   limitCents: number;
   excludeBudgetId?: string;

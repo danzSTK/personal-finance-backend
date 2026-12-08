@@ -50,8 +50,8 @@ Este documento consolida todas as decisões de produto, arquitetura, banco de da
 
 - **Decisão:** Dividir o módulo seguindo o padrão `FiscalNotesCoreModule` em [module-boundaries.md](../../architecture/module-boundaries.md):
   - `BudgetsCoreModule` encapsula `BudgetOrmEntity`, `IBudgetRepository` (`BudgetRepository`) e exporta `BudgetCategoryLifecyclePort` (`BudgetCategoryLifecycleAdapter`), **sem** importar `CategoriesCoreModule`, `AccountsCoreModule` ou `TransactionsModule`.
-  - `CategoriesCoreModule` importa `BudgetsCoreModule` para validar e mover orçamentos dentro do mesmo `EntityManager` transacional em `DeleteCategoryUseCase`, `DeleteCategoryWithMergeUseCase` e `UpdateCategoryUseCase`.
-  - `BudgetsModule` importa `BudgetsCoreModule` e `CategoriesCoreModule`, expondo `BudgetsController`, os casos de uso de `budgets` e o repositório de leitura CQRS `BudgetOverviewQueryRepository`.
+  - `CategoriesCoreModule` importa `BudgetsCoreModule` para validar e mover orçamentos dentro do mesmo `EntityManager` transacional em `DeleteCategoryUseCase`, `DeleteCategoryWithMergeUseCase` e `UpdateCategoryUseCase`, e exporta `CategoryBudgetLockQueryPort` (`CategoryBudgetLockQueryAdapter`) para encapsular consultas e locks `FOR UPDATE` de categorias e pais.
+  - `BudgetsModule` importa `BudgetsCoreModule` e `CategoriesCoreModule`, consumindo exclusivamente `CategoryBudgetLockQueryPort` (zero acesso direto a `ICategoryRepository`) em `CreateBudgetUseCase`, `UpdateBudgetUseCase` e `CopyBudgetsUseCase`, além de expor `BudgetsController`, os demais casos de uso de `budgets` e o repositório de leitura CQRS `BudgetOverviewQueryRepository`.
 - **Motivos:** Elimina ciclos de dependência (zero `forwardRef()`), preserva fronteiras estritas entre bounded contexts e garante atomicidade transacional no lifecycle compartilhado.
 - **Impacto:** Grafo de módulos estritamente acíclico (`ApiModule` importa `BudgetsModule`).
 
