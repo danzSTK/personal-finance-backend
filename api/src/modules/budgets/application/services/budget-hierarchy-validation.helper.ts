@@ -69,7 +69,7 @@ export async function assertBudgetHierarchyLimitRespected(input: {
     { manager },
   );
 
-  if (currentChildrenSumCents + limitCents > parentLimitCents) {
+  if (BigInt(currentChildrenSumCents) + BigInt(limitCents) > BigInt(parentLimitCents)) {
     throw new BudgetParentLimitExceededError({
       parentCategoryId: category.parentId,
       parentLimitCents,

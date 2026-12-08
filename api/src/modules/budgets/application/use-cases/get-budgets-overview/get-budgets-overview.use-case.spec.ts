@@ -3,6 +3,7 @@ import { RESPONSE_OBJECT_TYPES } from '@/common/models/constants';
 import { ColorToken, IconKey } from '@/common/models/enums';
 import { GetBudgetsOverviewUseCase } from '@/modules/budgets/application/use-cases/get-budgets-overview/get-budgets-overview.use-case';
 import { BudgetPacingStatus, BudgetPeriodType } from '@/modules/budgets/domain/enums';
+import { InvalidBudgetError } from '@/modules/budgets/domain/errors';
 import {
   BudgetOverviewRow,
   CategoryMonthlyConsumptionRow,
@@ -546,6 +547,191 @@ describe('GetBudgetsOverviewUseCase', () => {
         pendingIncomeCents: 350000,
         plannedBalanceCents: 268000,
       });
+    });
+  });
+
+  describe('safe integer bounds (BigInt arithmetic)', () => {
+    it('throws InvalidBudgetError when two independent top-level envelopes sum beyond Number.MAX_SAFE_INTEGER', async () => {
+      overviewQueryRepository.listBudgetsWithCategoriesByMonth.mockResolvedValue([
+        buildRow({
+          budgetId: 'b-alim',
+          categoryId: catAlimentacaoId,
+          limitCents: Number.MAX_SAFE_INTEGER,
+          categoryDisplayName: 'Alimentação',
+        }),
+        buildRow({
+          budgetId: 'b-lazer',
+          categoryId: catLazerId,
+          limitCents: Number.MAX_SAFE_INTEGER,
+          categoryDisplayName: 'Lazer',
+        }),
+      ]);
+
+      await expect(useCase.execute({ userId, timezone: 'America/Sao_Paulo', now })).rejects.toThrow(InvalidBudgetError);
+    });
+
+    it('throws InvalidBudgetError on committedTotalCents overflow and safeToSpendCents underflow in CURRENT period', async () => {
+      overviewQueryRepository.listBudgetsWithCategoriesByMonth.mockResolvedValue([
+        buildRow({
+          budgetId: 'b-alim',
+          categoryId: catAlimentacaoId,
+          limitCents: Number.MAX_SAFE_INTEGER,
+          categoryDisplayName: 'Alimentação',
+        }),
+      ]);
+
+      overviewQueryRepository.getOperationalCashSnapshot.mockResolvedValue({
+        operationalBalanceCents: 1000,
+        reserveBalanceCents: 0,
+        pendingExpensesCents: 1,
+        pendingIncomeCents: 0,
+      });
+
+      await expect(useCase.execute({ userId, timezone: 'America/Sao_Paulo', now })).rejects.toThrow(
+        'committedTotalCents exceeded safe integer range.',
+      );
+
+      overviewQueryRepository.getOperationalCashSnapshot.mockResolvedValue({
+        operationalBalanceCents: -1,
+        reserveBalanceCents: 0,
+        pendingExpensesCents: 0,
+        pendingIncomeCents: 0,
+      });
+
+      await expect(useCase.execute({ userId, timezone: 'America/Sao_Paulo', now })).rejects.toThrow(
+        'safeToSpendCents exceeded safe integer range.',
+      );
+    });
+
+    it('throws InvalidBudgetError on PAST summary consumption overflow and keeps exact netVarianceCents near bounds', async () => {
+      overviewQueryRepository.listBudgetsWithCategoriesByMonth.mockResolvedValue([
+        buildRow({
+          budgetId: 'b-alim',
+          categoryId: catAlimentacaoId,
+          yearMonth: '2026-11',
+          limitCents: 1000,
+          categoryDisplayName: 'Alimentação',
+        }),
+        buildRow({
+          budgetId: 'b-lazer',
+          categoryId: catLazerId,
+          yearMonth: '2026-11',
+          limitCents: 1000,
+          categoryDisplayName: 'Lazer',
+        }),
+      ]);
+
+      overviewQueryRepository.listCategoryMonthlyConsumption.mockResolvedValue([
+        {
+          categoryId: catAlimentacaoId,
+          parentId: null,
+          spentEffectiveCents: 5_000_000_000_000_000,
+          committedPendingCents: 0,
+          transactionCount: 1,
+        },
+        {
+          categoryId: catLazerId,
+          parentId: null,
+          spentEffectiveCents: 0,
+          committedPendingCents: 5_000_000_000_000_000,
+          transactionCount: 1,
+        },
+      ]);
+
+      await expect(
+        useCase.execute({
+          userId,
+          timezone: 'America/Sao_Paulo',
+          yearMonth: '2026-11',
+          now,
+        }),
+      ).rejects.toThrow(InvalidBudgetError);
+
+      overviewQueryRepository.listBudgetsWithCategoriesByMonth.mockResolvedValue([
+        buildRow({
+          budgetId: 'b-alim',
+          categoryId: catAlimentacaoId,
+          yearMonth: '2026-11',
+          limitCents: 1,
+          categoryDisplayName: 'Alimentação',
+        }),
+      ]);
+      overviewQueryRepository.listCategoryMonthlyConsumption.mockResolvedValue([
+        {
+          categoryId: catAlimentacaoId,
+          parentId: null,
+          spentEffectiveCents: Number.MAX_SAFE_INTEGER,
+          committedPendingCents: 0,
+          transactionCount: 1,
+        },
+      ]);
+
+      const exactPast = await useCase.execute({
+        userId,
+        timezone: 'America/Sao_Paulo',
+        yearMonth: '2026-11',
+        now,
+      });
+      expect(exactPast.summary).toMatchObject({
+        object: RESPONSE_OBJECT_TYPES.BUDGET_SUMMARY_PAST,
+        netVarianceCents: 1 - Number.MAX_SAFE_INTEGER,
+      });
+    });
+
+    it('throws InvalidBudgetError on plannedOutflowCents overflow in FUTURE period', async () => {
+      overviewQueryRepository.listBudgetsWithCategoriesByMonth.mockResolvedValue([
+        buildRow({
+          budgetId: 'b-alim',
+          categoryId: catAlimentacaoId,
+          yearMonth: '2027-01',
+          limitCents: Number.MAX_SAFE_INTEGER,
+          categoryDisplayName: 'Alimentação',
+        }),
+      ]);
+      overviewQueryRepository.getFuturePendingSnapshot.mockResolvedValue({
+        pendingExpensesCents: 1,
+        pendingIncomeCents: 0,
+      });
+
+      await expect(
+        useCase.execute({
+          userId,
+          timezone: 'America/Sao_Paulo',
+          yearMonth: '2027-01',
+          now,
+        }),
+      ).rejects.toThrow('plannedOutflowCents exceeded safe integer range.');
+    });
+
+    it('throws InvalidBudgetError when subtree consumption aggregation overflows Number.MAX_SAFE_INTEGER', async () => {
+      overviewQueryRepository.listBudgetsWithCategoriesByMonth.mockResolvedValue([
+        buildRow({
+          budgetId: 'b-alim',
+          categoryId: catAlimentacaoId,
+          limitCents: Number.MAX_SAFE_INTEGER,
+          categoryDisplayName: 'Alimentação',
+        }),
+      ]);
+      overviewQueryRepository.listCategoryMonthlyConsumption.mockResolvedValue([
+        {
+          categoryId: catAlimentacaoId,
+          parentId: null,
+          spentEffectiveCents: Number.MAX_SAFE_INTEGER,
+          committedPendingCents: 0,
+          transactionCount: 1,
+        },
+        {
+          categoryId: catMercadoId,
+          parentId: catAlimentacaoId,
+          spentEffectiveCents: 1,
+          committedPendingCents: 0,
+          transactionCount: 1,
+        },
+      ]);
+
+      await expect(useCase.execute({ userId, timezone: 'America/Sao_Paulo', now })).rejects.toThrow(
+        'spentEffectiveCents exceeded safe integer range.',
+      );
     });
   });
 });

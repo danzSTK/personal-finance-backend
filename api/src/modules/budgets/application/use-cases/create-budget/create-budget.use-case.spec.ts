@@ -336,5 +336,39 @@ describe('CreateBudgetUseCase', () => {
         },
       });
     });
+
+    it('uses exact BigInt comparison near Number.MAX_SAFE_INTEGER for hierarchy limit validation', async () => {
+      const child = buildCategory({ id: childCategoryId, parentId: rootCategoryId });
+      categoryRepository.findByIdAndUserId.mockResolvedValue(child);
+      categoryRepository.findByIdsAndUserIdForUpdate.mockResolvedValue([child]);
+      budgetRepository.findParentLimitByChildCategoryAndMonth.mockResolvedValue(Number.MAX_SAFE_INTEGER);
+      budgetRepository.sumChildrenLimitsByParentAndMonth.mockResolvedValue(Number.MAX_SAFE_INTEGER - 1);
+
+      await expect(
+        useCase.execute({
+          userId,
+          categoryId: childCategoryId,
+          yearMonth: '2026-12',
+          limitCents: 2,
+        }),
+      ).rejects.toMatchObject({
+        constructor: BudgetParentLimitExceededError,
+        details: {
+          parentLimitCents: Number.MAX_SAFE_INTEGER,
+          currentChildrenSumCents: Number.MAX_SAFE_INTEGER - 1,
+          requestedLimitCents: 2,
+          availableForChildrenCents: 1,
+        },
+      });
+
+      const exactSaved = await useCase.execute({
+        userId,
+        categoryId: childCategoryId,
+        yearMonth: '2026-12',
+        limitCents: 1,
+      });
+
+      expect(exactSaved.limitCents).toBe(1);
+    });
   });
 });

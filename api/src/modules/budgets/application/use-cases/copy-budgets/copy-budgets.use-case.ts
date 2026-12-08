@@ -73,14 +73,14 @@ export class CopyBudgetsUseCase {
       }
 
       const effectiveTargetLimitByCategoryId = new Map<string, number>();
-      const effectiveTargetChildrenSumByParentId = new Map<string, number>();
+      const effectiveTargetChildrenSumByParentId = new Map<string, bigint>();
 
       for (const targetBudget of targetBudgets) {
         effectiveTargetLimitByCategoryId.set(targetBudget.categoryId, targetBudget.limitCents);
         const category = categoryById.get(targetBudget.categoryId);
         if (category && category.parentId !== null) {
-          const currentSum = effectiveTargetChildrenSumByParentId.get(category.parentId) ?? 0;
-          effectiveTargetChildrenSumByParentId.set(category.parentId, currentSum + targetBudget.limitCents);
+          const currentSum = effectiveTargetChildrenSumByParentId.get(category.parentId) ?? 0n;
+          effectiveTargetChildrenSumByParentId.set(category.parentId, currentSum + BigInt(targetBudget.limitCents));
         }
       }
 
@@ -140,9 +140,9 @@ export class CopyBudgetsUseCase {
         }
 
         if (category.parentId === null) {
-          const targetChildrenSum = effectiveTargetChildrenSumByParentId.get(category.id) ?? 0;
+          const targetChildrenSum = effectiveTargetChildrenSumByParentId.get(category.id) ?? 0n;
 
-          if (sourceBudget.limitCents < targetChildrenSum) {
+          if (BigInt(sourceBudget.limitCents) < targetChildrenSum) {
             skippedConflictCount += 1;
             skipped.push({
               categoryId: category.id,
@@ -178,9 +178,12 @@ export class CopyBudgetsUseCase {
         }
 
         const targetParentLimit = effectiveTargetLimitByCategoryId.get(category.parentId);
-        const currentChildrenSum = effectiveTargetChildrenSumByParentId.get(category.parentId) ?? 0;
+        const currentChildrenSum = effectiveTargetChildrenSumByParentId.get(category.parentId) ?? 0n;
 
-        if (targetParentLimit !== undefined && currentChildrenSum + sourceBudget.limitCents > targetParentLimit) {
+        if (
+          targetParentLimit !== undefined &&
+          currentChildrenSum + BigInt(sourceBudget.limitCents) > BigInt(targetParentLimit)
+        ) {
           skippedConflictCount += 1;
           skipped.push({
             categoryId: category.id,
@@ -204,7 +207,7 @@ export class CopyBudgetsUseCase {
 
         childrenToSave.push(newBudget);
         effectiveTargetLimitByCategoryId.set(category.id, newBudget.limitCents);
-        effectiveTargetChildrenSumByParentId.set(category.parentId, currentChildrenSum + newBudget.limitCents);
+        effectiveTargetChildrenSumByParentId.set(category.parentId, currentChildrenSum + BigInt(newBudget.limitCents));
         copied.push({
           id: newBudget.id,
           categoryId: newBudget.categoryId,

@@ -8,6 +8,7 @@ import {
 import { BudgetPacingStatus, BudgetPeriodType } from '@/modules/budgets/domain/enums';
 import { InvalidBudgetError } from '@/modules/budgets/domain/errors';
 import { BudgetCalendarContext } from '@/modules/budgets/domain/services/budget-calendar.calculator';
+import { safeAddCents } from '@/modules/budgets/domain/services/safe-cents-arithmetic';
 
 export interface ComputeBudgetMetricsInput {
   limitCents: number;
@@ -86,10 +87,7 @@ export function computeBudgetMetrics(input: ComputeBudgetMetricsInput): Computed
   assertNonNegativeSafeInteger(committedPendingCents, 'committedPendingCents');
   assertNonNegativeSafeInteger(transactionCount, 'transactionCount');
 
-  const consumedTotalCents = spentEffectiveCents + committedPendingCents;
-  if (!Number.isSafeInteger(consumedTotalCents)) {
-    throw new InvalidBudgetError('consumedTotalCents exceeded safe integer range.');
-  }
+  const consumedTotalCents = safeAddCents(spentEffectiveCents, committedPendingCents, 'consumedTotalCents');
 
   if (!Number.isSafeInteger(calendar.daysInMonth) || calendar.daysInMonth < 1) {
     throw new InvalidBudgetError('calendar.daysInMonth must be a positive safe integer.');

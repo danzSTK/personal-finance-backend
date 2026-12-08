@@ -253,5 +253,41 @@ describe('CopyBudgetsUseCase', () => {
         }),
       ]);
     });
+
+    it('accumulates and compares target children limits in BigInt without precision loss near Number.MAX_SAFE_INTEGER', async () => {
+      const rootCat = buildCategory(rootId, 'Alimentação', null);
+      const child1Cat = buildCategory(child1Id, 'Mercado', rootId);
+      const child2Cat = buildCategory(child2Id, 'Delivery', rootId);
+      const allCategories = [rootCat, child1Cat, child2Cat];
+
+      // Target already has two children summing Number.MAX_SAFE_INTEGER + 2 (9007199254740993n),
+      // which in IEEE-754 number would round down to 9007199254740992 if summed as float.
+      const sourceBudgets = [buildBudget('b-root', rootId, '2026-12', Number.MAX_SAFE_INTEGER)];
+      const targetBudgets = [
+        buildBudget('t-child1', child1Id, '2027-01', Number.MAX_SAFE_INTEGER),
+        buildBudget('t-child2', child2Id, '2027-01', 2),
+      ];
+
+      budgetRepository.listByUserAndMonth.mockImplementation((_userId, yearMonth) => {
+        return Promise.resolve(yearMonth === '2026-12' ? sourceBudgets : targetBudgets);
+      });
+      categoryRepository.listByUserId.mockResolvedValue(allCategories);
+      categoryRepository.findByIdsAndUserIdForUpdate.mockResolvedValue(allCategories);
+
+      const result = await useCase.execute({
+        userId,
+        sourceYearMonth: '2026-12',
+        targetYearMonth: '2027-01',
+      });
+
+      expect(result.copiedCount).toBe(0);
+      expect(result.skippedConflictCount).toBe(1);
+      expect(result.skipped).toEqual([
+        expect.objectContaining({
+          categoryId: rootId,
+          reason: BudgetCopySkipReason.LIMIT_BELOW_SUBCATEGORIES_SUM,
+        }),
+      ]);
+    });
   });
 });

@@ -11,7 +11,14 @@ import {
   CategoryMonthlyConsumptionRow,
   IBudgetOverviewQueryRepository,
 } from '@/modules/budgets/domain/repositories';
-import { BudgetCalendarContext, computeBudgetMetrics, resolveBudgetCalendar } from '@/modules/budgets/domain/services';
+import {
+  BudgetCalendarContext,
+  computeBudgetMetrics,
+  resolveBudgetCalendar,
+  safeAddCents,
+  safeSubtractCents,
+  safeSumCents,
+} from '@/modules/budgets/domain/services';
 import { Injectable } from '@nestjs/common';
 
 interface ConsumptionAccumulator {
@@ -108,9 +115,17 @@ export class GetBudgetsOverviewUseCase {
       return;
     }
 
-    existing.spentEffectiveCents += row.spentEffectiveCents;
-    existing.committedPendingCents += row.committedPendingCents;
-    existing.transactionCount += row.transactionCount;
+    existing.spentEffectiveCents = safeAddCents(
+      existing.spentEffectiveCents,
+      row.spentEffectiveCents,
+      'spentEffectiveCents',
+    );
+    existing.committedPendingCents = safeAddCents(
+      existing.committedPendingCents,
+      row.committedPendingCents,
+      'committedPendingCents',
+    );
+    existing.transactionCount = safeAddCents(existing.transactionCount, row.transactionCount, 'transactionCount');
   }
 
   private buildOverviewItems(
@@ -198,8 +213,15 @@ export class GetBudgetsOverviewUseCase {
       });
 
       const subcategories = childrenByParentId.get(row.categoryId) ?? [];
-      const subcategoriesAllocatedCents = subcategories.reduce((sum, sub) => sum + sub.limitCents, 0);
-      const subcategoriesUnallocatedCents = row.limitCents - subcategoriesAllocatedCents;
+      const subcategoriesAllocatedCents = safeSumCents(
+        subcategories.map(sub => sub.limitCents),
+        'subcategoriesAllocatedCents',
+      );
+      const subcategoriesUnallocatedCents = safeSubtractCents(
+        row.limitCents,
+        subcategoriesAllocatedCents,
+        'subcategoriesUnallocatedCents',
+      );
 
       const rootItem: BudgetOverviewItemOutput = {
         object: RESPONSE_OBJECT_TYPES.BUDGET_ITEM,
@@ -236,14 +258,32 @@ export class GetBudgetsOverviewUseCase {
     topLevelEnvelopes: BudgetOverviewItemOutput[],
     allItems: BudgetOverviewItemOutput[],
   ): Promise<BudgetOverviewSummaryOutput> {
-    const totalBudgetedCents = topLevelEnvelopes.reduce((sum, item) => sum + item.limitCents, 0);
-    const unspentBudgetsCents = topLevelEnvelopes.reduce((sum, item) => sum + item.remainingCents, 0);
+    const totalBudgetedCents = safeSumCents(
+      topLevelEnvelopes.map(item => item.limitCents),
+      'totalBudgetedCents',
+    );
+    const unspentBudgetsCents = safeSumCents(
+      topLevelEnvelopes.map(item => item.remainingCents),
+      'unspentBudgetsCents',
+    );
 
     if (calendar.periodType === BudgetPeriodType.CURRENT) {
       const snapshot = await this.overviewQueryRepository.getOperationalCashSnapshot(userId, calendar.monthEnd);
-      const committedTotalCents = snapshot.pendingExpensesCents + unspentBudgetsCents;
-      const safeToSpendCents = snapshot.operationalBalanceCents - committedTotalCents;
-      const projectedSafeToSpendCents = safeToSpendCents + snapshot.pendingIncomeCents;
+      const committedTotalCents = safeAddCents(
+        snapshot.pendingExpensesCents,
+        unspentBudgetsCents,
+        'committedTotalCents',
+      );
+      const safeToSpendCents = safeSubtractCents(
+        snapshot.operationalBalanceCents,
+        committedTotalCents,
+        'safeToSpendCents',
+      );
+      const projectedSafeToSpendCents = safeAddCents(
+        safeToSpendCents,
+        snapshot.pendingIncomeCents,
+        'projectedSafeToSpendCents',
+      );
 
       return {
         object: RESPONSE_OBJECT_TYPES.BUDGET_SUMMARY_CURRENT,
@@ -260,12 +300,25 @@ export class GetBudgetsOverviewUseCase {
     }
 
     if (calendar.periodType === BudgetPeriodType.PAST) {
-      const totalSpentEffectiveCents = topLevelEnvelopes.reduce((sum, item) => sum + item.spentEffectiveCents, 0);
-      const totalCommittedPendingCents = topLevelEnvelopes.reduce((sum, item) => sum + item.committedPendingCents, 0);
-      const totalConsumedCents = totalSpentEffectiveCents + totalCommittedPendingCents;
+      const totalSpentEffectiveCents = safeSumCents(
+        topLevelEnvelopes.map(item => item.spentEffectiveCents),
+        'totalSpentEffectiveCents',
+      );
+      const totalCommittedPendingCents = safeSumCents(
+        topLevelEnvelopes.map(item => item.committedPendingCents),
+        'totalCommittedPendingCents',
+      );
+      const totalConsumedCents = safeAddCents(
+        totalSpentEffectiveCents,
+        totalCommittedPendingCents,
+        'totalConsumedCents',
+      );
       const totalRemainingCents = unspentBudgetsCents;
-      const totalExceededCents = topLevelEnvelopes.reduce((sum, item) => sum + item.exceededCents, 0);
-      const netVarianceCents = totalBudgetedCents - totalConsumedCents;
+      const totalExceededCents = safeSumCents(
+        topLevelEnvelopes.map(item => item.exceededCents),
+        'totalExceededCents',
+      );
+      const netVarianceCents = safeSubtractCents(totalBudgetedCents, totalConsumedCents, 'netVarianceCents');
       const budgetsCount = allItems.length;
       const exceededBudgetsCount = allItems.filter(item => item.status === BudgetPacingStatus.EXCEEDED).length;
 
@@ -288,8 +341,12 @@ export class GetBudgetsOverviewUseCase {
       monthStart: calendar.monthStart,
       monthEnd: calendar.monthEnd,
     });
-    const plannedOutflowCents = snapshot.pendingExpensesCents + unspentBudgetsCents;
-    const plannedBalanceCents = snapshot.pendingIncomeCents - plannedOutflowCents;
+    const plannedOutflowCents = safeAddCents(snapshot.pendingExpensesCents, unspentBudgetsCents, 'plannedOutflowCents');
+    const plannedBalanceCents = safeSubtractCents(
+      snapshot.pendingIncomeCents,
+      plannedOutflowCents,
+      'plannedBalanceCents',
+    );
 
     return {
       object: RESPONSE_OBJECT_TYPES.BUDGET_SUMMARY_FUTURE,
