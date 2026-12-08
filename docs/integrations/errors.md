@@ -132,15 +132,33 @@ Erros de DTO usam `VALIDATION_ERROR`.
 
 | Code                                   | Status | Quando                                                         |
 | -------------------------------------- | -----: | -------------------------------------------------------------- |
+| `CATEGORY_HAS_BUDGETS`                 |  `409` | `DELETE /categories/:id` bloqueado porque a categoria possui orçamentos vinculados (`details: { budgetsCount }`) |
 | `CATEGORY_HAS_TRANSACTIONS`            |  `409` | Categoria tem transações e precisa de merge antes do delete    |
 | `CATEGORY_INVALID_LIST_QUERY`          |  `400` | Filtros/paginação da listagem são inválidos                    |
 | `CATEGORY_INVALID_MERGE`               |  `409` | Merge/delete com categoria alvo inválida                       |
+| `CATEGORY_MERGE_BUDGET_CONFLICT`       |  `409` | `delete-with-merge` bloqueado porque origem e destino já possuem orçamento no mesmo `yearMonth` (`details: { conflictingYearMonths }`) |
+| `CATEGORY_MERGE_BUDGET_LIMIT_EXCEEDED` |  `409` | `delete-with-merge` bloqueado porque mover orçamento violaria `sum(childrenLimits) <= parentLimit` no destino (`details: { conflicts }`) |
+| `CATEGORY_MOVE_BUDGET_LIMIT_EXCEEDED`  |  `409` | `PATCH /categories/:id` (mudança de `parentId`) bloqueado porque excederia o limite da nova categoria pai (`details: { conflicts }`) |
 | `CATEGORY_NAME_ALREADY_EXISTS`         |  `409` | Já existe categoria ativa com mesmo nome normalizado e tipo    |
 | `CATEGORY_NOT_FOUND`                   |  `404` | Categoria não existe, não pertence ao usuário ou não é visível |
 | `CATEGORY_NOT_MANAGEABLE`              |  `409` | Categoria de sistema/técnica/arquivada não aceita essa ação    |
 | `CATEGORY_UPDATE_EMPTY`                |  `409` | PATCH não trouxe nenhum campo editável                         |
 | `INVALID_CATEGORY`                     |  `400` | Campo de categoria viola regra de domínio                      |
 | `TECHNICAL_CATEGORY_CANNOT_BE_CREATED` |  `400` | Frontend tentou criar categoria técnica manualmente            |
+
+## Budgets
+
+| Code | Status | Quando |
+| --- | ---: | --- |
+| `INVALID_BUDGET` | `400` | `yearMonth` fora de `YYYY-MM` (ano `1000`–`9999`) ou `limitCents` fora de `1..MAX_SAFE_INTEGER` |
+| `BUDGET_COPY_SAME_MONTH` | `400` | `sourceYearMonth === targetYearMonth` em `POST /budgets/copy` |
+| `BUDGET_NOT_FOUND` | `404` | Orçamento inexistente ou pertencente a outro usuário |
+| `BUDGET_CATEGORY_NOT_FOUND` | `404` | `categoryId` inexistente ou pertencente a outro usuário |
+| `BUDGET_ALREADY_EXISTS` | `409` | Já existe orçamento para `(userId, categoryId, yearMonth)` |
+| `BUDGET_CATEGORY_INELIGIBLE` | `409` | Categoria não é `EXPENSE` gerenciável (`INCOME`, `INVESTMENT`, `TRANSFER`, `ADJUSTMENT` ou `isSystem = true`) |
+| `BUDGET_CATEGORY_ARCHIVED` | `409` | Tentativa de criar (`POST /budgets`) ou atualizar (`PATCH /budgets/:id`) orçamento em categoria arquivada |
+| `BUDGET_PARENT_LIMIT_EXCEEDED` | `409` | Criar/aumentar orçamento de subcategoria excederia `limitCents` da categoria pai no mesmo mês (`details: { parentCategoryId, parentLimitCents, currentChildrenSumCents, requestedLimitCents, availableForChildrenCents }`) |
+| `BUDGET_LIMIT_BELOW_SUBCATEGORIES_SUM` | `409` | Criar/reduzir orçamento de categoria pai para valor abaixo da soma das subcategorias orçadas no mesmo mês (`details: { childrenSumCents, requestedLimitCents, deficitCents }`) |
 
 ## Transactions
 

@@ -27,9 +27,9 @@ diagnóstico local.
 
 ## Catálogos
 
-- [E2E](./e2e/README.md): bordas HTTP e contratos NestJS.
+- [E2E](./e2e/README.md): bordas HTTP e contratos NestJS (inclui [budgets](./e2e/budgets.md)).
 - [Integração](./integration/README.md): PostgreSQL, Redis, BullMQ, Toxiproxy,
-  processos e componentes reais.
+  processos e componentes reais (inclui [budgets-postgres](./integration/budgets-postgres.md)).
 
 ## Regra de manutenção
 

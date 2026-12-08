@@ -2,7 +2,7 @@
 area: integrations
 type: index
 status: current
-last_reviewed: 2026-07-23
+last_reviewed: 2026-12-08
 related:
   - ../architecture.md
   - ../auth/README.md
@@ -60,6 +60,8 @@ Para métodos mutáveis, configure `CSRF_ALLOWED_ORIGINS` com as origens do fron
 - [Accounts architecture](../accounts/README.md)
 - [Categories integration](./categories/README.md)
 - [Categories architecture](../categories/README.md)
+- [Budgets integration](./budgets/README.md)
+- [Budgets architecture](../budgets/README.md)
 - [Transactions integration](./transactions/README.md)
 - [Transactions architecture](../transactions/README.md)
 - [Fiscal notes integration](./fiscal-notes/README.md)
