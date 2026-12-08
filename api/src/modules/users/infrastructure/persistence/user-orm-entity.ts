@@ -1,4 +1,6 @@
+import { DEFAULT_USER_TIMEZONE } from '@/common/models/constants';
 import { UserStatus } from '@/common/models/enums';
+import { BudgetOrmEntity } from '@/modules/budgets/infrastructure/persistence/model/budget-orm.entity';
 import { TransactionOrmEntity } from '@/modules/transactions/infrastructure/persistence/transaction-orm.entity';
 import { AccountOrmEntity } from '@/modules/accounts/infrastructure/persistence/account.entity';
 import { AssetOrmEntity } from '@/modules/assets/infrastructure/persistence/asset-orm.entity';
@@ -23,6 +25,7 @@ import { AuthProviderOrmEntity } from './auth-provider-orm.entity';
 @Index('idx_users_email', ['email'], { unique: true })
 @Check('CHK_users_status', `"status" IN ('PENDING_PROFILE', 'PENDING_EMAIL_VERIFICATION', 'ACTIVE', 'BLOCKED')`)
 @Check('CHK_users_credential_version', `"credential_version" > 0`)
+@Check('CHK_users_timezone_format', `"timezone" ~ '^[A-Za-z0-9_+-]+(/[A-Za-z0-9_+-]+){0,2}$'`)
 @Unique('UQ_user_name', ['userName'])
 @Unique('UQ_users_avatar_asset_id', ['avatarAssetId'])
 export class UserOrmEntity {
@@ -73,6 +76,9 @@ export class UserOrmEntity {
   @Column({ name: 'credential_version', type: 'integer', nullable: false, default: 1 })
   credentialVersion!: number;
 
+  @Column({ name: 'timezone', type: 'varchar', length: 64, nullable: false, default: DEFAULT_USER_TIMEZONE })
+  timezone!: string;
+
   @Column({ name: 'last_changelog_seen_at', type: 'timestamptz', nullable: true, default: null })
   lastChangelogSeenAt!: Date | null;
 
@@ -97,6 +103,9 @@ export class UserOrmEntity {
 
   @OneToMany(() => TransactionOrmEntity, transaction => transaction.user)
   transactions!: TransactionOrmEntity[];
+
+  @OneToMany(() => BudgetOrmEntity, budget => budget.user)
+  budgets!: BudgetOrmEntity[];
 
   @OneToMany(() => AuthProviderOrmEntity, authProvider => authProvider.user, { cascade: ['insert', 'update'] })
   authProviders!: AuthProviderOrmEntity[];

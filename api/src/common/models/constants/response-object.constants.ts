@@ -25,6 +25,12 @@ export const RESPONSE_OBJECT_TYPES = {
   FISCAL_NOTE_SUMMARY: 'fiscal_note.summary',
   FISCAL_NOTE_SUMMARY_TOTALS: 'fiscal_note.summary_totals',
   USER_CHANGELOG_SEEN: 'user.changelog_seen',
+  BUDGET_ITEM: 'budget.item',
+  BUDGET_OVERVIEW: 'budget.overview',
+  BUDGET_SUMMARY_CURRENT: 'budget.summary.current',
+  BUDGET_SUMMARY_PAST: 'budget.summary.past',
+  BUDGET_SUMMARY_FUTURE: 'budget.summary.future',
+  BUDGET_COPY_RESULT: 'budget.copy_result',
 } as const;
 
 export type ResponseObjectType = (typeof RESPONSE_OBJECT_TYPES)[keyof typeof RESPONSE_OBJECT_TYPES];
