@@ -8,10 +8,11 @@ import { UpdateBudgetUseCaseInput } from '@/modules/budgets/application/use-case
 import { Budget } from '@/modules/budgets/domain/entities/budget.entity';
 import { InvalidBudgetError } from '@/modules/budgets/domain/errors';
 import { IBudgetRepository } from '@/modules/budgets/domain/repositories';
+import { Category } from '@/modules/categories/domain/entities/category.entity';
 import { ICategoryRepository } from '@/modules/categories/domain/repositories/category.repository.interface';
 import { Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
-import { DataSource } from 'typeorm';
+import { DataSource, EntityManager } from 'typeorm';
 
 @Injectable()
 export class UpdateBudgetUseCase {
@@ -39,32 +40,19 @@ export class UpdateBudgetUseCase {
         throw new BudgetNotFoundError();
       }
 
-      const initialCategory = await this.categoryRepository.findByIdAndUserId(initialBudget.categoryId, input.userId, {
-        manager,
-      });
-      if (!initialCategory) {
-        throw new BudgetCategoryNotFoundError();
-      }
-
-      const lockIds = initialCategory.parentId ? [initialCategory.id, initialCategory.parentId] : [initialCategory.id];
-      const lockedCategories = await this.categoryRepository.findByIdsAndUserIdForUpdate(lockIds, input.userId, {
-        manager,
-      });
-
-      const category = lockedCategories.find(item => item.id === initialBudget.categoryId) ?? null;
-      if (!category) {
-        throw new BudgetCategoryNotFoundError();
-      }
-
-      if (category.parentId && category.parentId !== initialCategory.parentId) {
-        await this.categoryRepository.findByIdAndUserIdForUpdate(category.parentId, input.userId, { manager });
-      }
+      let category = await this.lockCategoryWithParent(initialBudget.categoryId, input.userId, manager);
 
       const budget = await this.budgetRepository.findByIdAndUserIdForUpdate(input.budgetId, input.userId, {
         manager,
       });
       if (!budget) {
         throw new BudgetNotFoundError();
+      }
+
+      // Se um DeleteCategoryWithMergeUseCase concorrente moveu budget.categoryId antes do lock,
+      // travamos e validamos a categoria atualizada (e seu eventual pai) em ordem deterministica.
+      if (budget.categoryId !== category.id) {
+        category = await this.lockCategoryWithParent(budget.categoryId, input.userId, manager);
       }
 
       assertCategoryEligibleForBudgetMutation(category);
@@ -83,5 +71,30 @@ export class UpdateBudgetUseCase {
 
       return this.budgetRepository.save(budget, { manager });
     });
+  }
+
+  private async lockCategoryWithParent(categoryId: string, userId: string, manager: EntityManager): Promise<Category> {
+    const initialCategory = await this.categoryRepository.findByIdAndUserId(categoryId, userId, {
+      manager,
+    });
+    if (!initialCategory) {
+      throw new BudgetCategoryNotFoundError();
+    }
+
+    const lockIds = initialCategory.parentId ? [initialCategory.id, initialCategory.parentId] : [initialCategory.id];
+    const lockedCategories = await this.categoryRepository.findByIdsAndUserIdForUpdate(lockIds, userId, {
+      manager,
+    });
+
+    const category = lockedCategories.find(item => item.id === categoryId) ?? null;
+    if (!category) {
+      throw new BudgetCategoryNotFoundError();
+    }
+
+    if (category.parentId && category.parentId !== initialCategory.parentId) {
+      await this.categoryRepository.findByIdAndUserIdForUpdate(category.parentId, userId, { manager });
+    }
+
+    return category;
   }
 }

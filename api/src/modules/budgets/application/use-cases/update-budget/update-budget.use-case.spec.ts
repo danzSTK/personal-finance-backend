@@ -233,5 +233,62 @@ describe('UpdateBudgetUseCase', () => {
         BudgetParentLimitExceededError,
       );
     });
+
+    it('re-locks and validates against the moved category when a concurrent merge changes budget.categoryId before budget lock', async () => {
+      const targetParentId = '55555555-5555-4555-a555-555555555555';
+      const targetSubcategoryId = '66666666-6666-4666-a666-666666666666';
+
+      const initialBudget = buildBudget(rootCategoryId, 20000);
+      const movedBudget = buildBudget(targetSubcategoryId, 20000);
+      const initialRoot = buildCategory({ id: rootCategoryId, parentId: null });
+      const targetSubcategory = buildCategory({ id: targetSubcategoryId, parentId: targetParentId });
+
+      budgetRepository.findByIdAndUserId.mockResolvedValue(initialBudget);
+      categoryRepository.findByIdAndUserId.mockResolvedValueOnce(initialRoot).mockResolvedValueOnce(targetSubcategory);
+      categoryRepository.findByIdsAndUserIdForUpdate
+        .mockResolvedValueOnce([initialRoot])
+        .mockResolvedValueOnce([targetSubcategory]);
+      budgetRepository.findByIdAndUserIdForUpdate.mockResolvedValue(movedBudget);
+      budgetRepository.findParentLimitByChildCategoryAndMonth.mockResolvedValue(50000);
+      budgetRepository.sumChildrenLimitsByParentAndMonth.mockResolvedValue(20000);
+
+      const updated = await useCase.execute({ userId, budgetId, limitCents: 25000 });
+
+      expect(categoryRepository.findByIdsAndUserIdForUpdate).toHaveBeenNthCalledWith(1, [rootCategoryId], userId, {
+        manager,
+      });
+      expect(categoryRepository.findByIdsAndUserIdForUpdate).toHaveBeenNthCalledWith(
+        2,
+        [targetSubcategoryId, targetParentId],
+        userId,
+        { manager },
+      );
+      expect(budgetRepository.findParentLimitByChildCategoryAndMonth).toHaveBeenCalledWith(
+        userId,
+        targetParentId,
+        '2026-12',
+        { manager },
+      );
+      expect(budgetRepository.sumChildrenLimitsByParentAndMonth).toHaveBeenCalledWith(
+        userId,
+        targetParentId,
+        '2026-12',
+        budgetId,
+        { manager },
+      );
+      expect(updated.limitCents).toBe(25000);
+      expect(updated.categoryId).toBe(targetSubcategoryId);
+
+      // Also validates hierarchy rejection against the moved category's new parent
+      categoryRepository.findByIdAndUserId.mockResolvedValueOnce(initialRoot).mockResolvedValueOnce(targetSubcategory);
+      categoryRepository.findByIdsAndUserIdForUpdate
+        .mockResolvedValueOnce([initialRoot])
+        .mockResolvedValueOnce([targetSubcategory]);
+      budgetRepository.sumChildrenLimitsByParentAndMonth.mockResolvedValue(30000);
+
+      await expect(useCase.execute({ userId, budgetId, limitCents: 25000 })).rejects.toThrow(
+        BudgetParentLimitExceededError,
+      );
+    });
   });
 });

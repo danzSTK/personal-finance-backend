@@ -10,6 +10,7 @@ import {
 import { CacheKeys } from '@/common/utils/cache-keys.factory';
 import { ENTITIES } from '@/config/entities';
 import { AddCategorySubcategories1789200000000 } from '@/database/migrations/1789200000000-AddCategorySubcategories';
+import { AddUserTimezoneAndBudgets1789300000000 } from '@/database/migrations/1789300000000-AddUserTimezoneAndBudgets';
 import { RedisService } from '@/database/redis/redis.service';
 import {
   CategoryHasActiveSubcategoriesError,
@@ -218,11 +219,17 @@ describe('Categories subcategories PostgreSQL 16 + Redis 7 integration', () => {
   describe('Bloco A — Migration up/down/up, compatibilidade N/N+1 e proteção no PostgreSQL', () => {
     it('executes AddCategorySubcategories1789200000000 up -> down -> up cleanly with structural idempotency', async () => {
       const migration = new AddCategorySubcategories1789200000000();
+      const budgetsMigration = new AddUserTimezoneAndBudgets1789300000000();
 
       await assertUpSchemaPresent();
 
+      let budgetsRolledBack = false;
       let migrationRolledBack = false;
       try {
+        // Reverte antes a migration posterior (1789300000000), cujo trigger em categories.parent_id depende desta coluna.
+        await runMigration(queryRunner => budgetsMigration.down(queryRunner));
+        budgetsRolledBack = true;
+
         await runMigration(queryRunner => migration.down(queryRunner));
         migrationRolledBack = true;
 
@@ -255,6 +262,9 @@ describe('Categories subcategories PostgreSQL 16 + Redis 7 integration', () => {
       } finally {
         if (migrationRolledBack) {
           await runMigration(queryRunner => migration.up(queryRunner));
+        }
+        if (budgetsRolledBack) {
+          await runMigration(queryRunner => budgetsMigration.up(queryRunner));
         }
       }
 
