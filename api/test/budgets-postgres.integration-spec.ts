@@ -43,6 +43,7 @@ interface ConstraintRow {
   conname: string;
   contype: string;
   confdeltype: string;
+  convalidated: boolean;
   definition: string;
 }
 
@@ -169,6 +170,13 @@ describe('Budgets PostgreSQL 16 integration', () => {
           `INSERT INTO "users" ("id", "email", "status", "credential_version", "timezone") VALUES ($1, $2, $3, 1, $4)`,
           [randomUUID(), `bad-empty-${randomUUID()}@example.com`, UserStatus.ACTIVE, ''],
         ),
+      ).rejects.toMatchObject({
+        driverError: { code: '23514', constraint: 'CHK_users_timezone_format' },
+      });
+
+      // Invalid timezone on UPDATE also fails immediately even while CHK_users_timezone_format is NOT VALID
+      await expect(
+        dataSource!.query(`UPDATE "users" SET "timezone" = $1 WHERE "id" = $2`, ['America/Sao Paulo', userId]),
       ).rejects.toMatchObject({
         driverError: { code: '23514', constraint: 'CHK_users_timezone_format' },
       });
@@ -543,6 +551,52 @@ describe('Budgets PostgreSQL 16 integration', () => {
         if (rolledBack) {
           await runMigration(queryRunner => migration.up(queryRunner));
         }
+      }
+
+      await assertBudgetsSchemaPresent();
+    });
+
+    it('creates CHK_users_timezone_format as NOT VALID, enforces it on new writes immediately, and allows VALIDATE CONSTRAINT in a later transaction', async () => {
+      const migration = new AddUserTimezoneAndBudgets1789300000000();
+
+      const beforeValidation = await loadConstraints('public.users');
+      expect(beforeValidation.find(row => row.conname === 'CHK_users_timezone_format')).toMatchObject({
+        contype: 'c',
+        convalidated: false,
+      });
+
+      const userId = await createUserFixture('validate-tz');
+      await expect(
+        dataSource!.query(
+          `INSERT INTO "users" ("id", "email", "status", "credential_version", "timezone") VALUES ($1, $2, $3, 1, $4)`,
+          [randomUUID(), `invalid-tz-insert-${randomUUID()}@example.com`, UserStatus.ACTIVE, 'Invalid Timezone'],
+        ),
+      ).rejects.toMatchObject({
+        driverError: { code: '23514', constraint: 'CHK_users_timezone_format' },
+      });
+
+      await expect(
+        dataSource!.query(`UPDATE "users" SET "timezone" = $1 WHERE "id" = $2`, [
+          'Invalid/Timezone/Extra/Part',
+          userId,
+        ]),
+      ).rejects.toMatchObject({
+        driverError: { code: '23514', constraint: 'CHK_users_timezone_format' },
+      });
+
+      try {
+        await dataSource!.transaction(async manager => {
+          await manager.query(`ALTER TABLE "users" VALIDATE CONSTRAINT "CHK_users_timezone_format"`);
+        });
+
+        const afterValidation = await loadConstraints('public.users');
+        expect(afterValidation.find(row => row.conname === 'CHK_users_timezone_format')).toMatchObject({
+          contype: 'c',
+          convalidated: true,
+        });
+      } finally {
+        await runMigration(queryRunner => migration.down(queryRunner));
+        await runMigration(queryRunner => migration.up(queryRunner));
       }
 
       await assertBudgetsSchemaPresent();
@@ -1572,6 +1626,7 @@ describe('Budgets PostgreSQL 16 integration', () => {
     const userConstraints = await loadConstraints('public.users');
     expect(userConstraints.find(row => row.conname === 'CHK_users_timezone_format')).toMatchObject({
       contype: 'c',
+      convalidated: false,
     });
 
     const budgetColumns = await dataSource!.query<ColumnMetadataRow[]>(`
@@ -1638,6 +1693,7 @@ describe('Budgets PostgreSQL 16 integration', () => {
           conname,
           contype::text AS contype,
           confdeltype::text AS confdeltype,
+          convalidated,
           pg_get_constraintdef(oid) AS definition
         FROM pg_constraint
         WHERE conrelid = $1::regclass

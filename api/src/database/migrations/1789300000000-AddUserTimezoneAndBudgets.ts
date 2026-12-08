@@ -12,7 +12,7 @@ export class AddUserTimezoneAndBudgets1789300000000 implements MigrationInterfac
     await queryRunner.query(`
       ALTER TABLE "users"
       ADD CONSTRAINT "CHK_users_timezone_format"
-      CHECK ("timezone" ~ '^[A-Za-z0-9_+-]+(/[A-Za-z0-9_+-]+){0,2}$')
+      CHECK ("timezone" ~ '^[A-Za-z0-9_+-]+(/[A-Za-z0-9_+-]+){0,2}$') NOT VALID
     `);
 
     await queryRunner.query(`

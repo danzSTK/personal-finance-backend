@@ -30,12 +30,13 @@ Este documento consolida todas as decisões de produto, arquitetura, banco de da
 
 ### DEC-002 — Coluna aditiva `users.timezone` com catálogo IANA sob governança exclusiva do backend
 
-- **Decisão:** Adicionar `timezone varchar(64) NOT NULL DEFAULT 'America/Sao_Paulo'` à tabela `users` na migration de Expand da feature, expor o campo em modo **somente leitura** em `GET /users/me` e manter o catálogo/allowlist oficial de fusos IANA (`SUPPORTED_USER_TIMEZONES` / `USER_TIMEZONE_CATALOG`) exclusivamente sob governança do backend. No banco, validar sintaxe segura via `CHK_users_timezone_format` (`^[A-Za-z0-9_+-]+(/[A-Za-z0-9_+-]+){0,2}$`) em vez de uma lista `IN (...)` rígida.
+- **Decisão:** Adicionar `timezone varchar(64) NOT NULL DEFAULT 'America/Sao_Paulo'` à tabela `users` na migration de Expand da feature, expor o campo em modo **somente leitura** em `GET /users/me` e manter o catálogo/allowlist oficial de fusos IANA (`SUPPORTED_USER_TIMEZONES` / `USER_TIMEZONE_CATALOG`) exclusivamente sob governança do backend. No banco, criar `CHK_users_timezone_format` (`^[A-Za-z0-9_+-]+(/[A-Za-z0-9_+-]+){0,2}$`) como `NOT VALID` na migration de Expand, com validação posterior (`VALIDATE CONSTRAINT`) em transação/migration separada (`DB-COMPAT-004` em [`docs/architecture/compatibility.md`](../../architecture/compatibility.md)), em vez de uma lista `IN (...)` rígida.
 - **Motivos:**
   - Determinar `"hoje"` em UTC faria o dia e o mês virarem às 21h de Brasília (em 31/12 às 21:30 BRT, o painel `Safe-to-Spend` de dezembro encerraria 3 horas antes da virada real do mês).
   - Manter a allowlist no backend impede que clientes enviem strings arbitrárias; quando a futura tela de preferências permitir edição, o frontend apenas selecionará opções servidas pelo backend.
+  - Criar `CHK_users_timezone_format` como `NOT VALID` executa em $O(1)$ (metadata-only) sem full-table scan sob `ACCESS EXCLUSIVE` em `users` já populada, protegendo imediatamente todos os novos `INSERT`/`UPDATE`; a validação posterior (`ALTER TABLE "users" VALIDATE CONSTRAINT "CHK_users_timezone_format"`) roda sob `SHARE UPDATE EXCLUSIVE` sem bloquear leituras ou escritas.
   - O `CHECK` sintático no banco evita novas migrations ao ampliar o catálogo IANA no backend, enquanto a leitura defensiva (`resolveSupportedUserTimezone`) aplica fallback seguro para `'America/Sao_Paulo'` inclusive em payloads legados do cache Redis `users:id:*` durante rollout N/N+1.
-- **Impacto:** `User`, `UserOrmEntity`, `UserMapper`, `CachedUserRepository` e `UserProfileResponseDto` passam a carregar `timezone` com compatibilidade total para instâncias antigas.
+- **Impacto:** `User`, `UserOrmEntity`, `UserMapper`, `CachedUserRepository` e `UserProfileResponseDto` passam a carregar `timezone` com compatibilidade total para instâncias antigas (`DB-COMPAT-004`).
 
 ### DEC-003 — `FK_budgets_category` com `ON DELETE NO ACTION` e índice líder em `category_id`
 

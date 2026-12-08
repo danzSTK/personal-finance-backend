@@ -11,7 +11,7 @@
 
 - **Bloco A — DDL, Migration `up -> down -> up`, Constraints, Triggers e Cascade por `users`:**
   - `AddUserTimezoneAndBudgets1789300000000` executa `up -> down -> up` de forma limpa quando `budgets` está vazio e bloqueia `down()` quando existem linhas em `budgets` (evitando perda silenciosa de dados);
-  - `users.timezone` nasce com default `'America/Sao_Paulo'` e `CHK_users_timezone_format` aceita tokens IANA válidos e rejeita formatos inseguros/inválidos (`23514`);
+  - `users.timezone` nasce com default `'America/Sao_Paulo'` e `CHK_users_timezone_format` é criada como `NOT VALID` (`convalidated = false` em `pg_constraint`), aceita tokens IANA válidos, rejeita imediatamente `INSERT` e `UPDATE` inválidos com `23514` e permite promoção para `convalidated = true` via `ALTER TABLE "users" VALIDATE CONSTRAINT "CHK_users_timezone_format"` em transação posterior;
   - `CHK_budgets_limit_cents` (`> 0`), `CHK_budgets_year_month` (incluindo rejeição de `'0000-01'` e `'2026-13'`) e `UQ_budgets_user_category_month` (`23505`) são aplicados no banco;
   - `FK_budgets_category` (`ON DELETE NO ACTION`): `DELETE FROM categories` com orçamento vinculado falha com PostgreSQL `23503`, enquanto `DELETE FROM users` apaga usuário, categorias e orçamentos em cascata no mesmo statement com sucesso;
   - triggers `trg_budgets_validate_integrity` e `trg_categories_validate_budget_integrity` rejeitam orçamento cross-user, categoria não-`EXPENSE`, `is_system = true`, `is_archived = true`, violação de `sum(childrenLimits) <= parentLimit` (na inserção/aumento de filha e na redução de pai), alteração de `user_id`/`type`/`is_system` de categoria com orçamento e mudança de `categories.parent_id` que exceda o teto do novo pai.

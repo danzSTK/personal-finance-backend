@@ -40,17 +40,17 @@ Tabela `budgets` possui `UNIQUE (user_id, category_id, year_month)` e validaçã
 Status: accepted
 
 Decision:
-Adicionar a coluna `timezone varchar(64) NOT NULL DEFAULT 'America/Sao_Paulo'` à tabela `users` na própria migration de Expand desta feature, expô-la em modo leitura em `GET /users/me`, e manter o catálogo oficial de tokens IANA válidos (`SUPPORTED_USER_TIMEZONES`) sob governança exclusiva do backend. No banco, aplicar `CHK_users_timezone_format` (formato sintático IANA seguro) em vez de uma lista `IN (...)` engessada.
+Adicionar a coluna `timezone varchar(64) NOT NULL DEFAULT 'America/Sao_Paulo'` à tabela `users` na própria migration de Expand desta feature, expô-la em modo leitura em `GET /users/me`, e manter o catálogo oficial de tokens IANA válidos (`SUPPORTED_USER_TIMEZONES`) sob governança exclusiva do backend. No banco, criar `CHK_users_timezone_format` (formato sintático IANA seguro) como `NOT VALID` na migration de Expand com validação posterior (`VALIDATE CONSTRAINT`) em transação/migration separada (`DB-COMPAT-004`), em vez de uma lista `IN (...)` engessada.
 
 Reason:
 - Usar UTC para definir `"hoje"` faria o mês e o dia virarem às 21h de Brasília (no dia 31 às 21:30, o painel de `Safe-to-Spend` do mês atual sumiria 3 horas antes de o mês acabar).
 - Guardar o fuso por usuário já deixa o domínio pronto para a futura tela de preferências sem retrabalho no módulo `budgets`.
 - Manter o catálogo/allowlist no backend garante que o frontend nunca envie strings arbitrárias (na futura tela de preferências o frontend apenas escolherá entre tokens fornecidos pelo backend).
-- Usar `CHECK` sintático no banco (e allowlist no backend) evita migrations desnecessárias ao expandir o catálogo de fusos no futuro e mantém rollback 100% seguro.
-- A coluna é puramente aditiva com `DEFAULT`, sendo 100% compatível com Code N (sem necessidade de fase Contract).
+- Criar `CHK_users_timezone_format` como `NOT VALID` evita full-table scan sob `ACCESS EXCLUSIVE` em `users` já populada durante o deploy e protege imediatamente todos os novos `INSERT`/`UPDATE`; a validação posterior (`VALIDATE CONSTRAINT`) roda sob `SHARE UPDATE EXCLUSIVE` sem bloquear escritas (`DB-COMPAT-004`).
+- Usar `CHECK` sintático no banco (e allowlist no backend) evita migrations desnecessárias ao expandir o catálogo de fusos no futuro e mantém rollback 100% seguro, enquanto `CachedUserRepository` aplica fallback para `DEFAULT_USER_TIMEZONE` em payloads legados (`DB-COMPAT-004`).
 
 Impact:
-`User`, `UserOrmEntity`, `UserMapper`, `CachedUserRepository` (com fallback `cached.timezone ?? DEFAULT_USER_TIMEZONE`), `UserProfileResponseDto` e `GET /users/me` recebem `timezone`.
+`User`, `UserOrmEntity`, `UserMapper`, `CachedUserRepository` (com fallback `cached.timezone ?? DEFAULT_USER_TIMEZONE`), `UserProfileResponseDto` e `GET /users/me` recebem `timezone`, com rastreamento em `DB-COMPAT-004` (`docs/architecture/compatibility.md`).
 
 ---
 

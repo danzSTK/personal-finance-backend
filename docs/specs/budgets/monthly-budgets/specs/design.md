@@ -254,11 +254,12 @@ Função pura `computeBudgetMetrics(input)`:
 
 > **Impacto em `docs/database/schema.md`:** atualizar obrigatoriamente na mesma tarefa da migration com a nova coluna `users.timezone`, a nova tabela `budgets`, suas constraints/índices, funções/triggers `validate_budget_integrity()` e `validate_category_budget_integrity()`, e nota em `Pontos de Atenção`.
 
-### 4.1 Compatibilidade de Rollout (Expand Puro — sem Contract posterior)
+### 4.1 Compatibilidade de Rollout (`DB-COMPAT-004`)
 
 - `users.timezone` tem `NOT NULL DEFAULT 'America/Sao_Paulo'`:
   - Code N continua inserindo sem informar `timezone` (PostgreSQL preenche o default) e ignora a coluna no `SELECT`.
   - Code N+1 lê/escreve `timezone` e hidrata cache Redis antigo sem `timezone` com fallback `'America/Sao_Paulo'`.
+- `CHK_users_timezone_format` é criada com `NOT VALID` (operação metadata-only em $O(1)$ sem full-table scan sob `ACCESS EXCLUSIVE` em `users` populada), protegendo imediatamente todos os novos `INSERT`/`UPDATE`. A validação das linhas pré-existentes (`ALTER TABLE "users" VALIDATE CONSTRAINT "CHK_users_timezone_format"` sob lock `SHARE UPDATE EXCLUSIVE`, sem bloquear leituras/escritas) fica registrada para transação/migration incremental posterior em `DB-COMPAT-004` (`docs/architecture/compatibility.md`).
 - Tabela `budgets` e triggers são 100% aditivas:
   - Code N desconhece `budgets`; nenhum fluxo de Code N falha enquanto não houver linhas em `budgets`.
   - Caso haja rollback N+1 → N após criação de orçamentos, as constraints/triggers continuam íntegras no banco sem perda de dados; `down()` só é usado em downgrade controlado e limpa apenas se não houver risco (ou bloqueia se houver linhas em `budgets` — seguindo `migration-rollout` para evitar perda silenciosa de dados!).
@@ -272,7 +273,7 @@ Função pura `computeBudgetMetrics(input)`:
 
    ALTER TABLE "users"
      ADD CONSTRAINT "CHK_users_timezone_format"
-     CHECK ("timezone" ~ '^[A-Za-z0-9_+-]+(/[A-Za-z0-9_+-]+){0,2}$');
+     CHECK ("timezone" ~ '^[A-Za-z0-9_+-]+(/[A-Za-z0-9_+-]+){0,2}$') NOT VALID;
    ```
 
 2. **Tabela `budgets`:**
@@ -898,7 +899,7 @@ Todos os 13 códigos serão registrados em `ERROR_STATUS_BY_CODE` no `AppExcepti
 
 3. **Teste de Integração Real com PostgreSQL 16 (`api/test/budgets-postgres.integration-spec.ts`):**
    - **Bloco A (DDL, Constraints e Triggers SQL diretas):**
-     - `users.timezone` default `'America/Sao_Paulo'` e `CHK_users_timezone_format`;
+     - `users.timezone` default `'America/Sao_Paulo'` e `CHK_users_timezone_format` (`NOT VALID` após `1789300000000`, rejeição imediata de `INSERT`/`UPDATE` inválidos com `23514` e validação posterior via `VALIDATE CONSTRAINT` promovendo `convalidated = true`);
      - `CHK_budgets_limit_cents`, `CHK_budgets_year_month` (incluindo rejeição de `0000-01`), `UQ_budgets_user_category_month`;
      - `FK_budgets_category` (`ON DELETE NO ACTION`): `DELETE FROM categories` bloqueado com `23503`, mas `DELETE FROM users` apaga tudo em cascata com sucesso;
      - Triggers `trg_budgets_validate_integrity` e `trg_categories_validate_budget_integrity` (cross-user, non-`EXPENSE`, `is_system`, `is_archived`, `sum(children) > parent` na inserção de filha, redução de pai, merge Caso A/B e mudança de `categories.parent_id`).
