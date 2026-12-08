@@ -4,6 +4,10 @@ import { Category } from '@/modules/categories/domain/entities/category.entity';
 import { ICategoryRepository } from '@/modules/categories/domain/repositories/category.repository.interface';
 import { Injectable } from '@nestjs/common';
 
+const CATEGORY_LOCK_SAVEPOINT = 'sp_category_budget_lock';
+const MAX_LOCK_RETRIES = 5;
+const LOCK_RETRY_EXHAUSTED_ERROR = 'Could not acquire deterministic category hierarchy lock after concurrent updates.';
+
 @Injectable()
 export class CategoryBudgetLockQueryAdapter implements CategoryBudgetLockQueryPort {
   constructor(private readonly categoryRepository: ICategoryRepository) {}
@@ -20,19 +24,34 @@ export class CategoryBudgetLockQueryAdapter implements CategoryBudgetLockQueryPo
       return null;
     }
 
-    const lockIds = initialCategory.parentId ? [initialCategory.id, initialCategory.parentId] : [initialCategory.id];
-    const lockedCategories = await this.categoryRepository.findByIdsAndUserIdForUpdate(lockIds, userId, txOptions);
+    let expectedParentId = initialCategory.parentId;
 
-    const category = lockedCategories.find(item => item.id === categoryId) ?? null;
-    if (!category) {
-      return null;
+    for (let attempt = 0; attempt < MAX_LOCK_RETRIES; attempt += 1) {
+      const lockIds = expectedParentId ? [categoryId, expectedParentId] : [categoryId];
+      const lockIdSet = new Set(lockIds);
+
+      await this.beginLockSavepoint(txOptions.manager);
+
+      const lockedCategories = await this.categoryRepository.findByIdsAndUserIdForUpdate(lockIds, userId, txOptions);
+      const category = lockedCategories.find(item => item.id === categoryId) ?? null;
+
+      if (!category) {
+        await this.releaseLockSavepoint(txOptions.manager);
+        return null;
+      }
+
+      if (category.parentId !== null && !lockIdSet.has(category.parentId)) {
+        // Libera os row locks adquiridos fora da ordem global antes de reiniciar a trava em ordem crescente de UUID.
+        await this.rollbackLockSavepoint(txOptions.manager);
+        expectedParentId = category.parentId;
+        continue;
+      }
+
+      await this.releaseLockSavepoint(txOptions.manager);
+      return this.toSnapshot(category);
     }
 
-    if (category.parentId && category.parentId !== initialCategory.parentId) {
-      await this.categoryRepository.findByIdAndUserIdForUpdate(category.parentId, userId, txOptions);
-    }
-
-    return this.toSnapshot(category);
+    throw new Error(LOCK_RETRY_EXHAUSTED_ERROR);
   }
 
   async lockCategoriesWithParentsForBudget(
@@ -59,34 +78,55 @@ export class CategoryBudgetLockQueryAdapter implements CategoryBudgetLockQueryPo
       }
     }
 
-    const locked = await this.categoryRepository.findByIdsAndUserIdForUpdate([...idsToLock], userId, txOptions);
-    const categoryById = new Map(locked.map(category => [category.id, category]));
+    for (let attempt = 0; attempt < MAX_LOCK_RETRIES; attempt += 1) {
+      await this.beginLockSavepoint(txOptions.manager);
 
-    const missingParentIds = [
-      ...new Set(
-        locked
-          .map(category => category.parentId)
-          .filter((parentId): parentId is string => parentId !== null && !categoryById.has(parentId)),
-      ),
-    ];
+      const locked = await this.categoryRepository.findByIdsAndUserIdForUpdate([...idsToLock], userId, txOptions);
+      const categoryById = new Map(locked.map(category => [category.id, category]));
 
-    if (missingParentIds.length > 0) {
-      const lockedParents = await this.categoryRepository.findByIdsAndUserIdForUpdate(
-        missingParentIds,
-        userId,
-        txOptions,
-      );
-      for (const parent of lockedParents) {
-        categoryById.set(parent.id, parent);
+      const missingParentIds = [
+        ...new Set(
+          locked
+            .map(category => category.parentId)
+            .filter(
+              (parentId): parentId is string =>
+                parentId !== null && !idsToLock.has(parentId) && !categoryById.has(parentId),
+            ),
+        ),
+      ];
+
+      if (missingParentIds.length > 0) {
+        await this.rollbackLockSavepoint(txOptions.manager);
+        for (const parentId of missingParentIds) {
+          idsToLock.add(parentId);
+        }
+        continue;
       }
+
+      await this.releaseLockSavepoint(txOptions.manager);
+
+      const snapshotsById = new Map<string, CategoryBudgetEligibilitySnapshot>();
+      for (const [id, category] of categoryById.entries()) {
+        snapshotsById.set(id, this.toSnapshot(category));
+      }
+
+      return snapshotsById;
     }
 
-    const snapshotsById = new Map<string, CategoryBudgetEligibilitySnapshot>();
-    for (const [id, category] of categoryById.entries()) {
-      snapshotsById.set(id, this.toSnapshot(category));
-    }
+    throw new Error(LOCK_RETRY_EXHAUSTED_ERROR);
+  }
 
-    return snapshotsById;
+  private async beginLockSavepoint(manager: NonNullable<IRepositoryOptions['manager']>): Promise<void> {
+    await manager.query(`SAVEPOINT ${CATEGORY_LOCK_SAVEPOINT}`);
+  }
+
+  private async releaseLockSavepoint(manager: NonNullable<IRepositoryOptions['manager']>): Promise<void> {
+    await manager.query(`RELEASE SAVEPOINT ${CATEGORY_LOCK_SAVEPOINT}`);
+  }
+
+  private async rollbackLockSavepoint(manager: NonNullable<IRepositoryOptions['manager']>): Promise<void> {
+    await manager.query(`ROLLBACK TO SAVEPOINT ${CATEGORY_LOCK_SAVEPOINT}`);
+    await manager.query(`RELEASE SAVEPOINT ${CATEGORY_LOCK_SAVEPOINT}`);
   }
 
   private requireTransactionalOptions(options: IRepositoryOptions): Required<IRepositoryOptions> {

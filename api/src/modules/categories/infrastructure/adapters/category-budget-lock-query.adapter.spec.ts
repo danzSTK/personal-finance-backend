@@ -6,12 +6,13 @@ import type { EntityManager } from 'typeorm';
 
 describe('CategoryBudgetLockQueryAdapter', () => {
   const userId = '11111111-1111-4111-a111-111111111111';
+  const smallerNewParentId = '10000000-0000-4000-a000-000000000000';
   const rootId = '22222222-2222-4222-a222-222222222222';
   const childId = '33333333-3333-4333-a333-333333333333';
-  const newParentId = '44444444-4444-4444-a444-444444444444';
   const otherRootId = '55555555-5555-4555-a555-555555555555';
-  const manager = {} as EntityManager;
 
+  let managerQuery: jest.Mock;
+  let manager: EntityManager;
   let adapter: CategoryBudgetLockQueryAdapter;
   let categoryRepository: jest.Mocked<
     Pick<
@@ -58,6 +59,11 @@ describe('CategoryBudgetLockQueryAdapter', () => {
   beforeEach(() => {
     jest.clearAllMocks();
 
+    managerQuery = jest.fn().mockResolvedValue(undefined);
+    manager = {
+      query: managerQuery,
+    } as unknown as EntityManager;
+
     categoryRepository = {
       findByIdAndUserId: jest.fn(),
       findByIdAndUserIdForUpdate: jest.fn(),
@@ -69,7 +75,7 @@ describe('CategoryBudgetLockQueryAdapter', () => {
   });
 
   describe('lockCategoryWithParentForBudget', () => {
-    it('locks root category by [id] and returns eligibility snapshot', async () => {
+    it('locks root category inside a savepoint and returns eligibility snapshot', async () => {
       const root = buildCategory({ id: rootId, parentId: null, displayName: 'Alimentação' });
       categoryRepository.findByIdAndUserId.mockResolvedValue(root);
       categoryRepository.findByIdsAndUserIdForUpdate.mockResolvedValue([root]);
@@ -79,6 +85,16 @@ describe('CategoryBudgetLockQueryAdapter', () => {
       expect(categoryRepository.findByIdAndUserId).toHaveBeenCalledWith(rootId, userId, { manager });
       expect(categoryRepository.findByIdsAndUserIdForUpdate).toHaveBeenCalledWith([rootId], userId, { manager });
       expect(categoryRepository.findByIdAndUserIdForUpdate).not.toHaveBeenCalled();
+      expect(managerQuery.mock.calls).toEqual([
+        ['SAVEPOINT sp_category_budget_lock'],
+        ['RELEASE SAVEPOINT sp_category_budget_lock'],
+      ]);
+      expect(managerQuery.mock.invocationCallOrder[0]).toBeLessThan(
+        categoryRepository.findByIdsAndUserIdForUpdate.mock.invocationCallOrder[0],
+      );
+      expect(categoryRepository.findByIdsAndUserIdForUpdate.mock.invocationCallOrder[0]).toBeLessThan(
+        managerQuery.mock.invocationCallOrder[1],
+      );
       expect(snapshot).toEqual({
         id: rootId,
         parentId: null,
@@ -89,7 +105,7 @@ describe('CategoryBudgetLockQueryAdapter', () => {
       });
     });
 
-    it('locks subcategory and its parent by [id, parentId] and preserves eligibility flags', async () => {
+    it('locks subcategory and its parent by [id, parentId] inside a savepoint and preserves eligibility flags', async () => {
       const child = buildCategory({
         id: childId,
         parentId: rootId,
@@ -107,6 +123,10 @@ describe('CategoryBudgetLockQueryAdapter', () => {
         manager,
       });
       expect(categoryRepository.findByIdAndUserIdForUpdate).not.toHaveBeenCalled();
+      expect(managerQuery.mock.calls).toEqual([
+        ['SAVEPOINT sp_category_budget_lock'],
+        ['RELEASE SAVEPOINT sp_category_budget_lock'],
+      ]);
       expect(snapshot).toEqual({
         id: childId,
         parentId: rootId,
@@ -122,37 +142,82 @@ describe('CategoryBudgetLockQueryAdapter', () => {
 
       await expect(adapter.lockCategoryWithParentForBudget(rootId, userId, { manager })).resolves.toBeNull();
       expect(categoryRepository.findByIdsAndUserIdForUpdate).not.toHaveBeenCalled();
+      expect(managerQuery).not.toHaveBeenCalled();
 
       const root = buildCategory({ id: rootId, parentId: null });
       categoryRepository.findByIdAndUserId.mockResolvedValue(root);
       categoryRepository.findByIdsAndUserIdForUpdate.mockResolvedValue([]);
 
       await expect(adapter.lockCategoryWithParentForBudget(rootId, userId, { manager })).resolves.toBeNull();
+      expect(managerQuery.mock.calls).toEqual([
+        ['SAVEPOINT sp_category_budget_lock'],
+        ['RELEASE SAVEPOINT sp_category_budget_lock'],
+      ]);
     });
 
-    it('re-locks new parentId when parentId changes concurrently before initial lock', async () => {
+    it('rolls back to savepoint and re-acquires [categoryId, newParentId] when parentId changes concurrently to a smaller UUID', async () => {
       const initialChild = buildCategory({ id: childId, parentId: rootId, displayName: 'Mercado' });
-      const movedChild = buildCategory({ id: childId, parentId: newParentId, displayName: 'Mercado' });
+      const movedChild = buildCategory({ id: childId, parentId: smallerNewParentId, displayName: 'Mercado' });
+      const newParent = buildCategory({ id: smallerNewParentId, parentId: null, displayName: 'Essenciais' });
+
       categoryRepository.findByIdAndUserId.mockResolvedValue(initialChild);
-      categoryRepository.findByIdsAndUserIdForUpdate.mockResolvedValue([movedChild]);
-      categoryRepository.findByIdAndUserIdForUpdate.mockResolvedValue(
-        buildCategory({ id: newParentId, parentId: null }),
-      );
+      categoryRepository.findByIdsAndUserIdForUpdate
+        .mockResolvedValueOnce([movedChild])
+        .mockResolvedValueOnce([newParent, movedChild]);
 
       const snapshot = await adapter.lockCategoryWithParentForBudget(childId, userId, { manager });
 
-      expect(categoryRepository.findByIdsAndUserIdForUpdate).toHaveBeenCalledWith([childId, rootId], userId, {
+      expect(categoryRepository.findByIdAndUserIdForUpdate).not.toHaveBeenCalled();
+      expect(categoryRepository.findByIdsAndUserIdForUpdate).toHaveBeenCalledTimes(2);
+      expect(categoryRepository.findByIdsAndUserIdForUpdate).toHaveBeenNthCalledWith(1, [childId, rootId], userId, {
         manager,
       });
-      expect(categoryRepository.findByIdAndUserIdForUpdate).toHaveBeenCalledWith(newParentId, userId, { manager });
+      expect(categoryRepository.findByIdsAndUserIdForUpdate).toHaveBeenNthCalledWith(
+        2,
+        [childId, smallerNewParentId],
+        userId,
+        { manager },
+      );
+      expect(managerQuery.mock.calls).toEqual([
+        ['SAVEPOINT sp_category_budget_lock'],
+        ['ROLLBACK TO SAVEPOINT sp_category_budget_lock'],
+        ['RELEASE SAVEPOINT sp_category_budget_lock'],
+        ['SAVEPOINT sp_category_budget_lock'],
+        ['RELEASE SAVEPOINT sp_category_budget_lock'],
+      ]);
+      expect(managerQuery.mock.invocationCallOrder[2]).toBeLessThan(
+        categoryRepository.findByIdsAndUserIdForUpdate.mock.invocationCallOrder[1],
+      );
       expect(snapshot).toEqual({
         id: childId,
-        parentId: newParentId,
+        parentId: smallerNewParentId,
         displayName: 'Mercado',
         type: CategoryType.EXPENSE,
         canBeManagedByUser: true,
         isArchived: false,
       });
+    });
+
+    it('throws explicit error when parentId keeps changing across MAX_LOCK_RETRIES attempts', async () => {
+      const initialChild = buildCategory({ id: childId, parentId: rootId, displayName: 'Mercado' });
+      categoryRepository.findByIdAndUserId.mockResolvedValue(initialChild);
+      categoryRepository.findByIdsAndUserIdForUpdate
+        .mockResolvedValueOnce([buildCategory({ id: childId, parentId: '10000000-0000-4000-a000-000000000001' })])
+        .mockResolvedValueOnce([buildCategory({ id: childId, parentId: '10000000-0000-4000-a000-000000000002' })])
+        .mockResolvedValueOnce([buildCategory({ id: childId, parentId: '10000000-0000-4000-a000-000000000003' })])
+        .mockResolvedValueOnce([buildCategory({ id: childId, parentId: '10000000-0000-4000-a000-000000000004' })])
+        .mockResolvedValueOnce([buildCategory({ id: childId, parentId: '10000000-0000-4000-a000-000000000005' })]);
+
+      await expect(adapter.lockCategoryWithParentForBudget(childId, userId, { manager })).rejects.toThrow(
+        'Could not acquire deterministic category hierarchy lock after concurrent updates.',
+      );
+
+      expect(categoryRepository.findByIdsAndUserIdForUpdate).toHaveBeenCalledTimes(5);
+      expect(categoryRepository.findByIdAndUserIdForUpdate).not.toHaveBeenCalled();
+      expect(managerQuery).toHaveBeenCalledTimes(15);
+      expect(
+        managerQuery.mock.calls.filter(([sql]) => sql === 'ROLLBACK TO SAVEPOINT sp_category_budget_lock'),
+      ).toHaveLength(5);
     });
 
     it('throws when options.manager is omitted', async () => {
@@ -167,9 +232,10 @@ describe('CategoryBudgetLockQueryAdapter', () => {
       expect(result.size).toBe(0);
       expect(categoryRepository.listByUserId).not.toHaveBeenCalled();
       expect(categoryRepository.findByIdsAndUserIdForUpdate).not.toHaveBeenCalled();
+      expect(managerQuery).not.toHaveBeenCalled();
     });
 
-    it('deduplicates ids, includes initial parents, locks them and returns snapshot map', async () => {
+    it('deduplicates ids, includes initial parents, locks them inside a savepoint and returns snapshot map', async () => {
       const root = buildCategory({ id: rootId, parentId: null, displayName: 'Alimentação' });
       const child = buildCategory({ id: childId, parentId: rootId, displayName: 'Mercado' });
       const otherRoot = buildCategory({ id: otherRootId, parentId: null, displayName: 'Moradia', isArchived: true });
@@ -189,6 +255,10 @@ describe('CategoryBudgetLockQueryAdapter', () => {
         { manager },
       );
       expect(categoryRepository.findByIdsAndUserIdForUpdate.mock.calls[0][0]).toHaveLength(3);
+      expect(managerQuery.mock.calls).toEqual([
+        ['SAVEPOINT sp_category_budget_lock'],
+        ['RELEASE SAVEPOINT sp_category_budget_lock'],
+      ]);
 
       expect(result.size).toBe(3);
       expect(result.get(childId)).toEqual({
@@ -209,34 +279,86 @@ describe('CategoryBudgetLockQueryAdapter', () => {
       });
     });
 
-    it('locks missing parents when a category parentId changes concurrently before lock', async () => {
+    it('rolls back to savepoint and re-locks complete batch when a category parentId changes concurrently', async () => {
       const initialChild = buildCategory({ id: childId, parentId: rootId, displayName: 'Mercado' });
-      const movedChild = buildCategory({ id: childId, parentId: newParentId, displayName: 'Mercado' });
+      const movedChild = buildCategory({ id: childId, parentId: smallerNewParentId, displayName: 'Mercado' });
       const oldRoot = buildCategory({ id: rootId, parentId: null, displayName: 'Alimentação' });
-      const newParent = buildCategory({ id: newParentId, parentId: null, displayName: 'Compras' });
+      const newParent = buildCategory({ id: smallerNewParentId, parentId: null, displayName: 'Compras' });
 
       categoryRepository.listByUserId.mockResolvedValue([oldRoot, initialChild, newParent]);
       categoryRepository.findByIdsAndUserIdForUpdate
         .mockResolvedValueOnce([oldRoot, movedChild])
-        .mockResolvedValueOnce([newParent]);
+        .mockResolvedValueOnce([newParent, oldRoot, movedChild]);
 
       const result = await adapter.lockCategoriesWithParentsForBudget([childId], userId, { manager });
 
+      expect(categoryRepository.findByIdsAndUserIdForUpdate).toHaveBeenCalledTimes(2);
       expect(categoryRepository.findByIdsAndUserIdForUpdate).toHaveBeenNthCalledWith(1, [childId, rootId], userId, {
         manager,
       });
-      expect(categoryRepository.findByIdsAndUserIdForUpdate).toHaveBeenNthCalledWith(2, [newParentId], userId, {
-        manager,
-      });
-      expect(result.get(childId)?.parentId).toBe(newParentId);
-      expect(result.get(newParentId)).toEqual({
-        id: newParentId,
+      expect(categoryRepository.findByIdsAndUserIdForUpdate).toHaveBeenNthCalledWith(
+        2,
+        expect.arrayContaining([childId, rootId, smallerNewParentId]),
+        userId,
+        { manager },
+      );
+      expect(categoryRepository.findByIdsAndUserIdForUpdate.mock.calls[1][0]).toHaveLength(3);
+      expect(managerQuery.mock.calls).toEqual([
+        ['SAVEPOINT sp_category_budget_lock'],
+        ['ROLLBACK TO SAVEPOINT sp_category_budget_lock'],
+        ['RELEASE SAVEPOINT sp_category_budget_lock'],
+        ['SAVEPOINT sp_category_budget_lock'],
+        ['RELEASE SAVEPOINT sp_category_budget_lock'],
+      ]);
+      expect(managerQuery.mock.invocationCallOrder[2]).toBeLessThan(
+        categoryRepository.findByIdsAndUserIdForUpdate.mock.invocationCallOrder[1],
+      );
+      expect(result.get(childId)?.parentId).toBe(smallerNewParentId);
+      expect(result.get(smallerNewParentId)).toEqual({
+        id: smallerNewParentId,
         parentId: null,
         displayName: 'Compras',
         type: CategoryType.EXPENSE,
         canBeManagedByUser: true,
         isArchived: false,
       });
+    });
+
+    it('throws explicit error when missing parents keep changing across MAX_LOCK_RETRIES attempts', async () => {
+      const initialChild = buildCategory({ id: childId, parentId: rootId, displayName: 'Mercado' });
+      const oldRoot = buildCategory({ id: rootId, parentId: null, displayName: 'Alimentação' });
+
+      categoryRepository.listByUserId.mockResolvedValue([oldRoot, initialChild]);
+      categoryRepository.findByIdsAndUserIdForUpdate
+        .mockResolvedValueOnce([
+          oldRoot,
+          buildCategory({ id: childId, parentId: '10000000-0000-4000-a000-000000000001' }),
+        ])
+        .mockResolvedValueOnce([
+          oldRoot,
+          buildCategory({ id: childId, parentId: '10000000-0000-4000-a000-000000000002' }),
+        ])
+        .mockResolvedValueOnce([
+          oldRoot,
+          buildCategory({ id: childId, parentId: '10000000-0000-4000-a000-000000000003' }),
+        ])
+        .mockResolvedValueOnce([
+          oldRoot,
+          buildCategory({ id: childId, parentId: '10000000-0000-4000-a000-000000000004' }),
+        ])
+        .mockResolvedValueOnce([
+          oldRoot,
+          buildCategory({ id: childId, parentId: '10000000-0000-4000-a000-000000000005' }),
+        ]);
+
+      await expect(adapter.lockCategoriesWithParentsForBudget([childId], userId, { manager })).rejects.toThrow(
+        'Could not acquire deterministic category hierarchy lock after concurrent updates.',
+      );
+
+      expect(categoryRepository.findByIdsAndUserIdForUpdate).toHaveBeenCalledTimes(5);
+      expect(
+        managerQuery.mock.calls.filter(([sql]) => sql === 'ROLLBACK TO SAVEPOINT sp_category_budget_lock'),
+      ).toHaveLength(5);
     });
 
     it('throws when options.manager is omitted', async () => {
