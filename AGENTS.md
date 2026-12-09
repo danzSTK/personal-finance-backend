@@ -112,6 +112,14 @@ As skills canônicas ficam em `.agents/skills/` (espelhadas em `.claude/skills/`
 - `email-template-constructor`: criação, versionamento e validação de templates de e-mail transacional.
 - `nestjs-module`, `backend-dev-env`, `danfy-issues`: criação de módulos, ambiente local e issues.
 
+Skills genéricas de terceiros (MIT, copiadas de `jeffallan/claude-skills`, com `LICENSE` em cada pasta). São complementares: **em qualquer conflito, este `AGENTS.md`, os `AGENTS.md` de módulo e as skills Danfy acima prevalecem**.
+
+- `postgres-pro`: `EXPLAIN`, índices, locks, `VACUUM` e tuning do PostgreSQL (complementa `database-review`, que cuida de modelagem).
+- `typescript-pro`: tipos avançados (utility types, discriminated unions, branded types, type guards).
+- `debugging-wizard`: investigação de bugs por hipóteses, stack traces e correlação de logs.
+- `the-fool`: crítica estruturada (devil's advocate, pre-mortem) de specs, designs e decisões.
+- `spec-miner`: extração de comportamento a partir de código legado ou pouco documentado (útil antes de escrever specs/`AGENTS.md`).
+
 ### Pull Requests e Vínculo com Issues
 
 - Toda PR que resolve uma issue deve seguir `.github/PULL_REQUEST_TEMPLATE.md` e incluir `Closes #<numero>` na seção `## Issue vinculada`.
