@@ -11,6 +11,7 @@ export const AUTH_ROUTES = {
   login: '/login',
   signUp: '/sign-up',
   dashboard: '/dashboard',
+  budgets: '/budgets',
   accounts: '/accounts',
   categories: '/categories',
   transactions: '/transactions',

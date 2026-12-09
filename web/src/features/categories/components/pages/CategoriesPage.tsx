@@ -15,14 +15,7 @@ import { AuthAppShell } from '@/features/auth/components/templates/AuthAppShell'
 import { Button } from '@/shared/components/ui/button'
 import { Input } from '@/shared/components/ui/input'
 import { cn } from '@/shared/lib/utils'
-import {
-  DropdownMenu,
-  DropdownMenuCheckboxItem,
-  DropdownMenuContent,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/shared/components/ui/dropdown-menu'
+import { ResponsiveActionMenu } from '@/shared/components/molecules/ResponsiveActionMenu'
 import {
   Select,
   SelectContent,
@@ -250,8 +243,26 @@ export function CategoriesPage() {
 
             <CategoryCreateButton type={activeType} onClick={openCreateSheet} />
 
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
+            <ResponsiveActionMenu
+              title="Opções de categorias"
+              menuLabel="Visualização"
+              description="Alterne entre categorias ativas e arquivadas."
+              contentClassName="w-64"
+              items={[
+                {
+                  type: 'checkbox',
+                  key: 'archive-view',
+                  label:
+                    archiveView === 'archived'
+                      ? 'Ver categorias ativas'
+                      : 'Ver arquivadas',
+                  icon: <Archive className="h-4 w-4" />,
+                  checked: archiveView === 'archived',
+                  onCheckedChange: (checked) =>
+                    handleArchiveViewChange(checked ? 'archived' : 'active'),
+                },
+              ]}
+              trigger={
                 <Button
                   type="button"
                   variant="outline"
@@ -266,31 +277,8 @@ export function CategoriesPage() {
                 >
                   <EllipsisVertical className="h-4 w-4" />
                 </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent
-                align="end"
-                className="w-64 rounded-2xl border-border bg-card p-2 text-foreground"
-              >
-                <DropdownMenuLabel className="text-xs text-muted-foreground">
-                  Visualização
-                </DropdownMenuLabel>
-                <DropdownMenuSeparator className="bg-border" />
-                <DropdownMenuCheckboxItem
-                  checked={archiveView === 'archived'}
-                  className="rounded-xl focus:bg-accent focus:text-foreground"
-                  onCheckedChange={(checked) =>
-                    handleArchiveViewChange(
-                      checked === true ? 'archived' : 'active'
-                    )
-                  }
-                >
-                  <Archive className="mr-2 h-4 w-4" />
-                  {archiveView === 'archived'
-                    ? 'Ver categorias ativas'
-                    : 'Ver arquivadas'}
-                </DropdownMenuCheckboxItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
+              }
+            />
           </div>
         </section>
 

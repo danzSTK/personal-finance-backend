@@ -93,6 +93,7 @@ export const FISCAL_NOTES_EXTERNAL_QUERY_KEY_PREFIXES = {
     ['transactions', 'detail', transactionId] as const,
   accounts: ['accounts'] as const,
   dashboard: ['dashboard'] as const,
+  budgets: ['budgets'] as const,
 } as const
 
 export const FISCAL_NOTE_DETAIL_STALE_TIME_MS = 5 * 60 * 1000

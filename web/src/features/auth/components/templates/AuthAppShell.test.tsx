@@ -37,7 +37,12 @@ function LocationPathname() {
 }
 
 const renderShell = (
-  activeSection: 'dashboard' | 'fiscal-notes' | 'notifications' = 'dashboard',
+  activeSection:
+    | 'dashboard'
+    | 'budgets'
+    | 'accounts'
+    | 'fiscal-notes'
+    | 'notifications' = 'dashboard',
   initialEntry = '/dashboard'
 ) => {
   const queryClient = new QueryClient({
@@ -110,13 +115,44 @@ describe('AuthAppShell', () => {
     useAuthStore.setState({ user: null, isAuthenticated: false })
   })
 
+  it('renderiza Orçamentos e Contas na sidebar desktop e navega para /budgets e /accounts', async () => {
+    const user = userEvent.setup()
+    renderShell('dashboard', AUTH_ROUTES.dashboard)
+
+    const sidebar = screen.getByRole('complementary')
+    const budgetsButton = within(sidebar).getByRole('button', {
+      name: 'Orçamentos',
+    })
+    const accountsButton = within(sidebar).getByRole('button', {
+      name: 'Contas',
+    })
+
+    expect(budgetsButton).toBeInTheDocument()
+    expect(within(sidebar).getByText('Limites e saldo livre')).toBeInTheDocument()
+    expect(accountsButton).toBeInTheDocument()
+    expect(within(sidebar).getByText('Carteiras e bancos')).toBeInTheDocument()
+
+    await user.click(budgetsButton)
+    expect(screen.getByTestId('location-pathname')).toHaveTextContent(
+      AUTH_ROUTES.budgets
+    )
+
+    await user.click(accountsButton)
+    expect(screen.getByTestId('location-pathname')).toHaveTextContent(
+      AUTH_ROUTES.accounts
+    )
+  })
+
   it('renderiza o item Notas fiscais na sidebar desktop e navega para /fiscal-notes', async () => {
     const user = userEvent.setup()
     renderShell('dashboard', AUTH_ROUTES.dashboard)
 
-    const sidebarButton = screen.getByRole('button', { name: 'Notas fiscais' })
+    const sidebar = screen.getByRole('complementary')
+    const sidebarButton = within(sidebar).getByRole('button', {
+      name: 'Notas fiscais',
+    })
     expect(sidebarButton).toBeInTheDocument()
-    expect(screen.getByText('NFC-e e compras')).toBeInTheDocument()
+    expect(within(sidebar).getByText('NFC-e e compras')).toBeInTheDocument()
 
     await user.click(sidebarButton)
 
@@ -125,7 +161,83 @@ describe('AuthAppShell', () => {
     )
   })
 
-  it('mantém os 5 slots na barra mobile, destaca Mais quando activeSection é fiscal-notes e exibe Notificações e Notas fiscais no sheet Mais', async () => {
+  it('substitui Contas por Orçamentos na barra mobile e destaca Orçamentos (sem destacar Mais) quando activeSection é budgets', async () => {
+    const user = userEvent.setup()
+    renderShell('budgets', AUTH_ROUTES.budgets)
+
+    const mobileNav = screen.getByRole('navigation', {
+      name: 'Navegação principal',
+    })
+    expect(
+      within(mobileNav).getByRole('button', { name: 'Principal' })
+    ).toBeInTheDocument()
+    expect(
+      within(mobileNav).getByRole('button', { name: 'Transações' })
+    ).toBeInTheDocument()
+
+    const budgetsButton = within(mobileNav).getByRole('button', {
+      name: 'Orçamentos',
+    })
+    expect(budgetsButton).toBeInTheDocument()
+    expect(budgetsButton).toHaveAttribute('aria-current', 'page')
+    expect(
+      within(mobileNav).queryByRole('button', { name: 'Contas' })
+    ).not.toBeInTheDocument()
+
+    const moreButton = within(mobileNav).getByRole('button', { name: 'Mais' })
+    expect(moreButton).not.toHaveAttribute('aria-current', 'page')
+
+    await user.click(budgetsButton)
+    expect(screen.getByTestId('location-pathname')).toHaveTextContent(
+      AUTH_ROUTES.budgets
+    )
+  })
+
+  it('destaca Mais quando activeSection é accounts e posiciona Contas no topo do sheet Mais', async () => {
+    const user = userEvent.setup()
+    renderShell('accounts', AUTH_ROUTES.accounts)
+
+    const mobileNav = screen.getByRole('navigation', {
+      name: 'Navegação principal',
+    })
+    const moreButton = within(mobileNav).getByRole('button', { name: 'Mais' })
+    expect(moreButton).toHaveAttribute('aria-current', 'page')
+
+    await user.click(moreButton)
+
+    const dialog = await screen.findByRole('dialog')
+    const accountsMenuItem = within(dialog).getByRole('button', {
+      name: /Contas/i,
+    })
+    const notificationsMenuItem = within(dialog).getByRole('button', {
+      name: /Notificações/i,
+    })
+    const fiscalNotesMenuItem = within(dialog).getByRole('button', {
+      name: /Notas fiscais/i,
+    })
+    const categoriesMenuItem = within(dialog).getByRole('button', {
+      name: /Categorias/i,
+    })
+    const menuButtons = within(dialog).getAllByRole('button')
+
+    expect(accountsMenuItem).toHaveAttribute('aria-current', 'page')
+    expect(menuButtons.indexOf(accountsMenuItem)).toBeLessThan(
+      menuButtons.indexOf(notificationsMenuItem)
+    )
+    expect(menuButtons.indexOf(notificationsMenuItem)).toBeLessThan(
+      menuButtons.indexOf(fiscalNotesMenuItem)
+    )
+    expect(menuButtons.indexOf(fiscalNotesMenuItem)).toBeLessThan(
+      menuButtons.indexOf(categoriesMenuItem)
+    )
+
+    await user.click(accountsMenuItem)
+    expect(screen.getByTestId('location-pathname')).toHaveTextContent(
+      AUTH_ROUTES.accounts
+    )
+  })
+
+  it('mantém os 5 slots na barra mobile, destaca Mais quando activeSection é fiscal-notes e exibe Contas, Notificações e Notas fiscais no sheet Mais', async () => {
     const user = userEvent.setup()
     renderShell('fiscal-notes', AUTH_ROUTES.fiscalNotes)
 
@@ -139,8 +251,11 @@ describe('AuthAppShell', () => {
       within(mobileNav).getByRole('button', { name: 'Transações' })
     ).toBeInTheDocument()
     expect(
-      within(mobileNav).getByRole('button', { name: 'Contas' })
+      within(mobileNav).getByRole('button', { name: 'Orçamentos' })
     ).toBeInTheDocument()
+    expect(
+      within(mobileNav).queryByRole('button', { name: 'Contas' })
+    ).not.toBeInTheDocument()
 
     const moreButton = within(mobileNav).getByRole('button', { name: 'Mais' })
     expect(moreButton).toHaveAttribute('aria-current', 'page')
@@ -149,6 +264,9 @@ describe('AuthAppShell', () => {
 
     const dialog = await screen.findByRole('dialog')
     const menuButtons = within(dialog).getAllByRole('button')
+    const accountsMenuItem = within(dialog).getByRole('button', {
+      name: /Contas/i,
+    })
     const notificationsMenuItem = within(dialog).getByRole('button', {
       name: /Notificações/i,
     })
@@ -159,6 +277,10 @@ describe('AuthAppShell', () => {
       name: /Categorias/i,
     })
 
+    expect(accountsMenuItem).toBeInTheDocument()
+    expect(menuButtons.indexOf(accountsMenuItem)).toBeLessThan(
+      menuButtons.indexOf(notificationsMenuItem)
+    )
     expect(notificationsMenuItem).toBeInTheDocument()
     expect(menuButtons.indexOf(notificationsMenuItem)).toBeLessThan(
       menuButtons.indexOf(fiscalNotesMenuItem)

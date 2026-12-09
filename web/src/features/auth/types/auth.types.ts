@@ -13,6 +13,7 @@ export interface User {
   avatarUrl: string | null;
   firstName: string | null;
   lastName: string | null;
+  timezone?: string;
   status: UserStatus;
   createdAt: string;
   updatedAt: string;

@@ -448,7 +448,7 @@ describe('fiscal-notes mutations', () => {
     expect(invalidateSpy).not.toHaveBeenCalled()
   })
 
-  it('useImportFiscalNote atualiza cache da nota e invalida transactions, accounts e dashboard', async () => {
+  it('useImportFiscalNote atualiza cache da nota e invalida transactions, accounts, dashboard e budgets', async () => {
     vi.mocked(api.post).mockResolvedValueOnce({ data: mockImportResponse })
     const queryClient = createTestQueryClient()
     const setQueryDataSpy = vi.spyOn(queryClient, 'setQueryData')
@@ -494,6 +494,10 @@ describe('fiscal-notes mutations', () => {
     })
     expect(invalidateSpy).toHaveBeenCalledWith({
       queryKey: FISCAL_NOTES_EXTERNAL_QUERY_KEY_PREFIXES.dashboard,
+      exact: false,
+    })
+    expect(invalidateSpy).toHaveBeenCalledWith({
+      queryKey: FISCAL_NOTES_EXTERNAL_QUERY_KEY_PREFIXES.budgets,
       exact: false,
     })
   })

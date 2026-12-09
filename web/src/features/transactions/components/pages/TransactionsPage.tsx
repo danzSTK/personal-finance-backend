@@ -45,13 +45,9 @@ import {
   type YearMonth,
 } from '@/shared/utils/dateOnly'
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/shared/components/ui/dropdown-menu'
+  ResponsiveActionMenu,
+  type ResponsiveActionMenuItem,
+} from '@/shared/components/molecules/ResponsiveActionMenu'
 import {
   Select,
   SelectContent,
@@ -726,8 +722,37 @@ export function TransactionsPage() {
                 <ListFilter className="h-4 w-4" />
               </Button>
 
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
+              <ResponsiveActionMenu
+                title="Opções"
+                menuLabel="Opções"
+                description="Ações rápidas para esta visualização."
+                contentClassName="w-56"
+                items={[
+                  ...(showFiscalNoteAction
+                    ? [
+                        {
+                          type: 'action',
+                          key: 'import-fiscal-note',
+                          label: 'Ler NFC-e',
+                          icon: (
+                            <QrCode
+                              className="h-4 w-4 text-brand"
+                              aria-hidden="true"
+                            />
+                          ),
+                          onSelect: openFiscalNoteImport,
+                        } satisfies ResponsiveActionMenuItem,
+                      ]
+                    : []),
+                  {
+                    type: 'action',
+                    key: 'open-filters',
+                    label: 'Filtros',
+                    icon: <ListFilter className="h-4 w-4" />,
+                    onSelect: () => setIsFiltersOpen(true),
+                  },
+                ]}
+                trigger={
                   <Button
                     type="button"
                     variant="outline"
@@ -742,36 +767,8 @@ export function TransactionsPage() {
                   >
                     <EllipsisVertical className="h-4 w-4" />
                   </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent
-                  align="end"
-                  className="w-56 rounded-2xl border-border bg-card p-2 text-foreground"
-                >
-                  <DropdownMenuLabel className="text-xs text-muted-foreground">
-                    Opções
-                  </DropdownMenuLabel>
-                  <DropdownMenuSeparator className="bg-border" />
-                  {showFiscalNoteAction ? (
-                    <DropdownMenuItem
-                      className="rounded-xl focus:bg-accent focus:text-foreground"
-                      onSelect={openFiscalNoteImport}
-                    >
-                      <QrCode
-                        className="h-4 w-4 text-brand"
-                        aria-hidden="true"
-                      />
-                      Ler NFC-e
-                    </DropdownMenuItem>
-                  ) : null}
-                  <DropdownMenuItem
-                    className="rounded-xl focus:bg-accent focus:text-foreground"
-                    onSelect={() => setIsFiltersOpen(true)}
-                  >
-                    <ListFilter className="h-4 w-4" />
-                    Filtros
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
+                }
+              />
             </div>
           </div>
         </section>

@@ -21,11 +21,16 @@ const categoryPath = (categoryId: string) =>
 const useInvalidateCategories = () => {
   const queryClient = useQueryClient()
 
-  return () =>
-    queryClient.invalidateQueries({
+  return () => {
+    void queryClient.invalidateQueries({
       queryKey: CATEGORY_QUERY_KEYS.categories,
       exact: false,
     })
+    void queryClient.invalidateQueries({
+      queryKey: CATEGORY_EXTERNAL_QUERY_KEY_PREFIXES.budgets,
+      exact: false,
+    })
+  }
 }
 
 export const useCreateCategory = () => {
@@ -171,7 +176,8 @@ export const useDeleteCategoryWithMerge = () => {
       })
       toast({
         title: 'Categoria excluída',
-        description: 'Os lançamentos foram movidos para a categoria escolhida.',
+        description:
+          'Os lançamentos e orçamentos compatíveis foram movidos para a categoria escolhida.',
       })
     },
   })

@@ -23,13 +23,9 @@ import { Button } from '@/shared/components/ui/button'
 import { cn } from '@/shared/lib/utils'
 import { formatCurrencyFromCents } from '@/shared/utils/formatters'
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/shared/components/ui/dropdown-menu'
+  ResponsiveActionMenu,
+  type ResponsiveActionMenuItem,
+} from '@/shared/components/molecules/ResponsiveActionMenu'
 import {
   Table,
   TableBody,
@@ -383,83 +379,91 @@ function TransactionActionsMenu({
   const canConfirm = transaction.status === 'PENDING'
   const canLinkFiscalNote =
     transaction.type === 'EXPENSE' && !transaction.hasFiscalNote
+  const description = getTransactionDescription(transaction)
+
+  const menuItems: ResponsiveActionMenuItem[] = [
+    {
+      type: 'action',
+      key: 'details',
+      label: 'Ver detalhes',
+      icon: <Eye className="h-4 w-4" />,
+      onSelect: onOpenDetails,
+    },
+  ]
+
+  if (canConfirm) {
+    menuItems.push({
+      type: 'action',
+      key: 'confirm',
+      label: getConfirmActionLabel(transaction.type),
+      icon: <CheckCircle2 className="h-4 w-4" />,
+      disabled: isMutating,
+      onSelect: onConfirm,
+    })
+  }
+
+  menuItems.push({
+    type: 'action',
+    key: 'edit',
+    label: 'Editar',
+    icon: <Edit3 className="h-4 w-4" />,
+    disabled: isMutating,
+    onSelect: onEdit,
+  })
+
+  if (canLinkFiscalNote) {
+    menuItems.push({
+      type: 'action',
+      key: 'link-fiscal-note',
+      label: 'Vincular NFC-e',
+      icon: <QrCode className="h-4 w-4" />,
+      disabled: isMutating,
+      onSelect: () => onLinkFiscalNote?.(),
+    })
+  }
+
+  menuItems.push({ type: 'separator', key: 'sep-danger' })
+
+  if (transaction.type === 'TRANSFER') {
+    menuItems.push({
+      type: 'notice',
+      key: 'transfer-notice',
+      content: 'Para corrigir, faça uma transferência no sentido contrário.',
+    })
+  } else {
+    menuItems.push({
+      type: 'action',
+      key: 'delete',
+      label: 'Excluir',
+      icon: <Trash2 className="h-4 w-4" />,
+      variant: 'destructive',
+      disabled: isMutating,
+      onSelect: onDelete,
+    })
+  }
 
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
+    <ResponsiveActionMenu
+      title={description}
+      menuLabel="Ações da transação"
+      description="Ações disponíveis para este lançamento."
+      contentClassName="w-64"
+      stopPropagation
+      items={menuItems}
+      trigger={
         <Button
           type="button"
           variant="ghost"
           size="icon"
           onClick={(e) => e.stopPropagation()}
           className="h-9 w-9 rounded-lg text-muted-foreground hover:bg-secondary hover:text-foreground"
-          aria-label={`Abrir ações de ${getTransactionDescription(transaction)}`}
+          aria-label={`Abrir ações de ${description}`}
           title="Ações"
         >
           <EllipsisVertical className="h-4 w-4" />
         </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent
-        align="end"
-        onClick={(event) => event.stopPropagation()}
-        className="w-64 rounded-2xl border-border bg-card p-2 text-foreground"
-      >
-        <DropdownMenuLabel className="text-xs text-muted-foreground">
-          Ações da transação
-        </DropdownMenuLabel>
-        <DropdownMenuSeparator className="bg-border" />
-        <DropdownMenuItem
-          className="cursor-pointer rounded-xl focus:bg-accent focus:text-foreground"
-          onSelect={onOpenDetails}
-        >
-          <Eye className="h-4 w-4" />
-          Ver detalhes
-        </DropdownMenuItem>
-        {canConfirm ? (
-          <DropdownMenuItem
-            className="rounded-xl focus:bg-accent focus:text-foreground"
-            disabled={isMutating}
-            onSelect={onConfirm}
-          >
-            <CheckCircle2 className="h-4 w-4" />
-            {getConfirmActionLabel(transaction.type)}
-          </DropdownMenuItem>
-        ) : null}
-        <DropdownMenuItem
-          className="rounded-xl focus:bg-accent focus:text-foreground"
-          disabled={isMutating}
-          onSelect={onEdit}
-        >
-          <Edit3 className="h-4 w-4" />
-          Editar
-        </DropdownMenuItem>
-        {canLinkFiscalNote ? (
-          <DropdownMenuItem
-            className="rounded-xl focus:bg-accent focus:text-foreground"
-            disabled={isMutating}
-            onSelect={() => onLinkFiscalNote?.()}
-          >
-            <QrCode className="h-4 w-4" />
-            Vincular NFC-e
-          </DropdownMenuItem>
-        ) : null}
-        <DropdownMenuSeparator className="bg-border" />
-        {transaction.type === 'TRANSFER' ? (
-          <DropdownMenuLabel className="whitespace-normal rounded-xl bg-state-info/10 text-xs font-normal leading-5 text-foreground">
-            Para corrigir, faça uma transferência no sentido contrário.
-          </DropdownMenuLabel>
-        ) : (
-          <DropdownMenuItem
-            className="rounded-xl text-destructive focus:bg-destructive/10 focus:text-destructive"
-            disabled={isMutating}
-            onSelect={onDelete}
-          >
-            <Trash2 className="h-4 w-4" />
-            Excluir
-          </DropdownMenuItem>
-        )}
-      </DropdownMenuContent>
-    </DropdownMenu>
+      }
+    />
   )
 }
 

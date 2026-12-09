@@ -47,6 +47,15 @@ interface CategoryDeleteDialogsProps {
   onStateChange: (state: CategoryDeleteState) => void
 }
 
+type ConfirmDeleteState = Extract<
+  NonNullable<CategoryDeleteState>,
+  { mode: 'confirm' }
+>
+type MergeDeleteState = Extract<
+  NonNullable<CategoryDeleteState>,
+  { mode: 'merge' }
+>
+
 export function CategoryDeleteDialogs({
   state,
   onStateChange,
@@ -54,14 +63,34 @@ export function CategoryDeleteDialogs({
   const deleteCategoryMutation = useDeleteCategory()
   const deleteWithMergeMutation = useDeleteCategoryWithMerge()
   const [targetCategoryId, setTargetCategoryId] = useState<string | null>(null)
+  const [lastConfirmState, setLastConfirmState] =
+    useState<ConfirmDeleteState | null>(
+      state?.mode === 'confirm' ? state : null
+    )
+  const [lastMergeState, setLastMergeState] = useState<MergeDeleteState | null>(
+    state?.mode === 'merge' ? state : null
+  )
 
-  const category = state?.category ?? null
+  if (state?.mode === 'confirm' && state !== lastConfirmState) {
+    setLastConfirmState(state)
+  }
+  if (state?.mode === 'merge' && state !== lastMergeState) {
+    setLastMergeState(state)
+  }
+
+  const isConfirmOpen = state?.mode === 'confirm' && state.category !== null
+  const isMergeOpen = state?.mode === 'merge' && state.category !== null
+
+  const confirmState = state?.mode === 'confirm' ? state : lastConfirmState
+  const mergeState = state?.mode === 'merge' ? state : lastMergeState
+
+  const confirmCategory = confirmState?.category ?? null
+  const mergeCategory = mergeState?.category ?? null
   const targetType: ManageableCategoryType =
-    category && isManagementType(category.type) ? category.type : 'EXPENSE'
-  const isMergeOpen = state?.mode === 'merge' && category !== null
-  const isConfirmOpen = state?.mode === 'confirm' && category !== null
-  const hasKnownChildren =
-    state?.mode === 'confirm' && Boolean(state.hasKnownChildren)
+    mergeCategory && isManagementType(mergeCategory.type)
+      ? mergeCategory.type
+      : 'EXPENSE'
+  const hasKnownChildren = Boolean(confirmState?.hasKnownChildren)
 
   const deleteError = deleteCategoryMutation.error
     ? resolveApiError(deleteCategoryMutation.error, 'categories.delete')
@@ -97,20 +126,20 @@ export function CategoryDeleteDialogs({
   }, [targetCategoriesResponse?.data, targetType])
 
   const visibleTargetCount = useMemo(() => {
-    if (!category) {
+    if (!mergeCategory) {
       return 0
     }
 
     return eligibleTargetTree
-      .filter((root) => root.id !== category.id)
+      .filter((root) => root.id !== mergeCategory.id)
       .reduce(
         (total, root) =>
           total +
           1 +
-          root.children.filter((child) => child.id !== category.id).length,
+          root.children.filter((child) => child.id !== mergeCategory.id).length,
         0
       )
-  }, [category, eligibleTargetTree])
+  }, [mergeCategory, eligibleTargetTree])
 
   const targetLookup = useMemo(
     () => buildCategoryLookup(eligibleTargetTree),
@@ -131,6 +160,11 @@ export function CategoryDeleteDialogs({
     return formatCategoryHierarchyLabel(selected, parent)
   }, [targetCategoryId, targetLookup])
 
+  const hasLinkedBudgetsError = isApiErrorCode(
+    deleteCategoryMutation.error,
+    API_ERROR_CODES.categoryHasBudgets
+  )
+
   const close = () => {
     setTargetCategoryId(null)
     deleteCategoryMutation.reset()
@@ -138,31 +172,40 @@ export function CategoryDeleteDialogs({
     onStateChange(null)
   }
 
-  const handleDelete = () => {
-    if (!category || hasKnownChildren) {
+  const openMergeDialog = () => {
+    if (!confirmCategory) {
       return
     }
 
-    deleteCategoryMutation.mutate(category.id, {
+    deleteCategoryMutation.reset()
+    deleteWithMergeMutation.reset()
+    setTargetCategoryId(null)
+    onStateChange({ mode: 'merge', category: confirmCategory })
+  }
+
+  const handleDelete = () => {
+    if (!isConfirmOpen || !confirmCategory || hasKnownChildren) {
+      return
+    }
+
+    deleteCategoryMutation.mutate(confirmCategory.id, {
       onSuccess: close,
       onError: (error) => {
         if (isApiErrorCode(error, API_ERROR_CODES.categoryHasTransactions)) {
-          deleteCategoryMutation.reset()
-          setTargetCategoryId(null)
-          onStateChange({ mode: 'merge', category })
+          openMergeDialog()
         }
       },
     })
   }
 
   const handleMergeDelete = () => {
-    if (!category || !targetCategoryId) {
+    if (!isMergeOpen || !mergeCategory || !targetCategoryId) {
       return
     }
 
     deleteWithMergeMutation.mutate(
       {
-        categoryId: category.id,
+        categoryId: mergeCategory.id,
         dto: { targetCategoryId },
       },
       { onSuccess: close }
@@ -183,9 +226,9 @@ export function CategoryDeleteDialogs({
           <AlertDialogHeader>
             <AlertDialogTitle>Excluir categoria?</AlertDialogTitle>
             <AlertDialogDescription className="text-muted-foreground">
-              {category
-                ? `${category.displayName} será removida se não houver lançamentos ou subcategorias vinculados.`
-                : 'A categoria será removida se não houver lançamentos ou subcategorias vinculados.'}
+              {confirmCategory
+                ? `${confirmCategory.displayName} será removida se não houver lançamentos, orçamentos ou subcategorias vinculados.`
+                : 'A categoria será removida se não houver lançamentos, orçamentos ou subcategorias vinculados.'}
             </AlertDialogDescription>
           </AlertDialogHeader>
 
@@ -212,6 +255,16 @@ export function CategoryDeleteDialogs({
             <AlertDialogCancel className="border-border bg-secondary text-foreground hover:bg-accent hover:text-foreground">
               Cancelar
             </AlertDialogCancel>
+            {hasLinkedBudgetsError ? (
+              <Button
+                type="button"
+                variant="secondary"
+                className="border-primary/40 bg-primary/15 text-primary hover:bg-primary/25"
+                onClick={openMergeDialog}
+              >
+                Mover para outra categoria
+              </Button>
+            ) : null}
             <Button
               type="button"
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
@@ -234,11 +287,12 @@ export function CategoryDeleteDialogs({
       >
         <DialogContent className="border-border bg-card text-foreground sm:max-w-xl">
           <DialogHeader className="pr-10">
-            <DialogTitle>Mover lançamentos antes de excluir</DialogTitle>
+            <DialogTitle>Mover lançamentos e orçamentos</DialogTitle>
             <DialogDescription className="text-muted-foreground">
               Escolha uma categoria ou subcategoria ativa de{' '}
               {getCategoryTypeLabel(targetType).toLowerCase()} para receber os
-              lançamentos de {category?.displayName}.
+              lançamentos e os orçamentos sem conflito de{' '}
+              {mergeCategory?.displayName} antes de excluir esta categoria.
             </DialogDescription>
           </DialogHeader>
 
@@ -264,8 +318,8 @@ export function CategoryDeleteDialogs({
                   categories={eligibleTargetTree}
                   selectedId={targetCategoryId}
                   onSelect={setTargetCategoryId}
-                  excludeCategoryId={category?.id}
-                  highlightParentId={category?.parentId ?? null}
+                  excludeCategoryId={mergeCategory?.id}
+                  highlightParentId={mergeCategory?.parentId ?? null}
                   searchPlaceholder="Buscar categoria ou subcategoria destino..."
                   emptyMessage="Nenhuma categoria destino encontrada."
                   className="bg-transparent"
