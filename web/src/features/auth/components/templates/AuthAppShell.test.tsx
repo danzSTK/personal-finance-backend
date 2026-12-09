@@ -4,6 +4,7 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { useMoneyPrivacyStore } from '@/shared/stores/moneyPrivacy.store'
 import { api } from '../../api/auth.api'
 import { AUTH_ROUTES, AUTH_USER_STATUS } from '../../constants/auth.constants'
 import { useAuthStore } from '../../stores/auth.store'
@@ -84,6 +85,8 @@ const renderShell = (
 describe('AuthAppShell', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    localStorage.clear()
+    useMoneyPrivacyStore.setState({ isHidden: false, privacyLevel: 'all' })
     window.sessionStorage.clear()
     vi.mocked(api.get).mockResolvedValue({ data: mockUser })
     vi.mocked(api.post).mockResolvedValue({
@@ -111,6 +114,8 @@ describe('AuthAppShell', () => {
   })
 
   afterEach(() => {
+    localStorage.clear()
+    useMoneyPrivacyStore.setState({ isHidden: false, privacyLevel: 'all' })
     window.sessionStorage.clear()
     useAuthStore.setState({ user: null, isAuthenticated: false })
   })
@@ -346,5 +351,107 @@ describe('AuthAppShell', () => {
 
     renderShell('notifications', AUTH_ROUTES.notifications)
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('exibe a alternância de privacidade dentro do menu de perfil da sidebar desktop (expandida e recolhida), alterna isHidden e fecha o menu', async () => {
+    const user = userEvent.setup()
+    renderShell('dashboard', AUTH_ROUTES.dashboard)
+
+    const sidebar = screen.getByRole('complementary')
+    expect(
+      within(sidebar).queryByRole('button', {
+        name: /Ocultar valores|Mostrar valores/i,
+      })
+    ).not.toBeInTheDocument()
+
+    const profileTrigger = within(sidebar).getByRole('button', {
+      name: 'Abrir menu de perfil de Danfy User',
+    })
+    await user.click(profileTrigger)
+
+    const hideButton = within(sidebar).getByRole('button', {
+      name: 'Ocultar valores',
+    })
+    expect(hideButton).toHaveAttribute('aria-pressed', 'false')
+    expect(
+      within(sidebar).getByRole('button', { name: 'Configurações' })
+    ).toBeInTheDocument()
+    expect(
+      within(sidebar).getByRole('button', { name: 'Sair' })
+    ).toBeInTheDocument()
+
+    await user.click(hideButton)
+
+    expect(useMoneyPrivacyStore.getState().isHidden).toBe(true)
+    expect(
+      within(sidebar).queryByRole('button', {
+        name: /Ocultar valores|Mostrar valores/i,
+      })
+    ).not.toBeInTheDocument()
+    expect(profileTrigger).toHaveAttribute('aria-expanded', 'false')
+
+    await user.click(
+      within(sidebar).getByRole('button', { name: 'Recolher menu lateral' })
+    )
+    await user.click(
+      within(sidebar).getByRole('button', {
+        name: 'Abrir menu de perfil de Danfy User',
+      })
+    )
+
+    const showButton = within(sidebar).getByRole('button', {
+      name: 'Mostrar valores',
+    })
+    expect(showButton).toHaveAttribute('aria-pressed', 'true')
+
+    await user.click(showButton)
+
+    expect(useMoneyPrivacyStore.getState().isHidden).toBe(false)
+    expect(
+      within(sidebar).queryByRole('button', {
+        name: /Ocultar valores|Mostrar valores/i,
+      })
+    ).not.toBeInTheDocument()
+  })
+
+  it('exibe o item de alternância rápida de privacidade no sheet Mais antes de Configurações e fecha o sheet ao clicar', async () => {
+    const user = userEvent.setup()
+    renderShell('dashboard', AUTH_ROUTES.dashboard)
+
+    const mobileNav = screen.getByRole('navigation', {
+      name: 'Navegação principal',
+    })
+    await user.click(within(mobileNav).getByRole('button', { name: 'Mais' }))
+
+    const dialog = await screen.findByRole('dialog')
+    const menuButtons = within(dialog).getAllByRole('button')
+    const privacyMenuItem = within(dialog).getByRole('button', {
+      name: /Ocultar valores/i,
+    })
+    const settingsMenuItem = within(dialog).getByRole('button', {
+      name: /Configurações/i,
+    })
+
+    expect(privacyMenuItem).toHaveTextContent(
+      'Ativar privacidade de valores neste dispositivo'
+    )
+    expect(menuButtons.indexOf(privacyMenuItem)).toBeLessThan(
+      menuButtons.indexOf(settingsMenuItem)
+    )
+
+    await user.click(privacyMenuItem)
+
+    expect(useMoneyPrivacyStore.getState().isHidden).toBe(true)
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+
+    await user.click(within(mobileNav).getByRole('button', { name: 'Mais' }))
+
+    const reopenedDialog = await screen.findByRole('dialog')
+    const showValuesMenuItem = within(reopenedDialog).getByRole('button', {
+      name: /Mostrar valores/i,
+    })
+    expect(showValuesMenuItem).toHaveTextContent(
+      'Valores monetários ocultos neste dispositivo'
+    )
   })
 })

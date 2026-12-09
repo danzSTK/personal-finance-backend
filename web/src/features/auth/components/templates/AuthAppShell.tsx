@@ -5,6 +5,8 @@ import {
   ChevronLeft,
   ChevronRight,
   CircleEllipsis,
+  Eye,
+  EyeOff,
   Home,
   LayoutDashboard,
   LogOut,
@@ -34,6 +36,7 @@ import {
   SheetTitle,
 } from '@/shared/components/ui/sheet'
 import { showApiErrorToast } from '@/shared/errors'
+import { useMoneyPrivacy } from '@/shared/hooks/useMoneyPrivacy'
 import { cn } from '@/shared/lib/utils'
 import {
   CHANGELOG_RELEASES,
@@ -275,6 +278,7 @@ export const AuthAppShell = ({
               onToggleProfileMenu={() =>
                 setIsProfileMenuOpen((state) => !state)
               }
+              onCloseProfileMenu={() => setIsProfileMenuOpen(false)}
               onToggleCollapse={handleToggleDesktopSidebar}
               onNavigate={goTo}
               onLogout={handleLogout}
@@ -350,6 +354,7 @@ interface SidebarContentProps {
   markChangelogSeenError: unknown
   onMarkAllChangelogSeen: () => void
   onToggleProfileMenu: () => void
+  onCloseProfileMenu: () => void
   onToggleCollapse?: () => void
   onNavigate: (route: string) => void
   onLogout: () => void
@@ -373,11 +378,15 @@ const SidebarContent = ({
   markChangelogSeenError,
   onMarkAllChangelogSeen,
   onToggleProfileMenu,
+  onCloseProfileMenu,
   onToggleCollapse,
   onNavigate,
   onLogout,
-}: SidebarContentProps) => (
-  <>
+}: SidebarContentProps) => {
+  const { isHidden, toggleHidden } = useMoneyPrivacy()
+
+  return (
+    <>
     {!hideBrandButton || showCollapseControl ? (
       <div
         className={cn(
@@ -456,7 +465,7 @@ const SidebarContent = ({
     </nav>
 
     <div
-      className={cn('px-3 pb-3 pt-0', isCollapsed && 'px-2')}
+      className={cn('space-y-1.5 px-3 pb-3 pt-0', isCollapsed && 'px-2')}
     >
       <NotificationsBellPopover
         releases={CHANGELOG_RELEASES}
@@ -483,6 +492,22 @@ const SidebarContent = ({
               isCollapsed ? 'left-0 w-60' : 'w-full'
             )}
           >
+            <button
+              type="button"
+              className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm text-foreground transition hover:bg-accent"
+              aria-pressed={isHidden}
+              onClick={() => {
+                toggleHidden()
+                onCloseProfileMenu()
+              }}
+            >
+              {isHidden ? (
+                <Eye className="h-4 w-4 text-primary" aria-hidden="true" />
+              ) : (
+                <EyeOff className="h-4 w-4" aria-hidden="true" />
+              )}
+              {isHidden ? 'Mostrar valores' : 'Ocultar valores'}
+            </button>
             <button
               type="button"
               className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm text-foreground transition hover:bg-accent"
@@ -545,8 +570,9 @@ const SidebarContent = ({
         </button>
       </div>
     </div>
-  </>
-)
+    </>
+  )
+}
 
 interface SidebarAvatarProps {
   avatarUrl: string | null
@@ -650,6 +676,7 @@ const MobileBottomNavigation = ({
   onNavigate,
   onLogout,
 }: MobileBottomNavigationProps) => {
+  const { isHidden, toggleHidden } = useMoneyPrivacy()
   const [isQuickActionsOpen, setIsQuickActionsOpen] = useState(false)
   const isMoreActive = [
     'accounts',
@@ -786,6 +813,26 @@ const MobileBottomNavigation = ({
                 icon={<Tags className="h-4 w-4" />}
                 isActive={activeSection === 'categories'}
                 onClick={() => onNavigate(AUTH_ROUTES.categories)}
+              />
+              <MobileMoreMenuItem
+                label={isHidden ? 'Mostrar valores' : 'Ocultar valores'}
+                description={
+                  isHidden
+                    ? 'Valores monetários ocultos neste dispositivo'
+                    : 'Ativar privacidade de valores neste dispositivo'
+                }
+                icon={
+                  isHidden ? (
+                    <EyeOff className="h-4 w-4" />
+                  ) : (
+                    <Eye className="h-4 w-4" />
+                  )
+                }
+                isActive={isHidden}
+                onClick={() => {
+                  toggleHidden()
+                  onMoreOpenChange(false)
+                }}
               />
               <MobileMoreMenuItem
                 label="Configurações"
