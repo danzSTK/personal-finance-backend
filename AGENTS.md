@@ -73,6 +73,8 @@ Do not generate full implementation code on the first response unless the user e
 4. Leia a documentação indicada pelos `AGENTS.md` locais (em `docs/<modulo>/`).
 5. Se a mudança alcançar outro módulo, repita o processo nele.
 
+**Obrigatório em todo módulo:** cada `api/src/modules/<modulo>/` DEVE ter `AGENTS.md` (instruções locais, fonte única de verdade) e `CLAUDE.md` contendo apenas `@AGENTS.md` (para o Claude Code carregá-lo automaticamente). Se um módulo tocado pela tarefa não tiver algum dos dois, crie-o antes de prosseguir seguindo a skill `nestjs-module`. Módulo novo sem esses arquivos não está pronto para merge.
+
 
 ### Leitura Direcionada por Pastas de Contexto (Just-in-Time Routing)
 Para evitar leitura desnecessária e sobrecarga de contexto, **nunca leia todas as documentações de uma vez**. Consulte apenas a pasta de contexto correspondente ao escopo da tarefa:
@@ -382,7 +384,7 @@ If code contradicts an applicable documented decision in a way that can affect c
 
 - **Context:** Any PR that introduces or changes business rules, endpoints/HTTP contracts, error codes, domain events/queues, database schema/migrations/compatibility shims, environment variables, process/CI behavior, module boundaries, or E2E/integration test suites.
 - **Invariant:** Living documentation and specs stay synchronized with the changed implementation in the same PR so future changes and reviews never operate on stale truth.
-- **Violation:** Report **missing documentation** (e.g., new feature/rule without spec or domain doc, new public error code/event/env var undocumented) or **documentation lag/drift** where changed code now contradicts existing `docs/<module>/`, `docs/specs/**/specs/`, `docs/database/schema.md`, `docs/architecture/compatibility.md`, `docs/architecture/module-boundaries.md`, `docs/errors/`, `docs/events/`, `docs/integrations/`, `docs/configuration.md`, `.env.exemple`, `docs/tests/`, or `api/src/modules/<module>/AGENTS.md`. Do not report cosmetic doc nits for purely internal refactors that preserve all observable behavior and contracts.
+- **Violation:** Report **missing documentation** (e.g., new feature/rule without spec or domain doc, new public error code/event/env var undocumented) or **documentation lag/drift** where changed code now contradicts existing `docs/<module>/`, `docs/specs/**/specs/`, `docs/database/schema.md`, `docs/architecture/compatibility.md`, `docs/architecture/module-boundaries.md`, `docs/errors/`, `docs/events/`, `docs/integrations/`, `docs/configuration.md`, `.env.exemple`, `docs/tests/`, or `api/src/modules/<module>/AGENTS.md`. Report as **P1** any module under `api/src/modules/` that lacks `AGENTS.md` or a `CLAUDE.md` containing `@AGENTS.md`. Do not report cosmetic doc nits for purely internal refactors that preserve all observable behavior and contracts.
 - **Consequence:** Stale documentation misleads both human maintainers and AI agents, causing future regressions, broken frontend/worker contracts, and invalid migration assumptions.
 - **Safe path:** Compare the diff against every affected doc and spec before approval; update living docs (`status: current`) and active specs in the same PR, and mark superseded docs as `historical`/`deprecated` with `superseded_by` when replacing an older design.
 
