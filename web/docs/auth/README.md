@@ -2,7 +2,7 @@
 area: auth
 type: index
 status: current
-last_reviewed: 2026-12-02
+last_reviewed: 2026-12-09
 related:
   - ../README.md
   - ../architecture/module-boundaries.md
@@ -35,7 +35,7 @@ Todo o código proprietário reside em `src/features/auth/`, com instruções lo
 - [Estados de Verificação e Capacidades por Provider](./concepts/verification-and-provider-states.md) — `ACTIVE` vs. `PENDING_EMAIL_VERIFICATION` vs. `BLOCKED`, `providers[]`, fail-closed gates e `Retry-After` absoluto.
 
 ### Fluxos (`flows/`)
-- [Shell Autenticado, Guards e Navegação](./flows/authenticated-shell-routing.md) — Bootstrap da sessão, proteção por status, shell lateral/mobile e seções de `/settings/*`.
+- [Shell Autenticado, Guards e Navegação](./flows/authenticated-shell-routing.md) — Bootstrap da sessão, proteção por status, shell lateral/mobile, seções de `/settings/*` e preferência local de privacidade monetária em `/settings/preferences` (sem backend).
 - [Entrar com E-mail e Senha](./flows/sign-in.md) — Login por credenciais, resolução de sessão via `/users/me` e tratamento de erros.
 - [Criar Conta por Credenciais](./flows/sign-up.md) — Cadastro local, `passwordSchema` (6–50 caracteres) e confirmação local de senha.
 - [Login com Google OAuth](./flows/oauth-google.md) — Redirecionamento `/auth/google` e callback `/auth/callback` sem token na URL.
@@ -61,7 +61,7 @@ Todo o código proprietário reside em `src/features/auth/`, com instruções lo
 - [DEC-AUTH-013 — Operações de perfil separadas por regra de domínio](./decisions/separate-profile-operations.md)
 
 ### Componentes (`components/`)
-- [Shell Autenticado e Configurações](./components/shell-and-settings.md)
+- [Shell Autenticado e Configurações](./components/shell-and-settings.md) — `AuthAppShell` (com `MoneyPrivacyToggle` na sidebar e no sheet `"Mais"`), `DashboardPage` (com toggle e `<MoneyValue />`), `SettingsOverviewPage` e `SettingsPreferencesPage` (privacidade local por dispositivo).
 - [Formulário de Sign-In](./components/sign-in-form.md)
 - [Formulário de Sign-Up](./components/sign-up-form.md)
 - [Callback de OAuth Google](./components/oauth-callback.md)

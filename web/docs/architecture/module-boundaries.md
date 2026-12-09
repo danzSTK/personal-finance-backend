@@ -2,7 +2,7 @@
 area: architecture
 type: reference
 status: current
-last_reviewed: 2026-12-08
+last_reviewed: 2026-12-09
 related:
   - ../README.md
   - ./api-error-handling.md
@@ -44,10 +44,11 @@ flowchart TD
    - **Fronteira acíclica de `fiscal-notes`:** `app` e `transactions` consomem `fiscal-notes` exclusivamente via `@/features/fiscal-notes` (`src/features/fiscal-notes/index.ts`), enquanto `fiscal-notes` **não** importa nenhuma outra feature (`transactions`, `accounts`, `budgets`, `categories`, `notifications` ou `auth`). Extensões como staging de anexos, leitura inline em `/fiscal-notes` e abertura de despesa existente usam slots/callbacks (`onImportFiscalNote`, `onOpenTransaction`, `renderAttachmentsField`, `onAfterImport`, `onOpenExistingTransaction`) e invalidação cross-module via prefixos literais (`FISCAL_NOTES_EXTERNAL_QUERY_KEY_PREFIXES`, incluindo `budgets: ['budgets']`).
    - **Fronteira acíclica de `notifications`:** `app` (`NotificationsRoutePage`) e `auth` (`AuthAppShell`) consomem `notifications` exclusivamente via `@/features/notifications` (`src/features/notifications/index.ts`), enquanto `notifications` **não** importa nenhuma outra feature (`auth`, `accounts`, `budgets`, `categories`, `transactions` ou `fiscal-notes`). Leitura do usuário (`lastChangelogSeenAt`, `createdAt`, `status`) e mutação (`useMarkChangelogSeen`) são injetadas por props/callbacks a partir de `AuthAppShell` e `NotificationsRoutePage`.
 3. **`src/shared/`** fornece infraestrutura transversal sem conhecimento de regras específicas de domínio:
-   - `components/{atoms,molecules,organisms,ui}` (primitivos Shadcn/UI, `CurrencyInput`, `DateOnlyPicker`, `MonthYearPicker`, `ApiErrorAlert`, `ExpandableSearch`, `Toaster`),
+   - `components/{atoms,molecules,organisms,ui}` (primitivos Shadcn/UI, `CurrencyInput`, `DateOnlyPicker`, `MonthYearPicker`, `components/atoms/MoneyValue`, `components/molecules/MoneyPrivacyToggle`, `ApiErrorAlert`, `ExpandableSearch`, `Toaster`),
+   - `stores/` (`moneyPrivacy.store.ts` — preferências locais de dispositivo em `localStorage` sem dependência de `auth`),
    - `errors/` (catálogo `apiErrorCodes.ts`, parser, resolvedor, `applyApiFieldErrors`, `showApiErrorToast`),
-   - `utils/` (`dateOnly.ts`, `formatters.ts`, `masks.ts`),
-   - `config/` (`brand.ts`, `env.ts`), `hooks/` e `types/`.
+   - `utils/` (`dateOnly.ts`, `formatters.ts`, `masks.ts`, `moneyPrivacy.utils.ts`),
+   - `config/` (`brand.ts`, `env.ts`), `hooks/` (`useMoneyPrivacy.ts`, `use-mobile.ts`, `use-toast.ts`) e `types/`.
    - **Regra alvo:** `src/shared/` **não deve importar** de `src/features/*` nem de `src/app/`.
 4. **Comunicação cross-feature:**
    - Um módulo só deve importar de outro módulo através de sua **API pública (`src/features/<modulo>/index.ts`)** (ex.: tipos de contrato, hooks de leitura públicos ou componentes explicitamente compartilhados como `AccountIdentity`, `CategoryCombobox` e `DashboardBudgetsWidget`).
