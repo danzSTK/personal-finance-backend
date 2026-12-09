@@ -73,6 +73,8 @@ Do not generate full implementation code on the first response unless the user e
 4. Leia a documentação indicada pelos `AGENTS.md` locais (em `docs/<modulo>/`).
 5. Se a mudança alcançar outro módulo, repita o processo nele.
 
+**Obrigatório em todo módulo:** cada `api/src/modules/<modulo>/` DEVE ter `AGENTS.md` (instruções locais, fonte única de verdade) e `CLAUDE.md` contendo apenas `@AGENTS.md` (para o Claude Code carregá-lo automaticamente). Se um módulo tocado pela tarefa não tiver algum dos dois, crie-o antes de prosseguir seguindo a skill `nestjs-module`. Módulo novo sem esses arquivos não está pronto para merge.
+
 
 ### Leitura Direcionada por Pastas de Contexto (Just-in-Time Routing)
 Para evitar leitura desnecessária e sobrecarga de contexto, **nunca leia todas as documentações de uma vez**. Consulte apenas a pasta de contexto correspondente ao escopo da tarefa:
@@ -110,12 +112,24 @@ As skills canônicas ficam em `.agents/skills/` (espelhadas em `.claude/skills/`
 - `email-template-constructor`: criação, versionamento e validação de templates de e-mail transacional.
 - `nestjs-module`, `backend-dev-env`, `danfy-issues`: criação de módulos, ambiente local e issues.
 
+Skills genéricas de terceiros (MIT, copiadas de `jeffallan/claude-skills`, com `LICENSE` em cada pasta). São complementares: **em qualquer conflito, este `AGENTS.md`, os `AGENTS.md` de módulo e as skills Danfy acima prevalecem**.
+
+- `postgres-pro`: `EXPLAIN`, índices, locks, `VACUUM` e tuning do PostgreSQL (complementa `database-review`, que cuida de modelagem).
+- `typescript-pro`: tipos avançados (utility types, discriminated unions, branded types, type guards).
+- `debugging-wizard`: investigação de bugs por hipóteses, stack traces e correlação de logs.
+- `the-fool`: crítica estruturada (devil's advocate, pre-mortem) de specs, designs e decisões.
+- `spec-miner`: extração de comportamento a partir de código legado ou pouco documentado (útil antes de escrever specs/`AGENTS.md`).
+
 ### Pull Requests e Vínculo com Issues
 
 - Toda PR que resolve uma issue deve seguir `.github/PULL_REQUEST_TEMPLATE.md` e incluir `Closes #<numero>` na seção `## Issue vinculada`.
 - Como a branch padrão do repositório no GitHub é `main` e PRs de entrega miram `develop`, apenas `Closes #<numero>` na descrição **não** vincula automaticamente a PR no painel `Development` da issue nem fecha a issue ao fazer merge em `develop`.
 - Garanta o vínculo real logo após criar a PR, vinculando-a diretamente no painel `Development` da issue via GraphQL `addCloseIssueReferences` (ou GitHub UI), e confirme antes de marcar a PR pronta com `gh pr view <PR> --json closingIssuesReferences`.
 - **Não** crie outra branch quando o trabalho já estiver em um worktree/branch existente; use `gh issue develop <N> --base develop --name <branch>` apenas se ainda não existir branch criada para a issue.
+- **Política de merge (obrigatória, sem alternativas):**
+  - PRs de feature/fix/chore/docs → `develop`: sempre **Squash and Merge**, com título em Conventional Commits seguido de `(#<PR>)`. Nunca use rebase merge ou merge commit nesse fluxo, mesmo que a branch tenha commits organizados.
+  - `develop` → `main`: sempre **merge commit** (`Merge pull request #<PR> from <owner>/develop`). Nunca squash nem rebase nesse fluxo.
+  - O merge só acontece com aprovação do usuário.
 
 ## Architecture Rules
 
@@ -382,7 +396,7 @@ If code contradicts an applicable documented decision in a way that can affect c
 
 - **Context:** Any PR that introduces or changes business rules, endpoints/HTTP contracts, error codes, domain events/queues, database schema/migrations/compatibility shims, environment variables, process/CI behavior, module boundaries, or E2E/integration test suites.
 - **Invariant:** Living documentation and specs stay synchronized with the changed implementation in the same PR so future changes and reviews never operate on stale truth.
-- **Violation:** Report **missing documentation** (e.g., new feature/rule without spec or domain doc, new public error code/event/env var undocumented) or **documentation lag/drift** where changed code now contradicts existing `docs/<module>/`, `docs/specs/**/specs/`, `docs/database/schema.md`, `docs/architecture/compatibility.md`, `docs/architecture/module-boundaries.md`, `docs/errors/`, `docs/events/`, `docs/integrations/`, `docs/configuration.md`, `.env.exemple`, `docs/tests/`, or `api/src/modules/<module>/AGENTS.md`. Do not report cosmetic doc nits for purely internal refactors that preserve all observable behavior and contracts.
+- **Violation:** Report **missing documentation** (e.g., new feature/rule without spec or domain doc, new public error code/event/env var undocumented) or **documentation lag/drift** where changed code now contradicts existing `docs/<module>/`, `docs/specs/**/specs/`, `docs/database/schema.md`, `docs/architecture/compatibility.md`, `docs/architecture/module-boundaries.md`, `docs/errors/`, `docs/events/`, `docs/integrations/`, `docs/configuration.md`, `.env.exemple`, `docs/tests/`, or `api/src/modules/<module>/AGENTS.md`. Report as **P1** any module under `api/src/modules/` that lacks `AGENTS.md` or a `CLAUDE.md` containing `@AGENTS.md`. Do not report cosmetic doc nits for purely internal refactors that preserve all observable behavior and contracts.
 - **Consequence:** Stale documentation misleads both human maintainers and AI agents, causing future regressions, broken frontend/worker contracts, and invalid migration assumptions.
 - **Safe path:** Compare the diff against every affected doc and spec before approval; update living docs (`status: current`) and active specs in the same PR, and mark superseded docs as `historical`/`deprecated` with `superseded_by` when replacing an older design.
 
