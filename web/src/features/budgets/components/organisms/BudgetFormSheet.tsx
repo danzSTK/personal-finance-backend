@@ -13,6 +13,7 @@ import {
   type CategoryTreeItem,
 } from '@/features/categories'
 import { CurrencyInput } from '@/shared/components/atoms/CurrencyInput'
+import { MoneyValue } from '@/shared/components/atoms/MoneyValue'
 import { ApiErrorAlert } from '@/shared/components/molecules/ApiErrorAlert'
 import { Button } from '@/shared/components/ui/button'
 import { Label } from '@/shared/components/ui/label'
@@ -27,7 +28,6 @@ import {
 import { applyApiFieldErrors, resolveApiError } from '@/shared/errors'
 import { useIsMobile } from '@/shared/hooks/use-mobile'
 import { cn } from '@/shared/lib/utils'
-import { formatCurrencyFromCents } from '@/shared/utils/formatters'
 import { useCreateBudget, useUpdateBudget } from '../../api/mutations'
 import {
   budgetEditSchema,
@@ -511,19 +511,17 @@ export function BudgetFormSheet({
                     <p className="font-medium">
                       Disponível no teto de{' '}
                       {hierarchyGuidance.parentBudget.displayName}:{' '}
-                      <span className="numeric">
-                        {formatCurrencyFromCents(
-                          hierarchyGuidance.parentBudget.availableCents
-                        )}
-                      </span>
+                      <MoneyValue
+                        cents={hierarchyGuidance.parentBudget.availableCents}
+                        scope="detail"
+                      />
                     </p>
                     <p className="text-muted-foreground">
                       Teto da categoria principal:{' '}
-                      <span className="numeric">
-                        {formatCurrencyFromCents(
-                          hierarchyGuidance.parentBudget.limitCents
-                        )}
-                      </span>
+                      <MoneyValue
+                        cents={hierarchyGuidance.parentBudget.limitCents}
+                        scope="detail"
+                      />
                       .
                       {isOverParentCeiling
                         ? ' O valor digitado ultrapassa o teto disponível e será rejeitado ao salvar.'
@@ -560,11 +558,10 @@ export function BudgetFormSheet({
                   <div className="space-y-1">
                     <p className="font-medium">
                       Soma das subcategorias neste mês:{' '}
-                      <span className="numeric">
-                        {formatCurrencyFromCents(
-                          hierarchyGuidance.childrenSumCents
-                        )}
-                      </span>
+                      <MoneyValue
+                        cents={hierarchyGuidance.childrenSumCents}
+                        scope="detail"
+                      />
                     </p>
                     <p className="text-muted-foreground">
                       {isBelowChildrenSum

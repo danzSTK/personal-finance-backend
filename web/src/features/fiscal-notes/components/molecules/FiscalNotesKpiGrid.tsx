@@ -13,9 +13,9 @@ import {
   ReceiptText,
   Scale,
 } from 'lucide-react'
+import { MoneyValue } from '@/shared/components/atoms/MoneyValue'
 import { Button } from '@/shared/components/ui/button'
 import { cn } from '@/shared/lib/utils'
-import { formatCurrencyFromCents } from '@/shared/utils/formatters'
 import type { FiscalNoteListSummaryTotals } from '../../types/fiscal-note.types'
 
 export interface FiscalNotesKpiGridProps {
@@ -24,7 +24,7 @@ export interface FiscalNotesKpiGridProps {
 
 interface KpiItem {
   label: string
-  value: string
+  value: ReactNode
   icon: ReactNode
   iconToneClass: string
 }
@@ -67,7 +67,9 @@ export function FiscalNotesKpiGrid({ summary }: FiscalNotesKpiGridProps) {
   const items: KpiItem[] = [
     {
       label: 'Total pago',
-      value: formatCurrencyFromCents(summary.totalPayableAmountCents),
+      value: (
+        <MoneyValue cents={summary.totalPayableAmountCents} scope="balance" />
+      ),
       icon: <ReceiptText className="h-4 w-4" />,
       iconToneClass: 'bg-state-expense/15 text-state-expense',
     },
@@ -79,13 +81,17 @@ export function FiscalNotesKpiGrid({ summary }: FiscalNotesKpiGridProps) {
     },
     {
       label: 'Descontos',
-      value: formatCurrencyFromCents(summary.totalDiscountAmountCents),
+      value: (
+        <MoneyValue cents={summary.totalDiscountAmountCents} scope="balance" />
+      ),
       icon: <BadgePercent className="h-4 w-4" />,
       iconToneClass: 'bg-state-income/15 text-state-income',
     },
     {
       label: 'Tributos aprox.',
-      value: formatCurrencyFromCents(summary.totalTaxAmountCents),
+      value: (
+        <MoneyValue cents={summary.totalTaxAmountCents} scope="balance" />
+      ),
       icon: <Scale className="h-4 w-4" />,
       iconToneClass: 'bg-state-info/15 text-state-info',
     },

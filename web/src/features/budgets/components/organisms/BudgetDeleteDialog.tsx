@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Info, Loader2 } from 'lucide-react'
+import { MoneyValue } from '@/shared/components/atoms/MoneyValue'
 import { ApiErrorAlert } from '@/shared/components/molecules/ApiErrorAlert'
 import {
   AlertDialog,
@@ -12,7 +13,6 @@ import {
 } from '@/shared/components/ui/alert-dialog'
 import { Button } from '@/shared/components/ui/button'
 import { resolveApiError } from '@/shared/errors'
-import { formatCurrencyFromCents } from '@/shared/utils/formatters'
 import { useDeleteBudget } from '../../api/mutations'
 import type { BudgetDeleteState } from '../../types/budget-ui.types'
 import {
@@ -117,7 +117,7 @@ export function BudgetDeleteDialog({
                   {' '}
                   O valor não alocado de{' '}
                   <strong className="numeric font-medium">
-                    {formatCurrencyFromCents(unallocatedCents)}
+                    <MoneyValue cents={unallocatedCents} scope="detail" />
                   </strong>{' '}
                   voltará ao Saldo Livre.
                 </>

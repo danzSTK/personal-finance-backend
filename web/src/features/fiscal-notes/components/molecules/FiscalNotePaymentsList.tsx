@@ -1,6 +1,6 @@
 import { CreditCard } from 'lucide-react'
+import { MoneyValue } from '@/shared/components/atoms/MoneyValue'
 import { cn } from '@/shared/lib/utils'
-import { formatCurrencyFromCents } from '@/shared/utils/formatters'
 import type { FiscalNotePreviewPayment } from '../../types/fiscal-note.types'
 import { getPaymentMethodLabel } from '../../utils/fiscalNoteFormat.utils'
 
@@ -51,7 +51,7 @@ export function FiscalNotePaymentsList({
                 </span>
               </span>
               <span className="numeric shrink-0 font-medium text-foreground">
-                {formatCurrencyFromCents(payment.amountCents)}
+                <MoneyValue cents={payment.amountCents} scope="detail" />
               </span>
             </li>
           ))}

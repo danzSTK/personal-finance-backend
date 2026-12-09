@@ -1,7 +1,7 @@
 import { AlertTriangle } from 'lucide-react'
+import { MoneyValue } from '@/shared/components/atoms/MoneyValue'
 import { cn } from '@/shared/lib/utils'
 import { formatDateOnlyForDisplay } from '@/shared/utils/dateOnly'
-import { formatCurrencyFromCents } from '@/shared/utils/formatters'
 import type { FiscalNoteDivergenceSummary } from '../../types/fiscal-note-ui.types'
 
 export interface FiscalNoteDivergenceAlertProps {
@@ -48,7 +48,10 @@ export function FiscalNoteDivergenceAlert({
               <p className="font-medium text-muted-foreground">Despesa atual</p>
               {divergence.amountDiffers ? (
                 <p className="numeric font-semibold text-foreground">
-                  {formatCurrencyFromCents(divergence.transactionAmountCents)}
+                  <MoneyValue
+                    cents={divergence.transactionAmountCents}
+                    scope="detail"
+                  />
                 </p>
               ) : null}
               {divergence.dateDiffers ? (
@@ -62,7 +65,10 @@ export function FiscalNoteDivergenceAlert({
               <p className="font-medium text-muted-foreground">NFC-e</p>
               {divergence.amountDiffers ? (
                 <p className="numeric font-semibold text-foreground">
-                  {formatCurrencyFromCents(divergence.fiscalNoteAmountCents)}
+                  <MoneyValue
+                    cents={divergence.fiscalNoteAmountCents}
+                    scope="detail"
+                  />
                 </p>
               ) : null}
               {divergence.dateDiffers ? (

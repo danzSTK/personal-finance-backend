@@ -1,5 +1,6 @@
+import { MoneyValue } from '@/shared/components/atoms/MoneyValue'
+import { useMoneyFormatter } from '@/shared/hooks/useMoneyPrivacy'
 import { cn } from '@/shared/lib/utils'
-import { formatCurrencyFromCents } from '@/shared/utils/formatters'
 import type {
   BudgetCalendar,
   BudgetPacingStatus,
@@ -89,23 +90,35 @@ export function BudgetProgressBar({
       ? clampPercentage(calendar.timeElapsedRatio * 100)
       : 0
 
+  const { isMasked, formatCents, formatAccessibleCents } = useMoneyFormatter()
+  const masked = isMasked('detail')
+
   const consumedTotalCents =
     Math.max(0, spentEffectiveCents) + Math.max(0, committedPendingCents)
   const ariaValueNow = Number.isFinite(consumedRatio)
     ? Math.max(0, Math.round(consumedRatio * 100))
     : 0
 
-  const effectiveFormatted = formatCurrencyFromCents(spentEffectiveCents)
-  const pendingFormatted = formatCurrencyFromCents(committedPendingCents)
-  const consumedFormatted = formatCurrencyFromCents(consumedTotalCents)
-  const limitFormatted = formatCurrencyFromCents(limitCents)
+  const effectiveFormatted = formatCents(spentEffectiveCents, {
+    scope: 'detail',
+  })
+  const pendingFormatted = formatCents(committedPendingCents, {
+    scope: 'detail',
+  })
+  const consumedFormatted = formatCents(consumedTotalCents, { scope: 'detail' })
+  const limitFormatted = formatCents(limitCents, { scope: 'detail' })
 
-  const breakdownHint =
-    committedPendingCents > 0
+  const breakdownHint = masked
+    ? committedPendingCents > 0
+      ? 'Valores pagos e pendentes ocultos'
+      : 'Valor pago oculto'
+    : committedPendingCents > 0
       ? `${effectiveFormatted} pagos + ${pendingFormatted} pendentes`
       : `${effectiveFormatted} pagos`
 
-  const ariaLabel = `Orçamento de ${categoryName}: ${consumedFormatted} consumidos de ${limitFormatted} (${effectiveFormatted} efetivados e ${pendingFormatted} pendentes)`
+  const ariaLabel = masked
+    ? `Orçamento de ${categoryName}: ${formatAccessibleCents(consumedTotalCents, 'detail')} (${ariaValueNow}% consumido)`
+    : `Orçamento de ${categoryName}: ${consumedFormatted} consumidos de ${limitFormatted} (${effectiveFormatted} efetivados e ${pendingFormatted} pendentes)`
 
   const markerHint =
     showTimeMarker && calendar
@@ -168,14 +181,19 @@ export function BudgetProgressBar({
               aria-hidden="true"
               className={cn('size-2 rounded-full', colors.effective)}
             />
-            <span className="numeric">{effectiveFormatted} pagos</span>
+            <span className="numeric">
+              <MoneyValue cents={spentEffectiveCents} scope="detail" /> pagos
+            </span>
           </span>
           <span className="inline-flex items-center gap-1.5">
             <span
               aria-hidden="true"
               className={cn('size-2 rounded-full', colors.pending)}
             />
-            <span className="numeric">{pendingFormatted} pendentes</span>
+            <span className="numeric">
+              <MoneyValue cents={committedPendingCents} scope="detail" />{' '}
+              pendentes
+            </span>
           </span>
           {markerHint ? (
             <span className="ml-auto hidden text-muted-foreground/80 sm:inline">

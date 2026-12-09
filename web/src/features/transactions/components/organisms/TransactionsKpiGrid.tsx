@@ -10,9 +10,9 @@ import {
   SlidersHorizontal,
   WalletCards,
 } from 'lucide-react'
+import { MoneyValue } from '@/shared/components/atoms/MoneyValue'
 import { Button } from '@/shared/components/ui/button'
 import { cn } from '@/shared/lib/utils'
-import { formatCurrencyFromCents } from '@/shared/utils/formatters'
 import type { TransactionListResponse } from '../../types/transaction.types'
 import type { TransactionView } from '../../types/transaction-ui.types'
 import { TransactionKpiCard } from '../molecules/TransactionKpiCard'
@@ -43,7 +43,7 @@ export function TransactionsKpiGrid({
       <KpiScrollTrack columns={4}>
         <TransactionKpiCard
           label="Saldo atual"
-          value={formatCurrentBalance(
+          value={renderCurrentBalance(
             currentBalanceCents,
             isCurrentBalanceLoading
           )}
@@ -54,21 +54,30 @@ export function TransactionsKpiGrid({
         />
         <TransactionKpiCard
           label="Receitas"
-          value={formatCurrencyFromCents(summary.income.totalCents)}
+          value={
+            <MoneyValue cents={summary.income.totalCents} scope="balance" />
+          }
           icon={<HandCoins className="h-4 w-4" />}
           tone="income"
           className={cardClassName}
         />
         <TransactionKpiCard
           label="Despesas"
-          value={formatCurrencyFromCents(summary.expense.totalCents)}
+          value={
+            <MoneyValue cents={summary.expense.totalCents} scope="balance" />
+          }
           icon={<ReceiptText className="h-4 w-4" />}
           tone="expense"
           className={cardClassName}
         />
         <TransactionKpiCard
           label="Balanço mensal"
-          value={formatCurrencyFromCents(summary.balance.expectedBalanceCents)}
+          value={
+            <MoneyValue
+              cents={summary.balance.expectedBalanceCents}
+              scope="balance"
+            />
+          }
           icon={<Scale className="h-4 w-4" />}
           tone="info"
           className={cardClassName}
@@ -86,21 +95,21 @@ export function TransactionsKpiGrid({
     <KpiScrollTrack columns={3}>
       <TransactionKpiCard
         label={labels.pending}
-        value={formatCurrencyFromCents(summary.pendingCents)}
+        value={<MoneyValue cents={summary.pendingCents} scope="balance" />}
         icon={<CircleDollarSign className="h-4 w-4" />}
         tone={labels.tone}
         className={cardClassName}
       />
       <TransactionKpiCard
         label={labels.effective}
-        value={formatCurrencyFromCents(summary.effectiveCents)}
+        value={<MoneyValue cents={summary.effectiveCents} scope="balance" />}
         icon={<EffectiveIcon className="h-4 w-4" />}
         tone={labels.tone}
         className={cardClassName}
       />
       <TransactionKpiCard
         label={labels.total}
-        value={formatCurrencyFromCents(summary.totalCents)}
+        value={<MoneyValue cents={summary.totalCents} scope="balance" />}
         icon={<Scale className="h-4 w-4" />}
         tone="neutral"
         className={cardClassName}
@@ -205,12 +214,12 @@ function KpiScrollTrack({ columns, children }: KpiScrollTrackProps) {
   )
 }
 
-const formatCurrentBalance = (
+const renderCurrentBalance = (
   currentBalanceCents: number | undefined,
   isLoading: boolean
-): string => {
+): ReactNode => {
   if (typeof currentBalanceCents === 'number') {
-    return formatCurrencyFromCents(currentBalanceCents)
+    return <MoneyValue cents={currentBalanceCents} scope="balance" />
   }
 
   return isLoading ? 'Carregando' : 'Não carregado'

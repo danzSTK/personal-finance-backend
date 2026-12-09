@@ -21,6 +21,7 @@ import {
   getAccountTypeLabel,
 } from '../../utils/account.utils'
 import { CurrencyInput } from '@/shared/components/atoms/CurrencyInput'
+import { MoneyValue } from '@/shared/components/atoms/MoneyValue'
 import { ApiErrorAlert } from '@/shared/components/molecules/ApiErrorAlert'
 import {
   Sheet,
@@ -36,7 +37,6 @@ import { useIsMobile } from '@/shared/hooks/use-mobile'
 import { Button } from '@/shared/components/ui/button'
 import { Input } from '@/shared/components/ui/input'
 import { cn } from '@/shared/lib/utils'
-import { formatCurrencyFromCents } from '@/shared/utils/formatters'
 import { AccountFormField } from '../molecules/AccountFormField'
 import { AccountFormIdentityHeader } from '../molecules/AccountFormIdentityHeader'
 import { AccountTemplatePicker } from './AccountTemplatePicker'
@@ -316,9 +316,10 @@ export function AccountFormSheet({
                 {isEditing && editingAccount ? (
                   <AccountFormField label="Saldo inicial">
                     <div className="numeric flex min-h-12 items-center rounded-xl border border-app-border bg-app-panel px-3 text-sm text-app-muted">
-                      {formatCurrencyFromCents(
-                        editingAccount.initialBalanceCents
-                      )}
+                      <MoneyValue
+                        cents={editingAccount.initialBalanceCents}
+                        scope="balance"
+                      />
                     </div>
                   </AccountFormField>
                 ) : (

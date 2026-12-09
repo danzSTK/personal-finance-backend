@@ -8,6 +8,7 @@ import {
   Trash2,
 } from 'lucide-react'
 import { CategoryVisualBadge } from '@/features/categories'
+import { MoneyValue } from '@/shared/components/atoms/MoneyValue'
 import {
   ResponsiveActionMenu,
   type ResponsiveActionMenuItem,
@@ -20,7 +21,6 @@ import {
   CollapsibleTrigger,
 } from '@/shared/components/ui/collapsible'
 import { cn } from '@/shared/lib/utils'
-import { formatCurrencyFromCents } from '@/shared/utils/formatters'
 import type {
   BudgetCalendar,
   BudgetOverviewItem,
@@ -67,7 +67,7 @@ function BudgetDecisionCopy({
           compact ? 'text-xs' : 'text-sm'
         )}
       >
-        Estourado em {formatCurrencyFromCents(item.exceededCents)}
+        Estourado em <MoneyValue cents={item.exceededCents} scope="detail" />
       </span>
     )
   }
@@ -88,12 +88,12 @@ function BudgetDecisionCopy({
   return (
     <span className={cn('text-foreground', compact ? 'text-xs' : 'text-sm')}>
       <span className="numeric font-medium">
-        Restam {formatCurrencyFromCents(item.remainingCents)}
+        Restam <MoneyValue cents={item.remainingCents} scope="detail" />
       </span>
       {periodType === 'CURRENT' && item.dailyAllowanceCents !== null ? (
         <span className="numeric text-muted-foreground">
           {' '}
-          · ~{formatCurrencyFromCents(item.dailyAllowanceCents)}/dia
+          · ~<MoneyValue cents={item.dailyAllowanceCents} scope="detail" />/dia
         </span>
       ) : null}
     </span>
@@ -254,9 +254,9 @@ export function BudgetItemCard({
         <div className="flex items-center justify-between gap-3 sm:justify-end">
           <div className="text-left sm:text-right">
             <p className="numeric text-sm font-semibold text-foreground">
-              {formatCurrencyFromCents(item.consumedTotalCents)}{' '}
+              <MoneyValue cents={item.consumedTotalCents} scope="detail" />{' '}
               <span className="font-normal text-muted-foreground">
-                / {formatCurrencyFromCents(item.limitCents)}
+                / <MoneyValue cents={item.limitCents} scope="detail" />
               </span>
             </p>
             <p className="numeric text-xs text-muted-foreground">
@@ -296,9 +296,13 @@ export function BudgetItemCard({
           <span className="numeric">
             {item.transactionCount}{' '}
             {item.transactionCount === 1 ? 'lançamento' : 'lançamentos'}
-            {item.transactionCount > 0
-              ? ` · ticket ${formatCurrencyFromCents(item.averageTicketCents)}`
-              : ''}
+            {item.transactionCount > 0 ? (
+              <>
+                {' '}
+                · ticket{' '}
+                <MoneyValue cents={item.averageTicketCents} scope="detail" />
+              </>
+            ) : null}
           </span>
           <span aria-hidden="true">·</span>
           <Link
@@ -335,9 +339,10 @@ export function BudgetItemCard({
                   {item.subcategories.length === 1
                     ? 'subcategoria'
                     : 'subcategorias'}
-                  : {formatCurrencyFromCents(allocatedCents)} de{' '}
-                  {formatCurrencyFromCents(item.limitCents)} ·{' '}
-                  {formatCurrencyFromCents(unallocatedCents)} livre no teto
+                  : <MoneyValue cents={allocatedCents} scope="detail" /> de{' '}
+                  <MoneyValue cents={item.limitCents} scope="detail" /> ·{' '}
+                  <MoneyValue cents={unallocatedCents} scope="detail" /> livre no
+                  teto
                 </span>
               </button>
             </CollapsibleTrigger>
@@ -407,10 +412,13 @@ export function BudgetItemCard({
                       <div className="flex items-center gap-2">
                         <span className="numeric text-xs text-muted-foreground">
                           <strong className="font-semibold text-foreground">
-                            {formatCurrencyFromCents(sub.consumedTotalCents)}
+                            <MoneyValue
+                              cents={sub.consumedTotalCents}
+                              scope="detail"
+                            />
                           </strong>{' '}
-                          / {formatCurrencyFromCents(sub.limitCents)} (
-                          {formatBudgetPercentage(sub.consumedRatio)})
+                          / <MoneyValue cents={sub.limitCents} scope="detail" />{' '}
+                          ({formatBudgetPercentage(sub.consumedRatio)})
                         </span>
 
                         <BudgetActionsMenu

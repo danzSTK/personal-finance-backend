@@ -19,9 +19,9 @@ import {
   type CategoryTreeItem,
 } from '@/features/categories'
 import { FiscalNoteBadge } from '@/features/fiscal-notes'
+import { MoneyValue } from '@/shared/components/atoms/MoneyValue'
 import { Button } from '@/shared/components/ui/button'
 import { cn } from '@/shared/lib/utils'
-import { formatCurrencyFromCents } from '@/shared/utils/formatters'
 import {
   ResponsiveActionMenu,
   type ResponsiveActionMenuItem,
@@ -36,16 +36,17 @@ import {
 } from '@/shared/components/ui/table'
 import type { Transaction } from '../../types/transaction.types'
 import {
-  formatSignedTransactionAmount,
   formatTransactionDate,
   getAccountName,
   getConfirmActionLabel,
   getTransactionAmountClassName,
+  getTransactionAmountSign,
   getTransactionDerivedStatus,
   getTransactionDescription,
   getTransactionDirectionLabel,
   getTransactionTypeIcon,
   groupTransactionsByDate,
+  type TransactionDayTotal,
 } from '../../utils/transaction.utils'
 import { TransactionStatusPill } from '../molecules/TransactionStatusPill'
 import { TransactionAttachmentBadge } from '../atoms/TransactionAttachmentBadge'
@@ -101,7 +102,11 @@ export function TransactionsTable({
               <Fragment key={group.date}>
                 <TableRow className="border-border/70 bg-secondary/30 hover:bg-secondary/30">
                   <TableCell colSpan={7} className="py-2">
-                    <TransactionDayDivider label={group.label} />
+                    <TransactionDayDivider
+                      label={group.label}
+                      total={group.total}
+                      align="between"
+                    />
                   </TableCell>
                 </TableRow>
                 {group.transactions.map((transaction) => (
@@ -127,7 +132,11 @@ export function TransactionsTable({
       <div className="grid w-full min-w-0 max-w-full gap-4 md:hidden">
         {dayGroups.map((group) => (
           <div key={group.date} className="min-w-0 max-w-full space-y-1">
-            <TransactionDayDivider label={group.label} />
+            <TransactionDayDivider
+              label={group.label}
+              total={group.total}
+              align="center"
+            />
             <div className="grid w-full min-w-0 max-w-full">
               {group.transactions.map((transaction) => (
                 <TransactionMobileItem
@@ -148,20 +157,64 @@ export function TransactionsTable({
 
 interface TransactionDayDividerProps {
   label: string
+  total: TransactionDayTotal
+  align?: 'between' | 'center'
 }
 
-function TransactionDayDivider({ label }: TransactionDayDividerProps) {
+function TransactionDayDivider({
+  label,
+  total,
+  align = 'between',
+}: TransactionDayDividerProps) {
+  const totalToneClassName =
+    total.tone === 'income'
+      ? 'text-state-income'
+      : total.tone === 'expense'
+        ? 'text-state-expense'
+        : 'text-muted-foreground'
+
+  const totalNode = (
+    <MoneyValue
+      cents={total.amountCents}
+      sign={total.sign}
+      scope="balance"
+      className={cn(
+        'font-semibold',
+        align === 'between' && 'shrink-0 text-xs',
+        totalToneClassName
+      )}
+    />
+  )
+
   return (
     <div
       className="flex w-full min-w-0 items-center gap-3 py-1"
       role="separator"
       aria-label={`Lançamentos de ${label}`}
     >
-      <span className="h-px flex-1 bg-border" aria-hidden />
-      <span className="numeric shrink-0 text-xs font-medium tracking-wide text-muted-foreground">
-        {label}
-      </span>
-      <span className="h-px flex-1 bg-border" aria-hidden />
+      {align === 'center' ? (
+        <>
+          <span className="h-px flex-1 bg-border" aria-hidden />
+          <span className="inline-flex shrink-0 items-center gap-1.5 text-xs">
+            <span className="numeric font-medium tracking-wide text-muted-foreground">
+              {label}
+            </span>
+            <span className="text-muted-foreground/60" aria-hidden="true">
+              ·
+            </span>
+            {totalNode}
+          </span>
+          <span className="h-px flex-1 bg-border" aria-hidden />
+        </>
+      ) : (
+        <>
+          <span className="numeric shrink-0 text-xs font-medium tracking-wide text-muted-foreground">
+            {label}
+          </span>
+          <span className="h-px flex-1 bg-border" aria-hidden />
+          {totalNode}
+        </>
+      )}
     </div>
   )
 }
@@ -236,7 +289,16 @@ function TransactionRow({
           getTransactionAmountClassName(transaction.type, transaction.direction)
         )}
       >
-        {formatSignedTransactionAmount(transaction, formatCurrencyFromCents)}
+        <MoneyValue
+          cents={transaction.amountCents}
+          scope="detail"
+          sign={getMoneySignFromTransaction(transaction)}
+          minusChar="−"
+          className={getTransactionAmountClassName(
+            transaction.type,
+            transaction.direction
+          )}
+        />
       </TableCell>
       <TableCell onClick={(event) => event.stopPropagation()}>
         <TransactionActionsMenu
@@ -311,14 +373,16 @@ function TransactionMobileItem({
         </span>
       </span>
       <span className="flex shrink-0 flex-col items-end gap-2">
-        <span
+        <MoneyValue
+          cents={transaction.amountCents}
+          scope="detail"
+          sign={getMoneySignFromTransaction(transaction)}
+          minusChar="−"
           className={cn(
-            'numeric text-sm font-semibold whitespace-nowrap',
+            'text-sm font-semibold whitespace-nowrap',
             getTransactionAmountClassName(transaction.type, transaction.direction)
           )}
-        >
-          {formatSignedTransactionAmount(transaction, formatCurrencyFromCents)}
-        </span>
+        />
         <TransactionStatusPill status={derivedStatus} compact />
       </span>
     </button>
@@ -465,6 +529,15 @@ function TransactionActionsMenu({
       }
     />
   )
+}
+
+const getMoneySignFromTransaction = (
+  transaction: Pick<Transaction, 'type' | 'direction'>
+): 'plus' | 'minus' | 'none' => {
+  const sign = getTransactionAmountSign(transaction.type, transaction.direction)
+  if (sign === '+') return 'plus'
+  if (sign === '−') return 'minus'
+  return 'none'
 }
 
 const getAccountLabel = (transaction: Transaction, accounts: Account[]) => {

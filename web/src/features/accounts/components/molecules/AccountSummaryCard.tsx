@@ -7,7 +7,7 @@ type AccountSummaryTone = 'brand' | 'info' | 'warning'
 interface AccountSummaryCardProps {
   icon: ReactNode
   label: string
-  value: string
+  value: ReactNode
   helper?: string
   tone: AccountSummaryTone
   isNumeric?: boolean

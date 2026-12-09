@@ -1,5 +1,6 @@
 import { render, screen } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { useMoneyPrivacyStore } from '@/shared/stores/moneyPrivacy.store'
 import { BudgetProgressBar } from './BudgetProgressBar'
 
 const CURRENT_CALENDAR = {
@@ -9,6 +10,16 @@ const CURRENT_CALENDAR = {
 }
 
 describe('BudgetProgressBar', () => {
+  beforeEach(() => {
+    localStorage.clear()
+    useMoneyPrivacyStore.setState({ isHidden: false, privacyLevel: 'all' })
+  })
+
+  afterEach(() => {
+    localStorage.clear()
+    useMoneyPrivacyStore.setState({ isHidden: false, privacyLevel: 'all' })
+  })
+
   it('renders accessible progressbar ARIA attributes and dual effective/pending segments', () => {
     const { container } = render(
       <BudgetProgressBar
@@ -130,5 +141,62 @@ describe('BudgetProgressBar', () => {
     const pending = container.querySelector('[data-slot="pending-bar"]')
     expect(effective).toHaveStyle({ width: '100%' })
     expect(pending).toHaveStyle({ width: '0%' })
+  })
+
+  it('masks aria-label, title, and legend without leaking digits when privacyLevel is all', () => {
+    useMoneyPrivacyStore.setState({ isHidden: true, privacyLevel: 'all' })
+
+    const { container } = render(
+      <BudgetProgressBar
+        categoryName="Alimentação"
+        limitCents={50000}
+        spentEffectiveCents={20000}
+        committedPendingCents={10000}
+        consumedRatio={0.6}
+        status="ON_TRACK"
+        periodType="CURRENT"
+        calendar={CURRENT_CALENDAR}
+      />
+    )
+
+    const bar = screen.getByRole('progressbar')
+    expect(bar).toHaveAttribute('aria-valuenow', '60')
+    expect(bar.getAttribute('aria-label')).toContain('Alimentação')
+    expect(bar.getAttribute('aria-label')).toContain('valor oculto')
+    expect(bar.getAttribute('aria-label')).toContain('60% consumido')
+    expect(bar.getAttribute('aria-label')).not.toMatch(/200,00|100,00|300,00|500,00/)
+
+    expect(bar).toHaveAttribute('title', 'Valores pagos e pendentes ocultos')
+    expect(bar.getAttribute('title')).not.toMatch(/200,00|100,00/)
+
+    expect(container.textContent).not.toMatch(/200,00|100,00|300,00|500,00/)
+    expect(screen.getAllByText('R$ ****')).toHaveLength(2)
+    expect(screen.getByText(/pagos/i)).toBeInTheDocument()
+    expect(screen.getByText(/pendentes/i)).toBeInTheDocument()
+  })
+
+  it('keeps BudgetProgressBar values visible in aria-label, title, and legend when privacyLevel is balances', () => {
+    useMoneyPrivacyStore.setState({ isHidden: true, privacyLevel: 'balances' })
+
+    render(
+      <BudgetProgressBar
+        categoryName="Alimentação"
+        limitCents={50000}
+        spentEffectiveCents={20000}
+        committedPendingCents={10000}
+        consumedRatio={0.6}
+        status="ON_TRACK"
+        periodType="CURRENT"
+        calendar={CURRENT_CALENDAR}
+      />
+    )
+
+    const bar = screen.getByRole('progressbar')
+    expect(bar.getAttribute('aria-label')).toContain('300,00')
+    expect(bar.getAttribute('aria-label')).toContain('500,00')
+    expect(bar.getAttribute('title')).toContain('200,00')
+    expect(bar.getAttribute('title')).toContain('100,00')
+    expect(screen.getByText(/200,00/)).toBeInTheDocument()
+    expect(screen.getByText(/100,00/)).toBeInTheDocument()
   })
 })

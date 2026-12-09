@@ -2,13 +2,18 @@ import type { PropsWithChildren } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   resolveCategoryColorOption,
   type CategoryTreeItem,
 } from '@/features/categories'
 import type { FiscalNoteDetail } from '@/features/fiscal-notes'
 import { api as axiosApi } from '@/shared/config/axios'
+import { useMoneyPrivacyStore } from '@/shared/stores/moneyPrivacy.store'
+import {
+  MASKED_MONEY_ARIA_LABEL,
+  MASKED_MONEY_VALUE,
+} from '@/shared/utils/moneyPrivacy.utils'
 import type { Transaction } from '../../types/transaction.types'
 import { TransactionDetailsSheet } from './TransactionDetailsSheet'
 
@@ -112,6 +117,13 @@ const mockFiscalNote: FiscalNoteDetail = {
 describe('TransactionDetailsSheet', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    localStorage.clear()
+    useMoneyPrivacyStore.setState({ isHidden: false, privacyLevel: 'all' })
+  })
+
+  afterEach(() => {
+    localStorage.clear()
+    useMoneyPrivacyStore.setState({ isHidden: false, privacyLevel: 'all' })
   })
 
   it('exibe data de criação no cabeçalho e data do pagamento nos detalhes sem repetir Paga em', () => {
@@ -385,5 +397,59 @@ describe('TransactionDetailsSheet', () => {
 
     const badge = label.previousElementSibling
     expect(badge).toHaveStyle({ backgroundColor: expectedColor })
+  })
+
+  it('respeita scope="detail" preservando sinal no modo all e mantendo visível no modo balances', () => {
+    const mockPendingAdjustment: Transaction = {
+      id: 'adj-1',
+      accountId: 'acc-1',
+      destinationAccountId: null,
+      categoryId: 'tech-adj',
+      type: 'ADJUSTMENT',
+      status: 'PENDING',
+      amountCents: 45000,
+      date: '2026-11-25',
+      effectiveAt: null,
+      description: 'Ajuste previsto',
+      direction: 'DECREASE',
+      attachmentsCount: 0,
+      createdAt: '2026-11-25T12:00:00.000Z',
+      updatedAt: '2026-11-25T12:00:00.000Z',
+    }
+
+    useMoneyPrivacyStore.setState({ isHidden: true, privacyLevel: 'balances' })
+
+    const { rerender } = render(
+      <TransactionDetailsSheet
+        state={{ transaction: mockPendingAdjustment }}
+        accounts={[]}
+        categories={[]}
+        onOpenChange={vi.fn()}
+        onConfirm={vi.fn()}
+        onDelete={vi.fn()}
+        onEdit={vi.fn()}
+      />,
+      { wrapper: createWrapper() }
+    )
+
+    expect(screen.getByText('− R$ 450,00')).toBeInTheDocument()
+
+    useMoneyPrivacyStore.setState({ isHidden: true, privacyLevel: 'all' })
+    rerender(
+      <TransactionDetailsSheet
+        state={{ transaction: mockPendingAdjustment }}
+        accounts={[]}
+        categories={[]}
+        onOpenChange={vi.fn()}
+        onConfirm={vi.fn()}
+        onDelete={vi.fn()}
+        onEdit={vi.fn()}
+      />
+    )
+
+    expect(screen.queryByText('− R$ 450,00')).not.toBeInTheDocument()
+    const maskedEl = screen.getByLabelText(MASKED_MONEY_ARIA_LABEL)
+    expect(maskedEl).toHaveTextContent(`− ${MASKED_MONEY_VALUE}`)
+    expect(maskedEl).toHaveClass('text-state-expense')
   })
 })

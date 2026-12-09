@@ -1,7 +1,7 @@
 import { X } from 'lucide-react'
 import { Button } from '@/shared/components/ui/button'
+import { useMoneyFormatter } from '@/shared/hooks/useMoneyPrivacy'
 import { formatDateOnlyForDisplay } from '@/shared/utils/dateOnly'
-import { formatCurrencyFromCents } from '@/shared/utils/formatters'
 import { FISCAL_NOTE_UF_OPTIONS } from '../../constants/fiscal-notes.constants'
 import { formatCnpj } from '../../utils/fiscalNoteFormat.utils'
 import {
@@ -36,6 +36,8 @@ export function FiscalNotesActiveFiltersBar({
   onRemoveUf,
   onClearAll,
 }: FiscalNotesActiveFiltersBarProps) {
+  const { formatCents } = useMoneyFormatter()
+
   if (countActiveFiscalNoteFilters(state) === 0) {
     return null
   }
@@ -54,7 +56,8 @@ export function FiscalNotesActiveFiltersBar({
 
   const amountLabel = buildAmountLabel(
     state.minAmountCents,
-    state.maxAmountCents
+    state.maxAmountCents,
+    (cents) => formatCents(cents, { scope: 'detail' })
   )
   if (amountLabel) {
     chips.push({
@@ -135,18 +138,19 @@ const buildPeriodLabel = (
 
 const buildAmountLabel = (
   minAmountCents: number | null,
-  maxAmountCents: number | null
+  maxAmountCents: number | null,
+  formatAmount: (cents: number) => string
 ): string | null => {
   if (minAmountCents !== null && maxAmountCents !== null) {
-    return `Valor: ${formatCurrencyFromCents(minAmountCents)} – ${formatCurrencyFromCents(maxAmountCents)}`
+    return `Valor: ${formatAmount(minAmountCents)} – ${formatAmount(maxAmountCents)}`
   }
 
   if (minAmountCents !== null) {
-    return `Valor: A partir de ${formatCurrencyFromCents(minAmountCents)}`
+    return `Valor: A partir de ${formatAmount(minAmountCents)}`
   }
 
   if (maxAmountCents !== null) {
-    return `Valor: Até ${formatCurrencyFromCents(maxAmountCents)}`
+    return `Valor: Até ${formatAmount(maxAmountCents)}`
   }
 
   return null

@@ -2,6 +2,7 @@ import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import {
   afterAll,
+  afterEach,
   beforeAll,
   beforeEach,
   describe,
@@ -9,6 +10,11 @@ import {
   it,
   vi,
 } from 'vitest'
+import { useMoneyPrivacyStore } from '@/shared/stores/moneyPrivacy.store'
+import {
+  MASKED_MONEY_ARIA_LABEL,
+  MASKED_MONEY_VALUE,
+} from '@/shared/utils/moneyPrivacy.utils'
 import type { Account } from '../../types/account.types'
 import { AccountCard } from './AccountCard'
 
@@ -97,8 +103,15 @@ describe('AccountCard details', () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
+    localStorage.clear()
+    useMoneyPrivacyStore.setState({ isHidden: false, privacyLevel: 'all' })
     queryState.enabledValues = []
     queryState.params = []
+  })
+
+  afterEach(() => {
+    localStorage.clear()
+    useMoneyPrivacyStore.setState({ isHidden: false, privacyLevel: 'all' })
   })
 
   it('habilita o resumo somente ao abrir e navega pelo indicador do período', async () => {
@@ -267,4 +280,48 @@ describe('AccountCard details', () => {
       screen.getByText('Restaure a conta para reajustar o saldo.')
     ).toBeInTheDocument()
   })
+
+  it.each(['all', 'balances'] as const)(
+    'mascara saldos do card e valores do painel de detalhes com scope="balance" no modo %s',
+    async (privacyLevel) => {
+      const user = userEvent.setup()
+      useMoneyPrivacyStore.setState({ isHidden: true, privacyLevel })
+
+      render(
+        <AccountCard
+          account={account}
+          isMutating={false}
+          selectedPeriod={{ year: 2026, month: 7 }}
+          projectedBalanceLabel="Saldo no fim do período"
+          onEdit={vi.fn()}
+          onAdjustBalance={vi.fn()}
+          onArchive={vi.fn()}
+          onUnarchive={vi.fn()}
+          onSetDefault={vi.fn()}
+          onViewTransactions={vi.fn()}
+          onViewPeriodTransactions={vi.fn()}
+        />
+      )
+
+      const maskedOnCard = screen.getAllByLabelText(MASKED_MONEY_ARIA_LABEL)
+      expect(maskedOnCard).toHaveLength(2)
+      for (const el of maskedOnCard) {
+        expect(el).toHaveTextContent(MASKED_MONEY_VALUE)
+        expect(el).toHaveAttribute('data-money-masked', 'true')
+      }
+      expect(screen.queryByText('R$ 1.150,50')).not.toBeInTheDocument()
+      expect(screen.queryByText('R$ 1.200,00')).not.toBeInTheDocument()
+
+      const card = screen
+        .getByText('Conta principal', { selector: 'h3' })
+        .closest('article')
+      await user.click(card as HTMLElement)
+
+      await waitFor(() => expect(queryState.enabledValues.at(-1)).toBe(true))
+      expect(screen.queryByText('R$ 1.000,50')).not.toBeInTheDocument()
+      expect(screen.queryByText('R$ 300,00')).not.toBeInTheDocument()
+      expect(screen.queryByText('R$ 150,00')).not.toBeInTheDocument()
+      expect(screen.getAllByLabelText(MASKED_MONEY_ARIA_LABEL)).toHaveLength(7)
+    }
+  )
 })
