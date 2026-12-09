@@ -3,8 +3,9 @@ import { Category } from '@/modules/categories/domain/entities/category.entity';
 
 export interface CreateCategoryUseCaseInput {
   userId: string;
+  parentId?: string | null;
   displayName: string;
-  type: CategoryType;
+  type?: CategoryType;
   description?: string | null;
   colorToken?: ColorToken | null;
   iconKey?: IconKey | null;

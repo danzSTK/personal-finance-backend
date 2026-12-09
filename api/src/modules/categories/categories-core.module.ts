@@ -1,5 +1,7 @@
+import { BudgetsCoreModule } from '@/modules/budgets/budgets-core.module';
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { CategoryBudgetLockQueryPort, CategoryHierarchyQueryPort } from './application/ports';
 import { ArchiveCategoryUseCase } from './application/use-cases/archive-category/archive-category.use-case';
 import { CreateCategoryUseCase } from './application/use-cases/create-category/create-category.use-case';
 import { DeleteCategoryWithMergeUseCase } from './application/use-cases/delete-category-with-merge/delete-category-with-merge.use-case';
@@ -11,14 +13,18 @@ import { ProvisionDefaultCategoriesUseCase } from './application/use-cases/provi
 import { UnarchiveCategoryUseCase } from './application/use-cases/unarchive-category/unarchive-category.use-case';
 import { UpdateCategoryUseCase } from './application/use-cases/update-category/update-category.use-case';
 import { ICategoryRepository } from './domain/repositories/category.repository.interface';
+import { CategoryBudgetLockQueryAdapter } from './infrastructure/adapters/category-budget-lock-query.adapter';
+import { CategoryHierarchyQueryAdapter } from './infrastructure/adapters/category-hierarchy-query.adapter';
 import { CachedCategoryRepository } from './infrastructure/persistence/cached-category.repository';
 import { CategoryRepository } from './infrastructure/persistence/category.repository';
 import { CategoryOrmEntity } from './infrastructure/persistence/model/category.entity';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([CategoryOrmEntity])],
+  imports: [TypeOrmModule.forFeature([CategoryOrmEntity]), BudgetsCoreModule],
   providers: [
     { provide: ICategoryRepository, useClass: CachedCategoryRepository },
+    { provide: CategoryBudgetLockQueryPort, useClass: CategoryBudgetLockQueryAdapter },
+    { provide: CategoryHierarchyQueryPort, useClass: CategoryHierarchyQueryAdapter },
     CategoryRepository,
     CreateCategoryUseCase,
     ListCategoriesUseCase,
@@ -33,6 +39,8 @@ import { CategoryOrmEntity } from './infrastructure/persistence/model/category.e
   ],
   exports: [
     ICategoryRepository,
+    CategoryBudgetLockQueryPort,
+    CategoryHierarchyQueryPort,
     CreateCategoryUseCase,
     ListCategoriesUseCase,
     GetCategoryUseCase,

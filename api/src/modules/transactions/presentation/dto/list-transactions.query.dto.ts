@@ -9,9 +9,10 @@ import {
 import type { TransactionListSort } from '@/common/models/constants';
 import { TransactionStatus, TransactionType } from '@/common/models/enums';
 import type { DateOnlyString } from '@/common/utils/date-only';
+import { parseBooleanTransformValue } from '@/common/utils/parse-boolean-query-param';
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
-import { IsEnum, IsIn, IsInt, IsOptional, IsUUID, Max, Min } from 'class-validator';
+import { Transform, Type } from 'class-transformer';
+import { IsBoolean, IsEnum, IsIn, IsInt, IsOptional, IsUUID, Max, Min } from 'class-validator';
 
 export class ListTransactionsQueryDto {
   @ApiPropertyOptional({ enum: TransactionStatus })
@@ -33,6 +34,17 @@ export class ListTransactionsQueryDto {
   @IsUUID()
   @IsOptional()
   categoryId?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Quando categoryId é informado, controla se transações das subcategorias filhas (ativas e arquivadas) também são incluídas. Padrão: true. Ignorado quando categoryId não é informado.',
+    default: true,
+    example: true,
+  })
+  @Transform(parseBooleanTransformValue)
+  @IsBoolean()
+  @IsOptional()
+  includeSubcategories?: boolean;
 
   @ApiPropertyOptional({ format: 'date', example: '2026-06-01' })
   @IsDateOnly()

@@ -2,7 +2,7 @@
 area: documentation
 type: index
 status: current
-last_reviewed: 2026-11-24
+last_reviewed: 2026-12-08
 ---
 
 # Documentação técnica
@@ -65,6 +65,7 @@ Esta é a entrada principal para a documentação do Danfy Backend. O índice se
 - [Accounts](./accounts/README.md)
 - [Assets](./assets/README.md)
 - [Auth](./auth/README.md)
+- [Budgets](./budgets/README.md)
 - [Categories](./categories/README.md)
 - [Fiscal Notes](./fiscal-notes/README.md)
 - [Notifications](./notifications/README.md)

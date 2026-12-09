@@ -1,4 +1,5 @@
 import { Email } from '@/common/domain/value-objects/email.value-object';
+import { DEFAULT_USER_TIMEZONE } from '@/common/models/constants';
 import { UserStatus } from '@/common/models/enums';
 import { CacheKeys } from '@/common/utils/cache-keys.factory';
 import { RedisService } from '@/database/redis/redis.service';
@@ -16,6 +17,7 @@ describe('CachedUserRepository', () => {
   let repository: CachedUserRepository;
 
   beforeEach(() => {
+    jest.clearAllMocks();
     userRepository = {
       findById: jest.fn(),
       save: jest.fn(),
@@ -56,7 +58,68 @@ describe('CachedUserRepository', () => {
 
     expect(result).not.toBeNull();
     expect(result?.lastChangelogSeenAt).toBeNull();
+    expect(result?.timezone).toBe(DEFAULT_USER_TIMEZONE);
     expect(userRepository.findById).not.toHaveBeenCalled();
+  });
+
+  it('hydrates legacy cached user payloads without timezone using America/Sao_Paulo fallback', async () => {
+    cache.get.mockResolvedValue({
+      id: userId,
+      email: 'user@example.com',
+      userName: 'daniel',
+      firstName: 'Daniel',
+      lastName: 'Silva',
+      status: UserStatus.ACTIVE,
+      avatarAssetId: null,
+      credentialVersion: 1,
+      lastChangelogSeenAt: null,
+      createdAt: '2026-08-01T10:00:00.000Z',
+      updatedAt: '2026-08-01T10:00:00.000Z',
+      authProviders: [],
+    });
+
+    const result = await repository.findById(userId);
+
+    expect(result?.timezone).toBe('America/Sao_Paulo');
+  });
+
+  it('hydrates cached user payloads with supported timezone and falls back when unsupported', async () => {
+    cache.get.mockResolvedValueOnce({
+      id: userId,
+      email: 'user@example.com',
+      userName: 'daniel',
+      firstName: 'Daniel',
+      lastName: 'Silva',
+      status: UserStatus.ACTIVE,
+      avatarAssetId: null,
+      timezone: 'Asia/Tokyo',
+      credentialVersion: 1,
+      lastChangelogSeenAt: null,
+      createdAt: '2026-08-01T10:00:00.000Z',
+      updatedAt: '2026-08-01T10:00:00.000Z',
+      authProviders: [],
+    });
+    cache.get.mockResolvedValueOnce({
+      id: userId,
+      email: 'user@example.com',
+      userName: 'daniel',
+      firstName: 'Daniel',
+      lastName: 'Silva',
+      status: UserStatus.ACTIVE,
+      avatarAssetId: null,
+      timezone: 'Unsupported/Zone',
+      credentialVersion: 1,
+      lastChangelogSeenAt: null,
+      createdAt: '2026-08-01T10:00:00.000Z',
+      updatedAt: '2026-08-01T10:00:00.000Z',
+      authProviders: [],
+    });
+
+    const supported = await repository.findById(userId);
+    const fallback = await repository.findById(userId);
+
+    expect(supported?.timezone).toBe('Asia/Tokyo');
+    expect(fallback?.timezone).toBe(DEFAULT_USER_TIMEZONE);
   });
 
   it('hydrates cached user payloads with lastChangelogSeenAt ISO string as Date', async () => {
@@ -90,6 +153,7 @@ describe('CachedUserRepository', () => {
         lastName: 'Silva',
         status: UserStatus.ACTIVE,
         avatarAssetId: null,
+        timezone: 'Europe/London',
         credentialVersion: 1,
         lastChangelogSeenAt: seenAt,
         createdAt: new Date('2026-08-01T10:00:00.000Z'),
@@ -108,6 +172,7 @@ describe('CachedUserRepository', () => {
       CacheKeys.users.byId(userId),
       expect.objectContaining({
         id: userId,
+        timezone: 'Europe/London',
         lastChangelogSeenAt: seenAt.toISOString(),
       }),
       expect.any(Number),

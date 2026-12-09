@@ -19,12 +19,23 @@ import {
   IsNotEmpty,
   IsOptional,
   IsString,
+  IsUUID,
   Length,
   MaxLength,
   Min,
+  ValidateIf,
 } from 'class-validator';
 
 export class CreateCategoryDto {
+  @ApiPropertyOptional({
+    format: 'uuid',
+    nullable: true,
+    description: 'ID da categoria pai quando estiver criando uma subcategoria',
+  })
+  @IsOptional()
+  @IsUUID()
+  parentId?: string | null;
+
   @ApiProperty({
     example: 'Alimentação',
     description: 'Nome exibido ao usuário. O backend gera um name canônico a partir deste valor.',
@@ -34,13 +45,15 @@ export class CreateCategoryDto {
   @Length(CATEGORY_DISPLAY_NAME_MIN_LENGTH, CATEGORY_DISPLAY_NAME_MAX_LENGTH)
   displayName: string;
 
-  @ApiProperty({
+  @ApiPropertyOptional({
     enum: [CategoryType.INCOME, CategoryType.EXPENSE, CategoryType.INVESTMENT],
     example: CategoryType.EXPENSE,
-    description: 'Tipo gerenciável criado manualmente. TRANSFER e ADJUSTMENT são reservados ao sistema.',
+    description:
+      'Obrigatório para categorias raiz. Opcional quando parentId for informado (herda automaticamente o tipo do pai).',
   })
+  @ValidateIf((dto: CreateCategoryDto) => !dto.parentId || dto.type !== undefined)
   @IsIn([CategoryType.INCOME, CategoryType.EXPENSE, CategoryType.INVESTMENT])
-  type: CategoryType;
+  type?: CategoryType;
 
   @ApiPropertyOptional({ example: 'Gastos com mercado, restaurantes e delivery', nullable: true })
   @IsOptional()

@@ -1,4 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
+import { SUPPORTED_USER_TIMEZONES } from '../models/constants';
 import { AuthProviderType, UserStatus } from '../models/enums';
 import { User } from '@/modules/users/domain/entities/user.entity';
 
@@ -55,6 +56,14 @@ export class UserProfileResponseDto {
   status!: UserStatus;
 
   @ApiProperty({
+    description:
+      'Identificador IANA oficial do fuso horário do usuário utilizado pelo backend para calcular a data civil atual ("hoje") e a competência mensal corrente.',
+    example: 'America/Sao_Paulo',
+    enum: SUPPORTED_USER_TIMEZONES,
+  })
+  timezone!: string;
+
+  @ApiProperty({
     description: 'Instante UTC da última visualização do changelog confirmada pelo usuário',
     example: '2026-12-01T18:05:00.000Z',
     nullable: true,
@@ -104,6 +113,7 @@ export class UserProfileResponseDto {
     dto.email = user.email.value;
     dto.avatarUrl = options.avatarUrl ?? null;
     dto.status = user.status;
+    dto.timezone = user.timezone;
     dto.lastChangelogSeenAt = user.lastChangelogSeenAt;
     dto.createdAt = user.createdAt;
     dto.updatedAt = user.updatedAt;

@@ -1,4 +1,29 @@
 import {
+  BudgetAlreadyExistsError,
+  BudgetCategoryArchivedError,
+  BudgetCategoryIneligibleError,
+  BudgetCategoryNotFoundError,
+  BudgetCopySameMonthError,
+  BudgetErrorCodes,
+  BudgetLimitBelowSubcategoriesSumError,
+  BudgetNotFoundError,
+  BudgetParentLimitExceededError,
+} from '@/modules/budgets/application/errors';
+import { InvalidBudgetError } from '@/modules/budgets/domain/errors';
+import {
+  CategoryErrorCodes,
+  CategoryHasActiveSubcategoriesError,
+  CategoryHasBudgetsError,
+  CategoryHasSubcategoriesError,
+  CategoryHierarchyDepthExceededError,
+  CategoryMergeBudgetConflictError,
+  CategoryMergeBudgetLimitExceededError,
+  CategoryMoveBudgetLimitExceededError,
+  CategoryParentArchivedError,
+  CategoryParentNotFoundError,
+  CategoryParentTypeMismatchError,
+} from '@/modules/categories/application/errors';
+import {
   TransactionTypeDoesNotSupportAttachmentsError,
   TransactionAttachmentLimitExceededError,
   InvalidAttachmentPositionError,
@@ -433,6 +458,118 @@ describe('AppExceptionFilter', () => {
         response.status.mockClear();
         filter.catch(error, host);
         expect(response.status).toHaveBeenCalledWith(expectedStatus);
+      }
+    });
+
+    it('maps category hierarchy application errors to expected HTTP statuses', () => {
+      const filter = new AppExceptionFilter();
+
+      const cases: Array<[unknown, number, string]> = [
+        [new CategoryParentNotFoundError(), 404, CategoryErrorCodes.CATEGORY_PARENT_NOT_FOUND],
+        [new CategoryParentArchivedError(), 409, CategoryErrorCodes.CATEGORY_PARENT_ARCHIVED],
+        [new CategoryParentTypeMismatchError(), 409, CategoryErrorCodes.CATEGORY_PARENT_TYPE_MISMATCH],
+        [new CategoryHierarchyDepthExceededError(), 409, CategoryErrorCodes.CATEGORY_HIERARCHY_DEPTH_EXCEEDED],
+        [new CategoryHasActiveSubcategoriesError(), 409, CategoryErrorCodes.CATEGORY_HAS_ACTIVE_SUBCATEGORIES],
+        [new CategoryHasSubcategoriesError(), 409, CategoryErrorCodes.CATEGORY_HAS_SUBCATEGORIES],
+      ];
+
+      for (const [error, expectedStatus, expectedCode] of cases) {
+        response.status.mockClear();
+        response.json.mockClear();
+        filter.catch(error, host);
+        expect(response.status).toHaveBeenCalledWith(expectedStatus);
+        expect(response.json).toHaveBeenCalledWith(
+          expect.objectContaining({
+            statusCode: expectedStatus,
+            code: expectedCode,
+          }),
+        );
+      }
+    });
+
+    it('maps all budget domain/application errors and category budget lifecycle errors to expected HTTP statuses and details', () => {
+      const filter = new AppExceptionFilter();
+      const parentConflict = {
+        yearMonth: '2026-12',
+        parentCategoryId: 'parent-1',
+        parentLimitCents: 50000,
+        projectedChildrenSumCents: 60000,
+      };
+
+      const cases: Array<[unknown, number, string, Record<string, unknown> | null]> = [
+        [new InvalidBudgetError(), 400, BudgetErrorCodes.INVALID_BUDGET, null],
+        [new BudgetCopySameMonthError(), 400, BudgetErrorCodes.BUDGET_COPY_SAME_MONTH, null],
+        [new BudgetNotFoundError(), 404, BudgetErrorCodes.BUDGET_NOT_FOUND, null],
+        [new BudgetCategoryNotFoundError(), 404, BudgetErrorCodes.BUDGET_CATEGORY_NOT_FOUND, null],
+        [new BudgetAlreadyExistsError(), 409, BudgetErrorCodes.BUDGET_ALREADY_EXISTS, null],
+        [new BudgetCategoryIneligibleError(), 409, BudgetErrorCodes.BUDGET_CATEGORY_INELIGIBLE, null],
+        [new BudgetCategoryArchivedError(), 409, BudgetErrorCodes.BUDGET_CATEGORY_ARCHIVED, null],
+        [
+          new BudgetParentLimitExceededError({
+            parentCategoryId: 'parent-1',
+            parentLimitCents: 50000,
+            currentChildrenSumCents: 30000,
+            requestedLimitCents: 30000,
+            availableForChildrenCents: 20000,
+          }),
+          409,
+          BudgetErrorCodes.BUDGET_PARENT_LIMIT_EXCEEDED,
+          {
+            parentCategoryId: 'parent-1',
+            parentLimitCents: 50000,
+            currentChildrenSumCents: 30000,
+            requestedLimitCents: 30000,
+            availableForChildrenCents: 20000,
+          },
+        ],
+        [
+          new BudgetLimitBelowSubcategoriesSumError({
+            childrenSumCents: 40000,
+            requestedLimitCents: 30000,
+            deficitCents: 10000,
+          }),
+          409,
+          BudgetErrorCodes.BUDGET_LIMIT_BELOW_SUBCATEGORIES_SUM,
+          {
+            childrenSumCents: 40000,
+            requestedLimitCents: 30000,
+            deficitCents: 10000,
+          },
+        ],
+        [new CategoryHasBudgetsError(3), 409, CategoryErrorCodes.CATEGORY_HAS_BUDGETS, { budgetsCount: 3 }],
+        [new CategoryHasBudgetsError(), 409, CategoryErrorCodes.CATEGORY_HAS_BUDGETS, null],
+        [
+          new CategoryMergeBudgetConflictError(['2026-11', '2026-12']),
+          409,
+          CategoryErrorCodes.CATEGORY_MERGE_BUDGET_CONFLICT,
+          { conflictingYearMonths: ['2026-11', '2026-12'] },
+        ],
+        [
+          new CategoryMergeBudgetLimitExceededError([parentConflict]),
+          409,
+          CategoryErrorCodes.CATEGORY_MERGE_BUDGET_LIMIT_EXCEEDED,
+          { conflicts: [parentConflict] },
+        ],
+        [
+          new CategoryMoveBudgetLimitExceededError([parentConflict]),
+          409,
+          CategoryErrorCodes.CATEGORY_MOVE_BUDGET_LIMIT_EXCEEDED,
+          { conflicts: [parentConflict] },
+        ],
+      ];
+
+      for (const [error, expectedStatus, expectedCode, expectedDetails] of cases) {
+        response.status.mockClear();
+        response.json.mockClear();
+        filter.catch(error, host);
+        expect(response.status).toHaveBeenCalledWith(expectedStatus);
+        expect(response.json).toHaveBeenCalledWith(
+          expect.objectContaining({
+            statusCode: expectedStatus,
+            code: expectedCode,
+            details: expectedDetails,
+          }),
+        );
       }
     });
   });

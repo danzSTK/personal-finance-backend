@@ -34,6 +34,7 @@ import {
   CHANGER_USERNAME_THROTTLE_BLOCK_TIME_MS,
   CHANGER_USERNAME_THROTTLE_LIMIT,
   CHANGER_USERNAME_THROTTLE_TIME_MS,
+  SUPPORTED_USER_TIMEZONES,
   USER_AVATAR_MAX_INPUT_BYTES,
   USER_CHANGER_AVATAR_THROTTLE_BLOCK_TIME_MS,
   USER_CHANGER_AVATAR_THROTTLE_LIMIT,
@@ -83,6 +84,13 @@ export class UsersController {
           nullable: true,
         },
         status: { type: 'string', example: UserStatus.ACTIVE, enum: Object.values(UserStatus) },
+        timezone: {
+          type: 'string',
+          example: 'America/Sao_Paulo',
+          enum: [...SUPPORTED_USER_TIMEZONES],
+          description:
+            'Identificador IANA oficial do fuso horário do usuário utilizado pelo backend para calcular a data civil atual ("hoje") e a competência mensal corrente.',
+        },
         lastChangelogSeenAt: { type: 'string', format: 'date-time', nullable: true },
         createdAt: { type: 'string', format: 'date-time' },
         updatedAt: { type: 'string', format: 'date-time' },

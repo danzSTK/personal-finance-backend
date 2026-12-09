@@ -14,6 +14,8 @@ dependem de Docker ou serviços persistentes. Elas executam no job
 | [fiscal-notes](./fiscal-notes.md)                           | contrato HTTP de leitura, importação e vínculo de NFC-e | nenhuma   |
 | [observability](./observability.md)                         | contrato HTTP de `X-Request-Id`, `/health/liveness` e alerta em erro 500 | nenhuma |
 | [user-changelog-seen](./user-changelog-seen.md)             | contrato HTTP de `GET /users/me` (`lastChangelogSeenAt`) e `POST /users/me/changelog-seen` | nenhuma |
+| [categories-subcategories](./categories-subcategories.md)   | contrato HTTP de subcategorias (`parentId`, `children`, erros hierárquicos) e filtro hierárquico em `GET /transactions` | nenhuma |
+| [budgets](./budgets.md)                                     | contrato HTTP de `budgets` (`GET`/`POST`/`PATCH`/`DELETE /budgets`, `POST /budgets/copy`) e `timezone` em `GET /users/me` | nenhuma |
 
 Se um E2E passar a exigir PostgreSQL, Redis ou outro serviço real, reclassifique o
 cenário como integração ou atualize previamente a arquitetura e a pipeline.

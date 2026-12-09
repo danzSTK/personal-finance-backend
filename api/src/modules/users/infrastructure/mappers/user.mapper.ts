@@ -1,3 +1,4 @@
+import { resolveSupportedUserTimezone } from '@/common/models/constants';
 import { User } from '@/modules/users/domain/entities/user.entity';
 import { Email } from '@/common/domain/value-objects/email.value-object';
 import { UserName } from '@/modules/users/domain/value-objects/user-name.value-object';
@@ -16,6 +17,7 @@ export class UserMapper {
         lastName: entity.lastName,
         status: entity.status,
         avatarAssetId: entity.avatarAssetId,
+        timezone: resolveSupportedUserTimezone(entity.timezone),
         credentialVersion: entity.credentialVersion,
         lastChangelogSeenAt: entity.lastChangelogSeenAt ?? null,
         authProviders: entity.authProviders?.map(ap => AuthProviderMapper.toDomain(ap)) ?? [],
@@ -35,6 +37,7 @@ export class UserMapper {
       lastName: user.lastName,
       status: user.status,
       avatarAssetId: user.avatarAssetId,
+      timezone: user.timezone,
       credentialVersion: user.credentialVersion,
       // `last_changelog_seen_at` é escrito exclusivamente pelo método atômico monotônico
       // `UserRepository.markChangelogSeen`: omitir do `save` genérico preserva o valor

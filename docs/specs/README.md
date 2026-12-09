@@ -33,6 +33,14 @@ As specs registram requisitos, desenho, tarefas e decisões de mudanças relevan
 
 - [Email verification](./auth/email-verification/specs/requirements.md)
 
+## Budgets
+
+- [Orçamentos mensais, pacing e Saldo Livre (Safe-to-Spend)](./budgets/monthly-budgets/specs/requirements.md)
+
+## Categories
+
+- [Subcategorias em 2 níveis (N1)](./categories/subcategories/specs/requirements.md)
+
 ## Fiscal Notes
 
 - [Leitura e importação de NFC-e (SEFAZ-CE)](./fiscal-notes/nfce-ce-reader/specs/requirements.md)

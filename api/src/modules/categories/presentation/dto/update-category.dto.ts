@@ -11,9 +11,18 @@ import { IsOptionalButNotNull } from '@/common/decorators/is-optional-but-not-nu
 import { parseBooleanTransformValue } from '@/common/utils/parse-boolean-query-param';
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
-import { IsBoolean, IsEnum, IsInt, IsOptional, IsString, Length, MaxLength, Min } from 'class-validator';
+import { IsBoolean, IsEnum, IsInt, IsOptional, IsString, IsUUID, Length, MaxLength, Min } from 'class-validator';
 
 export class UpdateCategoryDto {
+  @ApiPropertyOptional({
+    format: 'uuid',
+    nullable: true,
+    description: 'ID da nova categoria pai para mover/rebaixar, ou null para promover a categoria raiz.',
+  })
+  @IsOptional()
+  @IsUUID()
+  parentId?: string | null;
+
   @ApiPropertyOptional({
     example: 'Alimentação',
     description: 'Novo nome exibido. Recalcula o name canônico usado para unicidade.',

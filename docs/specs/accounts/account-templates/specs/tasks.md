@@ -104,11 +104,11 @@ related:
 
 ## Contract Futuro - V0.5
 
-As tarefas abaixo ficam bloqueadas nesta feature. Só podem ser movidas para uma spec/migration nova após `DB-COMPAT-002` atingir `READY_TO_CONTRACT` com evidência.
+As tarefas abaixo foram concluídas em duas fases entre `v0.3.0` (`DB-COMPAT-002` Fase 1) e `v0.4.0` (`DB-COMPAT-002` Fase 2 — `RETIRED`):
 
-- [ ] 63. Confirmar que v0.3 e escritores legados não são mais elegíveis para rollback.
-- [ ] 64. Confirmar zero `template_id IS NULL`, zero divergência e zero payload legado na janela acordada.
-- [ ] 65. Criar migration contract separada para `SET NOT NULL template_id` e remoção de `color`/`icon`.
-- [ ] 66. Remover dual-read, dual-write, reconciler e campos legados do cache/HTTP.
-- [ ] 67. Atualizar `docs/database/schema.md`, integrações e Swagger para o estado final.
-- [ ] 68. Marcar `DB-COMPAT-002` como `RETIRED` com versão e evidência.
+- [x] 63. Confirmar que v0.3 e escritores legados não são mais elegíveis para rollback (imagem pré-templates retirada na `v0.3.0` Fase 1; `v0.2.0` retirada de `previous.env` na `v0.4.0` Fase 2).
+- [x] 64. Confirmar zero `template_id IS NULL`, zero divergência e zero payload legado na janela acordada (`v0.3.0` Fase 1).
+- [x] 65. Criar migration contract separada para `SET NOT NULL template_id` e remoção de `color`/`icon` (`1789100100000-ContractAccountsTemplateIdNotNull.ts` na `v0.3.0` Fase 1; `1789400000000-ContractAccountsDropLegacyVisualColumns.ts` na `v0.4.0` Fase 2).
+- [x] 66. Remover dual-read, dual-write, reconciler e campos legados do cache/HTTP (`v0.3.0` Fase 1, com `accounts:v2:*`).
+- [x] 67. Atualizar `docs/database/schema.md`, integrações e Swagger para o estado final (integrações e Swagger na `v0.3.0` Fase 1; remoção final de `color`/`icon` em `docs/database/schema.md` na `v0.4.0` Fase 2).
+- [x] 68. Marcar `DB-COMPAT-002` como `RETIRED` com versão e evidência (`v0.4.0` Fase 2 em `docs/architecture/compatibility.md`).

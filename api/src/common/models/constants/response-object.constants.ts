@@ -3,6 +3,9 @@ export const RESPONSE_OBJECT_TYPES = {
   ACCOUNT_LIST: 'account.list',
   ACCOUNT_TEMPLATE_ITEM: 'account_template.item',
   ACCOUNT_SUMMARY: 'account.summary',
+  CATEGORY_ITEM: 'category.item',
+  CATEGORY_TREE_ITEM: 'category.tree_item',
+  CATEGORY_LIST: 'category.list',
   TRANSACTION_ATTACHMENT_ITEM: 'transaction_attachment.item',
   TRANSACTION_LIST: 'transaction.list',
   TRANSACTION_SUMMARY_TYPE: 'transaction_summary.type',
@@ -22,6 +25,12 @@ export const RESPONSE_OBJECT_TYPES = {
   FISCAL_NOTE_SUMMARY: 'fiscal_note.summary',
   FISCAL_NOTE_SUMMARY_TOTALS: 'fiscal_note.summary_totals',
   USER_CHANGELOG_SEEN: 'user.changelog_seen',
+  BUDGET_ITEM: 'budget.item',
+  BUDGET_OVERVIEW: 'budget.overview',
+  BUDGET_SUMMARY_CURRENT: 'budget.summary.current',
+  BUDGET_SUMMARY_PAST: 'budget.summary.past',
+  BUDGET_SUMMARY_FUTURE: 'budget.summary.future',
+  BUDGET_COPY_RESULT: 'budget.copy_result',
 } as const;
 
 export type ResponseObjectType = (typeof RESPONSE_OBJECT_TYPES)[keyof typeof RESPONSE_OBJECT_TYPES];

@@ -9,6 +9,7 @@ import { RedisService } from '@/database/redis/redis.service';
 import { AccountsModule } from '@/modules/accounts/accounts.module';
 import { AssetsModule } from '@/modules/assets/assets.module';
 import { AuthModule } from '@/modules/auth/auth.module';
+import { BudgetsModule } from '@/modules/budgets/budgets.module';
 import { CategoriesModule } from '@/modules/categories/categories.module';
 import { FiscalNotesModule } from '@/modules/fiscal-notes/fiscal-notes.module';
 import { NotificationsModule } from '@/modules/notifications/notifications.module';
@@ -57,6 +58,7 @@ import { SessionModule } from '@/shared/session-tracking/session-metadata.module
     HealthModule,
     AccountsModule,
     AssetsModule,
+    BudgetsModule,
     CategoriesModule,
     TransactionsModule,
     FiscalNotesModule,

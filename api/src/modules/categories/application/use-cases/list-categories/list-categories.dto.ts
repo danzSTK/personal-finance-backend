@@ -1,5 +1,5 @@
 import { CategoryType } from '@/common/models/enums';
-import { Category } from '@/modules/categories/domain/entities/category.entity';
+import { CategoryTreeItem } from '@/modules/categories/domain/repositories/category.repository.interface';
 
 export interface ListCategoriesUseCaseInput {
   userId: string;
@@ -11,7 +11,7 @@ export interface ListCategoriesUseCaseInput {
 }
 
 export interface ListCategoriesUseCaseOutput {
-  items: Category[];
+  items: CategoryTreeItem[];
   total: number;
   page: number;
   limit: number;

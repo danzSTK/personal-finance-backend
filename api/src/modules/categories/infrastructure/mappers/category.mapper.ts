@@ -6,6 +6,7 @@ export class CategoryMapper {
     return Category.reconstitute(
       {
         userId: entity.user_id,
+        parentId: entity.parent_id,
         name: entity.name,
         displayName: entity.display_name,
         description: entity.description,
@@ -28,6 +29,7 @@ export class CategoryMapper {
     return {
       id: category.id,
       user_id: category.userId,
+      parent_id: category.parentId,
       name: category.name,
       display_name: category.displayName,
       description: category.description,

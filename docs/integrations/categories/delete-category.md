@@ -21,17 +21,17 @@ Se a categoria possui transactions, use [Delete category with merge](./delete-ca
 
 ## Regras
 
-- não deleta categoria sistêmica;
-- não deleta categoria técnica;
-- não deleta categoria de outro usuário;
-- não deleta categoria com transactions vinculadas;
-- pode deletar categoria ativa ou arquivada, desde que não tenha transactions.
+- não deleta categoria sistêmica ou técnica (`409 CATEGORY_NOT_MANAGEABLE`);
+- não deleta categoria de outro usuário (`404 CATEGORY_NOT_FOUND`);
+- **hierarquia:** não deleta categoria raiz que possua qualquer subcategoria vinculada, seja ativa ou arquivada (`409 CATEGORY_HAS_SUBCATEGORIES`);
+- não deleta categoria com transactions vinculadas (`409 CATEGORY_HAS_TRANSACTIONS`);
+- pode deletar categoria raiz sem filhas ou subcategoria (ativa ou arquivada), desde que não tenha transactions.
 
 ## Respostas
 
-| Status | Quando |
+| Status | Código / Quando |
 |---:|---|
 | `204` | Categoria deletada |
 | `401` | Sessão ausente ou inválida |
-| `404` | Categoria não encontrada |
-| `409` | Categoria não deletável ou possui transactions |
+| `404` | `CATEGORY_NOT_FOUND` — categoria não encontrada |
+| `409` | `CATEGORY_NOT_MANAGEABLE`, `CATEGORY_HAS_SUBCATEGORIES` ou `CATEGORY_HAS_TRANSACTIONS` |

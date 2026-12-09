@@ -1,4 +1,5 @@
 import { Email } from '@/common/domain/value-objects/email.value-object';
+import { DEFAULT_USER_TIMEZONE } from '@/common/models/constants';
 import { UserStatus } from '@/common/models/enums';
 import { User } from '@/modules/users/domain/entities/user.entity';
 import { UserName } from '@/modules/users/domain/value-objects/user-name.value-object';
@@ -32,6 +33,16 @@ describe('UserMapper', () => {
       expect(UserMapper.toDomain(nullEntity).lastChangelogSeenAt).toBeNull();
       expect(UserMapper.toDomain(undefinedEntity).lastChangelogSeenAt).toBeNull();
     });
+
+    it('maps supported timezone from ORM entity and falls back to DEFAULT_USER_TIMEZONE when unsupported or missing', () => {
+      const lisbonEntity = createOrmEntity({ timezone: 'Europe/Lisbon' });
+      const unsupportedEntity = createOrmEntity({ timezone: 'Invalid/Zone' });
+      const emptyEntity = createOrmEntity({ timezone: '' });
+
+      expect(UserMapper.toDomain(lisbonEntity).timezone).toBe('Europe/Lisbon');
+      expect(UserMapper.toDomain(unsupportedEntity).timezone).toBe(DEFAULT_USER_TIMEZONE);
+      expect(UserMapper.toDomain(emptyEntity).timezone).toBe(DEFAULT_USER_TIMEZONE);
+    });
   });
 
   describe('toOrm', () => {
@@ -44,6 +55,15 @@ describe('UserMapper', () => {
       expect(ormData).not.toHaveProperty('lastChangelogSeenAt');
       expect(ormData.email).toBe('user@example.com');
       expect(ormData.userName).toBe('daniel_user');
+      expect(ormData.timezone).toBe(DEFAULT_USER_TIMEZONE);
+    });
+
+    it('persists custom supported timezone on toOrm', () => {
+      const user = createDomainUser(null, 'America/New_York');
+
+      const ormData = UserMapper.toOrm(user);
+
+      expect(ormData.timezone).toBe('America/New_York');
     });
 
     it('omits lastChangelogSeenAt even when set on the domain aggregate', () => {
@@ -56,7 +76,10 @@ describe('UserMapper', () => {
     });
   });
 
-  function createDomainUser(lastChangelogSeenAt: Date | null): User {
+  function createDomainUser(
+    lastChangelogSeenAt: Date | null,
+    timezone: User['timezone'] = DEFAULT_USER_TIMEZONE,
+  ): User {
     return User.reconstitute(
       {
         email: Email.reconstitute('user@example.com'),
@@ -65,6 +88,7 @@ describe('UserMapper', () => {
         lastName: 'Silva',
         status: UserStatus.ACTIVE,
         avatarAssetId: null,
+        timezone,
         credentialVersion: 1,
         lastChangelogSeenAt,
         authProviders: [],
@@ -84,6 +108,7 @@ describe('UserMapper', () => {
       lastName: 'Silva',
       status: UserStatus.ACTIVE,
       avatarAssetId: null,
+      timezone: DEFAULT_USER_TIMEZONE,
       credentialVersion: 1,
       lastChangelogSeenAt: null,
       created_at: createdAt,
@@ -93,6 +118,7 @@ describe('UserMapper', () => {
       assets: [],
       avatarAsset: null,
       transactions: [],
+      budgets: [],
       authProviders: [],
       ...overrides,
     };
