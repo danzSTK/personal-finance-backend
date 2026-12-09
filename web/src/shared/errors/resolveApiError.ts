@@ -1,3 +1,4 @@
+import { formatCurrencyFromCents } from '@/shared/utils/formatters'
 import { API_ERROR_CODES, type ApiErrorCode } from './apiErrorCodes'
 import type { ApiErrorContext, ApiErrorPresentation } from './apiError.types'
 import {
@@ -252,6 +253,12 @@ const codeCopy: Partial<Record<ApiErrorCode, Copy>> = {
       'Arquive ou mova todas as subcategorias ativas antes de arquivar esta categoria principal.',
     recovery: 'none',
   },
+  [API_ERROR_CODES.categoryHasBudgets]: {
+    title: 'Esta categoria possui orçamentos vinculados',
+    description:
+      'Mescle esta categoria em outra ou remova os orçamentos vinculados antes de excluí-la.',
+    recovery: 'choose-target',
+  },
   [API_ERROR_CODES.categoryHasSubcategories]: {
     title: 'Esta categoria possui subcategorias',
     description:
@@ -279,6 +286,24 @@ const codeCopy: Partial<Record<ApiErrorCode, Copy>> = {
     title: 'Escolha outra categoria de destino',
     description: 'O destino precisa estar ativo e ser do mesmo tipo.',
     recovery: 'choose-target',
+  },
+  [API_ERROR_CODES.categoryMergeBudgetConflict]: {
+    title: 'Conflito de orçamentos ao mesclar',
+    description:
+      'A categoria de origem e a de destino já possuem orçamentos nos mesmos meses. Escolha outro destino ou remova os orçamentos em conflito antes de mesclar.',
+    recovery: 'choose-target',
+  },
+  [API_ERROR_CODES.categoryMergeBudgetLimitExceeded]: {
+    title: 'Mesclagem excede o limite do orçamento',
+    description:
+      'Ao mesclar, a soma das subcategorias ultrapassaria o limite da categoria principal em um ou mais meses. Ajuste os orçamentos ou escolha outro destino.',
+    recovery: 'choose-target',
+  },
+  [API_ERROR_CODES.categoryMoveBudgetLimitExceeded]: {
+    title: 'Movimentação excede o limite do orçamento',
+    description:
+      'Mover esta subcategoria faria a soma dos orçamentos ultrapassar o limite da categoria principal. Ajuste os orçamentos ou escolha outra categoria principal.',
+    recovery: 'correct-fields',
   },
   [API_ERROR_CODES.categoryNameAlreadyExists]: {
     title: 'Esta categoria já existe',
@@ -511,6 +536,59 @@ const codeCopy: Partial<Record<ApiErrorCode, Copy>> = {
       'A consulta excedeu o tempo esperado. Tente novamente em instantes.',
     recovery: 'retry',
   },
+  [API_ERROR_CODES.invalidBudget]: {
+    title: 'Dados do orçamento inválidos',
+    description:
+      'Revise a categoria, o mês de referência e o valor informado e tente novamente.',
+    recovery: 'correct-fields',
+  },
+  [API_ERROR_CODES.budgetCopySameMonth]: {
+    title: 'Escolha meses diferentes para copiar',
+    description: 'O mês de origem e o mês de destino não podem ser iguais.',
+    recovery: 'correct-fields',
+  },
+  [API_ERROR_CODES.budgetNotFound]: {
+    title: 'Orçamento não encontrado',
+    description:
+      'Ele pode ter sido removido ou não estar mais disponível. Atualize a tela para conferir.',
+    recovery: 'retry',
+  },
+  [API_ERROR_CODES.budgetCategoryNotFound]: {
+    title: 'Categoria não encontrada',
+    description:
+      'A categoria selecionada não existe mais ou não está disponível. Escolha outra categoria.',
+    recovery: 'correct-fields',
+  },
+  [API_ERROR_CODES.budgetAlreadyExists]: {
+    title: 'Já existe um orçamento para esta categoria',
+    description:
+      'Esta categoria já possui um limite definido neste mês. Edite o orçamento existente ou escolha outra categoria.',
+    recovery: 'correct-fields',
+  },
+  [API_ERROR_CODES.budgetCategoryIneligible]: {
+    title: 'Categoria não aceita orçamento',
+    description:
+      'Orçamentos mensais estão disponíveis apenas para categorias de despesa. Escolha uma categoria de despesa.',
+    recovery: 'correct-fields',
+  },
+  [API_ERROR_CODES.budgetCategoryArchived]: {
+    title: 'Esta categoria está arquivada',
+    description:
+      'Restaure a categoria antes de criar um orçamento para ela ou escolha outra categoria ativa.',
+    recovery: 'correct-fields',
+  },
+  [API_ERROR_CODES.budgetParentLimitExceeded]: {
+    title: 'Limite da categoria principal excedido',
+    description:
+      'A soma das subcategorias ultrapassaria o limite da categoria principal neste mês. Informe um valor menor ou aumente o limite da categoria principal.',
+    recovery: 'correct-fields',
+  },
+  [API_ERROR_CODES.budgetLimitBelowSubcategoriesSum]: {
+    title: 'Limite menor que a soma das subcategorias',
+    description:
+      'O limite da categoria principal não pode ser menor que a soma dos orçamentos das subcategorias neste mês. Informe um valor maior ou reduza as subcategorias antes.',
+    recovery: 'correct-fields',
+  },
 }
 
 const contextFallbacks: Record<ApiErrorContext, Copy> = {
@@ -641,6 +719,11 @@ const contextFallbacks: Record<ApiErrorContext, Copy> = {
   'fiscal-notes.list': loadFailure('as notas fiscais'),
   'fiscal-notes.get': loadFailure('a nota fiscal'),
   'fiscal-notes.unlink': actionFailure('desvincular a nota fiscal'),
+  'budgets.overview': loadFailure('os orçamentos do mês'),
+  'budgets.create': saveFailure('criar o orçamento'),
+  'budgets.update': saveFailure('salvar as alterações do orçamento'),
+  'budgets.delete': actionFailure('excluir este orçamento'),
+  'budgets.copy': actionFailure('copiar os orçamentos'),
   generic: serviceUnavailable(),
 }
 
@@ -654,13 +737,15 @@ export const resolveApiError = (
   const fieldErrors = parseApiFieldErrors(platformError)
   const isNetworkError = isApiNetworkError(error)
   const retryAfterSeconds = parseRetryAfterSeconds(error)
+  const details = platformError?.details ?? null
 
   const copy = resolveCopy(
     code,
     statusCode,
     context,
     isNetworkError,
-    retryAfterSeconds
+    retryAfterSeconds,
+    details
   )
 
   return {
@@ -673,6 +758,238 @@ export const resolveApiError = (
   }
 }
 
+const YEAR_MONTH_REGEX = /^(\d{4})-(0[1-9]|1[0-2])$/
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+
+const isFiniteNonNegativeNumber = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isFinite(value) && value >= 0
+
+const isPositiveFiniteNumber = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isFinite(value) && value > 0
+
+const isPositiveInteger = (value: unknown): value is number =>
+  typeof value === 'number' &&
+  Number.isFinite(value) &&
+  Number.isInteger(value) &&
+  value > 0
+
+const formatYearMonthToBr = (value: unknown): string | null => {
+  if (typeof value !== 'string') {
+    return null
+  }
+
+  const match = YEAR_MONTH_REGEX.exec(value.trim())
+
+  if (!match) {
+    return null
+  }
+
+  const [, year, month] = match
+  return `${month}/${year}`
+}
+
+const formatYearMonthsList = (
+  rawMonths: readonly unknown[],
+  maxVisible = 4
+): { text: string; count: number } | null => {
+  const uniqueFormatted: string[] = []
+  const seen = new Set<string>()
+
+  for (const raw of rawMonths) {
+    const formatted = formatYearMonthToBr(raw)
+
+    if (formatted && !seen.has(formatted)) {
+      seen.add(formatted)
+      uniqueFormatted.push(formatted)
+    }
+  }
+
+  if (uniqueFormatted.length === 0) {
+    return null
+  }
+
+  const visible = uniqueFormatted.slice(0, maxVisible)
+  const remaining = uniqueFormatted.length - visible.length
+  const text =
+    remaining > 0
+      ? `${visible.join(', ')} e mais ${remaining}`
+      : visible.join(', ')
+
+  return { text, count: uniqueFormatted.length }
+}
+
+const extractConflictYearMonths = (
+  details: Record<string, unknown> | null
+): { text: string; count: number } | null => {
+  const conflicts = details?.conflicts
+
+  if (!Array.isArray(conflicts)) {
+    return null
+  }
+
+  const rawYearMonths = conflicts.map((item) =>
+    isRecord(item) ? item.yearMonth : null
+  )
+
+  return formatYearMonthsList(rawYearMonths)
+}
+
+const resolveBudgetDetailsCopy = (
+  code: string | null,
+  details: Record<string, unknown> | null
+): Copy | null => {
+  if (!code || !details) {
+    return null
+  }
+
+  if (code === API_ERROR_CODES.budgetParentLimitExceeded) {
+    const availableCents = isFiniteNonNegativeNumber(
+      details.availableForChildrenCents
+    )
+      ? details.availableForChildrenCents
+      : null
+    const parentLimitCents = isFiniteNonNegativeNumber(details.parentLimitCents)
+      ? details.parentLimitCents
+      : null
+
+    if (availableCents !== null && parentLimitCents !== null) {
+      return {
+        title: 'Limite da categoria principal excedido',
+        description: `A soma das subcategorias ultrapassaria o limite da categoria principal. Disponível neste mês: ${formatCurrencyFromCents(availableCents)} (teto de ${formatCurrencyFromCents(parentLimitCents)}).`,
+        recovery: 'correct-fields',
+      }
+    }
+
+    if (availableCents !== null) {
+      return {
+        title: 'Limite da categoria principal excedido',
+        description: `A soma das subcategorias ultrapassaria o limite da categoria principal. Disponível neste mês: ${formatCurrencyFromCents(availableCents)}.`,
+        recovery: 'correct-fields',
+      }
+    }
+
+    if (parentLimitCents !== null) {
+      return {
+        title: 'Limite da categoria principal excedido',
+        description: `A soma das subcategorias ultrapassaria o limite da categoria principal (teto de ${formatCurrencyFromCents(parentLimitCents)}) neste mês. Informe um valor menor ou aumente o limite da categoria principal.`,
+        recovery: 'correct-fields',
+      }
+    }
+
+    return null
+  }
+
+  if (code === API_ERROR_CODES.budgetLimitBelowSubcategoriesSum) {
+    const childrenSumCents = isFiniteNonNegativeNumber(details.childrenSumCents)
+      ? details.childrenSumCents
+      : null
+
+    if (childrenSumCents === null) {
+      return null
+    }
+
+    const deficitCents = isPositiveFiniteNumber(details.deficitCents)
+      ? details.deficitCents
+      : null
+
+    const description =
+      deficitCents !== null
+        ? `As subcategorias já somam ${formatCurrencyFromCents(childrenSumCents)} neste mês (faltam ${formatCurrencyFromCents(deficitCents)}). Informe um valor igual ou maior ou reduza as subcategorias antes.`
+        : `As subcategorias já somam ${formatCurrencyFromCents(childrenSumCents)} neste mês. Informe um valor igual ou maior ou reduza as subcategorias antes.`
+
+    return {
+      title: 'Limite menor que a soma das subcategorias',
+      description,
+      recovery: 'correct-fields',
+    }
+  }
+
+  if (code === API_ERROR_CODES.categoryHasBudgets) {
+    if (!isPositiveInteger(details.budgetsCount)) {
+      return null
+    }
+
+    const budgetsCount = details.budgetsCount
+    const description =
+      budgetsCount === 1
+        ? 'Esta categoria possui 1 orçamento vinculado. Mescle-a em outra categoria ou remova o orçamento antes de excluí-la.'
+        : `Esta categoria possui ${budgetsCount} orçamentos vinculados. Mescle-a em outra categoria ou remova os orçamentos antes de excluí-la.`
+
+    return {
+      title: 'Esta categoria possui orçamentos vinculados',
+      description,
+      recovery: 'choose-target',
+    }
+  }
+
+  if (code === API_ERROR_CODES.categoryMergeBudgetConflict) {
+    const conflictingYearMonths = details.conflictingYearMonths
+
+    if (!Array.isArray(conflictingYearMonths)) {
+      return null
+    }
+
+    const formatted = formatYearMonthsList(conflictingYearMonths)
+
+    if (!formatted) {
+      return null
+    }
+
+    const description =
+      formatted.count === 1
+        ? `Origem e destino já possuem orçamento em ${formatted.text}. Remova o orçamento em conflito ou escolha outro destino.`
+        : `Origem e destino já possuem orçamento nos meses ${formatted.text}. Remova os orçamentos em conflito ou escolha outro destino.`
+
+    return {
+      title: 'Conflito de orçamentos ao mesclar',
+      description,
+      recovery: 'choose-target',
+    }
+  }
+
+  if (code === API_ERROR_CODES.categoryMergeBudgetLimitExceeded) {
+    const formatted = extractConflictYearMonths(details)
+
+    if (!formatted) {
+      return null
+    }
+
+    const description =
+      formatted.count === 1
+        ? `A mesclagem ultrapassaria o limite da categoria principal em ${formatted.text}. Ajuste o orçamento desse mês ou escolha outro destino.`
+        : `A mesclagem ultrapassaria o limite da categoria principal nos meses ${formatted.text}. Ajuste os orçamentos desses meses ou escolha outro destino.`
+
+    return {
+      title: 'Mesclagem excede o limite do orçamento',
+      description,
+      recovery: 'choose-target',
+    }
+  }
+
+  if (code === API_ERROR_CODES.categoryMoveBudgetLimitExceeded) {
+    const formatted = extractConflictYearMonths(details)
+
+    if (!formatted) {
+      return null
+    }
+
+    const description =
+      formatted.count === 1
+        ? `Mover esta categoria ultrapassaria o limite da categoria principal em ${formatted.text}. Ajuste o orçamento desse mês ou escolha outra categoria principal.`
+        : `Mover esta categoria ultrapassaria o limite da categoria principal nos meses ${formatted.text}. Ajuste os orçamentos desses meses ou escolha outra categoria principal.`
+
+    return {
+      title: 'Movimentação excede o limite do orçamento',
+      description,
+      recovery: 'correct-fields',
+    }
+  }
+
+  return null
+}
+
 const formatRetrySeconds = (seconds: number): string =>
   `${seconds} ${seconds === 1 ? 'segundo' : 'segundos'}`
 
@@ -681,7 +998,8 @@ const resolveCopy = (
   statusCode: number | null,
   context: ApiErrorContext,
   isNetworkError: boolean,
-  retryAfterSeconds: number | null
+  retryAfterSeconds: number | null,
+  details: Record<string, unknown> | null
 ): Copy => {
   if (
     context === 'auth.sign-in' &&
@@ -746,6 +1064,12 @@ const resolveCopy = (
       description: `Aguarde ${formatRetrySeconds(retryAfterSeconds)} e tente novamente.`,
       recovery: 'retry',
     }
+  }
+
+  const budgetDetailsCopy = resolveBudgetDetailsCopy(code, details)
+
+  if (budgetDetailsCopy) {
+    return budgetDetailsCopy
   }
 
   return (

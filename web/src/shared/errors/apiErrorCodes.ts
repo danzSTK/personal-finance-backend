@@ -58,11 +58,15 @@ export const API_ERROR_CODES = {
   invalidAccountName: 'INVALID_ACCOUNT_NAME',
 
   categoryHasActiveSubcategories: 'CATEGORY_HAS_ACTIVE_SUBCATEGORIES',
+  categoryHasBudgets: 'CATEGORY_HAS_BUDGETS',
   categoryHasSubcategories: 'CATEGORY_HAS_SUBCATEGORIES',
   categoryHasTransactions: 'CATEGORY_HAS_TRANSACTIONS',
   categoryHierarchyDepthExceeded: 'CATEGORY_HIERARCHY_DEPTH_EXCEEDED',
   categoryInvalidListQuery: 'CATEGORY_INVALID_LIST_QUERY',
   categoryInvalidMerge: 'CATEGORY_INVALID_MERGE',
+  categoryMergeBudgetConflict: 'CATEGORY_MERGE_BUDGET_CONFLICT',
+  categoryMergeBudgetLimitExceeded: 'CATEGORY_MERGE_BUDGET_LIMIT_EXCEEDED',
+  categoryMoveBudgetLimitExceeded: 'CATEGORY_MOVE_BUDGET_LIMIT_EXCEEDED',
   categoryNameAlreadyExists: 'CATEGORY_NAME_ALREADY_EXISTS',
   categoryNotFound: 'CATEGORY_NOT_FOUND',
   categoryNotManageable: 'CATEGORY_NOT_MANAGEABLE',
@@ -110,6 +114,16 @@ export const API_ERROR_CODES = {
   fiscalNoteResponseTooLarge: 'FISCAL_NOTE_RESPONSE_TOO_LARGE',
   sefazTemporarilyUnavailable: 'SEFAZ_TEMPORARILY_UNAVAILABLE',
   sefazTimeout: 'SEFAZ_TIMEOUT',
+
+  invalidBudget: 'INVALID_BUDGET',
+  budgetCopySameMonth: 'BUDGET_COPY_SAME_MONTH',
+  budgetNotFound: 'BUDGET_NOT_FOUND',
+  budgetCategoryNotFound: 'BUDGET_CATEGORY_NOT_FOUND',
+  budgetAlreadyExists: 'BUDGET_ALREADY_EXISTS',
+  budgetCategoryIneligible: 'BUDGET_CATEGORY_INELIGIBLE',
+  budgetCategoryArchived: 'BUDGET_CATEGORY_ARCHIVED',
+  budgetParentLimitExceeded: 'BUDGET_PARENT_LIMIT_EXCEEDED',
+  budgetLimitBelowSubcategoriesSum: 'BUDGET_LIMIT_BELOW_SUBCATEGORIES_SUM',
 } as const
 
 export type ApiErrorCode =
