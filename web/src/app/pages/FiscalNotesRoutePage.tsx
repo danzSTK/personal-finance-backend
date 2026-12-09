@@ -4,7 +4,13 @@ import { useNavigate } from 'react-router-dom'
 import { useAccounts } from '@/features/accounts/api/queries'
 import { AuthAppShell } from '@/features/auth/components/templates/AuthAppShell'
 import { AUTH_ROUTES } from '@/features/auth/constants/auth.constants'
-import { useCategories } from '@/features/categories/api/queries'
+import {
+  buildCategoryLookup,
+  filterActiveCategoryTree,
+  flattenCategoryTree,
+  formatCategoryHierarchyLabel,
+  useCategories,
+} from '@/features/categories'
 import {
   FiscalNoteReaderSheet,
   FiscalNotesPage,
@@ -75,11 +81,9 @@ export function FiscalNotesRoutePage() {
     () => accounts.filter((account) => !account.isArchived),
     [accounts]
   )
-  const expenseCategories = useMemo(
+  const expenseCategoryTree = useMemo(
     () =>
-      (expenseCategoriesResponse?.data ?? []).filter(
-        (category) => !category.isArchived && category.type === 'EXPENSE'
-      ),
+      filterActiveCategoryTree(expenseCategoriesResponse?.data ?? [], 'EXPENSE'),
     [expenseCategoriesResponse?.data]
   )
   const fiscalNoteAccounts = useMemo<FiscalNoteAccountOption[]>(
@@ -92,16 +96,20 @@ export function FiscalNotesRoutePage() {
       })),
     [activeAccounts]
   )
-  const fiscalNoteCategories = useMemo<FiscalNoteCategoryOption[]>(
-    () =>
-      expenseCategories.map((category) => ({
+  const fiscalNoteCategories = useMemo<FiscalNoteCategoryOption[]>(() => {
+    const lookup = buildCategoryLookup(expenseCategoryTree)
+
+    return flattenCategoryTree(expenseCategoryTree).map((category) => {
+      const parent = lookup.parentById.get(category.id) ?? null
+
+      return {
         id: category.id,
-        displayName: category.displayName,
+        displayName: formatCategoryHierarchyLabel(category, parent),
         type: category.type,
         isArchived: category.isArchived,
-      })),
-    [expenseCategories]
-  )
+      }
+    })
+  }, [expenseCategoryTree])
 
   const handleAddStagedFiles = (files: File[]) => {
     setStagedAttachments((current) => {
@@ -191,7 +199,7 @@ export function FiscalNotesRoutePage() {
         )}
         renderCategoryField={({ value, onChange, disabled, invalid }) => (
           <TransactionCategorySelect
-            categories={expenseCategories}
+            categories={expenseCategoryTree}
             value={value}
             onValueChange={onChange}
             disabled={disabled}

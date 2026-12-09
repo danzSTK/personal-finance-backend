@@ -2,12 +2,8 @@ import { useEffect, useMemo } from 'react'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useForm } from 'react-hook-form'
 import { Check, Ellipsis } from 'lucide-react'
-import { Button } from '@/shared/components/ui/button'
-import { Input } from '@/shared/components/ui/input'
-import { cn } from '@/shared/lib/utils'
-import { Textarea } from '@/shared/components/ui/textarea'
 import { ApiErrorAlert } from '@/shared/components/molecules/ApiErrorAlert'
-import { applyApiFieldErrors, resolveApiError } from '@/shared/errors'
+import { Button } from '@/shared/components/ui/button'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -16,6 +12,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/shared/components/ui/dropdown-menu'
+import { Input } from '@/shared/components/ui/input'
 import {
   Sheet,
   SheetContent,
@@ -24,9 +21,13 @@ import {
   SheetHeader,
   SheetTitle,
 } from '@/shared/components/ui/sheet'
+import { Textarea } from '@/shared/components/ui/textarea'
+import { applyApiFieldErrors, resolveApiError } from '@/shared/errors'
+import { cn } from '@/shared/lib/utils'
 import { useCreateCategory, useUpdateCategory } from '../../api/mutations'
-import { useCategoryMetadata } from '../../api/queries'
+import { useCategories, useCategoryMetadata } from '../../api/queries'
 import {
+  CATEGORY_DEFAULT_PAGE,
   mergeCategoryColorMetadata,
   mergeCategoryIconMetadata,
 } from '../../constants/category.constants'
@@ -35,23 +36,35 @@ import {
   categoryFormSchema,
 } from '../../schemas/category.schema'
 import type {
+  Category,
+  CategoryManagementType,
   CreateCategoryDto,
+  ManageableCategoryType,
   UpdateCategoryDto,
 } from '../../types/category.types'
 import type { CategorySheetState } from '../../types/category-ui.types'
 import {
+  canCreateSubcategory,
   getCategoryColorOption,
   getCategoryColorToken,
   getCategoryIconKey,
   getCategoryIconOption,
   getDefaultCategoryColor,
   getDefaultCategoryIcon,
+  isManagementType,
+  isRootCategory,
+  isSubcategory,
+  normalizeCategoryTree,
+  resolveCategoryColorOption,
+  resolveCategoryIconOption,
 } from '../../utils/category.utils'
+import { CategoryCombobox } from '../molecules/CategoryCombobox'
 import { CategoryFormField } from '../molecules/CategoryFormField'
 
 interface CategoryFormSheetProps {
   state: CategorySheetState
   onOpenChange: (isOpen: boolean) => void
+  onCreated?: (category: Category) => void
 }
 
 const inputClassName =
@@ -62,12 +75,58 @@ const VISIBLE_METADATA_OPTIONS = 5
 export function CategoryFormSheet({
   state,
   onOpenChange,
+  onCreated,
 }: CategoryFormSheetProps) {
   const createCategoryMutation = useCreateCategory()
   const updateCategoryMutation = useUpdateCategory()
   const { data: categoryMetadata } = useCategoryMetadata()
   const isOpen = state !== null
   const isEditing = state?.mode === 'edit'
+  const targetType: ManageableCategoryType =
+    state?.mode === 'edit'
+      ? isManagementType(state.category.type)
+        ? state.category.type
+        : 'EXPENSE'
+      : (state?.type ?? 'EXPENSE')
+  const managementType: CategoryManagementType =
+    targetType === 'INCOME' ? 'INCOME' : 'EXPENSE'
+
+  const { data: parentCategoriesResponse, isLoading: isLoadingParents } =
+    useCategories(
+      {
+        page: CATEGORY_DEFAULT_PAGE,
+        limit: 100,
+        type: targetType,
+        search: '',
+        includeArchived: false,
+      },
+      { enabled: isOpen }
+    )
+
+  const eligibleParentCategories = useMemo(() => {
+    const roots = normalizeCategoryTree(
+      parentCategoriesResponse?.data ?? []
+    ).filter((root) => canCreateSubcategory(root) && root.type === targetType)
+
+    const knownParent =
+      state?.mode === 'create'
+        ? state.initialParent
+        : state?.mode === 'edit'
+          ? state.parent
+          : null
+
+    if (
+      knownParent &&
+      knownParent.type === targetType &&
+      canCreateSubcategory(knownParent) &&
+      !roots.some((root) => root.id === knownParent.id)
+    ) {
+      return [knownParent, ...roots]
+    }
+
+    return roots
+  }, [parentCategoriesResponse?.data, state, targetType])
+
   const isPending =
     createCategoryMutation.isPending || updateCategoryMutation.isPending
   const mutationError = isEditing
@@ -108,6 +167,7 @@ export function CategoryFormSheet({
     applyApiFieldErrors<CategoryFormValues>({
       fieldErrors: errorPresentation.fieldErrors,
       fieldMap: {
+        parentId: 'parentId',
         displayName: 'displayName',
         description: 'description',
         color: 'color',
@@ -122,8 +182,53 @@ export function CategoryFormSheet({
     })
   }, [errorPresentation, form.setError, form.setFocus])
 
+  const selectedParentId = form.watch('parentId')
   const selectedColor = form.watch('color')
   const selectedIcon = form.watch('icon')
+
+  const selectedParent = useMemo(() => {
+    if (!selectedParentId) {
+      return null
+    }
+
+    const fromList = eligibleParentCategories.find(
+      (item) => item.id === selectedParentId
+    )
+    if (fromList) {
+      return fromList
+    }
+
+    if (
+      state?.mode === 'create' &&
+      state.initialParent?.id === selectedParentId
+    ) {
+      return state.initialParent
+    }
+
+    if (state?.mode === 'edit' && state.parent?.id === selectedParentId) {
+      return state.parent
+    }
+
+    return null
+  }, [eligibleParentCategories, selectedParentId, state])
+
+  const isSubcategoryMode = selectedParentId !== null
+  const isParentSelectionLocked =
+    isEditing &&
+    Boolean(state.hasKnownChildren) &&
+    isRootCategory(state.category)
+
+  const inheritedColorOption = resolveCategoryColorOption(
+    selectedParent ?? { colorToken: null, type: managementType },
+    null,
+    managementType
+  )
+  const inheritedIconOption = resolveCategoryIconOption(
+    selectedParent ?? { iconKey: null },
+    null
+  )
+  const InheritedIcon = inheritedIconOption.icon
+
   const colorOptions = mergeCategoryColorMetadata(categoryMetadata?.colors)
   const iconOptions = mergeCategoryIconMetadata(categoryMetadata?.icons)
   const visibleColorOptions = colorOptions.slice(0, VISIBLE_METADATA_OPTIONS)
@@ -137,25 +242,124 @@ export function CategoryFormSheet({
     (option) => option.value === selectedIcon
   )
 
-  const setColor = (value: string) =>
+  const setColor = (value: string | null) =>
     form.setValue('color', value, {
       shouldDirty: true,
       shouldValidate: true,
     })
 
-  const setIcon = (value: string) =>
+  const setIcon = (value: string | null) =>
     form.setValue('icon', value, {
       shouldDirty: true,
       shouldValidate: true,
     })
 
+  const handleParentChange = (nextParentId: string | null) => {
+    const previousParentId = form.getValues('parentId')
+    const { dirtyFields } = form.formState
+
+    form.setValue('parentId', nextParentId, {
+      shouldDirty: true,
+      shouldValidate: true,
+    })
+
+    const nextParent = nextParentId
+      ? (eligibleParentCategories.find((item) => item.id === nextParentId) ??
+        null)
+      : null
+
+    if (state?.mode === 'create') {
+      if (previousParentId === null && nextParentId !== null) {
+        if (!dirtyFields.color) {
+          form.setValue('color', null, {
+            shouldDirty: false,
+            shouldValidate: true,
+          })
+        }
+        if (!dirtyFields.icon) {
+          form.setValue('icon', null, {
+            shouldDirty: false,
+            shouldValidate: true,
+          })
+        }
+        if (!dirtyFields.includeInReports && nextParent) {
+          form.setValue('includeInReports', nextParent.includeInReports, {
+            shouldDirty: false,
+            shouldValidate: true,
+          })
+        }
+        return
+      }
+
+      if (previousParentId !== null && nextParentId !== null) {
+        if (!dirtyFields.includeInReports && nextParent) {
+          form.setValue('includeInReports', nextParent.includeInReports, {
+            shouldDirty: false,
+            shouldValidate: true,
+          })
+        }
+        return
+      }
+
+      if (nextParentId === null) {
+        if (form.getValues('color') === null) {
+          form.setValue('color', getDefaultCategoryColor(managementType), {
+            shouldDirty: false,
+            shouldValidate: true,
+          })
+        }
+        if (form.getValues('icon') === null) {
+          form.setValue('icon', getDefaultCategoryIcon(managementType), {
+            shouldDirty: false,
+            shouldValidate: true,
+          })
+        }
+        if (!dirtyFields.includeInReports) {
+          form.setValue('includeInReports', true, {
+            shouldDirty: false,
+            shouldValidate: true,
+          })
+        }
+      }
+      return
+    }
+
+    if (state?.mode === 'edit' && nextParentId === null) {
+      if (form.getValues('color') === null) {
+        const resolved = resolveCategoryColorOption(
+          state.category,
+          state.parent,
+          managementType
+        )
+        form.setValue('color', resolved.value, {
+          shouldDirty: false,
+          shouldValidate: true,
+        })
+      }
+      if (form.getValues('icon') === null) {
+        const resolved = resolveCategoryIconOption(state.category, state.parent)
+        form.setValue('icon', resolved.value, {
+          shouldDirty: false,
+          shouldValidate: true,
+        })
+      }
+    }
+  }
+
   const handleSubmit = form.handleSubmit((values) => {
+    const normalizedParentId = values.parentId ?? null
+
     if (state?.mode === 'edit') {
       const dto: UpdateCategoryDto = {
+        parentId: normalizedParentId,
         displayName: values.displayName,
         description: values.description ?? null,
-        colorToken: values.color ?? null,
-        iconKey: values.icon ?? null,
+        colorToken: normalizedParentId
+          ? (values.color ?? null)
+          : (values.color ?? getDefaultCategoryColor(managementType)),
+        iconKey: normalizedParentId
+          ? (values.icon ?? null)
+          : (values.icon ?? getDefaultCategoryIcon(managementType)),
         includeInReports: values.includeInReports,
         sortOrder: values.sortOrder,
       }
@@ -169,32 +373,52 @@ export function CategoryFormSheet({
 
     if (state?.mode === 'create') {
       const dto: CreateCategoryDto = {
+        parentId: normalizedParentId,
         displayName: values.displayName,
         type: state.type,
         description: values.description ?? null,
-        colorToken: values.color ?? null,
-        iconKey: values.icon ?? null,
+        colorToken: normalizedParentId
+          ? (values.color ?? null)
+          : (values.color ?? getDefaultCategoryColor(state.type)),
+        iconKey: normalizedParentId
+          ? (values.icon ?? null)
+          : (values.icon ?? getDefaultCategoryIcon(state.type)),
         includeInReports: values.includeInReports,
         sortOrder: values.sortOrder,
       }
 
       createCategoryMutation.mutate(dto, {
-        onSuccess: () => onOpenChange(false),
+        onSuccess: (created) => {
+          onCreated?.(created)
+          onOpenChange(false)
+        },
       })
     }
   })
+
+  const sheetTitle = isEditing
+    ? isSubcategoryMode
+      ? 'Editar subcategoria'
+      : 'Editar categoria'
+    : isSubcategoryMode
+      ? 'Nova subcategoria'
+      : 'Nova categoria'
+
+  const sheetDescription = isEditing
+    ? isSubcategoryMode
+      ? 'Atualize nome, categoria pai, aparência e participação nos relatórios.'
+      : 'Atualize nome, hierarquia, visual e participação nos relatórios.'
+    : isSubcategoryMode && selectedParent
+      ? `Esta subcategoria ficará organizada dentro de ${selectedParent.displayName}.`
+      : 'Organize lançamentos com uma categoria clara e fácil de encontrar.'
 
   return (
     <Sheet open={isOpen} onOpenChange={onOpenChange}>
       <SheetContent className="w-full overflow-y-auto border-border bg-card p-6 text-foreground sm:max-w-xl">
         <SheetHeader className="p-0 pr-8 text-left">
-          <SheetTitle className="text-foreground">
-            {isEditing ? 'Editar categoria' : 'Nova categoria'}
-          </SheetTitle>
+          <SheetTitle className="text-foreground">{sheetTitle}</SheetTitle>
           <SheetDescription className="text-muted-foreground">
-            {isEditing
-              ? 'Atualize nome, visual e participação nos relatórios.'
-              : 'Organize lançamentos com uma categoria clara e fácil de encontrar.'}
+            {sheetDescription}
           </SheetDescription>
         </SheetHeader>
 
@@ -205,9 +429,45 @@ export function CategoryFormSheet({
           >
             <Input
               className={inputClassName}
-              placeholder="Ex.: Alimentação, Salário, Mercado"
+              placeholder={
+                isSubcategoryMode
+                  ? 'Ex.: Supermercado, Restaurante, Combustível'
+                  : 'Ex.: Alimentação, Salário, Mercado'
+              }
               {...form.register('displayName')}
             />
+          </CategoryFormField>
+
+          <CategoryFormField
+            label="Categoria pai"
+            error={form.formState.errors.parentId?.message}
+          >
+            <CategoryCombobox
+              categories={eligibleParentCategories}
+              value={selectedParentId}
+              onValueChange={handleParentChange}
+              rootsOnly
+              excludeCategoryId={isEditing ? state.category.id : undefined}
+              allOption={{
+                value: '__root__',
+                label: 'Nenhuma (Categoria principal)',
+                description: 'Fica no primeiro nível de organização',
+              }}
+              ariaLabel="Categoria pai"
+              searchPlaceholder="Buscar categoria principal..."
+              emptyMessage="Nenhuma categoria principal encontrada."
+              disabled={isParentSelectionLocked || isPending}
+              isLoading={
+                isLoadingParents && eligibleParentCategories.length === 0
+              }
+              invalid={Boolean(form.formState.errors.parentId)}
+            />
+            {isParentSelectionLocked ? (
+              <p className="text-xs leading-5 text-muted-foreground">
+                Esta categoria possui subcategorias e não pode virar
+                subcategoria.
+              </p>
+            ) : null}
           </CategoryFormField>
 
           <CategoryFormField
@@ -222,6 +482,39 @@ export function CategoryFormSheet({
           </CategoryFormField>
 
           <CategoryFormField label="Cor">
+            {isSubcategoryMode ? (
+              <button
+                type="button"
+                className={cn(
+                  'mb-2 flex min-h-11 w-full items-center justify-between gap-3 rounded-2xl border px-3 py-2 text-left text-sm transition focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-secondary',
+                  selectedColor === null
+                    ? 'border-primary bg-primary/15 text-foreground'
+                    : 'border-border bg-secondary text-muted-foreground hover:border-primary/60 hover:bg-accent hover:text-foreground'
+                )}
+                onClick={() => setColor(null)}
+                aria-label={`Herdar da categoria pai para cor (${inheritedColorOption.label})`}
+                aria-pressed={selectedColor === null}
+              >
+                <span className="flex min-w-0 items-center gap-2.5">
+                  <span
+                    className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full"
+                    style={{ backgroundColor: inheritedColorOption.hex }}
+                    aria-hidden="true"
+                  >
+                    {selectedColor === null ? (
+                      <Check className="h-3.5 w-3.5 text-foreground" />
+                    ) : null}
+                  </span>
+                  <span className="min-w-0 truncate font-medium">
+                    Herdar da categoria pai
+                  </span>
+                </span>
+                <span className="shrink-0 text-xs text-muted-foreground">
+                  {inheritedColorOption.label}
+                </span>
+              </button>
+            ) : null}
+
             <div className="grid grid-cols-6 gap-2">
               {visibleColorOptions.map((option) => {
                 const isSelected = selectedColor === option.value
@@ -244,7 +537,7 @@ export function CategoryFormSheet({
                     <span
                       className="inline-flex h-6 w-6 items-center justify-center rounded-full"
                       style={{ backgroundColor: option.hex }}
-                      aria-hidden
+                      aria-hidden="true"
                     >
                       {isSelected ? (
                         <Check className="h-3.5 w-3.5 text-foreground" />
@@ -269,7 +562,7 @@ export function CategoryFormSheet({
                       aria-label="Mais cores"
                       title="Mais cores"
                     >
-                      <Ellipsis className="h-4 w-4" />
+                      <Ellipsis className="h-4 w-4" aria-hidden="true" />
                     </Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent
@@ -294,7 +587,7 @@ export function CategoryFormSheet({
                             <span
                               className="h-4 w-4 rounded-full"
                               style={{ backgroundColor: option.hex }}
-                              aria-hidden
+                              aria-hidden="true"
                             />
                             <span className="min-w-0 truncate">
                               {option.label}
@@ -313,6 +606,34 @@ export function CategoryFormSheet({
           </CategoryFormField>
 
           <CategoryFormField label="Ícone">
+            {isSubcategoryMode ? (
+              <button
+                type="button"
+                className={cn(
+                  'mb-2 flex min-h-11 w-full items-center justify-between gap-3 rounded-2xl border px-3 py-2 text-left text-sm transition focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-secondary',
+                  selectedIcon === null
+                    ? 'border-primary bg-primary/15 text-foreground'
+                    : 'border-border bg-secondary text-muted-foreground hover:border-primary/60 hover:bg-accent hover:text-foreground'
+                )}
+                onClick={() => setIcon(null)}
+                aria-label={`Herdar da categoria pai para ícone (${inheritedIconOption.label})`}
+                aria-pressed={selectedIcon === null}
+              >
+                <span className="flex min-w-0 items-center gap-2.5">
+                  <InheritedIcon
+                    className="h-4 w-4 shrink-0"
+                    aria-hidden="true"
+                  />
+                  <span className="min-w-0 truncate font-medium">
+                    Herdar da categoria pai
+                  </span>
+                </span>
+                <span className="shrink-0 text-xs text-muted-foreground">
+                  {inheritedIconOption.label}
+                </span>
+              </button>
+            ) : null}
+
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
               {visibleIconOptions.map((option) => {
                 const Icon = option.icon
@@ -332,7 +653,7 @@ export function CategoryFormSheet({
                     aria-pressed={isSelected}
                     title={option.label}
                   >
-                    <Icon className="h-4 w-4 shrink-0" aria-hidden />
+                    <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
                     <span className="min-w-0 truncate">{option.label}</span>
                   </button>
                 )
@@ -352,7 +673,10 @@ export function CategoryFormSheet({
                       aria-label="Mais ícones"
                       title="Mais ícones"
                     >
-                      <Ellipsis className="h-4 w-4 shrink-0" aria-hidden />
+                      <Ellipsis
+                        className="h-4 w-4 shrink-0"
+                        aria-hidden="true"
+                      />
                     </Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent
@@ -375,7 +699,10 @@ export function CategoryFormSheet({
                             onSelect={() => setIcon(option.value)}
                             title={option.label}
                           >
-                            <Icon className="h-4 w-4 shrink-0" aria-hidden />
+                            <Icon
+                              className="h-4 w-4 shrink-0"
+                              aria-hidden="true"
+                            />
                             <span className="min-w-0 truncate">
                               {option.label}
                             </span>
@@ -420,7 +747,7 @@ export function CategoryFormSheet({
             </span>
             <span
               className="relative inline-flex h-7 w-12 shrink-0 rounded-full border border-border bg-card transition after:absolute after:left-1 after:top-1 after:h-5 after:w-5 after:rounded-full after:bg-muted-foreground after:transition peer-checked:border-state-info peer-checked:bg-state-info peer-checked:after:translate-x-5 peer-checked:after:bg-foreground"
-              aria-hidden
+              aria-hidden="true"
             />
           </label>
 
@@ -442,7 +769,11 @@ export function CategoryFormSheet({
               className="h-10 rounded-xl bg-primary px-4 text-primary-foreground hover:bg-primary/90"
               disabled={isPending}
             >
-              {isPending ? 'Salvando...' : 'Salvar categoria'}
+              {isPending
+                ? 'Salvando...'
+                : isSubcategoryMode
+                  ? 'Salvar subcategoria'
+                  : 'Salvar categoria'}
             </Button>
           </SheetFooter>
         </form>
@@ -455,26 +786,48 @@ const getCategoryFormDefaults = (
   state: CategorySheetState
 ): CategoryFormValues => {
   if (state?.mode === 'edit') {
-    const type = state.category.type === 'INCOME' ? 'INCOME' : 'EXPENSE'
-    const colorOption = getCategoryColorOption(
-      getCategoryColorToken(state.category),
-      type
-    )
-    const iconOption = getCategoryIconOption(getCategoryIconKey(state.category))
+    const type: CategoryManagementType =
+      state.category.type === 'INCOME' ? 'INCOME' : 'EXPENSE'
+    const isChild = isSubcategory(state.category)
+    const ownColor = getCategoryColorToken(state.category)
+    const ownIcon = getCategoryIconKey(state.category)
 
     return {
+      parentId: state.category.parentId ?? null,
       displayName: state.category.displayName,
       description: state.category.description ?? null,
-      color: colorOption.value,
-      icon: iconOption.value,
+      color: isChild
+        ? ownColor
+          ? getCategoryColorOption(ownColor, type).value
+          : null
+        : getCategoryColorOption(ownColor, type).value,
+      icon: isChild
+        ? ownIcon
+          ? getCategoryIconOption(ownIcon).value
+          : null
+        : getCategoryIconOption(ownIcon).value,
       includeInReports: state.category.includeInReports,
       sortOrder: state.category.sortOrder,
     }
   }
 
   const type = state?.mode === 'create' ? state.type : 'EXPENSE'
+  const initialParent = state?.mode === 'create' ? state.initialParent : null
+
+  if (initialParent) {
+    return {
+      parentId: initialParent.id,
+      displayName: '',
+      description: null,
+      color: null,
+      icon: null,
+      includeInReports: initialParent.includeInReports,
+      sortOrder: 0,
+    }
+  }
 
   return {
+    parentId: null,
     displayName: '',
     description: null,
     color: getDefaultCategoryColor(type),

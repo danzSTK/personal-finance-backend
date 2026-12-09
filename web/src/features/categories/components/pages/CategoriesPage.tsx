@@ -15,14 +15,7 @@ import { AuthAppShell } from '@/features/auth/components/templates/AuthAppShell'
 import { Button } from '@/shared/components/ui/button'
 import { Input } from '@/shared/components/ui/input'
 import { cn } from '@/shared/lib/utils'
-import {
-  DropdownMenu,
-  DropdownMenuCheckboxItem,
-  DropdownMenuContent,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/shared/components/ui/dropdown-menu'
+import { ResponsiveActionMenu } from '@/shared/components/molecules/ResponsiveActionMenu'
 import {
   Select,
   SelectContent,
@@ -30,7 +23,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/shared/components/ui/select'
-import { useArchiveCategory, useUnarchiveCategory } from '../../api/mutations'
+import {
+  useArchiveCategory,
+  usePromoteCategory,
+  useUnarchiveCategory,
+} from '../../api/mutations'
 import { useCategories } from '../../api/queries'
 import {
   CATEGORY_DEFAULT_LIMIT,
@@ -47,6 +44,7 @@ import type {
   CategorySheetState,
 } from '../../types/category-ui.types'
 import {
+  filterCategoryTreeForManagementView,
   getCategoryTypeLabel,
   parseCategoryManagementType,
 } from '../../utils/category.utils'
@@ -74,12 +72,14 @@ export function CategoriesPage() {
   const [isSearchOpen, setIsSearchOpen] = useState(false)
   const [searchDraft, setSearchDraft] = useState('')
   const [search, setSearch] = useState('')
+  const [expandedIds, setExpandedIds] = useState<Set<string>>(() => new Set())
   const [sheetState, setSheetState] = useState<CategorySheetState>(null)
   const [deleteState, setDeleteState] = useState<CategoryDeleteState>(null)
   const searchInputRef = useRef<HTMLInputElement>(null)
 
   const archiveCategoryMutation = useArchiveCategory()
   const unarchiveCategoryMutation = useUnarchiveCategory()
+  const promoteCategoryMutation = usePromoteCategory()
 
   useEffect(() => {
     if (!createIntent) {
@@ -130,20 +130,51 @@ export function CategoriesPage() {
     includeArchived: archiveView === 'archived',
   })
 
-  const visibleCategories = useMemo(() => {
-    const categories = categoriesResponse?.data ?? []
+  const visibleCategories = useMemo(
+    () =>
+      filterCategoryTreeForManagementView(
+        categoriesResponse?.data ?? [],
+        activeType,
+        archiveView
+      ),
+    [activeType, archiveView, categoriesResponse?.data]
+  )
 
-    return categories.filter(
-      (category) =>
-        category.type === activeType &&
-        category.isArchived === (archiveView === 'archived')
-    )
-  }, [activeType, archiveView, categoriesResponse?.data])
+  const effectiveExpandedIds = useMemo(() => {
+    const next = new Set(expandedIds)
+    const hasActiveSearch = search.trim() !== ''
+
+    for (const root of visibleCategories) {
+      if (
+        (hasActiveSearch && root.children.length > 0) ||
+        root.isContextOnlyActiveParent
+      ) {
+        next.add(root.id)
+      }
+    }
+
+    return next
+  }, [expandedIds, search, visibleCategories])
+
   const meta = categoriesResponse?.meta
   const totalPages = Math.max(meta?.totalPages ?? 1, 1)
   const currentTypeLabel = getCategoryTypeLabel(activeType)
   const isMutating =
-    archiveCategoryMutation.isPending || unarchiveCategoryMutation.isPending
+    archiveCategoryMutation.isPending ||
+    unarchiveCategoryMutation.isPending ||
+    promoteCategoryMutation.isPending
+
+  const handleToggleExpand = (categoryId: string) => {
+    setExpandedIds((current) => {
+      const next = new Set(current)
+      if (next.has(categoryId)) {
+        next.delete(categoryId)
+      } else {
+        next.add(categoryId)
+      }
+      return next
+    })
+  }
 
   const handleTypeChange = (type: CategoryManagementType) => {
     const nextSearchParams = new URLSearchParams(searchParams)
@@ -212,8 +243,26 @@ export function CategoriesPage() {
 
             <CategoryCreateButton type={activeType} onClick={openCreateSheet} />
 
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
+            <ResponsiveActionMenu
+              title="Opções de categorias"
+              menuLabel="Visualização"
+              description="Alterne entre categorias ativas e arquivadas."
+              contentClassName="w-64"
+              items={[
+                {
+                  type: 'checkbox',
+                  key: 'archive-view',
+                  label:
+                    archiveView === 'archived'
+                      ? 'Ver categorias ativas'
+                      : 'Ver arquivadas',
+                  icon: <Archive className="h-4 w-4" />,
+                  checked: archiveView === 'archived',
+                  onCheckedChange: (checked) =>
+                    handleArchiveViewChange(checked ? 'archived' : 'active'),
+                },
+              ]}
+              trigger={
                 <Button
                   type="button"
                   variant="outline"
@@ -228,31 +277,8 @@ export function CategoriesPage() {
                 >
                   <EllipsisVertical className="h-4 w-4" />
                 </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent
-                align="end"
-                className="w-64 rounded-2xl border-border bg-card p-2 text-foreground"
-              >
-                <DropdownMenuLabel className="text-xs text-muted-foreground">
-                  Visualização
-                </DropdownMenuLabel>
-                <DropdownMenuSeparator className="bg-border" />
-                <DropdownMenuCheckboxItem
-                  checked={archiveView === 'archived'}
-                  className="rounded-xl focus:bg-accent focus:text-foreground"
-                  onCheckedChange={(checked) =>
-                    handleArchiveViewChange(
-                      checked === true ? 'archived' : 'active'
-                    )
-                  }
-                >
-                  <Archive className="mr-2 h-4 w-4" />
-                  {archiveView === 'archived'
-                    ? 'Ver categorias ativas'
-                    : 'Ver arquivadas'}
-                </DropdownMenuCheckboxItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
+              }
+            />
           </div>
         </section>
 
@@ -312,14 +338,37 @@ export function CategoriesPage() {
             <>
               <CategoriesTable
                 categories={visibleCategories}
+                expandedIds={effectiveExpandedIds}
                 isMutating={isMutating}
+                onToggleExpand={handleToggleExpand}
+                onCreateSubcategory={(parent) =>
+                  setSheetState({
+                    mode: 'create',
+                    type: activeType,
+                    initialParent: parent,
+                  })
+                }
+                onPromote={(category) =>
+                  promoteCategoryMutation.mutate(category.id)
+                }
                 onArchive={(category) =>
                   archiveCategoryMutation.mutate(category.id)
                 }
-                onDelete={(category) =>
-                  setDeleteState({ mode: 'confirm', category })
+                onDelete={(category, hasKnownChildren) =>
+                  setDeleteState({
+                    mode: 'confirm',
+                    category,
+                    hasKnownChildren,
+                  })
                 }
-                onEdit={(category) => setSheetState({ mode: 'edit', category })}
+                onEdit={(category, parent, hasKnownChildren) =>
+                  setSheetState({
+                    mode: 'edit',
+                    category,
+                    parent,
+                    hasKnownChildren,
+                  })
+                }
                 onUnarchive={(category) =>
                   unarchiveCategoryMutation.mutate(category.id)
                 }
@@ -358,6 +407,21 @@ export function CategoriesPage() {
           if (!isOpen) {
             setSheetState(null)
           }
+        }}
+        onCreated={(created) => {
+          const parentId = created.parentId
+          if (!parentId) {
+            return
+          }
+
+          setExpandedIds((current) => {
+            if (current.has(parentId)) {
+              return current
+            }
+            const next = new Set(current)
+            next.add(parentId)
+            return next
+          })
         }}
       />
 

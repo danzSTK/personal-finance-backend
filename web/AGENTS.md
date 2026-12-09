@@ -2,7 +2,7 @@
 
 ## Project Context
 
-This repository is the React + TypeScript frontend for **Danfy Finance** (personal finance workflows: `accounts`, `auth`, `categories`, and `transactions`). Build for trust, clarity, and efficiency: financial data must be easy to scan, actions must feel predictable, and errors must be explicit and recoverable.
+This repository is the React + TypeScript frontend for **Danfy Finance** (personal finance workflows: `accounts`, `auth`, `budgets`, `categories`, `fiscal-notes`, `notifications`, and `transactions`). Build for trust, clarity, and efficiency: financial data must be easy to scan, actions must feel predictable, and errors must be explicit and recoverable.
 
 ## Stack
 
@@ -20,7 +20,7 @@ This repository is the React + TypeScript frontend for **Danfy Finance** (person
 ## Antes de Planejar, Editar ou Revisar
 
 1. Identifique todos os módulos envolvidos na tarefa (`src/features/<modulo>/`, `src/shared/`, `src/app/`).
-2. Leia o `AGENTS.md` local de cada módulo envolvido (`src/features/<modulo>/AGENTS.md` e `src/shared/AGENTS.md`) antes de propor alterações ou comentários de revisão.
+2. Leia o `AGENTS.md` local de cada módulo envolvido (`src/features/<modulo>/AGENTS.md` e `src/shared/AGENTS.md`) antes de propor alterações ou comentários de revisão. **Toda tarefa que cria ou edita UI (especialmente exibição de valores monetários, inputs, seletores ou menus) DEVE ler `src/shared/AGENTS.md` e reutilizar os componentes padrão Danfy** — ignorar componentes críticos como `MoneyValue` quebra invariantes globais (ex.: vaza valores reais com o modo de privacidade ativo).
 3. Leia o índice do módulo em `docs/<modulo>/README.md` e apenas os documentos específicos relevantes à tarefa.
 4. Se a mudança alcançar outro módulo ou fronteira, leia também `docs/architecture/module-boundaries.md` e repita o processo no módulo afetado.
 5. Instruções locais complementam as regras globais; restrições globais de segurança, Atomic Design, tokens e contratos de erro nunca podem ser relaxadas por instruções locais.
@@ -34,13 +34,16 @@ Para evitar sobrecarga de contexto, **nunca leia todas as documentações de uma
 | **Visão geral e mapa de docs** | `docs/README.md` | Índice global, taxonomia de `status`/`type` e links dos módulos |
 | **Fronteiras entre módulos / imports** | `docs/architecture/module-boundaries.md` | Limites entre `app`, `shared` e `features`, API pública e dívidas técnicas |
 | **Erros de API, retries ou alertas** | `docs/architecture/api-error-handling.md` | Contrato `code`, parser tipado, `ApiErrorAlert`, field errors e toasts |
-| **Identidade visual, tokens ou UX** | `docs/design-system/danfy-finance-design-system.md` | Danfy Dark, semântica financeira, Apple HIG, WCAG 2.2 |
+| **Identidade visual, tokens ou UX** | `docs/design-system/danfy-finance-design-system.md` | Danfy Dark, semântica financeira, componentes padrão, Apple HIG, WCAG 2.2 |
 | **Componentes comuns e variantes M3** | `docs/design-system/material-3-reference.md` | Famílias Material 3, estados, espaçamento e mapeamento para Danfy |
 | **Autenticação, sessão, perfil, settings, shell** | `src/features/auth/AGENTS.md` + `docs/auth/README.md` | Cookies HttpOnly, OAuth, verificação, providers, senha, perfil, shell |
 | **Contas e templates visuais** | `src/features/accounts/AGENTS.md` + `docs/accounts/README.md` | Templates institucionais/customizados, saldo derivado, resumo por período |
-| **Categorias de receita/despesa** | `src/features/categories/AGENTS.md` + `docs/categories/README.md` | Sistema vs. customizadas, metadados, arquivamento, delete-with-merge |
+| **Orçamentos mensais, Pacing e Saldo Livre** | `src/features/budgets/AGENTS.md` + `docs/budgets/README.md` | `/budgets`, `Safe-to-Spend`, Pacing, cópia mensal e `DashboardBudgetsWidget` |
+| **Categorias de receita/despesa** | `src/features/categories/AGENTS.md` + `docs/categories/README.md` | Sistema vs. customizadas, subcategorias, metadados, arquivamento, merge |
+| **Notas fiscais (NFC-e)** | `src/features/fiscal-notes/AGENTS.md` + `docs/fiscal-notes/README.md` | Leitor SEFAZ, `/fiscal-notes`, lista de compras e importação atômica |
+| **Notificações e novidades (changelog)** | `src/features/notifications/AGENTS.md` + `docs/notifications/README.md` | `/notifications`, catálogo de releases e popup de novidades |
 | **Transações, transferências e anexos** | `src/features/transactions/AGENTS.md` + `docs/transactions/README.md` | CRUD, filtros em URL, KPIs, transferências, confirmação e comprovantes |
-| **Utilitários, erros ou UI compartilhados** | `src/shared/AGENTS.md` | Fronteiras de `shared`, `DateOnly`, `CurrencyInput`, `src/shared/errors` |
+| **Utilitários, erros ou UI compartilhados** | `src/shared/AGENTS.md` | Catálogo de componentes padrão Danfy, `MoneyValue`, `MoneyPrivacyToggle`, `useMoneyFormatter`, privacidade monetária, `DateOnly`, `CurrencyInput`, `src/shared/errors` |
 | **Specs ativas ou históricas** | `docs/specs/<modulo>/<feature>/specs/` | Contratos de mudança (`requirements`, `design`, `tasks`, `decisions`) |
 
 ## Skills do Repositório
@@ -108,7 +111,7 @@ Lower levels must not import higher levels.
 - **Client state:** Zustand only for focused global UI/session-adjacent state; keep stores small and scoped.
 - **URL state:** persist user-facing filters, search terms, sort order, pagination, selected periods, and shareable view parameters in the URL query string.
 - **Forms:** React Hook Form + Zod; validate early, disable invalid submissions, preserve values on error, and show human-readable field errors.
-- **Money:** represent and submit monetary values as safe integer cents (`amountCents`, `initialBalanceCents`); never use floating-point math for money; display values with the `numeric` utility for tabular numbers.
+- **Money:** represent and submit monetary values as safe integer cents (`amountCents`, `initialBalanceCents`); never use floating-point math for money; display values with the `numeric` utility for tabular numbers. **Toda exibição de valores monetários em leitura DEVE usar `<MoneyValue />` (`@/shared/components/atoms/MoneyValue`, com `scope="balance"` para saldos/totais agregados/KPIs e `scope="detail"` para valores operacionais) ou `useMoneyFormatter` (`@/shared/hooks/useMoneyPrivacy`) para strings (`title`/`aria-label`); nunca use `formatCurrencyFromCents` diretamente em JSX de leitura (reserve-o para `CurrencyInput`, `resolveApiError` e utilitários internos), sob risco de vazar valores com o modo de privacidade ativo.**
 - **DateOnly vs. Instant:**
   - Treat backend `DateOnly` fields (`transactions.date`, `dateFrom`, `dateTo`, `projectedUntil`) as civil-date strings in `YYYY-MM-DD`. Never convert them to `Date`, ISO datetime, or UTC via `toISOString()` before sending to the API; use `src/shared/utils/dateOnly.ts`.
   - Treat backend `Instant` fields (`createdAt`, `updatedAt`, `effectiveAt`, `deletedAt`, `archivedAt`) as ISO 8601 UTC timestamps, converting to local timezone for display only.
@@ -123,6 +126,7 @@ Lower levels must not import higher levels.
 ## UI, UX, and Color Governance
 
 - Follow `docs/design-system/danfy-finance-design-system.md` (Apple HIG-first UX, WCAG 2.2 baseline) and `docs/design-system/material-3-reference.md` (M3 component families mapped to Danfy tokens).
+- **Reutilização obrigatória de componentes padrão Danfy:** antes de criar qualquer exibição monetária, seletor, menu, input especializado, busca, sheet ou estado de erro, consulte o catálogo em `src/shared/AGENTS.md` e reutilize `MoneyValue` (toda exibição monetária em leitura), `useMoneyFormatter` (strings/tooltips/`aria-label` monetários), `MoneyPrivacyToggle`, `MonthYearPicker`, `DateOnlyPicker`, `CurrencyInput`, `MaskedInput`, `ResponsiveActionMenu` (todos os menus `⋮`), `ExpandableSearch`, `ApiErrorAlert`, `ErrorState`, `CategoryCombobox`/`CategoryVisualBadge` (`@/features/categories`), `Sheet` bottom-up no mobile (`side={isMobile ? 'bottom' : 'right'}`, `rounded-t-3xl`) e botões `h-11 rounded-xl` em rodapés de formulários/diálogos.
 - Design mobile-first with visible system status (loading, pending, empty, error, recovery), keyboard accessibility, and safe confirmations for destructive actions.
 - Prefer inline UI for non-blocking details, sheets/drawers for contextual creation/editing, and modals only for focused decisions or destructive confirmations.
 - Do not hardcode `#...`, `rgb(...)`, `rgba(...)`, inline `hsl(...)`, or raw Tailwind palette utilities (`text-slate-*`, `bg-violet-*`, `border-red-*`, etc.) in product UI.

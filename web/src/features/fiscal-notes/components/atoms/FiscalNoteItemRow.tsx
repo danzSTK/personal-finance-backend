@@ -1,5 +1,5 @@
+import { MoneyValue } from '@/shared/components/atoms/MoneyValue'
 import { cn } from '@/shared/lib/utils'
-import { formatCurrencyFromCents } from '@/shared/utils/formatters'
 import type { FiscalNotePreviewItem } from '../../types/fiscal-note.types'
 import {
   formatFiscalNoteUnitPrice,
@@ -36,7 +36,10 @@ export function FiscalNoteItemRow({
           <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-app-muted">
             <span className="numeric">
               {formatItemQuantity(item.quantity, item.unit)} ×{' '}
-              {formatFiscalNoteUnitPrice(item.unitPrice)}
+              <MoneyValue
+                formattedValue={formatFiscalNoteUnitPrice(item.unitPrice)}
+                scope="detail"
+              />
             </span>
             {item.storeCode ? (
               <span className="numeric">Cód. {item.storeCode}</span>
@@ -46,7 +49,7 @@ export function FiscalNoteItemRow({
       </div>
 
       <span className="numeric shrink-0 text-sm font-semibold text-app-text">
-        {formatCurrencyFromCents(item.totalPriceCents)}
+        <MoneyValue cents={item.totalPriceCents} scope="detail" />
       </span>
     </div>
   )

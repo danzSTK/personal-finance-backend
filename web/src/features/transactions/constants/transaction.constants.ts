@@ -39,6 +39,10 @@ export const TRANSACTION_QUERY_KEYS = {
     ['transaction-attachments', transactionId] as const,
 } as const
 
+export const TRANSACTION_EXTERNAL_QUERY_KEY_PREFIXES = {
+  budgets: ['budgets'] as const,
+} as const
+
 export const TRANSACTION_PAGE_SIZE_OPTIONS = [10, 20, 50, 100] as const
 export const TRANSACTION_DEFAULT_PAGE = 1
 export const TRANSACTION_DEFAULT_LIMIT = 20

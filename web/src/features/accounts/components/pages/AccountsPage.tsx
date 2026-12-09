@@ -12,12 +12,12 @@ import {
   BalanceAdjustmentSheet,
   type BalanceAdjustmentSheetState,
 } from '@/features/transactions'
+import { MoneyValue } from '@/shared/components/atoms/MoneyValue'
 import { ApiErrorAlert } from '@/shared/components/molecules/ApiErrorAlert'
 import { MonthYearPicker } from '@/shared/components/molecules/MonthYearPicker'
 import { resolveApiError } from '@/shared/errors'
 import { Button } from '@/shared/components/ui/button'
 import { cn } from '@/shared/lib/utils'
-import { formatCurrencyFromCents } from '@/shared/utils/formatters'
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -28,13 +28,9 @@ import {
   AlertDialogTitle,
 } from '@/shared/components/ui/alert-dialog'
 import {
-  DropdownMenu,
-  DropdownMenuCheckboxItem,
-  DropdownMenuContent,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/shared/components/ui/dropdown-menu'
+  ResponsiveActionMenu,
+  type ResponsiveActionMenuItem,
+} from '@/shared/components/molecules/ResponsiveActionMenu'
 import { useAccountSummary, useAccounts } from '../../api/queries'
 import {
   useArchiveAccount,
@@ -196,8 +192,21 @@ export function AccountsPage() {
             <div className="flex shrink-0 items-center gap-2">
               <AddAccountButton onClick={openCreateSheet} />
 
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
+              <ResponsiveActionMenu
+                title="Opções de contas"
+                menuLabel="Visualização"
+                description="Ajuste a visualização das suas contas."
+                contentClassName="w-64"
+                items={[
+                  {
+                    type: 'checkbox',
+                    key: 'include-archived',
+                    label: 'Mostrar contas arquivadas',
+                    checked: includeArchived,
+                    onCheckedChange: (checked) => setIncludeArchived(checked),
+                  } satisfies ResponsiveActionMenuItem,
+                ]}
+                trigger={
                   <Button
                     type="button"
                     variant="outline"
@@ -212,26 +221,8 @@ export function AccountsPage() {
                   >
                     <EllipsisVertical className="h-4 w-4" />
                   </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent
-                  align="end"
-                  className="w-64 rounded-2xl border-border bg-card p-2 text-foreground"
-                >
-                  <DropdownMenuLabel className="text-xs text-muted-foreground">
-                    Visualização
-                  </DropdownMenuLabel>
-                  <DropdownMenuSeparator className="bg-border" />
-                  <DropdownMenuCheckboxItem
-                    checked={includeArchived}
-                    className="rounded-xl focus:bg-accent focus:text-foreground"
-                    onCheckedChange={(checked) =>
-                      setIncludeArchived(checked === true)
-                    }
-                  >
-                    Mostrar contas arquivadas
-                  </DropdownMenuCheckboxItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
+                }
+              />
             </div>
           </div>
         </section>
@@ -275,11 +266,16 @@ export function AccountsPage() {
               icon={<CircleDollarSign className="h-4 w-4" />}
               label="Saldo atual"
               value={
-                accountSummary
-                  ? formatCurrencyFromCents(accountSummary.currentCents)
-                  : isAccountSummaryLoading
-                    ? 'Carregando'
-                    : 'Não carregado'
+                accountSummary ? (
+                  <MoneyValue
+                    cents={accountSummary.currentCents}
+                    scope="balance"
+                  />
+                ) : isAccountSummaryLoading ? (
+                  'Carregando'
+                ) : (
+                  'Não carregado'
+                )
               }
               tone="brand"
               isNumeric={Boolean(accountSummary)}
@@ -288,11 +284,16 @@ export function AccountsPage() {
               icon={<Clock3 className="h-4 w-4" />}
               label={projectedSummaryLabel}
               value={
-                hasProjectedBalance
-                  ? formatCurrencyFromCents(accountSummary.projectedCents)
-                  : isAccountSummaryLoading
-                    ? 'Carregando'
-                    : 'Não calculado'
+                hasProjectedBalance && accountSummary ? (
+                  <MoneyValue
+                    cents={accountSummary.projectedCents}
+                    scope="balance"
+                  />
+                ) : isAccountSummaryLoading ? (
+                  'Carregando'
+                ) : (
+                  'Não calculado'
+                )
               }
               tone="info"
               isNumeric={hasProjectedBalance}

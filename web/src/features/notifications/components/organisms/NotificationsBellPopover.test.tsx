@@ -13,7 +13,7 @@ describe('NotificationsBellPopover', () => {
     render(
       <NotificationsBellPopover
         releases={CHANGELOG_RELEASES}
-        cutoffMs={Date.parse('2026-11-27T00:00:00.000Z')}
+        cutoffMs={Date.parse('2026-12-02T16:00:00.000Z')}
         unreadCount={1}
         isActive={false}
         isCollapsed={false}
@@ -31,7 +31,7 @@ describe('NotificationsBellPopover', () => {
     await user.click(trigger)
 
     expect(onMarkAllSeen).not.toHaveBeenCalled()
-    expect(screen.getByText('v0.3.0')).toBeInTheDocument()
+    expect(screen.getByText('v0.4.0')).toBeInTheDocument()
     expect(screen.getByText('Novo')).toBeInTheDocument()
 
     await user.click(
@@ -53,7 +53,7 @@ describe('NotificationsBellPopover', () => {
     render(
       <NotificationsBellPopover
         releases={CHANGELOG_RELEASES}
-        cutoffMs={Date.parse('2026-11-27T00:00:00.000Z')}
+        cutoffMs={Date.parse('2026-12-02T16:00:00.000Z')}
         unreadCount={1}
         isActive={false}
         isCollapsed={false}
@@ -73,9 +73,9 @@ describe('NotificationsBellPopover', () => {
 
     await user.click(
       screen.getByRole('button', {
-        name: /Leitor de Notas Fiscais \(NFC-e\) e Central de Notificações/i,
+        name: /Orçamentos mensais com Saldo Livre, subcategorias e modo privacidade/i,
       })
     )
-    expect(onNavigate).toHaveBeenCalledWith('/notifications?release=v0-3-0')
+    expect(onNavigate).toHaveBeenCalledWith('/notifications?release=v0-4-0')
   })
 })

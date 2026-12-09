@@ -10,25 +10,27 @@ import {
 } from 'lucide-react'
 import { AccountIdentity } from '@/features/accounts'
 import type { Account } from '@/features/accounts/types/account.types'
-import type { Category } from '@/features/categories/types/category.types'
 import {
-  getCategoryColorOption,
-  getCategoryColorToken,
-  getCategoryIconKey,
-  getCategoryIconOption,
-} from '@/features/categories/utils/category.utils'
+  buildCategoryLookup,
+  formatCategoryHierarchyLabel,
+  resolveCategoryColorOption,
+  resolveCategoryIconOption,
+  type Category,
+  type CategoryLookup,
+  type CategoryTreeItem,
+} from '@/features/categories'
 import {
   type FiscalNoteDetail,
   FiscalNoteSummaryCard,
   useTransactionFiscalNote,
 } from '@/features/fiscal-notes'
+import { MoneyValue } from '@/shared/components/atoms/MoneyValue'
 import { ApiErrorAlert } from '@/shared/components/molecules/ApiErrorAlert'
 import { Button } from '@/shared/components/ui/button'
 import { Skeleton } from '@/shared/components/ui/skeleton'
 import { resolveApiError } from '@/shared/errors'
 import { useIsMobile } from '@/shared/hooks/use-mobile'
 import { cn } from '@/shared/lib/utils'
-import { formatCurrencyFromCents } from '@/shared/utils/formatters'
 import {
   Sheet,
   SheetContent,
@@ -40,12 +42,12 @@ import {
 import type { Transaction } from '../../types/transaction.types'
 import type { TransactionDetailsSheetState } from '../../types/transaction-ui.types'
 import {
-  formatSignedTransactionAmount,
   formatTransactionDate,
   getAccountName,
   getCategoryName,
   getConfirmActionLabel,
   getTransactionAmountClassName,
+  getTransactionAmountSign,
   getTransactionCreatedDescription,
   getTransactionDateLabel,
   getTransactionDerivedStatus,
@@ -60,7 +62,7 @@ import { TransactionAttachmentsGallery } from './TransactionAttachmentsGallery'
 interface TransactionDetailsSheetProps {
   state: TransactionDetailsSheetState
   accounts: Account[]
-  categories: Category[]
+  categories: ReadonlyArray<Category | CategoryTreeItem>
   onOpenChange: (isOpen: boolean) => void
   onConfirm: () => void
   onDelete: () => void
@@ -88,6 +90,10 @@ export function TransactionDetailsSheet({
   const transaction = state?.transaction ?? null
   const isMobile = useIsMobile()
   const isExpense = transaction?.type === 'EXPENSE'
+  const categoryLookup = useMemo(
+    () => buildCategoryLookup(categories),
+    [categories]
+  )
   const fiscalNoteQuery = useTransactionFiscalNote(transaction?.id, {
     enabled: Boolean(transaction && isExpense && transaction.hasFiscalNote),
   })
@@ -121,19 +127,17 @@ export function TransactionDetailsSheet({
               </SheetHeader>
 
               <div className="mt-6 rounded-2xl border border-border bg-secondary p-4">
-                <p
-                  className={cn(
-                    'numeric text-2xl font-semibold',
-                    getTransactionAmountClassName(
+                <p className="text-2xl font-semibold">
+                  <MoneyValue
+                    cents={transaction.amountCents}
+                    scope="detail"
+                    sign={getMoneySignFromTransaction(transaction)}
+                    minusChar="−"
+                    className={getTransactionAmountClassName(
                       transaction.type,
                       transaction.direction
-                    )
-                  )}
-                >
-                  {formatSignedTransactionAmount(
-                    transaction,
-                    formatCurrencyFromCents
-                  )}
+                    )}
+                  />
                 </p>
               </div>
 
@@ -180,7 +184,7 @@ export function TransactionDetailsSheet({
                 <DetailItem label="Categoria">
                   <TransactionCategoryDetail
                     transaction={transaction}
-                    categories={categories}
+                    categoryLookup={categoryLookup}
                   />
                 </DetailItem>
                 <DetailItem
@@ -337,6 +341,15 @@ export function TransactionDetailsSheet({
   )
 }
 
+const getMoneySignFromTransaction = (
+  transaction: Pick<Transaction, 'type' | 'direction'>
+): 'plus' | 'minus' | 'none' => {
+  const sign = getTransactionAmountSign(transaction.type, transaction.direction)
+  if (sign === '+') return 'plus'
+  if (sign === '−') return 'minus'
+  return 'none'
+}
+
 interface DetailItemProps {
   label: string
   children: ReactNode
@@ -372,10 +385,10 @@ function TransactionTypeDetail({
 
 function TransactionCategoryDetail({
   transaction,
-  categories,
+  categoryLookup,
 }: {
   transaction: Parameters<typeof getCategoryName>[1]
-  categories: Category[]
+  categoryLookup: CategoryLookup
 }) {
   if (transaction.type === 'TRANSFER') {
     return (
@@ -389,41 +402,48 @@ function TransactionCategoryDetail({
   }
 
   if (transaction.type === 'ADJUSTMENT') {
+    const label = getCategoryName([], transaction)
+
     return (
       <span className="inline-flex min-w-0 items-center gap-2">
         <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-state-info/10 text-state-info">
           <SlidersHorizontal className="h-4 w-4" />
         </span>
-        <span className="truncate">
-          {getCategoryName(categories, transaction)}
+        <span className="truncate" title={label}>
+          {label}
         </span>
       </span>
     )
   }
 
-  const category = categories.find((item) => item.id === transaction.categoryId)
+  const category = categoryLookup.byId.get(transaction.categoryId)
 
   if (!category) {
-    return <span>{getCategoryName(categories, transaction)}</span>
+    return <span>Categoria</span>
   }
 
-  const Icon = getCategoryIconOption(getCategoryIconKey(category)).icon
+  const parent = categoryLookup.parentById.get(category.id) ?? null
+  const label = formatCategoryHierarchyLabel(category, parent)
+  const Icon = resolveCategoryIconOption(category, parent).icon
   const style: CSSProperties = {
-    backgroundColor: getCategoryColorOption(
-      getCategoryColorToken(category),
+    backgroundColor: resolveCategoryColorOption(
+      category,
+      parent,
       category.type === 'INCOME' ? 'INCOME' : 'EXPENSE'
     ).hex,
   }
 
   return (
-    <span className="inline-flex min-w-0 items-center gap-2">
+    <span className="inline-flex min-w-0 max-w-full items-center gap-2">
       <span
         className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-foreground"
         style={style}
       >
         <Icon className="h-4 w-4" />
       </span>
-      <span className="truncate">{category.displayName}</span>
+      <span className="truncate" title={label}>
+        {label}
+      </span>
     </span>
   )
 }

@@ -15,6 +15,7 @@ import {
 } from 'lucide-react'
 import { useTransactions } from '@/features/transactions/api/queries'
 import type { TransactionView } from '@/features/transactions/types/transaction-ui.types'
+import { MoneyValue } from '@/shared/components/atoms/MoneyValue'
 import { ApiErrorAlert } from '@/shared/components/molecules/ApiErrorAlert'
 import { Skeleton } from '@/shared/components/ui/skeleton'
 import {
@@ -27,15 +28,10 @@ import { resolveApiError } from '@/shared/errors'
 import { useIsMobile } from '@/shared/hooks/use-mobile'
 import { Button } from '@/shared/components/ui/button'
 import { cn } from '@/shared/lib/utils'
-import { formatCurrencyFromCents } from '@/shared/utils/formatters'
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/shared/components/ui/dropdown-menu'
+  ResponsiveActionMenu,
+  type ResponsiveActionMenuItem,
+} from '@/shared/components/molecules/ResponsiveActionMenu'
 import {
   Dialog,
   DialogContent,
@@ -283,7 +279,7 @@ function AccountBalanceRows({
           Saldo atual
         </span>
         <span className="numeric shrink-0 text-sm font-semibold text-foreground">
-          {formatCurrencyFromCents(account.balance.currentCents)}
+          <MoneyValue cents={account.balance.currentCents} scope="balance" />
         </span>
       </div>
 
@@ -293,9 +289,14 @@ function AccountBalanceRows({
           <Info className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
         </span>
         <span className="numeric shrink-0 text-sm font-semibold text-state-info">
-          {typeof account.balance.projectedCents === 'number'
-            ? formatCurrencyFromCents(account.balance.projectedCents)
-            : 'Não calculado'}
+          {typeof account.balance.projectedCents === 'number' ? (
+            <MoneyValue
+              cents={account.balance.projectedCents}
+              scope="balance"
+            />
+          ) : (
+            'Não calculado'
+          )}
         </span>
       </div>
     </div>
@@ -354,13 +355,18 @@ function AccountDetailsPanel({
       <div>
         <p className="text-sm font-medium text-muted-foreground">Saldo atual</p>
         <p className="numeric mt-2 text-4xl font-semibold tracking-tight text-foreground">
-          {formatCurrencyFromCents(account.balance.currentCents)}
+          <MoneyValue cents={account.balance.currentCents} scope="balance" />
         </p>
         <p className="numeric mt-3 text-sm font-semibold text-state-info">
           {projectedBalanceLabel}:{' '}
-          {typeof account.balance.projectedCents === 'number'
-            ? formatCurrencyFromCents(account.balance.projectedCents)
-            : 'Não calculado'}
+          {typeof account.balance.projectedCents === 'number' ? (
+            <MoneyValue
+              cents={account.balance.projectedCents}
+              scope="balance"
+            />
+          ) : (
+            'Não calculado'
+          )}
         </p>
       </div>
 
@@ -413,7 +419,7 @@ function AccountDetailsPanel({
             iconTone="info"
             isNumeric
           >
-            {formatCurrencyFromCents(account.initialBalanceCents)}
+            <MoneyValue cents={account.initialBalanceCents} scope="balance" />
           </AccountDetailItem>
           <AccountDetailItem
             label="Receitas"
@@ -430,7 +436,7 @@ function AccountDetailsPanel({
             {isPeriodSummaryLoading ? (
               <Skeleton className="h-5 w-20" aria-label="Carregando receitas" />
             ) : typeof incomeCents === 'number' ? (
-              formatCurrencyFromCents(incomeCents)
+              <MoneyValue cents={incomeCents} scope="balance" />
             ) : (
               'Não carregado'
             )}
@@ -450,7 +456,7 @@ function AccountDetailsPanel({
             {isPeriodSummaryLoading ? (
               <Skeleton className="h-5 w-20" aria-label="Carregando despesas" />
             ) : typeof expenseCents === 'number' ? (
-              formatCurrencyFromCents(expenseCents)
+              <MoneyValue cents={expenseCents} scope="balance" />
             ) : (
               'Não carregado'
             )}
@@ -605,13 +611,87 @@ function AccountActionsMenu({
   onSetDefault,
   onViewTransactions,
 }: AccountActionsMenuProps) {
+  const menuItems: ResponsiveActionMenuItem[] = []
+
+  if (!isArchived) {
+    menuItems.push({
+      type: 'action',
+      key: 'edit',
+      label: 'Editar',
+      icon: <Edit3 className="h-4 w-4" />,
+      onSelect: onEdit,
+    })
+  }
+
+  if (canDefault) {
+    menuItems.push({
+      type: 'action',
+      key: 'set-default',
+      label: 'Tornar padrão',
+      icon: <Star className="h-4 w-4" />,
+      disabled: isMutating,
+      onSelect: onSetDefault,
+    })
+  }
+
+  if (menuItems.length > 0) {
+    menuItems.push({ type: 'separator', key: 'sep-primary' })
+  }
+
+  menuItems.push({
+    type: 'action',
+    key: 'view-transactions',
+    label: 'Ver transações',
+    icon: <ReceiptText className="h-4 w-4" />,
+    onSelect: onViewTransactions,
+  })
+
+  if (!isArchived) {
+    menuItems.push({
+      type: 'action',
+      key: 'adjust-balance',
+      label: 'Reajustar saldo',
+      icon: <SlidersHorizontal className="h-4 w-4" />,
+      disabled: isMutating,
+      onSelect: onAdjustBalance,
+    })
+  }
+
+  menuItems.push({ type: 'separator', key: 'sep-status' })
+
+  if (isArchived) {
+    menuItems.push({
+      type: 'action',
+      key: 'unarchive',
+      label: 'Restaurar',
+      icon: <RotateCcw className="h-4 w-4" />,
+      disabled: isMutating,
+      onSelect: onUnarchive,
+    })
+  } else {
+    menuItems.push({
+      type: 'action',
+      key: 'archive',
+      label: 'Arquivar',
+      icon: <Archive className="h-4 w-4" />,
+      variant: 'destructive',
+      disabled: !canArchive || isMutating,
+      onSelect: onArchive,
+    })
+  }
+
   return (
     <div
       onClick={(event) => event.stopPropagation()}
       onKeyDown={(event) => event.stopPropagation()}
     >
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
+      <ResponsiveActionMenu
+        title={accountName}
+        menuLabel="Ações da conta"
+        description="Ações disponíveis para esta conta."
+        stopPropagation
+        items={menuItems}
+        trigger={
           <Button
             type="button"
             variant="ghost"
@@ -621,79 +701,8 @@ function AccountActionsMenu({
           >
             <EllipsisVertical className="h-4 w-4" />
           </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent
-          align="end"
-          className="w-60 border-border bg-card text-foreground"
-        >
-          <DropdownMenuLabel className="text-xs text-muted-foreground">
-            Ações da conta
-          </DropdownMenuLabel>
-
-          {!isArchived ? (
-            <DropdownMenuItem
-              className="focus:bg-accent focus:text-foreground"
-              onSelect={onEdit}
-            >
-              <Edit3 className="h-4 w-4" />
-              Editar
-            </DropdownMenuItem>
-          ) : null}
-
-          {canDefault ? (
-            <DropdownMenuItem
-              className="focus:bg-accent focus:text-foreground"
-              disabled={isMutating}
-              onSelect={onSetDefault}
-            >
-              <Star className="h-4 w-4" />
-              Tornar padrão
-            </DropdownMenuItem>
-          ) : null}
-
-          <DropdownMenuSeparator className="bg-border" />
-
-          <DropdownMenuItem
-            className="focus:bg-accent focus:text-foreground"
-            onSelect={onViewTransactions}
-          >
-            <ReceiptText className="h-4 w-4" />
-            Ver transações
-          </DropdownMenuItem>
-          {!isArchived ? (
-            <DropdownMenuItem
-              className="focus:bg-accent focus:text-foreground"
-              disabled={isMutating}
-              onSelect={onAdjustBalance}
-            >
-              <SlidersHorizontal className="h-4 w-4" />
-              Reajustar saldo
-            </DropdownMenuItem>
-          ) : null}
-
-          <DropdownMenuSeparator className="bg-border" />
-
-          {isArchived ? (
-            <DropdownMenuItem
-              className="focus:bg-accent focus:text-foreground"
-              disabled={isMutating}
-              onSelect={onUnarchive}
-            >
-              <RotateCcw className="h-4 w-4" />
-              Restaurar
-            </DropdownMenuItem>
-          ) : (
-            <DropdownMenuItem
-              className="text-destructive focus:bg-destructive/10 focus:text-destructive"
-              disabled={!canArchive || isMutating}
-              onSelect={onArchive}
-            >
-              <Archive className="h-4 w-4" />
-              Arquivar
-            </DropdownMenuItem>
-          )}
-        </DropdownMenuContent>
-      </DropdownMenu>
+        }
+      />
     </div>
   )
 }

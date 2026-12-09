@@ -33,7 +33,7 @@ const settingsNavItems: SettingsNavItem[] = [
   {
     to: AUTH_ROUTES.settingsPreferences,
     title: 'Preferências',
-    description: 'Idioma e formato',
+    description: 'Privacidade e exibição',
     icon: <SlidersHorizontal className="h-4 w-4" />,
   },
 ]

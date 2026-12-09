@@ -9,6 +9,10 @@ const displayNameSchema = z
   .max(120, 'Use no máximo 120 caracteres.')
 
 export const categoryFormSchema = z.object({
+  parentId: z.preprocess(
+    emptyStringToNull,
+    z.string().uuid('Categoria principal inválida.').nullable()
+  ),
   displayName: displayNameSchema,
   description: z.preprocess(
     emptyStringToNull,

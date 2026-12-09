@@ -4,6 +4,7 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { useMoneyPrivacyStore } from '@/shared/stores/moneyPrivacy.store'
 import { api } from '../../api/auth.api'
 import { AUTH_ROUTES, AUTH_USER_STATUS } from '../../constants/auth.constants'
 import { useAuthStore } from '../../stores/auth.store'
@@ -27,7 +28,7 @@ const mockUser: User = {
   status: AUTH_USER_STATUS.active,
   createdAt: '2026-08-26T00:00:00.000Z',
   updatedAt: '2026-08-26T00:00:00.000Z',
-  lastChangelogSeenAt: '2026-12-02T16:00:00.000Z',
+  lastChangelogSeenAt: '2026-12-10T00:00:00.000Z',
   providers: [{ provider: 'EMAIL', linkedAt: '2026-08-26T00:00:00.000Z' }],
 }
 
@@ -37,7 +38,12 @@ function LocationPathname() {
 }
 
 const renderShell = (
-  activeSection: 'dashboard' | 'fiscal-notes' | 'notifications' = 'dashboard',
+  activeSection:
+    | 'dashboard'
+    | 'budgets'
+    | 'accounts'
+    | 'fiscal-notes'
+    | 'notifications' = 'dashboard',
   initialEntry = '/dashboard'
 ) => {
   const queryClient = new QueryClient({
@@ -79,12 +85,14 @@ const renderShell = (
 describe('AuthAppShell', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    localStorage.clear()
+    useMoneyPrivacyStore.setState({ isHidden: false, privacyLevel: 'all' })
     window.sessionStorage.clear()
     vi.mocked(api.get).mockResolvedValue({ data: mockUser })
     vi.mocked(api.post).mockResolvedValue({
       data: {
         object: 'user.changelog_seen',
-        lastChangelogSeenAt: '2026-12-02T16:00:00.000Z',
+        lastChangelogSeenAt: '2026-12-10T00:00:00.000Z',
       },
     })
     useAuthStore.setState({ user: mockUser, isAuthenticated: true })
@@ -106,17 +114,52 @@ describe('AuthAppShell', () => {
   })
 
   afterEach(() => {
+    localStorage.clear()
+    useMoneyPrivacyStore.setState({ isHidden: false, privacyLevel: 'all' })
     window.sessionStorage.clear()
     useAuthStore.setState({ user: null, isAuthenticated: false })
+  })
+
+  it('renderiza Orçamentos e Contas na sidebar desktop e navega para /budgets e /accounts', async () => {
+    const user = userEvent.setup()
+    renderShell('dashboard', AUTH_ROUTES.dashboard)
+
+    const sidebar = screen.getByRole('complementary')
+    const budgetsButton = within(sidebar).getByRole('button', {
+      name: 'Orçamentos',
+    })
+    const accountsButton = within(sidebar).getByRole('button', {
+      name: 'Contas',
+    })
+
+    expect(budgetsButton).toBeInTheDocument()
+    expect(
+      within(sidebar).getByText('Limites e saldo livre')
+    ).toBeInTheDocument()
+    expect(accountsButton).toBeInTheDocument()
+    expect(within(sidebar).getByText('Carteiras e bancos')).toBeInTheDocument()
+
+    await user.click(budgetsButton)
+    expect(screen.getByTestId('location-pathname')).toHaveTextContent(
+      AUTH_ROUTES.budgets
+    )
+
+    await user.click(accountsButton)
+    expect(screen.getByTestId('location-pathname')).toHaveTextContent(
+      AUTH_ROUTES.accounts
+    )
   })
 
   it('renderiza o item Notas fiscais na sidebar desktop e navega para /fiscal-notes', async () => {
     const user = userEvent.setup()
     renderShell('dashboard', AUTH_ROUTES.dashboard)
 
-    const sidebarButton = screen.getByRole('button', { name: 'Notas fiscais' })
+    const sidebar = screen.getByRole('complementary')
+    const sidebarButton = within(sidebar).getByRole('button', {
+      name: 'Notas fiscais',
+    })
     expect(sidebarButton).toBeInTheDocument()
-    expect(screen.getByText('NFC-e e compras')).toBeInTheDocument()
+    expect(within(sidebar).getByText('NFC-e e compras')).toBeInTheDocument()
 
     await user.click(sidebarButton)
 
@@ -125,7 +168,83 @@ describe('AuthAppShell', () => {
     )
   })
 
-  it('mantém os 5 slots na barra mobile, destaca Mais quando activeSection é fiscal-notes e exibe Notificações e Notas fiscais no sheet Mais', async () => {
+  it('substitui Contas por Orçamentos na barra mobile e destaca Orçamentos (sem destacar Mais) quando activeSection é budgets', async () => {
+    const user = userEvent.setup()
+    renderShell('budgets', AUTH_ROUTES.budgets)
+
+    const mobileNav = screen.getByRole('navigation', {
+      name: 'Navegação principal',
+    })
+    expect(
+      within(mobileNav).getByRole('button', { name: 'Principal' })
+    ).toBeInTheDocument()
+    expect(
+      within(mobileNav).getByRole('button', { name: 'Transações' })
+    ).toBeInTheDocument()
+
+    const budgetsButton = within(mobileNav).getByRole('button', {
+      name: 'Orçamentos',
+    })
+    expect(budgetsButton).toBeInTheDocument()
+    expect(budgetsButton).toHaveAttribute('aria-current', 'page')
+    expect(
+      within(mobileNav).queryByRole('button', { name: 'Contas' })
+    ).not.toBeInTheDocument()
+
+    const moreButton = within(mobileNav).getByRole('button', { name: 'Mais' })
+    expect(moreButton).not.toHaveAttribute('aria-current', 'page')
+
+    await user.click(budgetsButton)
+    expect(screen.getByTestId('location-pathname')).toHaveTextContent(
+      AUTH_ROUTES.budgets
+    )
+  })
+
+  it('destaca Mais quando activeSection é accounts e posiciona Contas no topo do sheet Mais', async () => {
+    const user = userEvent.setup()
+    renderShell('accounts', AUTH_ROUTES.accounts)
+
+    const mobileNav = screen.getByRole('navigation', {
+      name: 'Navegação principal',
+    })
+    const moreButton = within(mobileNav).getByRole('button', { name: 'Mais' })
+    expect(moreButton).toHaveAttribute('aria-current', 'page')
+
+    await user.click(moreButton)
+
+    const dialog = await screen.findByRole('dialog')
+    const accountsMenuItem = within(dialog).getByRole('button', {
+      name: /Contas/i,
+    })
+    const notificationsMenuItem = within(dialog).getByRole('button', {
+      name: /Notificações/i,
+    })
+    const fiscalNotesMenuItem = within(dialog).getByRole('button', {
+      name: /Notas fiscais/i,
+    })
+    const categoriesMenuItem = within(dialog).getByRole('button', {
+      name: /Categorias/i,
+    })
+    const menuButtons = within(dialog).getAllByRole('button')
+
+    expect(accountsMenuItem).toHaveAttribute('aria-current', 'page')
+    expect(menuButtons.indexOf(accountsMenuItem)).toBeLessThan(
+      menuButtons.indexOf(notificationsMenuItem)
+    )
+    expect(menuButtons.indexOf(notificationsMenuItem)).toBeLessThan(
+      menuButtons.indexOf(fiscalNotesMenuItem)
+    )
+    expect(menuButtons.indexOf(fiscalNotesMenuItem)).toBeLessThan(
+      menuButtons.indexOf(categoriesMenuItem)
+    )
+
+    await user.click(accountsMenuItem)
+    expect(screen.getByTestId('location-pathname')).toHaveTextContent(
+      AUTH_ROUTES.accounts
+    )
+  })
+
+  it('mantém os 5 slots na barra mobile, destaca Mais quando activeSection é fiscal-notes e exibe Contas, Notificações e Notas fiscais no sheet Mais', async () => {
     const user = userEvent.setup()
     renderShell('fiscal-notes', AUTH_ROUTES.fiscalNotes)
 
@@ -139,8 +258,11 @@ describe('AuthAppShell', () => {
       within(mobileNav).getByRole('button', { name: 'Transações' })
     ).toBeInTheDocument()
     expect(
-      within(mobileNav).getByRole('button', { name: 'Contas' })
+      within(mobileNav).getByRole('button', { name: 'Orçamentos' })
     ).toBeInTheDocument()
+    expect(
+      within(mobileNav).queryByRole('button', { name: 'Contas' })
+    ).not.toBeInTheDocument()
 
     const moreButton = within(mobileNav).getByRole('button', { name: 'Mais' })
     expect(moreButton).toHaveAttribute('aria-current', 'page')
@@ -149,6 +271,9 @@ describe('AuthAppShell', () => {
 
     const dialog = await screen.findByRole('dialog')
     const menuButtons = within(dialog).getAllByRole('button')
+    const accountsMenuItem = within(dialog).getByRole('button', {
+      name: /Contas/i,
+    })
     const notificationsMenuItem = within(dialog).getByRole('button', {
       name: /Notificações/i,
     })
@@ -159,6 +284,10 @@ describe('AuthAppShell', () => {
       name: /Categorias/i,
     })
 
+    expect(accountsMenuItem).toBeInTheDocument()
+    expect(menuButtons.indexOf(accountsMenuItem)).toBeLessThan(
+      menuButtons.indexOf(notificationsMenuItem)
+    )
     expect(notificationsMenuItem).toBeInTheDocument()
     expect(menuButtons.indexOf(notificationsMenuItem)).toBeLessThan(
       menuButtons.indexOf(fiscalNotesMenuItem)
@@ -172,7 +301,7 @@ describe('AuthAppShell', () => {
     ).toBeInTheDocument()
   })
 
-  it('abre o popup automático da v0.3.0 para usuário ACTIVE com novidades não lidas e dispara POST /users/me/changelog-seen ao fechar', async () => {
+  it('abre o popup automático da v0.4.0 para usuário ACTIVE com novidades não lidas e dispara POST /users/me/changelog-seen ao fechar', async () => {
     const user = userEvent.setup()
     const unreadUser: User = {
       ...mockUser,
@@ -186,7 +315,7 @@ describe('AuthAppShell', () => {
     const dialog = await screen.findByRole('dialog')
     expect(
       within(dialog).getByText(
-        'Leitor de Notas Fiscais (NFC-e) e Central de Notificações'
+        'Orçamentos mensais com Saldo Livre, subcategorias e modo privacidade'
       )
     ).toBeInTheDocument()
 
@@ -224,5 +353,107 @@ describe('AuthAppShell', () => {
 
     renderShell('notifications', AUTH_ROUTES.notifications)
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('exibe a alternância de privacidade dentro do menu de perfil da sidebar desktop (expandida e recolhida), alterna isHidden e fecha o menu', async () => {
+    const user = userEvent.setup()
+    renderShell('dashboard', AUTH_ROUTES.dashboard)
+
+    const sidebar = screen.getByRole('complementary')
+    expect(
+      within(sidebar).queryByRole('button', {
+        name: /Ocultar valores|Mostrar valores/i,
+      })
+    ).not.toBeInTheDocument()
+
+    const profileTrigger = within(sidebar).getByRole('button', {
+      name: 'Abrir menu de perfil de Danfy User',
+    })
+    await user.click(profileTrigger)
+
+    const hideButton = within(sidebar).getByRole('button', {
+      name: 'Ocultar valores',
+    })
+    expect(hideButton).toHaveAttribute('aria-pressed', 'false')
+    expect(
+      within(sidebar).getByRole('button', { name: 'Configurações' })
+    ).toBeInTheDocument()
+    expect(
+      within(sidebar).getByRole('button', { name: 'Sair' })
+    ).toBeInTheDocument()
+
+    await user.click(hideButton)
+
+    expect(useMoneyPrivacyStore.getState().isHidden).toBe(true)
+    expect(
+      within(sidebar).queryByRole('button', {
+        name: /Ocultar valores|Mostrar valores/i,
+      })
+    ).not.toBeInTheDocument()
+    expect(profileTrigger).toHaveAttribute('aria-expanded', 'false')
+
+    await user.click(
+      within(sidebar).getByRole('button', { name: 'Recolher menu lateral' })
+    )
+    await user.click(
+      within(sidebar).getByRole('button', {
+        name: 'Abrir menu de perfil de Danfy User',
+      })
+    )
+
+    const showButton = within(sidebar).getByRole('button', {
+      name: 'Mostrar valores',
+    })
+    expect(showButton).toHaveAttribute('aria-pressed', 'true')
+
+    await user.click(showButton)
+
+    expect(useMoneyPrivacyStore.getState().isHidden).toBe(false)
+    expect(
+      within(sidebar).queryByRole('button', {
+        name: /Ocultar valores|Mostrar valores/i,
+      })
+    ).not.toBeInTheDocument()
+  })
+
+  it('exibe o item de alternância rápida de privacidade no sheet Mais antes de Configurações e fecha o sheet ao clicar', async () => {
+    const user = userEvent.setup()
+    renderShell('dashboard', AUTH_ROUTES.dashboard)
+
+    const mobileNav = screen.getByRole('navigation', {
+      name: 'Navegação principal',
+    })
+    await user.click(within(mobileNav).getByRole('button', { name: 'Mais' }))
+
+    const dialog = await screen.findByRole('dialog')
+    const menuButtons = within(dialog).getAllByRole('button')
+    const privacyMenuItem = within(dialog).getByRole('button', {
+      name: /Ocultar valores/i,
+    })
+    const settingsMenuItem = within(dialog).getByRole('button', {
+      name: /Configurações/i,
+    })
+
+    expect(privacyMenuItem).toHaveTextContent(
+      'Ativar privacidade de valores neste dispositivo'
+    )
+    expect(menuButtons.indexOf(privacyMenuItem)).toBeLessThan(
+      menuButtons.indexOf(settingsMenuItem)
+    )
+
+    await user.click(privacyMenuItem)
+
+    expect(useMoneyPrivacyStore.getState().isHidden).toBe(true)
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+
+    await user.click(within(mobileNav).getByRole('button', { name: 'Mais' }))
+
+    const reopenedDialog = await screen.findByRole('dialog')
+    const showValuesMenuItem = within(reopenedDialog).getByRole('button', {
+      name: /Mostrar valores/i,
+    })
+    expect(showValuesMenuItem).toHaveTextContent(
+      'Valores monetários ocultos neste dispositivo'
+    )
   })
 })

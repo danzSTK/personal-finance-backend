@@ -5,6 +5,8 @@ import {
   ChevronLeft,
   ChevronRight,
   CircleEllipsis,
+  Eye,
+  EyeOff,
   Home,
   LayoutDashboard,
   LogOut,
@@ -12,6 +14,7 @@ import {
   ReceiptText,
   Settings,
   Tags,
+  Target,
   WalletCards,
 } from 'lucide-react'
 import { useLocation, useNavigate } from 'react-router-dom'
@@ -33,6 +36,7 @@ import {
   SheetTitle,
 } from '@/shared/components/ui/sheet'
 import { showApiErrorToast } from '@/shared/errors'
+import { useMoneyPrivacy } from '@/shared/hooks/useMoneyPrivacy'
 import { cn } from '@/shared/lib/utils'
 import {
   CHANGELOG_RELEASES,
@@ -55,6 +59,7 @@ import { getUserInitials, resolveUserFullName } from '../../utils/user'
 
 type MainSection =
   | 'dashboard'
+  | 'budgets'
   | 'accounts'
   | 'categories'
   | 'transactions'
@@ -83,6 +88,13 @@ const primaryNavigation: Array<{
     description: 'Visão geral',
     icon: <LayoutDashboard className="h-4 w-4" />,
     route: AUTH_ROUTES.dashboard,
+  },
+  {
+    id: 'budgets',
+    label: 'Orçamentos',
+    description: 'Limites e saldo livre',
+    icon: <Target className="h-4 w-4" />,
+    route: AUTH_ROUTES.budgets,
   },
   {
     id: 'accounts',
@@ -266,6 +278,7 @@ export const AuthAppShell = ({
               onToggleProfileMenu={() =>
                 setIsProfileMenuOpen((state) => !state)
               }
+              onCloseProfileMenu={() => setIsProfileMenuOpen(false)}
               onToggleCollapse={handleToggleDesktopSidebar}
               onNavigate={goTo}
               onLogout={handleLogout}
@@ -341,6 +354,7 @@ interface SidebarContentProps {
   markChangelogSeenError: unknown
   onMarkAllChangelogSeen: () => void
   onToggleProfileMenu: () => void
+  onCloseProfileMenu: () => void
   onToggleCollapse?: () => void
   onNavigate: (route: string) => void
   onLogout: () => void
@@ -364,11 +378,15 @@ const SidebarContent = ({
   markChangelogSeenError,
   onMarkAllChangelogSeen,
   onToggleProfileMenu,
+  onCloseProfileMenu,
   onToggleCollapse,
   onNavigate,
   onLogout,
-}: SidebarContentProps) => (
-  <>
+}: SidebarContentProps) => {
+  const { isHidden, toggleHidden } = useMoneyPrivacy()
+
+  return (
+    <>
     {!hideBrandButton || showCollapseControl ? (
       <div
         className={cn(
@@ -419,6 +437,7 @@ const SidebarContent = ({
           )}
           title={isCollapsed ? item.label : undefined}
           aria-label={item.label}
+          aria-current={activeSection === item.id ? 'page' : undefined}
         >
           <span
             className={cn(
@@ -446,7 +465,7 @@ const SidebarContent = ({
     </nav>
 
     <div
-      className={cn('px-3 pb-3 pt-0', isCollapsed && 'px-2')}
+      className={cn('space-y-1.5 px-3 pb-3 pt-0', isCollapsed && 'px-2')}
     >
       <NotificationsBellPopover
         releases={CHANGELOG_RELEASES}
@@ -473,6 +492,22 @@ const SidebarContent = ({
               isCollapsed ? 'left-0 w-60' : 'w-full'
             )}
           >
+            <button
+              type="button"
+              className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm text-foreground transition hover:bg-accent"
+              aria-pressed={isHidden}
+              onClick={() => {
+                toggleHidden()
+                onCloseProfileMenu()
+              }}
+            >
+              {isHidden ? (
+                <Eye className="h-4 w-4 text-primary" aria-hidden="true" />
+              ) : (
+                <EyeOff className="h-4 w-4" aria-hidden="true" />
+              )}
+              {isHidden ? 'Mostrar valores' : 'Ocultar valores'}
+            </button>
             <button
               type="button"
               className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm text-foreground transition hover:bg-accent"
@@ -535,8 +570,9 @@ const SidebarContent = ({
         </button>
       </div>
     </div>
-  </>
-)
+    </>
+  )
+}
 
 interface SidebarAvatarProps {
   avatarUrl: string | null
@@ -640,8 +676,10 @@ const MobileBottomNavigation = ({
   onNavigate,
   onLogout,
 }: MobileBottomNavigationProps) => {
+  const { isHidden, toggleHidden } = useMoneyPrivacy()
   const [isQuickActionsOpen, setIsQuickActionsOpen] = useState(false)
   const isMoreActive = [
+    'accounts',
     'notifications',
     'fiscal-notes',
     'categories',
@@ -707,11 +745,11 @@ const MobileBottomNavigation = ({
           />
 
           <MobileNavButton
-            label="Contas"
-            icon={<WalletCards className="h-5 w-5" />}
-            isActive={activeSection === 'accounts'}
+            label="Orçamentos"
+            icon={<Target className="h-5 w-5" />}
+            isActive={activeSection === 'budgets'}
             disabled={isQuickActionsOpen}
-            onClick={() => onNavigate(AUTH_ROUTES.accounts)}
+            onClick={() => onNavigate(AUTH_ROUTES.budgets)}
           />
           <MobileNavButton
             label="Mais"
@@ -744,6 +782,13 @@ const MobileBottomNavigation = ({
           <div className="mt-5">
             <div className="overflow-hidden rounded-2xl border border-border bg-background">
               <MobileMoreMenuItem
+                label="Contas"
+                description="Carteiras e bancos"
+                icon={<WalletCards className="h-4 w-4" />}
+                isActive={activeSection === 'accounts'}
+                onClick={() => onNavigate(AUTH_ROUTES.accounts)}
+              />
+              <MobileMoreMenuItem
                 label="Notificações"
                 description={
                   unreadNotificationsCount > 0
@@ -768,6 +813,26 @@ const MobileBottomNavigation = ({
                 icon={<Tags className="h-4 w-4" />}
                 isActive={activeSection === 'categories'}
                 onClick={() => onNavigate(AUTH_ROUTES.categories)}
+              />
+              <MobileMoreMenuItem
+                label={isHidden ? 'Mostrar valores' : 'Ocultar valores'}
+                description={
+                  isHidden
+                    ? 'Valores monetários ocultos neste dispositivo'
+                    : 'Ativar privacidade de valores neste dispositivo'
+                }
+                icon={
+                  isHidden ? (
+                    <EyeOff className="h-4 w-4" />
+                  ) : (
+                    <Eye className="h-4 w-4" />
+                  )
+                }
+                isActive={isHidden}
+                onClick={() => {
+                  toggleHidden()
+                  onMoreOpenChange(false)
+                }}
               />
               <MobileMoreMenuItem
                 label="Configurações"
@@ -820,7 +885,7 @@ const MobileNavButton = ({
     disabled={disabled}
     aria-label={ariaLabel}
     className={cn(
-      'flex min-w-0 flex-col items-center gap-1 rounded-2xl px-1 py-2 text-xs font-medium transition focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card disabled:pointer-events-none disabled:opacity-30',
+      'flex min-h-11 min-w-0 flex-col items-center justify-center gap-1 rounded-2xl px-1 py-2 text-xs font-medium transition focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card disabled:pointer-events-none disabled:opacity-30',
       isActive
         ? 'bg-primary/15 text-primary'
         : 'text-muted-foreground hover:bg-secondary hover:text-foreground'
@@ -864,13 +929,14 @@ const MobileMoreMenuItem = ({
   <button
     type="button"
     className={cn(
-      'flex w-full items-center gap-3 border-b border-border px-4 py-3 text-left transition last:border-b-0 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60',
+      'flex min-h-11 w-full items-center gap-3 border-b border-border px-4 py-3 text-left transition last:border-b-0 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60',
       isActive && 'bg-primary/15',
       isDestructive
         ? 'text-destructive hover:bg-destructive/10'
         : 'text-foreground hover:bg-secondary'
     )}
     disabled={disabled}
+    aria-current={isActive ? 'page' : undefined}
     onClick={onClick}
   >
     <span

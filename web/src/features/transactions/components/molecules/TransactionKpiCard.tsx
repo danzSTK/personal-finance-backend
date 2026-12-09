@@ -3,7 +3,7 @@ import { cn } from '@/shared/lib/utils'
 
 interface TransactionKpiCardProps {
   label: string
-  value: string
+  value: ReactNode
   icon: ReactNode
   tone?: 'brand' | 'income' | 'expense' | 'warning' | 'info' | 'neutral'
   className?: string

@@ -2,9 +2,14 @@ import type { PropsWithChildren } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { api } from '@/features/auth/api/auth.api'
 import { FISCAL_NOTES_QUERY_KEYS } from '@/features/fiscal-notes'
+import { useMoneyPrivacyStore } from '@/shared/stores/moneyPrivacy.store'
+import {
+  MASKED_MONEY_ARIA_LABEL,
+  MASKED_MONEY_VALUE,
+} from '@/shared/utils/moneyPrivacy.utils'
 import type { Transaction } from '../../types/transaction.types'
 import { TransactionDeleteDialog } from './TransactionDeleteDialog'
 
@@ -34,6 +39,13 @@ const baseExpense: Transaction = {
 describe('TransactionDeleteDialog', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    localStorage.clear()
+    useMoneyPrivacyStore.setState({ isHidden: false, privacyLevel: 'all' })
+  })
+
+  afterEach(() => {
+    localStorage.clear()
+    useMoneyPrivacyStore.setState({ isHidden: false, privacyLevel: 'all' })
   })
 
   it('exibe aviso de remoção sincronizada da NFC-e quando hasFiscalNote é true', () => {
@@ -107,5 +119,35 @@ describe('TransactionDeleteDialog', () => {
       queryKey: FISCAL_NOTES_QUERY_KEYS.details(),
       exact: false,
     })
+  })
+
+  it('mascara o valor da transação com scope="detail" apenas no modo all', () => {
+    const queryClient = new QueryClient()
+    useMoneyPrivacyStore.setState({ isHidden: true, privacyLevel: 'balances' })
+
+    const { rerender } = render(
+      <QueryClientProvider client={queryClient}>
+        <TransactionDeleteDialog
+          state={{ transaction: baseExpense }}
+          onOpenChange={vi.fn()}
+        />
+      </QueryClientProvider>
+    )
+
+    expect(screen.getByText('R$ 45,00')).toBeInTheDocument()
+
+    useMoneyPrivacyStore.setState({ isHidden: true, privacyLevel: 'all' })
+    rerender(
+      <QueryClientProvider client={queryClient}>
+        <TransactionDeleteDialog
+          state={{ transaction: baseExpense }}
+          onOpenChange={vi.fn()}
+        />
+      </QueryClientProvider>
+    )
+
+    expect(screen.queryByText('R$ 45,00')).not.toBeInTheDocument()
+    const maskedEl = screen.getByLabelText(MASKED_MONEY_ARIA_LABEL)
+    expect(maskedEl).toHaveTextContent(MASKED_MONEY_VALUE)
   })
 })

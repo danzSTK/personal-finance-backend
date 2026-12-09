@@ -11,6 +11,7 @@ import {
 import { AccountIdentity, type Account } from '@/features/accounts'
 import { ACCOUNT_QUERY_KEYS } from '@/features/accounts/constants/account.constants'
 import { CurrencyInput } from '@/shared/components/atoms/CurrencyInput'
+import { MoneyValue } from '@/shared/components/atoms/MoneyValue'
 import { ApiErrorAlert } from '@/shared/components/molecules/ApiErrorAlert'
 import {
   Select,
@@ -35,7 +36,6 @@ import { useIsMobile } from '@/shared/hooks/use-mobile'
 import { Button } from '@/shared/components/ui/button'
 import { Input } from '@/shared/components/ui/input'
 import { cn } from '@/shared/lib/utils'
-import { formatCurrencyFromCents } from '@/shared/utils/formatters'
 import {
   useCreateBalanceAdjustment,
   useCreateTransaction,
@@ -471,9 +471,10 @@ export function BalanceAdjustmentSheet({
                   Saldo atual
                 </p>
                 <p className="numeric text-base font-semibold text-foreground">
-                  {formatCurrencyFromCents(
-                    selectedAccount.balance.currentCents
-                  )}
+                  <MoneyValue
+                    cents={selectedAccount.balance.currentCents}
+                    scope="balance"
+                  />
                 </p>
               </div>
             </div>
@@ -508,11 +509,11 @@ export function BalanceAdjustmentSheet({
                     fallback="Escolha uma conta"
                     trailing={
                       selectedAccount ? (
-                        <span className="numeric shrink-0 text-xs text-muted-foreground">
-                          {formatCurrencyFromCents(
-                            selectedAccount.balance.currentCents
-                          )}
-                        </span>
+                        <MoneyValue
+                          cents={selectedAccount.balance.currentCents}
+                          scope="balance"
+                          className="shrink-0 text-xs text-muted-foreground"
+                        />
                       ) : undefined
                     }
                   />
@@ -528,11 +529,11 @@ export function BalanceAdjustmentSheet({
                       <AccountSelectLabel
                         account={account}
                         trailing={
-                          <span className="numeric shrink-0 text-xs text-muted-foreground">
-                            {formatCurrencyFromCents(
-                              account.balance.currentCents
-                            )}
-                          </span>
+                          <MoneyValue
+                            cents={account.balance.currentCents}
+                            scope="balance"
+                            className="shrink-0 text-xs text-muted-foreground"
+                          />
                         }
                       />
                     </SelectItem>
@@ -545,9 +546,11 @@ export function BalanceAdjustmentSheet({
           {!isAccountLocked && selectedAccount ? (
             <div className="flex items-center justify-between rounded-xl border border-border bg-secondary/60 px-4 py-3 text-sm">
               <span className="text-muted-foreground">Saldo atual</span>
-              <span className="numeric font-semibold text-foreground">
-                {formatCurrencyFromCents(selectedAccount.balance.currentCents)}
-              </span>
+              <MoneyValue
+                cents={selectedAccount.balance.currentCents}
+                scope="balance"
+                className="font-semibold text-foreground"
+              />
             </div>
           ) : null}
 

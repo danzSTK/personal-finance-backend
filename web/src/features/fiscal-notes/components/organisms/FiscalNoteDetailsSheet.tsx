@@ -1,4 +1,5 @@
 import { ReceiptText, Unlink } from 'lucide-react'
+import { MoneyValue } from '@/shared/components/atoms/MoneyValue'
 import { ApiErrorAlert } from '@/shared/components/molecules/ApiErrorAlert'
 import { Button } from '@/shared/components/ui/button'
 import {
@@ -12,7 +13,7 @@ import {
 import { Skeleton } from '@/shared/components/ui/skeleton'
 import { resolveApiError } from '@/shared/errors'
 import { useIsMobile } from '@/shared/hooks/use-mobile'
-import { formatCurrencyFromCents, formatDateTime } from '@/shared/utils/formatters'
+import { formatDateTime } from '@/shared/utils/formatters'
 import type { FiscalNoteDetail } from '../../types/fiscal-note.types'
 import {
   formatCnpj,
@@ -168,7 +169,10 @@ export function FiscalNoteDetailsSheet({
                   Total pago na nota
                 </span>
                 <span className="numeric text-xl font-semibold text-foreground">
-                  {formatCurrencyFromCents(fiscalNote.payableAmountCents)}
+                  <MoneyValue
+                    cents={fiscalNote.payableAmountCents}
+                    scope="detail"
+                  />
                 </span>
               </div>
 

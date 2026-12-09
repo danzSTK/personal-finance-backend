@@ -5,6 +5,7 @@ Este módulo encapsula a **Central de Notificações e Novidades (Changelog)** d
 ## Documentação Obrigatória
 
 Antes de planejar, editar ou revisar código neste módulo, leia:
+
 - `docs/notifications/README.md` — Índice geral, mapa de leitura e cobertura do módulo.
 - `docs/notifications/concepts/changelog-and-read-state.md` — Data de corte `max(lastChangelogSeenAt, createdAt)`, `announcementMode` e integridade do catálogo estático.
 - `docs/notifications/flows/notifications-and-release-popup.md` — Fluxos de `/notifications`, Popover desktop, menu mobile `Mais`, popup automático e tratamento de falhas.
@@ -23,5 +24,5 @@ Antes de planejar, editar ou revisar código neste módulo, leia:
 - **Proteção para novos usuários e contas pendentes:**
   - `cutoff = max(lastChangelogSeenAt, createdAt)`; falhe fechado (`cutoff = null`) quando `createdAt` estiver ausente ou inválido.
   - Nunca abra popup automático nem dispare marcação automática para usuários com `status !== 'ACTIVE'`.
-- **Mídia e acessibilidade:** `ChangelogMediaPreview` deve respeitar `prefers-reduced-motion: reduce`, manter `aspect-ratio` fixo e exibir `ChangelogIllustrationFallback` (sem ícone quebrado) caso um vídeo/imagem falhe ao carregar.
+- **Mídia e acessibilidade:** `ChangelogMediaPreview` deve respeitar `prefers-reduced-motion: reduce`, manter `aspect-ratio` fixo e exibir `ChangelogIllustrationFallback` (sem ícone quebrado) caso um vídeo/imagem falhe ao carregar. As ilustrações seguem a arquitetura palco + cena: o átomo `ChangelogStageCanvas` (`role="img"`), um átomo de cena por grupo (`<Grupo>ChangelogScene`, tipado por `<Grupo>IllustrationKind`, só `react`/`lucide-react`/`cn`/tipos) e a molécula despachante `ChangelogIllustrationFallback`; valores das cenas são fictícios e não passam por `MoneyValue`.
 - **Sincronização documental:** qualquer mudança em regras de corte, catálogo, fluxos de leitura, componentes ou mídia exige atualização de `docs/notifications/` e deste `AGENTS.md` na mesma entrega.

@@ -44,9 +44,10 @@ If the answer is unclear, simplify the UI before styling it.
 
 ## Interaction Rules
 
+- **Reuse Danfy standard components before creating new UI:** consult `src/shared/AGENTS.md` and `src/shared/components/{atoms,molecules,organisms,ui}`. Always reuse `MonthYearPicker` for month navigation, `DateOnlyPicker` for `DateOnly` dates, `CurrencyInput` for money, `ResponsiveActionMenu` for every options/overflow (`⋮`) menu, `ExpandableSearch` for list search, `ApiErrorAlert`/`ErrorState` for errors, and `CategoryCombobox`/`CategoryVisualBadge` from `@/features/categories`.
 - Prefer inline UI for ordinary editing, filtering, and non-blocking details.
 - Use a modal/dialog only for focused decisions, destructive confirmations, or blocking information.
-- Use a sheet/drawer for contextual creation or editing that should stay attached to the current screen.
+- Use a sheet/drawer for contextual creation or editing that should stay attached to the current screen; on mobile (`< 768px`), open bottom-up (`side="bottom"`, `rounded-t-3xl`) and use `h-11 rounded-xl` touch targets for footer buttons.
 - Every modal needs a clear title, concise body, primary action, and visible cancel/close path.
 - Errors must say what failed and how to recover; do not rely only on toasts for critical errors.
 - Loading states must keep layout stable; avoid full-screen spinners for panel-level loading.

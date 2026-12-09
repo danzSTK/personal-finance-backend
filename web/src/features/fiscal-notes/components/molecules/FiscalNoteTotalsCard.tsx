@@ -1,6 +1,6 @@
+import { MoneyValue } from '@/shared/components/atoms/MoneyValue'
 import { Separator } from '@/shared/components/ui/separator'
 import { cn } from '@/shared/lib/utils'
-import { formatCurrencyFromCents } from '@/shared/utils/formatters'
 
 export interface FiscalNoteTotalsCardProps {
   grossAmountCents: number
@@ -33,7 +33,7 @@ export function FiscalNoteTotalsCard({
       <div className="flex items-center justify-between gap-3 text-sm">
         <span className="text-muted-foreground">Total bruto</span>
         <span className="numeric font-medium text-foreground">
-          {formatCurrencyFromCents(grossAmountCents)}
+          <MoneyValue cents={grossAmountCents} scope="detail" />
         </span>
       </div>
 
@@ -41,7 +41,12 @@ export function FiscalNoteTotalsCard({
         <div className="flex items-center justify-between gap-3 text-sm">
           <span className="text-muted-foreground">Descontos</span>
           <span className="numeric font-medium text-state-income">
-            − {formatCurrencyFromCents(discountAmountCents)}
+            <MoneyValue
+              cents={discountAmountCents}
+              scope="detail"
+              sign="minus"
+              minusChar="−"
+            />
           </span>
         </div>
       ) : null}
@@ -52,7 +57,7 @@ export function FiscalNoteTotalsCard({
             Tributos aproximados
           </span>
           <span className="numeric text-muted-foreground">
-            {formatCurrencyFromCents(taxAmountCents)}
+            <MoneyValue cents={taxAmountCents} scope="detail" />
           </span>
         </div>
       ) : null}
@@ -61,7 +66,7 @@ export function FiscalNoteTotalsCard({
         <div className="flex items-center justify-between gap-3 text-sm">
           <span className="text-muted-foreground">Troco</span>
           <span className="numeric font-medium text-foreground">
-            {formatCurrencyFromCents(changeAmountCents)}
+            <MoneyValue cents={changeAmountCents} scope="detail" />
           </span>
         </div>
       ) : null}
@@ -71,7 +76,7 @@ export function FiscalNoteTotalsCard({
       <div className="flex items-center justify-between gap-3">
         <span className="text-sm font-semibold text-foreground">Total pago</span>
         <span className="numeric text-base font-semibold text-foreground">
-          {formatCurrencyFromCents(payableAmountCents)}
+          <MoneyValue cents={payableAmountCents} scope="detail" />
         </span>
       </div>
     </section>

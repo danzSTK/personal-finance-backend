@@ -1,6 +1,6 @@
 import { AlertCircle, Info, TrendingDown, TrendingUp } from 'lucide-react'
+import { MoneyValue } from '@/shared/components/atoms/MoneyValue'
 import { cn } from '@/shared/lib/utils'
-import { formatCurrencyFromCents } from '@/shared/utils/formatters'
 import type {
   TransactionDirection,
   TransactionStatus,
@@ -109,20 +109,24 @@ export function BalanceAdjustmentPreview(props: BalanceAdjustmentPreviewProps) {
               {isIncrease ? 'Acréscimo' : 'Redução'}
             </span>
           </div>
-          <span
+          <MoneyValue
+            cents={delta.amountCents}
+            scope="balance"
+            sign={isIncrease ? 'plus' : 'minus'}
+            minusChar="−"
             className={cn(
-              'numeric text-base font-semibold',
+              'text-base font-semibold',
               isIncrease ? 'text-state-income' : 'text-state-expense'
             )}
-          >
-            {isIncrease ? '+' : '−'} {formatCurrencyFromCents(delta.amountCents)}
-          </span>
+          />
         </div>
         <p className="mt-2 text-xs text-muted-foreground">
           Saldo após o ajuste:{' '}
-          <span className="numeric font-medium text-foreground">
-            {formatCurrencyFromCents(props.targetBalanceCents)}
-          </span>
+          <MoneyValue
+            cents={props.targetBalanceCents}
+            scope="balance"
+            className="font-medium text-foreground"
+          />
         </p>
       </div>
     )
@@ -194,27 +198,33 @@ export function BalanceAdjustmentPreview(props: BalanceAdjustmentPreviewProps) {
             {isIncrease ? 'Acréscimo' : 'Redução'}
           </span>
         </div>
-        <span
+        <MoneyValue
+          cents={props.amountCents}
+          scope="balance"
+          sign={isIncrease ? 'plus' : 'minus'}
+          minusChar="−"
           className={cn(
-            'numeric text-base font-semibold',
+            'text-base font-semibold',
             isIncrease ? 'text-state-income' : 'text-state-expense'
           )}
-        >
-          {isIncrease ? '+' : '−'} {formatCurrencyFromCents(props.amountCents)}
-        </span>
+        />
       </div>
       <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
         <span>
           Atual:{' '}
-          <span className="numeric font-medium text-foreground">
-            {formatCurrencyFromCents(props.currentCents)}
-          </span>
+          <MoneyValue
+            cents={props.currentCents}
+            scope="balance"
+            className="font-medium text-foreground"
+          />
         </span>
         <span>
           {resultLabel}:{' '}
-          <span className="numeric font-semibold text-foreground">
-            {formatCurrencyFromCents(resulting.resultingCents)}
-          </span>
+          <MoneyValue
+            cents={resulting.resultingCents}
+            scope="balance"
+            className="font-semibold text-foreground"
+          />
         </span>
       </div>
     </div>

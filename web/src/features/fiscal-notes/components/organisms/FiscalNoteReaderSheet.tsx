@@ -21,6 +21,7 @@ import {
   QrCode,
 } from 'lucide-react'
 import { CurrencyInput } from '@/shared/components/atoms/CurrencyInput'
+import { MoneyValue } from '@/shared/components/atoms/MoneyValue'
 import { ApiErrorAlert } from '@/shared/components/molecules/ApiErrorAlert'
 import { DateOnlyPicker } from '@/shared/components/molecules/DateOnlyPicker'
 import { Button } from '@/shared/components/ui/button'
@@ -60,10 +61,7 @@ import {
   getTodayDateOnly,
   getYesterdayDateOnly,
 } from '@/shared/utils/dateOnly'
-import {
-  formatCurrencyFromCents,
-  formatDateTime,
-} from '@/shared/utils/formatters'
+import { formatDateTime } from '@/shared/utils/formatters'
 import {
   useImportFiscalNote,
   useLinkFiscalNote,
@@ -799,9 +797,10 @@ export function FiscalNoteReaderSheet(props: FiscalNoteReaderSheetProps) {
                       Total pago
                     </p>
                     <p className="numeric text-base font-semibold text-foreground">
-                      {formatCurrencyFromCents(
-                        previewData.fiscalNote.payableAmountCents
-                      )}
+                      <MoneyValue
+                        cents={previewData.fiscalNote.payableAmountCents}
+                        scope="detail"
+                      />
                     </p>
                   </div>
                 </div>
@@ -1176,8 +1175,11 @@ export function FiscalNoteReaderSheet(props: FiscalNoteReaderSheetProps) {
                         'Despesa sem descrição'}
                     </p>
                     <p className="numeric mt-1 text-xs text-muted-foreground">
-                      {formatCurrencyFromCents(props.linkTarget.amountCents)} ·{' '}
-                      {formatDateOnlyForDisplay(props.linkTarget.date)}
+                      <MoneyValue
+                        cents={props.linkTarget.amountCents}
+                        scope="detail"
+                      />{' '}
+                      · {formatDateOnlyForDisplay(props.linkTarget.date)}
                     </p>
                   </div>
 

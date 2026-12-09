@@ -1,5 +1,10 @@
 import type { Account } from '@/features/accounts/types/account.types'
-import type { Category } from '@/features/categories/types/category.types'
+import {
+  buildCategoryLookup,
+  formatCategoryHierarchyLabel,
+  type Category,
+  type CategoryTreeItem,
+} from '@/features/categories'
 import {
   compareDateOnly,
   formatDateOnlyForDisplay,
@@ -159,7 +164,7 @@ export const getAccountName = (
 }
 
 export const getCategoryName = (
-  categories: Category[],
+  categories: ReadonlyArray<Category | CategoryTreeItem>,
   transaction: Pick<Transaction, 'categoryId' | 'type'> & {
     direction?: TransactionDirection | null
   }
@@ -172,10 +177,14 @@ export const getCategoryName = (
       : 'Ajuste'
   }
 
-  return (
-    categories.find((category) => category.id === transaction.categoryId)
-      ?.displayName ?? 'Categoria'
-  )
+  const lookup = buildCategoryLookup(categories)
+  const category = lookup.byId.get(transaction.categoryId)
+  if (!category) {
+    return 'Categoria'
+  }
+
+  const parent = lookup.parentById.get(category.id) ?? null
+  return formatCategoryHierarchyLabel(category, parent)
 }
 
 export const sortDateOnlyDescending = (a: string, b: string): number =>
@@ -349,17 +358,84 @@ export const getTransactionCreatedDescription = (
   return `${getTransactionTypeLabel(transaction.type)} ${verb} em ${createdLabel}.`
 }
 
+export interface TransactionDayTotal {
+  amountCents: number
+  sign: 'plus' | 'minus' | 'none'
+  tone: 'income' | 'expense' | 'neutral'
+}
+
 export interface TransactionDayGroup {
   date: string
   label: string
   transactions: Transaction[]
+  total: TransactionDayTotal
+}
+
+export const getTransactionDayTotal = (
+  transactions: ReadonlyArray<
+    Pick<Transaction, 'type' | 'amountCents' | 'direction'>
+  >
+): TransactionDayTotal => {
+  let netCents = 0
+  let transferTotalCents = 0
+  let hasFlowImpact = false
+
+  for (const transaction of transactions) {
+    if (transaction.type === 'INCOME') {
+      netCents += transaction.amountCents
+      hasFlowImpact = true
+    } else if (transaction.type === 'EXPENSE') {
+      netCents -= transaction.amountCents
+      hasFlowImpact = true
+    } else if (transaction.type === 'ADJUSTMENT') {
+      if (transaction.direction === 'INCREASE') {
+        netCents += transaction.amountCents
+        hasFlowImpact = true
+      } else if (transaction.direction === 'DECREASE') {
+        netCents -= transaction.amountCents
+        hasFlowImpact = true
+      }
+    } else if (transaction.type === 'TRANSFER') {
+      transferTotalCents += transaction.amountCents
+    }
+  }
+
+  if (!hasFlowImpact) {
+    return {
+      amountCents: transferTotalCents,
+      sign: 'none',
+      tone: 'neutral',
+    }
+  }
+
+  if (netCents > 0) {
+    return {
+      amountCents: netCents,
+      sign: 'plus',
+      tone: 'income',
+    }
+  }
+
+  if (netCents < 0) {
+    return {
+      amountCents: Math.abs(netCents),
+      sign: 'minus',
+      tone: 'expense',
+    }
+  }
+
+  return {
+    amountCents: 0,
+    sign: 'none',
+    tone: 'neutral',
+  }
 }
 
 export const groupTransactionsByDate = (
   transactions: Transaction[]
 ): TransactionDayGroup[] => {
-  const groups: TransactionDayGroup[] = []
-  const byDate = new Map<string, TransactionDayGroup>()
+  const groups: Array<Omit<TransactionDayGroup, 'total'>> = []
+  const byDate = new Map<string, Omit<TransactionDayGroup, 'total'>>()
 
   for (const transaction of transactions) {
     let group = byDate.get(transaction.date)
@@ -375,7 +451,10 @@ export const groupTransactionsByDate = (
     group.transactions.push(transaction)
   }
 
-  return groups
+  return groups.map((group) => ({
+    ...group,
+    total: getTransactionDayTotal(group.transactions),
+  }))
 }
 
 export const getConfirmActionLabel = (

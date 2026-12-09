@@ -9,8 +9,12 @@ export type ManageableCategoryType = 'INCOME' | 'EXPENSE' | 'INVESTMENT'
 
 export type CategoryManagementType = 'INCOME' | 'EXPENSE'
 
+export type CategoryObjectType = 'category.item' | 'category.tree_item'
+
 export interface Category {
+  object?: CategoryObjectType
   id: string
+  parentId: string | null
   name: string
   displayName: string
   description: string | null
@@ -30,6 +34,11 @@ export interface Category {
   updatedAt: string
 }
 
+export interface CategoryTreeItem extends Category {
+  parentId: null
+  children: Category[]
+}
+
 export interface CategoryListMeta {
   total: number
   page: number
@@ -40,9 +49,12 @@ export interface CategoryListMeta {
 }
 
 export interface CategoryListResponse {
-  data: Category[]
+  object?: 'category.list'
+  data: CategoryTreeItem[]
   meta: CategoryListMeta
 }
+
+export type GetCategoryResponse = CategoryTreeItem | Category
 
 export interface ListCategoriesParams {
   page?: number
@@ -53,8 +65,9 @@ export interface ListCategoriesParams {
 }
 
 export interface CreateCategoryDto {
+  parentId?: string | null
   displayName: string
-  type: ManageableCategoryType
+  type?: ManageableCategoryType
   description?: string | null
   colorToken?: string | null
   iconKey?: string | null
@@ -63,6 +76,7 @@ export interface CreateCategoryDto {
 }
 
 export interface UpdateCategoryDto {
+  parentId?: string | null
   displayName?: string
   description?: string | null
   colorToken?: string | null

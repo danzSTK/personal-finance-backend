@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
+import { formatCurrencyFromCents } from '@/shared/utils/formatters'
 import { API_ERROR_CODES } from './apiErrorCodes'
+import { isKnownApiErrorCode } from './parseApiError'
 import { resolveApiError } from './resolveApiError'
 
 const makeApiError = (
@@ -441,4 +443,508 @@ describe('resolveApiError em user.changelog.seen', () => {
     expect(fallback.recovery).toBe('retry')
     expect(fallback.description).not.toContain('técnica')
   })
+})
+
+describe('resolveApiError em categories (subcategorias)', () => {
+  it.each([
+    {
+      code: API_ERROR_CODES.categoryParentNotFound,
+      status: 404,
+      context: 'categories.create' as const,
+      expectedTitle: 'Categoria principal indisponível',
+      expectedDescription:
+        'A categoria principal escolhida não existe mais ou não pode receber subcategorias. Escolha outra opção.',
+      expectedRecovery: 'correct-fields' as const,
+    },
+    {
+      code: API_ERROR_CODES.categoryParentArchived,
+      status: 409,
+      context: 'categories.unarchive' as const,
+      expectedTitle: 'Categoria principal arquivada',
+      expectedDescription:
+        'Restaure a categoria principal antes de criar, mover ou restaurar uma subcategoria nela.',
+      expectedRecovery: 'correct-fields' as const,
+    },
+    {
+      code: API_ERROR_CODES.categoryParentTypeMismatch,
+      status: 409,
+      context: 'categories.create' as const,
+      expectedTitle: 'Tipo incompatível com a categoria principal',
+      expectedDescription:
+        'Escolha uma categoria principal do mesmo tipo (receita ou despesa).',
+      expectedRecovery: 'correct-fields' as const,
+    },
+    {
+      code: API_ERROR_CODES.categoryHierarchyDepthExceeded,
+      status: 409,
+      context: 'categories.update' as const,
+      expectedTitle: 'Limite de níveis atingido',
+      expectedDescription:
+        'Subcategorias aceitam apenas 2 níveis. Escolha uma categoria principal ou mova/remova subcategorias vinculadas (inclusive arquivadas) antes de rebaixar esta categoria.',
+      expectedRecovery: 'correct-fields' as const,
+    },
+    {
+      code: API_ERROR_CODES.categoryHasActiveSubcategories,
+      status: 409,
+      context: 'categories.archive' as const,
+      expectedTitle: 'Existem subcategorias ativas',
+      expectedDescription:
+        'Arquive ou mova todas as subcategorias ativas antes de arquivar esta categoria principal.',
+      expectedRecovery: 'none' as const,
+    },
+    {
+      code: API_ERROR_CODES.categoryHasSubcategories,
+      status: 409,
+      context: 'categories.delete' as const,
+      expectedTitle: 'Esta categoria possui subcategorias',
+      expectedDescription:
+        'Mova ou exclua todas as subcategorias vinculadas (ativas e arquivadas) antes de excluir esta categoria principal.',
+      expectedRecovery: 'none' as const,
+    },
+  ])(
+    'resolve $code com copy acionável e sem vazar mensagem bruta',
+    ({
+      code,
+      status,
+      context,
+      expectedTitle,
+      expectedDescription,
+      expectedRecovery,
+    }) => {
+      expect(isKnownApiErrorCode(code)).toBe(true)
+
+      const error = resolveApiError(makeApiError(code, status), context)
+
+      expect(error.code).toBe(code)
+      expect(error.statusCode).toBe(status)
+      expect(error.title).toBe(expectedTitle)
+      expect(error.description).toBe(expectedDescription)
+      expect(error.recovery).toBe(expectedRecovery)
+      expect(error.title).not.toContain('técnica')
+      expect(error.description).not.toContain('técnica')
+      expect(error.description).not.toContain('/transactions/')
+      expect(error.description).not.toContain(code)
+    }
+  )
+
+  it('trata rede, 500 e fallback seguro nos contextos de categorias', () => {
+    const network = resolveApiError(
+      { isAxiosError: true, message: 'ECONNREFUSED technical' },
+      'categories.update'
+    )
+    const server = resolveApiError(
+      makeApiError(API_ERROR_CODES.internalServer, 500),
+      'categories.archive'
+    )
+    const fallback = resolveApiError(
+      makeApiError('UNKNOWN_CATEGORY_ERROR', 422),
+      'categories.merge-delete'
+    )
+
+    expect(network.isNetworkError).toBe(true)
+    expect(network.recovery).toBe('retry')
+    expect(server.title).toBe('Serviço indisponível no momento')
+    expect(server.recovery).toBe('retry')
+    expect(server.description).not.toContain('técnica')
+    expect(fallback.title).toBe(
+      'Não foi possível mover os lançamentos e excluir a categoria'
+    )
+    expect(fallback.recovery).toBe('retry')
+    expect(fallback.description).not.toContain('técnica')
+  })
+})
+
+describe('resolveApiError em budgets e ciclo de vida categories <-> budgets', () => {
+  const makeEnglishBackendError = (
+    code: string,
+    statusCode: number,
+    details: Record<string, unknown> | null = null
+  ) => ({
+    isAxiosError: true,
+    response: {
+      status: statusCode,
+      data: {
+        statusCode,
+        code,
+        message: 'Raw English backend error message that must never leak',
+        path: '/budgets/internal-uuid',
+        timestamp: '2026-12-08T12:00:00.000Z',
+        details,
+      },
+    },
+  })
+
+  it.each([
+    {
+      code: API_ERROR_CODES.invalidBudget,
+      status: 400,
+      context: 'budgets.create' as const,
+      expectedRecovery: 'correct-fields' as const,
+    },
+    {
+      code: API_ERROR_CODES.budgetCopySameMonth,
+      status: 400,
+      context: 'budgets.copy' as const,
+      expectedRecovery: 'correct-fields' as const,
+    },
+    {
+      code: API_ERROR_CODES.budgetNotFound,
+      status: 404,
+      context: 'budgets.update' as const,
+      expectedRecovery: 'retry' as const,
+    },
+    {
+      code: API_ERROR_CODES.budgetCategoryNotFound,
+      status: 404,
+      context: 'budgets.create' as const,
+      expectedRecovery: 'correct-fields' as const,
+    },
+    {
+      code: API_ERROR_CODES.budgetAlreadyExists,
+      status: 409,
+      context: 'budgets.create' as const,
+      expectedRecovery: 'correct-fields' as const,
+    },
+    {
+      code: API_ERROR_CODES.budgetCategoryIneligible,
+      status: 409,
+      context: 'budgets.create' as const,
+      expectedRecovery: 'correct-fields' as const,
+    },
+    {
+      code: API_ERROR_CODES.budgetCategoryArchived,
+      status: 409,
+      context: 'budgets.create' as const,
+      expectedRecovery: 'correct-fields' as const,
+    },
+    {
+      code: API_ERROR_CODES.budgetParentLimitExceeded,
+      status: 409,
+      context: 'budgets.create' as const,
+      expectedRecovery: 'correct-fields' as const,
+    },
+    {
+      code: API_ERROR_CODES.budgetLimitBelowSubcategoriesSum,
+      status: 409,
+      context: 'budgets.update' as const,
+      expectedRecovery: 'correct-fields' as const,
+    },
+    {
+      code: API_ERROR_CODES.categoryHasBudgets,
+      status: 409,
+      context: 'categories.delete' as const,
+      expectedRecovery: 'choose-target' as const,
+    },
+    {
+      code: API_ERROR_CODES.categoryMergeBudgetConflict,
+      status: 409,
+      context: 'categories.merge-delete' as const,
+      expectedRecovery: 'choose-target' as const,
+    },
+    {
+      code: API_ERROR_CODES.categoryMergeBudgetLimitExceeded,
+      status: 409,
+      context: 'categories.merge-delete' as const,
+      expectedRecovery: 'choose-target' as const,
+    },
+    {
+      code: API_ERROR_CODES.categoryMoveBudgetLimitExceeded,
+      status: 409,
+      context: 'categories.update' as const,
+      expectedRecovery: 'correct-fields' as const,
+    },
+  ])(
+    'resolve $code sem details (null e {}) com copy segura em português sem vazar mensagem em inglês',
+    ({ code, status, context, expectedRecovery }) => {
+      expect(isKnownApiErrorCode(code)).toBe(true)
+
+      for (const details of [null, {}]) {
+        const error = resolveApiError(
+          makeEnglishBackendError(code, status, details),
+          context
+        )
+
+        expect(error.code).toBe(code)
+        expect(error.statusCode).toBe(status)
+        expect(error.recovery).toBe(expectedRecovery)
+        expect(error.title.length).toBeGreaterThan(0)
+        expect(error.description.length).toBeGreaterThan(0)
+        expect(error.title).not.toContain('Raw English')
+        expect(error.description).not.toContain('Raw English')
+        expect(error.description).not.toContain('/budgets/')
+        expect(error.description).not.toContain(code)
+      }
+    }
+  )
+
+  it('enriquece BUDGET_PARENT_LIMIT_EXCEEDED com availableForChildrenCents e parentLimitCents', () => {
+    const withBoth = resolveApiError(
+      makeEnglishBackendError(API_ERROR_CODES.budgetParentLimitExceeded, 409, {
+        parentLimitCents: 50000,
+        currentChildrenSumCents: 35000,
+        availableForChildrenCents: 15000,
+      }),
+      'budgets.create'
+    )
+    const withAvailableOnly = resolveApiError(
+      makeEnglishBackendError(API_ERROR_CODES.budgetParentLimitExceeded, 409, {
+        availableForChildrenCents: 0,
+      }),
+      'budgets.create'
+    )
+    const withParentOnly = resolveApiError(
+      makeEnglishBackendError(API_ERROR_CODES.budgetParentLimitExceeded, 409, {
+        parentLimitCents: 50000,
+      }),
+      'budgets.create'
+    )
+    const withInvalidDetails = resolveApiError(
+      makeEnglishBackendError(API_ERROR_CODES.budgetParentLimitExceeded, 409, {
+        availableForChildrenCents: '15000',
+        parentLimitCents: -100,
+      }),
+      'budgets.create'
+    )
+
+    expect(withBoth.description).toContain(formatCurrencyFromCents(15000))
+    expect(withBoth.description).toContain(formatCurrencyFromCents(50000))
+    expect(withBoth.description).not.toContain('Raw English')
+
+    expect(withAvailableOnly.description).toContain(formatCurrencyFromCents(0))
+    expect(withAvailableOnly.description).not.toContain('teto de')
+
+    expect(withParentOnly.description).toContain(formatCurrencyFromCents(50000))
+
+    expect(withInvalidDetails.description).toBe(
+      'A soma das subcategorias ultrapassaria o limite da categoria principal neste mês. Informe um valor menor ou aumente o limite da categoria principal.'
+    )
+  })
+
+  it('enriquece BUDGET_LIMIT_BELOW_SUBCATEGORIES_SUM com childrenSumCents e deficitCents', () => {
+    const withDeficit = resolveApiError(
+      makeEnglishBackendError(
+        API_ERROR_CODES.budgetLimitBelowSubcategoriesSum,
+        409,
+        {
+          childrenSumCents: 45000,
+          deficitCents: 5000,
+        }
+      ),
+      'budgets.update'
+    )
+    const withSumOnly = resolveApiError(
+      makeEnglishBackendError(
+        API_ERROR_CODES.budgetLimitBelowSubcategoriesSum,
+        409,
+        {
+          childrenSumCents: 45000,
+        }
+      ),
+      'budgets.update'
+    )
+    const withInvalidDetails = resolveApiError(
+      makeEnglishBackendError(
+        API_ERROR_CODES.budgetLimitBelowSubcategoriesSum,
+        409,
+        {
+          childrenSumCents: null,
+        }
+      ),
+      'budgets.update'
+    )
+
+    expect(withDeficit.description).toContain(formatCurrencyFromCents(45000))
+    expect(withDeficit.description).toContain(formatCurrencyFromCents(5000))
+    expect(withDeficit.description).not.toContain('Raw English')
+
+    expect(withSumOnly.description).toContain(formatCurrencyFromCents(45000))
+    expect(withSumOnly.description).not.toContain('faltam')
+
+    expect(withInvalidDetails.description).toBe(
+      'O limite da categoria principal não pode ser menor que a soma dos orçamentos das subcategorias neste mês. Informe um valor maior ou reduza as subcategorias antes.'
+    )
+  })
+
+  it('enriquece CATEGORY_HAS_BUDGETS com contagem singular, plural e fallback seguro', () => {
+    const singular = resolveApiError(
+      makeEnglishBackendError(API_ERROR_CODES.categoryHasBudgets, 409, {
+        budgetsCount: 1,
+      }),
+      'categories.delete'
+    )
+    const plural = resolveApiError(
+      makeEnglishBackendError(API_ERROR_CODES.categoryHasBudgets, 409, {
+        budgetsCount: 4,
+      }),
+      'categories.delete'
+    )
+    const invalid = resolveApiError(
+      makeEnglishBackendError(API_ERROR_CODES.categoryHasBudgets, 409, {
+        budgetsCount: 0,
+      }),
+      'categories.delete'
+    )
+
+    expect(singular.description).toContain('1 orçamento vinculado')
+    expect(singular.description).toContain('Mescle-a')
+    expect(singular.recovery).toBe('choose-target')
+
+    expect(plural.description).toContain('4 orçamentos vinculados')
+    expect(plural.description).toContain('Mescle-a')
+
+    expect(invalid.description).toBe(
+      'Mescle esta categoria em outra ou remova os orçamentos vinculados antes de excluí-la.'
+    )
+  })
+
+  it('enriquece CATEGORY_MERGE_BUDGET_CONFLICT formatando YYYY-MM em MM/YYYY e limitando a 4 meses', () => {
+    const single = resolveApiError(
+      makeEnglishBackendError(
+        API_ERROR_CODES.categoryMergeBudgetConflict,
+        409,
+        {
+          conflictingYearMonths: ['2026-12'],
+        }
+      ),
+      'categories.merge-delete'
+    )
+    const capped = resolveApiError(
+      makeEnglishBackendError(
+        API_ERROR_CODES.categoryMergeBudgetConflict,
+        409,
+        {
+          conflictingYearMonths: [
+            '2026-09',
+            '2026-10',
+            '2026-11',
+            '2026-12',
+            '2026-12',
+            '2027-01',
+            '2027-02',
+            'invalid-month',
+          ],
+        }
+      ),
+      'categories.merge-delete'
+    )
+    const invalid = resolveApiError(
+      makeEnglishBackendError(
+        API_ERROR_CODES.categoryMergeBudgetConflict,
+        409,
+        {
+          conflictingYearMonths: ['invalid'],
+        }
+      ),
+      'categories.merge-delete'
+    )
+
+    expect(single.description).toContain('12/2026')
+    expect(single.description).not.toContain('2026-12')
+
+    expect(capped.description).toContain(
+      '09/2026, 10/2026, 11/2026, 12/2026 e mais 2'
+    )
+    expect(capped.description).not.toContain('01/2027')
+    expect(capped.description).not.toContain('invalid-month')
+
+    expect(invalid.description).toBe(
+      'A categoria de origem e a de destino já possuem orçamentos nos mesmos meses. Escolha outro destino ou remova os orçamentos em conflito antes de mesclar.'
+    )
+  })
+
+  it('enriquece CATEGORY_MERGE_BUDGET_LIMIT_EXCEEDED e CATEGORY_MOVE_BUDGET_LIMIT_EXCEEDED com meses em MM/YYYY', () => {
+    const mergeSingle = resolveApiError(
+      makeEnglishBackendError(
+        API_ERROR_CODES.categoryMergeBudgetLimitExceeded,
+        409,
+        {
+          conflicts: [{ yearMonth: '2026-12' }],
+        }
+      ),
+      'categories.merge-delete'
+    )
+    const mergeMany = resolveApiError(
+      makeEnglishBackendError(
+        API_ERROR_CODES.categoryMergeBudgetLimitExceeded,
+        409,
+        {
+          conflicts: [
+            { yearMonth: '2026-08' },
+            { yearMonth: '2026-09' },
+            { yearMonth: '2026-10' },
+            { yearMonth: '2026-11' },
+            { yearMonth: '2026-12' },
+            { yearMonth: 'bad' },
+          ],
+        }
+      ),
+      'categories.merge-delete'
+    )
+    const moveSingle = resolveApiError(
+      makeEnglishBackendError(
+        API_ERROR_CODES.categoryMoveBudgetLimitExceeded,
+        409,
+        {
+          conflicts: [{ yearMonth: '2026-11' }],
+        }
+      ),
+      'categories.update'
+    )
+    const moveMulti = resolveApiError(
+      makeEnglishBackendError(
+        API_ERROR_CODES.categoryMoveBudgetLimitExceeded,
+        409,
+        {
+          conflicts: [{ yearMonth: '2026-11' }, { yearMonth: '2026-12' }],
+        }
+      ),
+      'categories.update'
+    )
+
+    expect(mergeSingle.description).toContain('12/2026')
+    expect(mergeSingle.recovery).toBe('choose-target')
+    expect(mergeMany.description).toContain(
+      '08/2026, 09/2026, 10/2026, 11/2026 e mais 1'
+    )
+    expect(mergeMany.description).not.toContain('12/2026')
+
+    expect(moveSingle.description).toContain('11/2026')
+    expect(moveSingle.recovery).toBe('correct-fields')
+    expect(moveMulti.description).toContain('11/2026, 12/2026')
+  })
+
+  it.each([
+    {
+      context: 'budgets.overview' as const,
+      expectedTitle: 'Não foi possível carregar os orçamentos do mês',
+    },
+    {
+      context: 'budgets.create' as const,
+      expectedTitle: 'Não foi possível criar o orçamento',
+    },
+    {
+      context: 'budgets.update' as const,
+      expectedTitle: 'Não foi possível salvar as alterações do orçamento',
+    },
+    {
+      context: 'budgets.delete' as const,
+      expectedTitle: 'Não foi possível excluir este orçamento',
+    },
+    {
+      context: 'budgets.copy' as const,
+      expectedTitle: 'Não foi possível copiar os orçamentos',
+    },
+  ])(
+    'aplica fallback seguro para o contexto $context',
+    ({ context, expectedTitle }) => {
+      const error = resolveApiError(
+        makeEnglishBackendError('UNKNOWN_BUDGET_CODE', 422),
+        context
+      )
+
+      expect(error.title).toBe(expectedTitle)
+      expect(error.recovery).toBe('retry')
+      expect(error.description).not.toContain('Raw English')
+    }
+  )
 })

@@ -13,6 +13,10 @@ import {
 import { useAccountSummary } from '@/features/accounts/api/queries'
 import { AUTH_ROUTES } from '@/features/auth/constants/auth.constants'
 import {
+  DashboardBudgetsWidget,
+  yearMonthToString,
+} from '@/features/budgets'
+import {
   usePendingTransactionRange,
   useTransactions,
 } from '@/features/transactions/api/queries'
@@ -25,9 +29,9 @@ import type {
   TransactionListResponse,
 } from '@/features/transactions/types/transaction.types'
 import {
-  formatSignedTransactionAmount,
   formatTransactionDate,
   getTransactionAmountClassName,
+  getTransactionAmountSign,
   getTransactionDescription,
   getTransactionTypeIcon,
   getTransactionTypeLabel,
@@ -37,7 +41,9 @@ import {
   type TransactionUrlState,
 } from '@/features/transactions/utils/transactionUrl.utils'
 import { buildPendingDashboardTransactionsUrl } from '@/features/auth/utils/dashboardTransactions.utils'
+import { MoneyValue } from '@/shared/components/atoms/MoneyValue'
 import { ApiErrorAlert } from '@/shared/components/molecules/ApiErrorAlert'
+import { MoneyPrivacyToggle } from '@/shared/components/molecules/MoneyPrivacyToggle'
 import { MonthYearPicker } from '@/shared/components/molecules/MonthYearPicker'
 import { resolveApiError } from '@/shared/errors'
 import { Button } from '@/shared/components/ui/button'
@@ -51,14 +57,13 @@ import {
   shiftYearMonth,
   type YearMonth,
 } from '@/shared/utils/dateOnly'
-import { formatCurrencyFromCents } from '@/shared/utils/formatters'
 import { AuthAppShell } from './AuthAppShell'
 
 type MetricTone = 'brand' | 'income' | 'expense'
 
 interface DashboardMetric {
   title: string
-  value: string
+  value: ReactNode
   helper: string
   icon: LucideIcon
   tone: MetricTone
@@ -193,7 +198,7 @@ export function DashboardPage() {
   const metrics: DashboardMetric[] = [
     {
       title: 'Saldo atual',
-      value: formatMetricValue(
+      value: renderMetricValue(
         accountSummary?.currentCents,
         isAccountSummaryLoading
       ),
@@ -204,7 +209,7 @@ export function DashboardPage() {
     },
     {
       title: 'Entradas do mês',
-      value: formatMetricValue(incomeCents, isIncomeLoading, '+ '),
+      value: renderMetricValue(incomeCents, isIncomeLoading, 'plus'),
       helper: 'Receitas efetivadas no período selecionado.',
       icon: ArrowDownLeft,
       tone: 'income',
@@ -217,7 +222,7 @@ export function DashboardPage() {
     },
     {
       title: 'Saídas do mês',
-      value: formatMetricValue(expenseCents, isExpenseLoading, '- '),
+      value: renderMetricValue(expenseCents, isExpenseLoading, 'minus'),
       helper: 'Despesas efetivadas no período selecionado.',
       icon: ArrowUpRight,
       tone: 'expense',
@@ -267,6 +272,7 @@ export function DashboardPage() {
             </p>
           </div>
           <div className="flex items-center justify-center gap-4 md:justify-end">
+            <MoneyPrivacyToggle variant="icon" className="hidden md:inline-flex" />
             <PeriodButton
               label="Mês anterior"
               onClick={() => changePeriod(shiftYearMonth(selectedPeriod, -1))}
@@ -289,12 +295,12 @@ export function DashboardPage() {
         </section>
 
         <MobileSummaryCard
-          balanceValue={formatMetricValue(
+          balanceValue={renderMetricValue(
             accountSummary?.currentCents,
             isAccountSummaryLoading
           )}
           balanceIsNumeric={typeof accountSummary?.currentCents === 'number'}
-          incomeValue={formatMetricValue(incomeCents, isIncomeLoading, '+ ')}
+          incomeValue={renderMetricValue(incomeCents, isIncomeLoading, 'plus')}
           incomeIsNumeric={typeof incomeCents === 'number'}
           incomeTo={buildTransactionsUrl(
             AUTH_ROUTES.transactions,
@@ -305,7 +311,7 @@ export function DashboardPage() {
               page: TRANSACTION_DEFAULT_PAGE,
             }
           )}
-          expenseValue={formatMetricValue(expenseCents, isExpenseLoading, '- ')}
+          expenseValue={renderMetricValue(expenseCents, isExpenseLoading, 'minus')}
           expenseIsNumeric={typeof expenseCents === 'number'}
           expenseTo={buildTransactionsUrl(
             AUTH_ROUTES.transactions,
@@ -348,6 +354,11 @@ export function DashboardPage() {
           />
         ) : null}
 
+        <DashboardBudgetsWidget
+          yearMonth={yearMonthToString(selectedPeriod)}
+          budgetsRoute={AUTH_ROUTES.budgets}
+        />
+
         <section className="grid gap-5 xl:grid-cols-2">
           <section
             className="space-y-3 xl:hidden"
@@ -366,17 +377,17 @@ export function DashboardPage() {
             </div>
             <PendingAlertsGrid
               pendingExpenseCount={pendingExpenseResponse?.meta.total ?? null}
-              pendingExpenseValue={formatMetricValue(
+              pendingExpenseValue={renderMetricValue(
                 pendingExpenseCents,
                 isPendingExpenseLoading
               )}
               pendingExpenseIsNumeric={typeof pendingExpenseCents === 'number'}
               pendingExpenseTo={pendingExpenseTo}
               pendingIncomeCount={pendingIncomeResponse?.meta.total ?? null}
-              pendingIncomeValue={formatMetricValue(
+              pendingIncomeValue={renderMetricValue(
                 pendingIncomeCents,
                 isPendingIncomeLoading,
-                '+ '
+                'plus'
               )}
               pendingIncomeIsNumeric={typeof pendingIncomeCents === 'number'}
               pendingIncomeTo={pendingIncomeTo}
@@ -409,17 +420,17 @@ export function DashboardPage() {
 
             <PendingAlertsGrid
               pendingExpenseCount={pendingExpenseResponse?.meta.total ?? null}
-              pendingExpenseValue={formatMetricValue(
+              pendingExpenseValue={renderMetricValue(
                 pendingExpenseCents,
                 isPendingExpenseLoading
               )}
               pendingExpenseIsNumeric={typeof pendingExpenseCents === 'number'}
               pendingExpenseTo={pendingExpenseTo}
               pendingIncomeCount={pendingIncomeResponse?.meta.total ?? null}
-              pendingIncomeValue={formatMetricValue(
+              pendingIncomeValue={renderMetricValue(
                 pendingIncomeCents,
                 isPendingIncomeLoading,
-                '+ '
+                'plus'
               )}
               pendingIncomeIsNumeric={typeof pendingIncomeCents === 'number'}
               pendingIncomeTo={pendingIncomeTo}
@@ -452,12 +463,12 @@ export function DashboardPage() {
 }
 
 interface MobileSummaryCardProps {
-  balanceValue: string
+  balanceValue: ReactNode
   balanceIsNumeric: boolean
-  incomeValue: string
+  incomeValue: ReactNode
   incomeIsNumeric: boolean
   incomeTo: string
-  expenseValue: string
+  expenseValue: ReactNode
   expenseIsNumeric: boolean
   expenseTo: string
 }
@@ -481,14 +492,17 @@ function MobileSummaryCard({
         <p className="text-sm font-medium text-muted-foreground">
           Saldo atual em contas
         </p>
-        <p
-          className={cn(
-            'mt-3 text-4xl font-semibold tracking-tight text-foreground',
-            balanceIsNumeric && 'numeric'
-          )}
-        >
-          {balanceValue}
-        </p>
+        <div className="mt-3 flex items-center justify-center gap-2">
+          <MoneyPrivacyToggle variant="icon" size="sm" />
+          <p
+            className={cn(
+              'text-4xl font-semibold tracking-tight text-foreground',
+              balanceIsNumeric && 'numeric'
+            )}
+          >
+            {balanceValue}
+          </p>
+        </div>
       </div>
 
       <div className="mt-8 grid grid-cols-2 items-start gap-4">
@@ -516,7 +530,7 @@ function MobileSummaryCard({
 interface MobileMovementLinkProps {
   to: string
   label: string
-  value: string
+  value: ReactNode
   isNumeric: boolean
   tone: Extract<MetricTone, 'income' | 'expense'>
   icon: ReactNode
@@ -668,11 +682,11 @@ function FinancialPanel({
 
 interface PendingAlertsGridProps {
   pendingExpenseCount: number | null
-  pendingExpenseValue: string
+  pendingExpenseValue: ReactNode
   pendingExpenseIsNumeric: boolean
   pendingExpenseTo: string
   pendingIncomeCount: number | null
-  pendingIncomeValue: string
+  pendingIncomeValue: ReactNode
   pendingIncomeIsNumeric: boolean
   pendingIncomeTo: string
 }
@@ -713,7 +727,7 @@ function PendingAlertsGrid({
 
 interface PendingAlertCardProps {
   title: string
-  value: string
+  value: ReactNode
   count: number | null
   isNumeric: boolean
   tone: Extract<MetricTone, 'income' | 'expense'>
@@ -823,6 +837,16 @@ interface LatestTransactionItemProps {
 
 function LatestTransactionItem({ transaction }: LatestTransactionItemProps) {
   const Icon = getTransactionTypeIcon(transaction.type)
+  const amountSignToken = getTransactionAmountSign(
+    transaction.type,
+    transaction.direction
+  )
+  const amountSign =
+    amountSignToken === '+'
+      ? 'plus'
+      : amountSignToken === '−'
+        ? 'minus'
+        : 'none'
 
   return (
     <article className="flex min-w-0 items-center gap-3 px-4 py-3">
@@ -853,10 +877,15 @@ function LatestTransactionItem({ transaction }: LatestTransactionItemProps) {
       <p
         className={cn(
           'numeric shrink-0 text-sm font-semibold',
-          getTransactionAmountClassName(transaction.type)
+          getTransactionAmountClassName(transaction.type, transaction.direction)
         )}
       >
-        {formatSignedTransactionAmount(transaction, formatCurrencyFromCents)}
+        <MoneyValue
+          cents={transaction.amountCents}
+          scope="detail"
+          sign={amountSign}
+          minusChar="−"
+        />
       </p>
     </article>
   )
@@ -897,6 +926,7 @@ const buildDashboardTransactionState = (
   filters: {
     accountId: null,
     categoryId: null,
+    includeSubcategories: true,
     status: null,
     dateFrom,
     dateTo,
@@ -917,13 +947,13 @@ const getPendingSummaryCents = (
     ? response.summary.pendingCents
     : null
 
-const formatMetricValue = (
+const renderMetricValue = (
   cents: number | null | undefined,
   isLoading: boolean,
-  prefix: string = ''
-): string => {
+  sign: 'none' | 'plus' | 'minus' = 'none'
+): ReactNode => {
   if (typeof cents === 'number') {
-    return `${prefix}${formatCurrencyFromCents(cents)}`
+    return <MoneyValue cents={cents} scope="balance" sign={sign} />
   }
 
   return isLoading ? 'Carregando' : 'Não carregado'

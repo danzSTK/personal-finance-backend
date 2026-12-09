@@ -13,7 +13,13 @@ import {
 } from 'lucide-react'
 import { AuthAppShell } from '@/features/auth/components/templates/AuthAppShell'
 import { useAccountSummary, useAccounts } from '@/features/accounts/api/queries'
-import { useCategories } from '@/features/categories/api/queries'
+import {
+  buildCategoryLookup,
+  filterActiveCategoryTree,
+  flattenCategoryTree,
+  formatCategoryHierarchyLabel,
+  useCategories,
+} from '@/features/categories'
 import {
   FiscalNoteDetailsSheet,
   FiscalNoteReaderSheet,
@@ -39,13 +45,9 @@ import {
   type YearMonth,
 } from '@/shared/utils/dateOnly'
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/shared/components/ui/dropdown-menu'
+  ResponsiveActionMenu,
+  type ResponsiveActionMenuItem,
+} from '@/shared/components/molecules/ResponsiveActionMenu'
 import {
   Select,
   SelectContent,
@@ -353,6 +355,13 @@ export function TransactionsPage() {
         view === 'TRANSFER' || view === 'ADJUSTMENT'
           ? undefined
           : (filters.categoryId ?? undefined),
+      includeSubcategories:
+        view === 'TRANSFER' ||
+        view === 'ADJUSTMENT' ||
+        !filters.categoryId ||
+        filters.includeSubcategories
+          ? undefined
+          : false,
     }),
     [filters, limit, page, view]
   )
@@ -378,14 +387,14 @@ export function TransactionsPage() {
     limit: 100,
     type: 'EXPENSE',
     search: '',
-    includeArchived: false,
+    includeArchived: true,
   })
   const { data: incomeCategoriesResponse } = useCategories({
     page: 1,
     limit: 100,
     type: 'INCOME',
     search: '',
-    includeArchived: false,
+    includeArchived: true,
   })
   const categories = useMemo(
     () => [
@@ -394,16 +403,18 @@ export function TransactionsPage() {
     ],
     [expenseCategoriesResponse?.data, incomeCategoriesResponse?.data]
   )
+  const activeCategories = useMemo(
+    () => filterActiveCategoryTree(categories),
+    [categories]
+  )
   const activeAccounts = useMemo(
     () => accounts.filter((account) => !account.isArchived),
     [accounts]
   )
-  const expenseCategories = useMemo(
+  const activeExpenseCategories = useMemo(
     () =>
-      categories.filter(
-        (category) => !category.isArchived && category.type === 'EXPENSE'
-      ),
-    [categories]
+      filterActiveCategoryTree(expenseCategoriesResponse?.data ?? [], 'EXPENSE'),
+    [expenseCategoriesResponse?.data]
   )
   const fiscalNoteAccounts = useMemo<FiscalNoteAccountOption[]>(
     () =>
@@ -417,18 +428,20 @@ export function TransactionsPage() {
         })),
     [accounts]
   )
-  const fiscalNoteCategories = useMemo<FiscalNoteCategoryOption[]>(
-    () =>
-      (expenseCategoriesResponse?.data ?? [])
-        .filter((category) => !category.isArchived && category.type === 'EXPENSE')
-        .map((category) => ({
-          id: category.id,
-          displayName: category.displayName,
-          type: category.type,
-          isArchived: category.isArchived,
-        })),
-    [expenseCategoriesResponse?.data]
-  )
+  const fiscalNoteCategories = useMemo<FiscalNoteCategoryOption[]>(() => {
+    const lookup = buildCategoryLookup(activeExpenseCategories)
+
+    return flattenCategoryTree(activeExpenseCategories).map((category) => {
+      const parent = lookup.parentById.get(category.id) ?? null
+
+      return {
+        id: category.id,
+        displayName: formatCategoryHierarchyLabel(category, parent),
+        type: category.type,
+        isArchived: category.isArchived,
+      }
+    })
+  }, [activeExpenseCategories])
   const transactions = useMemo(() => {
     const data = transactionsResponse?.data ?? []
     const normalizedSearch = search.trim().toLowerCase()
@@ -447,6 +460,7 @@ export function TransactionsPage() {
   const hasAdvancedFilters =
     filters.accountId !== null ||
     filters.categoryId !== null ||
+    !filters.includeSubcategories ||
     filters.status !== null ||
     filters.dateFrom !== defaultFilters.dateFrom ||
     filters.dateTo !== defaultFilters.dateTo
@@ -467,12 +481,15 @@ export function TransactionsPage() {
   }
 
   const changeView = (nextView: TransactionView) => {
+    const isTechnicalView =
+      nextView === 'TRANSFER' || nextView === 'ADJUSTMENT'
+
     updateUrlState({
       view: nextView,
-      categoryId:
-        nextView === 'TRANSFER' || nextView === 'ADJUSTMENT'
-          ? null
-          : filters.categoryId,
+      categoryId: isTechnicalView ? null : filters.categoryId,
+      includeSubcategories: isTechnicalView
+        ? true
+        : filters.includeSubcategories,
       page: TRANSACTION_DEFAULT_PAGE,
     })
   }
@@ -597,6 +614,7 @@ export function TransactionsPage() {
         limit: TRANSACTION_DEFAULT_LIMIT,
         accountId: null,
         categoryId: null,
+        includeSubcategories: true,
         status: null,
         dateFrom: resetDateFrom,
         dateTo: resetDateTo,
@@ -704,8 +722,37 @@ export function TransactionsPage() {
                 <ListFilter className="h-4 w-4" />
               </Button>
 
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
+              <ResponsiveActionMenu
+                title="Opções"
+                menuLabel="Opções"
+                description="Ações rápidas para esta visualização."
+                contentClassName="w-56"
+                items={[
+                  ...(showFiscalNoteAction
+                    ? [
+                        {
+                          type: 'action',
+                          key: 'import-fiscal-note',
+                          label: 'Ler NFC-e',
+                          icon: (
+                            <QrCode
+                              className="h-4 w-4 text-brand"
+                              aria-hidden="true"
+                            />
+                          ),
+                          onSelect: openFiscalNoteImport,
+                        } satisfies ResponsiveActionMenuItem,
+                      ]
+                    : []),
+                  {
+                    type: 'action',
+                    key: 'open-filters',
+                    label: 'Filtros',
+                    icon: <ListFilter className="h-4 w-4" />,
+                    onSelect: () => setIsFiltersOpen(true),
+                  },
+                ]}
+                trigger={
                   <Button
                     type="button"
                     variant="outline"
@@ -720,36 +767,8 @@ export function TransactionsPage() {
                   >
                     <EllipsisVertical className="h-4 w-4" />
                   </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent
-                  align="end"
-                  className="w-56 rounded-2xl border-border bg-card p-2 text-foreground"
-                >
-                  <DropdownMenuLabel className="text-xs text-muted-foreground">
-                    Opções
-                  </DropdownMenuLabel>
-                  <DropdownMenuSeparator className="bg-border" />
-                  {showFiscalNoteAction ? (
-                    <DropdownMenuItem
-                      className="rounded-xl focus:bg-accent focus:text-foreground"
-                      onSelect={openFiscalNoteImport}
-                    >
-                      <QrCode
-                        className="h-4 w-4 text-brand"
-                        aria-hidden="true"
-                      />
-                      Ler NFC-e
-                    </DropdownMenuItem>
-                  ) : null}
-                  <DropdownMenuItem
-                    className="rounded-xl focus:bg-accent focus:text-foreground"
-                    onSelect={() => setIsFiltersOpen(true)}
-                  >
-                    <ListFilter className="h-4 w-4" />
-                    Filtros
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
+                }
+              />
             </div>
           </div>
         </section>
@@ -847,11 +866,12 @@ export function TransactionsPage() {
         view={view}
         filters={filters}
         accounts={accounts}
-        categories={categories}
+        categories={activeCategories}
         onApply={(nextFilters) => {
           updateUrlState({
             accountId: nextFilters.accountId,
             categoryId: nextFilters.categoryId,
+            includeSubcategories: nextFilters.includeSubcategories,
             status: nextFilters.status,
             dateFrom: nextFilters.dateFrom,
             dateTo: nextFilters.dateTo,
@@ -864,7 +884,7 @@ export function TransactionsPage() {
       <TransactionFormSheet
         state={formSheetState}
         accounts={accounts}
-        categories={categories}
+        categories={activeCategories}
         onImportFiscalNote={openFiscalNoteImport}
         onOpenChange={(isOpen) => {
           if (!isOpen) {
@@ -987,7 +1007,7 @@ export function TransactionsPage() {
           )}
           renderCategoryField={({ value, onChange, disabled, invalid }) => (
             <TransactionCategorySelect
-              categories={expenseCategories}
+              categories={activeExpenseCategories}
               value={value}
               onValueChange={onChange}
               disabled={disabled}
@@ -1071,6 +1091,7 @@ export function TransactionsPage() {
 const buildDefaultFilters = (period: YearMonth): TransactionAdvancedFilters => ({
   accountId: null,
   categoryId: null,
+  includeSubcategories: true,
   status: null,
   dateFrom: getMonthStartDateOnly(period),
   dateTo: getMonthEndDateOnly(period),

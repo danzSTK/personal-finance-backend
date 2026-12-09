@@ -1,4 +1,4 @@
-import { Fragment, type CSSProperties } from 'react'
+import { Fragment, useMemo, type CSSProperties } from 'react'
 import {
   ArrowLeftRight,
   CheckCircle2,
@@ -9,25 +9,23 @@ import {
   Trash2,
 } from 'lucide-react'
 import type { Account } from '@/features/accounts/types/account.types'
-import type { Category } from '@/features/categories/types/category.types'
-import { FiscalNoteBadge } from '@/features/fiscal-notes'
 import {
-  getCategoryColorOption,
-  getCategoryColorToken,
-  getCategoryIconKey,
-  getCategoryIconOption,
-} from '@/features/categories/utils/category.utils'
+  buildCategoryLookup,
+  formatCategoryHierarchyLabel,
+  resolveCategoryColorOption,
+  resolveCategoryIconOption,
+  type Category,
+  type CategoryLookup,
+  type CategoryTreeItem,
+} from '@/features/categories'
+import { FiscalNoteBadge } from '@/features/fiscal-notes'
+import { MoneyValue } from '@/shared/components/atoms/MoneyValue'
 import { Button } from '@/shared/components/ui/button'
 import { cn } from '@/shared/lib/utils'
-import { formatCurrencyFromCents } from '@/shared/utils/formatters'
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/shared/components/ui/dropdown-menu'
+  ResponsiveActionMenu,
+  type ResponsiveActionMenuItem,
+} from '@/shared/components/molecules/ResponsiveActionMenu'
 import {
   Table,
   TableBody,
@@ -38,16 +36,17 @@ import {
 } from '@/shared/components/ui/table'
 import type { Transaction } from '../../types/transaction.types'
 import {
-  formatSignedTransactionAmount,
   formatTransactionDate,
   getAccountName,
-  getCategoryName,
   getConfirmActionLabel,
   getTransactionAmountClassName,
+  getTransactionAmountSign,
   getTransactionDerivedStatus,
   getTransactionDescription,
+  getTransactionDirectionLabel,
   getTransactionTypeIcon,
   groupTransactionsByDate,
+  type TransactionDayTotal,
 } from '../../utils/transaction.utils'
 import { TransactionStatusPill } from '../molecules/TransactionStatusPill'
 import { TransactionAttachmentBadge } from '../atoms/TransactionAttachmentBadge'
@@ -55,7 +54,7 @@ import { TransactionAttachmentBadge } from '../atoms/TransactionAttachmentBadge'
 interface TransactionsTableProps {
   transactions: Transaction[]
   accounts: Account[]
-  categories: Category[]
+  categories: ReadonlyArray<Category | CategoryTreeItem>
   isMutating: boolean
   onConfirm: (transaction: Transaction) => void
   onDelete: (transaction: Transaction) => void
@@ -76,6 +75,10 @@ export function TransactionsTable({
   onLinkFiscalNote,
 }: TransactionsTableProps) {
   const dayGroups = groupTransactionsByDate(transactions)
+  const categoryLookup = useMemo(
+    () => buildCategoryLookup(categories),
+    [categories]
+  )
 
   return (
     <>
@@ -99,7 +102,11 @@ export function TransactionsTable({
               <Fragment key={group.date}>
                 <TableRow className="border-border/70 bg-secondary/30 hover:bg-secondary/30">
                   <TableCell colSpan={7} className="py-2">
-                    <TransactionDayDivider label={group.label} />
+                    <TransactionDayDivider
+                      label={group.label}
+                      total={group.total}
+                      align="between"
+                    />
                   </TableCell>
                 </TableRow>
                 {group.transactions.map((transaction) => (
@@ -107,7 +114,7 @@ export function TransactionsTable({
                     key={transaction.id}
                     transaction={transaction}
                     accounts={accounts}
-                    categories={categories}
+                    categoryLookup={categoryLookup}
                     isMutating={isMutating}
                     onConfirm={onConfirm}
                     onDelete={onDelete}
@@ -125,14 +132,18 @@ export function TransactionsTable({
       <div className="grid w-full min-w-0 max-w-full gap-4 md:hidden">
         {dayGroups.map((group) => (
           <div key={group.date} className="min-w-0 max-w-full space-y-1">
-            <TransactionDayDivider label={group.label} />
+            <TransactionDayDivider
+              label={group.label}
+              total={group.total}
+              align="center"
+            />
             <div className="grid w-full min-w-0 max-w-full">
               {group.transactions.map((transaction) => (
                 <TransactionMobileItem
                   key={transaction.id}
                   transaction={transaction}
                   accounts={accounts}
-                  categories={categories}
+                  categoryLookup={categoryLookup}
                   onOpenDetails={onOpenDetails}
                 />
               ))}
@@ -146,20 +157,64 @@ export function TransactionsTable({
 
 interface TransactionDayDividerProps {
   label: string
+  total: TransactionDayTotal
+  align?: 'between' | 'center'
 }
 
-function TransactionDayDivider({ label }: TransactionDayDividerProps) {
+function TransactionDayDivider({
+  label,
+  total,
+  align = 'between',
+}: TransactionDayDividerProps) {
+  const totalToneClassName =
+    total.tone === 'income'
+      ? 'text-state-income'
+      : total.tone === 'expense'
+        ? 'text-state-expense'
+        : 'text-muted-foreground'
+
+  const totalNode = (
+    <MoneyValue
+      cents={total.amountCents}
+      sign={total.sign}
+      scope="balance"
+      className={cn(
+        'font-semibold',
+        align === 'between' && 'shrink-0 text-xs',
+        totalToneClassName
+      )}
+    />
+  )
+
   return (
     <div
       className="flex w-full min-w-0 items-center gap-3 py-1"
       role="separator"
       aria-label={`Lançamentos de ${label}`}
     >
-      <span className="h-px flex-1 bg-border" aria-hidden />
-      <span className="numeric shrink-0 text-xs font-medium tracking-wide text-muted-foreground">
-        {label}
-      </span>
-      <span className="h-px flex-1 bg-border" aria-hidden />
+      {align === 'center' ? (
+        <>
+          <span className="h-px flex-1 bg-border" aria-hidden />
+          <span className="inline-flex shrink-0 items-center gap-1.5 text-xs">
+            <span className="numeric font-medium tracking-wide text-muted-foreground">
+              {label}
+            </span>
+            <span className="text-muted-foreground/60" aria-hidden="true">
+              ·
+            </span>
+            {totalNode}
+          </span>
+          <span className="h-px flex-1 bg-border" aria-hidden />
+        </>
+      ) : (
+        <>
+          <span className="numeric shrink-0 text-xs font-medium tracking-wide text-muted-foreground">
+            {label}
+          </span>
+          <span className="h-px flex-1 bg-border" aria-hidden />
+          {totalNode}
+        </>
+      )}
     </div>
   )
 }
@@ -167,7 +222,7 @@ function TransactionDayDivider({ label }: TransactionDayDividerProps) {
 interface TransactionItemProps {
   transaction: Transaction
   accounts: Account[]
-  categories: Category[]
+  categoryLookup: CategoryLookup
 }
 
 interface TransactionRowProps extends TransactionItemProps {
@@ -182,7 +237,7 @@ interface TransactionRowProps extends TransactionItemProps {
 function TransactionRow({
   transaction,
   accounts,
-  categories,
+  categoryLookup,
   isMutating,
   onConfirm,
   onDelete,
@@ -217,10 +272,10 @@ function TransactionRow({
           ) : null}
         </div>
       </TableCell>
-      <TableCell>
+      <TableCell className="max-w-60">
         <TransactionCategory
           transaction={transaction}
-          categories={categories}
+          categoryLookup={categoryLookup}
         />
       </TableCell>
       <TableCell className="max-w-52">
@@ -234,7 +289,16 @@ function TransactionRow({
           getTransactionAmountClassName(transaction.type, transaction.direction)
         )}
       >
-        {formatSignedTransactionAmount(transaction, formatCurrencyFromCents)}
+        <MoneyValue
+          cents={transaction.amountCents}
+          scope="detail"
+          sign={getMoneySignFromTransaction(transaction)}
+          minusChar="−"
+          className={getTransactionAmountClassName(
+            transaction.type,
+            transaction.direction
+          )}
+        />
       </TableCell>
       <TableCell onClick={(event) => event.stopPropagation()}>
         <TransactionActionsMenu
@@ -260,12 +324,21 @@ interface TransactionMobileItemProps extends TransactionItemProps {
 function TransactionMobileItem({
   transaction,
   accounts,
-  categories,
+  categoryLookup,
   onOpenDetails,
 }: TransactionMobileItemProps) {
   const derivedStatus = getTransactionDerivedStatus(transaction)
-  const CategoryIcon = resolveTransactionCategoryIcon(transaction, categories)
-  const categoryStyle = getTransactionCategoryStyle(transaction, categories)
+  const CategoryIcon = resolveTransactionCategoryIcon(
+    transaction,
+    categoryLookup
+  )
+  const categoryStyle = getTransactionCategoryStyle(transaction, categoryLookup)
+  const categoryLabel = resolveTransactionCategoryLabel(
+    transaction,
+    categoryLookup
+  )
+  const accountName = getAccountName(accounts, transaction.accountId)
+  const subtitle = `${categoryLabel} | ${accountName}`
 
   return (
     <button
@@ -285,9 +358,8 @@ function TransactionMobileItem({
           {getTransactionDescription(transaction)}
         </span>
         <span className="mt-0.5 flex items-center gap-2 truncate text-xs text-muted-foreground">
-          <span className="truncate">
-            {getCategoryName(categories, transaction)} |{' '}
-            {getAccountName(accounts, transaction.accountId)}
+          <span className="truncate" title={subtitle}>
+            {subtitle}
           </span>
           {transaction.attachmentsCount ? (
             <TransactionAttachmentBadge
@@ -301,14 +373,16 @@ function TransactionMobileItem({
         </span>
       </span>
       <span className="flex shrink-0 flex-col items-end gap-2">
-        <span
+        <MoneyValue
+          cents={transaction.amountCents}
+          scope="detail"
+          sign={getMoneySignFromTransaction(transaction)}
+          minusChar="−"
           className={cn(
-            'numeric text-sm font-semibold whitespace-nowrap',
+            'text-sm font-semibold whitespace-nowrap',
             getTransactionAmountClassName(transaction.type, transaction.direction)
           )}
-        >
-          {formatSignedTransactionAmount(transaction, formatCurrencyFromCents)}
-        </span>
+        />
         <TransactionStatusPill status={derivedStatus} compact />
       </span>
     </button>
@@ -317,15 +391,16 @@ function TransactionMobileItem({
 
 interface TransactionCategoryProps {
   transaction: Transaction
-  categories: Category[]
+  categoryLookup: CategoryLookup
 }
 
 function TransactionCategory({
   transaction,
-  categories,
+  categoryLookup,
 }: TransactionCategoryProps) {
-  const Icon = resolveTransactionCategoryIcon(transaction, categories)
-  const style = getTransactionCategoryStyle(transaction, categories)
+  const Icon = resolveTransactionCategoryIcon(transaction, categoryLookup)
+  const style = getTransactionCategoryStyle(transaction, categoryLookup)
+  const label = resolveTransactionCategoryLabel(transaction, categoryLookup)
 
   return (
     <span className="flex min-w-0 items-center gap-2">
@@ -336,8 +411,11 @@ function TransactionCategory({
       >
         <Icon className="h-4 w-4" />
       </span>
-      <span className="min-w-0 truncate text-sm text-foreground">
-        {getCategoryName(categories, transaction)}
+      <span
+        className="min-w-0 truncate text-sm text-foreground"
+        title={label}
+      >
+        {label}
       </span>
     </span>
   )
@@ -365,84 +443,101 @@ function TransactionActionsMenu({
   const canConfirm = transaction.status === 'PENDING'
   const canLinkFiscalNote =
     transaction.type === 'EXPENSE' && !transaction.hasFiscalNote
+  const description = getTransactionDescription(transaction)
+
+  const menuItems: ResponsiveActionMenuItem[] = [
+    {
+      type: 'action',
+      key: 'details',
+      label: 'Ver detalhes',
+      icon: <Eye className="h-4 w-4" />,
+      onSelect: onOpenDetails,
+    },
+  ]
+
+  if (canConfirm) {
+    menuItems.push({
+      type: 'action',
+      key: 'confirm',
+      label: getConfirmActionLabel(transaction.type),
+      icon: <CheckCircle2 className="h-4 w-4" />,
+      disabled: isMutating,
+      onSelect: onConfirm,
+    })
+  }
+
+  menuItems.push({
+    type: 'action',
+    key: 'edit',
+    label: 'Editar',
+    icon: <Edit3 className="h-4 w-4" />,
+    disabled: isMutating,
+    onSelect: onEdit,
+  })
+
+  if (canLinkFiscalNote) {
+    menuItems.push({
+      type: 'action',
+      key: 'link-fiscal-note',
+      label: 'Vincular NFC-e',
+      icon: <QrCode className="h-4 w-4" />,
+      disabled: isMutating,
+      onSelect: () => onLinkFiscalNote?.(),
+    })
+  }
+
+  menuItems.push({ type: 'separator', key: 'sep-danger' })
+
+  if (transaction.type === 'TRANSFER') {
+    menuItems.push({
+      type: 'notice',
+      key: 'transfer-notice',
+      content: 'Para corrigir, faça uma transferência no sentido contrário.',
+    })
+  } else {
+    menuItems.push({
+      type: 'action',
+      key: 'delete',
+      label: 'Excluir',
+      icon: <Trash2 className="h-4 w-4" />,
+      variant: 'destructive',
+      disabled: isMutating,
+      onSelect: onDelete,
+    })
+  }
 
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
+    <ResponsiveActionMenu
+      title={description}
+      menuLabel="Ações da transação"
+      description="Ações disponíveis para este lançamento."
+      contentClassName="w-64"
+      stopPropagation
+      items={menuItems}
+      trigger={
         <Button
           type="button"
           variant="ghost"
           size="icon"
           onClick={(e) => e.stopPropagation()}
           className="h-9 w-9 rounded-lg text-muted-foreground hover:bg-secondary hover:text-foreground"
-          aria-label={`Abrir ações de ${getTransactionDescription(transaction)}`}
+          aria-label={`Abrir ações de ${description}`}
           title="Ações"
         >
           <EllipsisVertical className="h-4 w-4" />
         </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent
-        align="end"
-        onClick={(event) => event.stopPropagation()}
-        className="w-64 rounded-2xl border-border bg-card p-2 text-foreground"
-      >
-        <DropdownMenuLabel className="text-xs text-muted-foreground">
-          Ações da transação
-        </DropdownMenuLabel>
-        <DropdownMenuSeparator className="bg-border" />
-        <DropdownMenuItem
-          className="cursor-pointer rounded-xl focus:bg-accent focus:text-foreground"
-          onSelect={onOpenDetails}
-        >
-          <Eye className="h-4 w-4" />
-          Ver detalhes
-        </DropdownMenuItem>
-        {canConfirm ? (
-          <DropdownMenuItem
-            className="rounded-xl focus:bg-accent focus:text-foreground"
-            disabled={isMutating}
-            onSelect={onConfirm}
-          >
-            <CheckCircle2 className="h-4 w-4" />
-            {getConfirmActionLabel(transaction.type)}
-          </DropdownMenuItem>
-        ) : null}
-        <DropdownMenuItem
-          className="rounded-xl focus:bg-accent focus:text-foreground"
-          disabled={isMutating}
-          onSelect={onEdit}
-        >
-          <Edit3 className="h-4 w-4" />
-          Editar
-        </DropdownMenuItem>
-        {canLinkFiscalNote ? (
-          <DropdownMenuItem
-            className="rounded-xl focus:bg-accent focus:text-foreground"
-            disabled={isMutating}
-            onSelect={() => onLinkFiscalNote?.()}
-          >
-            <QrCode className="h-4 w-4" />
-            Vincular NFC-e
-          </DropdownMenuItem>
-        ) : null}
-        <DropdownMenuSeparator className="bg-border" />
-        {transaction.type === 'TRANSFER' ? (
-          <DropdownMenuLabel className="whitespace-normal rounded-xl bg-state-info/10 text-xs font-normal leading-5 text-foreground">
-            Para corrigir, faça uma transferência no sentido contrário.
-          </DropdownMenuLabel>
-        ) : (
-          <DropdownMenuItem
-            className="rounded-xl text-destructive focus:bg-destructive/10 focus:text-destructive"
-            disabled={isMutating}
-            onSelect={onDelete}
-          >
-            <Trash2 className="h-4 w-4" />
-            Excluir
-          </DropdownMenuItem>
-        )}
-      </DropdownMenuContent>
-    </DropdownMenu>
+      }
+    />
   )
+}
+
+const getMoneySignFromTransaction = (
+  transaction: Pick<Transaction, 'type' | 'direction'>
+): 'plus' | 'minus' | 'none' => {
+  const sign = getTransactionAmountSign(transaction.type, transaction.direction)
+  if (sign === '+') return 'plus'
+  if (sign === '−') return 'minus'
+  return 'none'
 }
 
 const getAccountLabel = (transaction: Transaction, accounts: Account[]) => {
@@ -456,40 +551,64 @@ const getAccountLabel = (transaction: Transaction, accounts: Account[]) => {
   return getAccountName(accounts, transaction.accountId)
 }
 
+const resolveTransactionCategoryLabel = (
+  transaction: Transaction,
+  categoryLookup: CategoryLookup
+): string => {
+  if (transaction.type === 'TRANSFER') {
+    return 'Transferência'
+  }
+
+  if (transaction.type === 'ADJUSTMENT') {
+    return transaction.direction
+      ? `Ajuste · ${getTransactionDirectionLabel(transaction.direction)}`
+      : 'Ajuste'
+  }
+
+  const category = categoryLookup.byId.get(transaction.categoryId)
+  if (!category) {
+    return 'Categoria'
+  }
+
+  const parent = categoryLookup.parentById.get(category.id) ?? null
+  return formatCategoryHierarchyLabel(category, parent)
+}
+
 const resolveTransactionCategoryIcon = (
   transaction: Transaction,
-  categories: Category[]
+  categoryLookup: CategoryLookup
 ) => {
   if (transaction.type === 'TRANSFER') {
     return ArrowLeftRight
   }
 
-  const category = categories.find((item) => item.id === transaction.categoryId)
-
+  const category = categoryLookup.byId.get(transaction.categoryId)
   if (!category) {
     return getTransactionTypeIcon(transaction.type)
   }
 
-  return getCategoryIconOption(getCategoryIconKey(category)).icon
+  const parent = categoryLookup.parentById.get(category.id) ?? null
+  return resolveCategoryIconOption(category, parent).icon
 }
 
 const getTransactionCategoryStyle = (
   transaction: Transaction,
-  categories: Category[]
+  categoryLookup: CategoryLookup
 ): CSSProperties | undefined => {
   if (transaction.type !== 'INCOME' && transaction.type !== 'EXPENSE') {
     return undefined
   }
 
-  const category = categories.find((item) => item.id === transaction.categoryId)
-
+  const category = categoryLookup.byId.get(transaction.categoryId)
   if (!category) {
     return undefined
   }
 
+  const parent = categoryLookup.parentById.get(category.id) ?? null
   return {
-    backgroundColor: getCategoryColorOption(
-      getCategoryColorToken(category),
+    backgroundColor: resolveCategoryColorOption(
+      category,
+      parent,
       transaction.type
     ).hex,
   }

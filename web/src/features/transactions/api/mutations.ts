@@ -6,6 +6,7 @@ import { showApiErrorToast } from '@/shared/errors'
 import { toast } from '@/shared/hooks/use-toast'
 import {
   TRANSACTION_API_ENDPOINTS,
+  TRANSACTION_EXTERNAL_QUERY_KEY_PREFIXES,
   TRANSACTION_QUERY_KEYS,
 } from '../constants/transaction.constants'
 import type {
@@ -30,6 +31,10 @@ const useInvalidateTransactionData = () => {
     })
     void queryClient.invalidateQueries({
       queryKey: ACCOUNT_QUERY_KEYS.accounts,
+      exact: false,
+    })
+    void queryClient.invalidateQueries({
+      queryKey: TRANSACTION_EXTERNAL_QUERY_KEY_PREFIXES.budgets,
       exact: false,
     })
   }

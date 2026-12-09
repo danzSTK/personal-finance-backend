@@ -2,7 +2,7 @@
 area: transactions
 type: reference
 status: current
-last_reviewed: 2026-11-27
+last_reviewed: 2026-12-04
 related:
   - ../README.md
   - ../concepts/transaction-model-and-types.md
@@ -12,6 +12,7 @@ related:
   - ../flows/balance-adjustment.md
   - ../flows/confirm-and-delete-transaction.md
   - ../flows/manage-attachments.md
+  - ../../categories/README.md
   - ../../fiscal-notes/reference/api-and-error-codes.md
   - ../../architecture/api-error-handling.md
   - ../../architecture/module-boundaries.md
@@ -25,7 +26,7 @@ Fonte de verdade dos endpoints consumidos, chaves de cache, parâmetros de URL, 
 
 | Rota | Página | Query Params Suportados (`transactionUrl.utils.ts`) |
 | --- | --- | --- |
-| `/transactions` | `TransactionsPage` | `view` (`ALL` \| `INCOME` \| `EXPENSE` \| `TRANSFER` \| `ADJUSTMENT`), `status` (`PENDING` \| `EFFECTIVE`), `accountId`, `categoryId`, `q`, `period` (`YYYY-MM`), `dateFrom` (`YYYY-MM-DD`), `dateTo` (`YYYY-MM-DD`), `page`, `limit`, `create` (`INCOME` \| `EXPENSE` \| `TRANSFER` \| `ADJUSTMENT` \| `FISCAL_NOTE`), `openTransaction` (ID seguro para abrir `TransactionDetailsSheet` via `GET /transactions/:id` e sincronizar `period`/`dateFrom`/`dateTo`) |
+| `/transactions` | `TransactionsPage` | `view` (`ALL` \| `INCOME` \| `EXPENSE` \| `TRANSFER` \| `ADJUSTMENT`), `status` (`PENDING` \| `EFFECTIVE`), `accountId`, `categoryId`, `includeSubcategories` (`false` apenas quando `categoryId` está ativo; omitido quando `true` ou sem `categoryId` / visões técnicas), `q`, `period` (`YYYY-MM`), `dateFrom` (`YYYY-MM-DD`), `dateTo` (`YYYY-MM-DD`), `page`, `limit`, `create` (`INCOME` \| `EXPENSE` \| `TRANSFER` \| `ADJUSTMENT` \| `FISCAL_NOTE`), `openTransaction` (ID seguro para abrir `TransactionDetailsSheet` via `GET /transactions/:id` e sincronizar `period`/`dateFrom`/`dateTo`) |
 
 ## Endpoints Próprios Consumidos (`src/features/transactions/api/`)
 
@@ -33,7 +34,7 @@ Referência do contrato backend: `personal-finance-backend:docs/transactions/ref
 
 | Método | Endpoint | Função / Hook | Cache / Invalidação |
 | --- | --- | --- | --- |
-| `GET` | `/transactions` | `getTransactions` / `useTransactions`, `usePendingTransactionRange` | Query key `TRANSACTION_QUERY_KEYS.list(params)` (`['transactions', 'list', params]`) |
+| `GET` | `/transactions` | `getTransactions` / `useTransactions` (aceita `includeSubcategories?: boolean` em `ListTransactionsParams`), `usePendingTransactionRange` | Query key `TRANSACTION_QUERY_KEYS.list(params)` (`['transactions', 'list', params]`) |
 | `GET` | `/transactions/:id` | `getTransactionById` / `useTransaction` *(hook sem consumidor na UI; `getTransactionById` é usado em `TransactionsPage` para recuperar despesa duplicada de NFC-e e atender ao deep-link `?openTransaction=<id>`)* | Query key `TRANSACTION_QUERY_KEYS.detail(id)` (`['transactions', 'detail', id]`) |
 | `POST` | `/transactions` | `createTransaction` / `useCreateTransaction` | Invalida `TRANSACTION_QUERY_KEYS.transactions` e `ACCOUNT_QUERY_KEYS.accounts` |
 | `POST` | `/transactions/balance-adjustments` | `useCreateBalanceAdjustment` | Invalida `TRANSACTION_QUERY_KEYS.transactions` e `ACCOUNT_QUERY_KEYS.accounts` |
@@ -49,7 +50,7 @@ Referência do contrato backend: `personal-finance-backend:docs/transactions/ref
 
 - `GET /accounts` (`useAccounts` de `accounts`) — seleção de conta origem/destino e filtros.
 - `GET /accounts/summary` (`useAccountSummary` de `accounts`) — resumo patrimonial auxiliar no contexto da tela.
-- `GET /categories` (`useCategories` de `categories`, 2 consultas para `INCOME` e `EXPENSE`) — seleção e filtro de categorias.
+- `GET /categories` (`useCategories` consumido exclusivamente via barrel público `@/features/categories`, 2 consultas em árvore para `INCOME` e `EXPENSE` com `limit: 100` e `includeArchived: true`) — alimenta lookup hierárquico completo (`buildCategoryLookup`, incluindo subcategorias arquivadas para exibição `Pai › Subcategoria` com herança visual) e árvores ativas (`filterActiveCategoryTree`) para `CategoryCombobox` em formulários, filtros e importação de NFC-e.
 - `POST /fiscal-notes/preview`, `POST /fiscal-notes/import`, `POST /transactions/:id/fiscal-note`, `GET /transactions/:id/fiscal-note`, `DELETE /transactions/:id/fiscal-note` — consumidos via `@/features/fiscal-notes` (`FiscalNoteReaderSheet`, `FiscalNoteUnlinkDialog`, `useTransactionFiscalNote`; referência completa em [`fiscal-notes`](../../fiscal-notes/reference/api-and-error-codes.md)).
 
 ## Schemas de Validação Local (`src/features/transactions/schemas/`)

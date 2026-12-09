@@ -2,10 +2,25 @@ import type { PropsWithChildren } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import userEvent from '@testing-library/user-event'
 import { render, screen, waitFor } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { api } from '@/features/auth/api/auth.api'
 import type { Transaction } from '../../types/transaction.types'
 import { TransactionFormSheet } from './TransactionFormSheet'
+
+beforeAll(() => {
+  if (typeof Element.prototype.scrollIntoView !== 'function') {
+    Element.prototype.scrollIntoView = vi.fn()
+  }
+  if (typeof Element.prototype.hasPointerCapture !== 'function') {
+    Element.prototype.hasPointerCapture = vi.fn(() => false)
+  }
+  if (typeof Element.prototype.setPointerCapture !== 'function') {
+    Element.prototype.setPointerCapture = vi.fn()
+  }
+  if (typeof Element.prototype.releasePointerCapture !== 'function') {
+    Element.prototype.releasePointerCapture = vi.fn()
+  }
+})
 
 vi.mock('@/shared/hooks/use-mobile', () => ({
   useIsMobile: () => false,
@@ -332,5 +347,142 @@ describe('TransactionFormSheet', () => {
         'Esta despesa possui NFC-e vinculada. Desvincule a nota antes de alterar o tipo.'
       )
     ).toBeInTheDocument()
+  })
+
+  it('permite buscar e selecionar uma subcategoria ativa no combobox ao criar despesa', async () => {
+    const user = userEvent.setup()
+    const onOpenChange = vi.fn()
+    const createdTransaction: Transaction = {
+      ...mockExpense,
+      id: 'tx-created-sub',
+      categoryId: 'child-food-market',
+      amountCents: 12500,
+      description: 'Compras da semana',
+    }
+    vi.mocked(api.post).mockResolvedValueOnce({ data: createdTransaction })
+
+    render(
+      <TransactionFormSheet
+        state={{ mode: 'create', type: 'EXPENSE' }}
+        accounts={[
+          {
+            object: 'account.item',
+            id: 'acc-1',
+            name: 'Conta principal',
+            type: 'BANK',
+            initialBalanceCents: 100000,
+            templateId: null,
+            template: null,
+            color: null,
+            icon: null,
+            includeInTotal: true,
+            isDefault: true,
+            isArchived: false,
+            balance: { currentCents: 100000 },
+            createdAt: '2026-11-01T10:00:00.000Z',
+            updatedAt: '2026-11-01T10:00:00.000Z',
+          },
+        ]}
+        categories={[
+          {
+            object: 'category.tree_item',
+            id: 'root-food',
+            parentId: null,
+            name: 'alimentacao',
+            displayName: 'Alimentação',
+            description: null,
+            type: 'EXPENSE',
+            colorToken: 'orange',
+            iconKey: 'utensils',
+            isSystem: false,
+            includeInReports: true,
+            isArchived: false,
+            archivedAt: null,
+            sortOrder: 1,
+            isEditable: true,
+            isVisibleInManagement: true,
+            createdAt: '2026-10-01T10:00:00.000Z',
+            updatedAt: '2026-10-01T10:00:00.000Z',
+            children: [
+              {
+                object: 'category.item',
+                id: 'child-food-market',
+                parentId: 'root-food',
+                name: 'supermercado',
+                displayName: 'Supermercado',
+                description: null,
+                type: 'EXPENSE',
+                colorToken: null,
+                iconKey: null,
+                isSystem: false,
+                includeInReports: true,
+                isArchived: false,
+                archivedAt: null,
+                sortOrder: 1,
+                isEditable: true,
+                isVisibleInManagement: true,
+                createdAt: '2026-10-01T10:00:00.000Z',
+                updatedAt: '2026-10-01T10:00:00.000Z',
+              },
+              {
+                object: 'category.item',
+                id: 'child-food-archived',
+                parentId: 'root-food',
+                name: 'arquivada',
+                displayName: 'Arquivada',
+                description: null,
+                type: 'EXPENSE',
+                colorToken: null,
+                iconKey: null,
+                isSystem: false,
+                includeInReports: true,
+                isArchived: true,
+                archivedAt: '2026-10-10T10:00:00.000Z',
+                sortOrder: 2,
+                isEditable: true,
+                isVisibleInManagement: true,
+                createdAt: '2026-10-01T10:00:00.000Z',
+                updatedAt: '2026-10-10T10:00:00.000Z',
+              },
+            ],
+          },
+        ]}
+        onOpenChange={onOpenChange}
+      />,
+      { wrapper: createWrapper() }
+    )
+
+    await user.type(screen.getByLabelText('Valor'), '12500')
+    await user.type(screen.getByLabelText('Descrição'), 'Compras da semana')
+
+    await user.click(screen.getByRole('combobox', { name: 'Conta' }))
+    await user.click(await screen.findByRole('option', { name: /Conta principal/i }))
+
+    const categoryCombobox = screen.getByRole('combobox', { name: 'Categoria' })
+    await user.click(categoryCombobox)
+    expect(screen.queryByText('Arquivada')).not.toBeInTheDocument()
+
+    await user.type(
+      screen.getByPlaceholderText('Buscar categoria...'),
+      'Supermercado'
+    )
+    await user.click(screen.getByRole('option'))
+    expect(categoryCombobox).toHaveTextContent('Alimentação › Supermercado')
+
+    await user.click(screen.getByRole('button', { name: 'Salvar despesa' }))
+
+    await waitFor(() => {
+      expect(api.post).toHaveBeenCalledWith(
+        '/transactions',
+        expect.objectContaining({
+          accountId: 'acc-1',
+          categoryId: 'child-food-market',
+          type: 'EXPENSE',
+          amountCents: 12500,
+          description: 'Compras da semana',
+        })
+      )
+      expect(onOpenChange).toHaveBeenCalledWith(false)
+    })
   })
 })

@@ -70,6 +70,11 @@ export type ApiErrorContext =
   | 'fiscal-notes.list'
   | 'fiscal-notes.get'
   | 'fiscal-notes.unlink'
+  | 'budgets.overview'
+  | 'budgets.create'
+  | 'budgets.update'
+  | 'budgets.delete'
+  | 'budgets.copy'
   | 'generic'
 
 export interface ApiErrorPresentation {
