@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.3.0](https://github.com/danzSTK/personal-finance-backend/compare/v0.2.0...v0.3.0) (2026-12-02)
+
+
+### Features
+
+* **docs:** adiciona skill modular-documentation e instrucoes locais em modulos ([#128](https://github.com/danzSTK/personal-finance-backend/issues/128)) ([#129](https://github.com/danzSTK/personal-finance-backend/issues/129)) ([6141aee](https://github.com/danzSTK/personal-finance-backend/commit/6141aee3d6bfb7abe0d1e385c9efe0127c96828d))
+* **fiscal-notes:** leitura e importação de NFC-e (SEFAZ-CE) vinculada a despesas ([#144](https://github.com/danzSTK/personal-finance-backend/issues/144)) ([#146](https://github.com/danzSTK/personal-finance-backend/issues/146)) ([223f94d](https://github.com/danzSTK/personal-finance-backend/commit/223f94de3b709179eb2e305eddf671717408c3df))
+* **fiscal-notes:** support SEFAZ-PI (UF 22), SEFAZ BR Relay, and multi-UF matrix ([#149](https://github.com/danzSTK/personal-finance-backend/issues/149)) ([b0eb891](https://github.com/danzSTK/personal-finance-backend/commit/b0eb891e6852bafe3a9212778d39372e0e92486c))
+* **observability:** implantar fundacao transversal de observabilidade ([#143](https://github.com/danzSTK/personal-finance-backend/issues/143)) ([#145](https://github.com/danzSTK/personal-finance-backend/issues/145)) ([1186d01](https://github.com/danzSTK/personal-finance-backend/commit/1186d01a8d2242d5d33d144210bc7f6473b73c99))
+* **platform:** conclui contracts de compatibilidade da v0.3.0 e estado de leitura do changelog ([#153](https://github.com/danzSTK/personal-finance-backend/issues/153)) ([1213ba3](https://github.com/danzSTK/personal-finance-backend/commit/1213ba3a535535ecc9364baf4b7bcb25a2ee1cea))
+* **transactions:** adiciona reajuste automático de saldo por saldo alvo ([#142](https://github.com/danzSTK/personal-finance-backend/issues/142)) ([2c40ad9](https://github.com/danzSTK/personal-finance-backend/commit/2c40ad937cd280c52434bd33172df647f09cf15c))
+* **transactions:** galeria de anexos com bucket privado, presigned URLs e BullMQ ([#131](https://github.com/danzSTK/personal-finance-backend/issues/131)) ([#132](https://github.com/danzSTK/personal-finance-backend/issues/132)) ([9a08298](https://github.com/danzSTK/personal-finance-backend/commit/9a082983d89cd02f544f498b5166f112599c821d))
+
+
+### Bug Fixes
+
+* **deps:** atualiza dependencias para corrigir vulnerabilidades high e critical ([4381a4c](https://github.com/danzSTK/personal-finance-backend/commit/4381a4ca1cdb7b7fe73dde4a4cbd1f92d927d437))
+
 ## [0.2.0](https://github.com/danzSTK/personal-finance-backend/compare/v0.1.3...v0.2.0) (2026-10-15)
 
 
