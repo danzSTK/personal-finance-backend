@@ -13,7 +13,7 @@ Use esta skill sempre que criar, atualizar, reorganizar ou revisar a documentaç
 
 - **Specs (`docs/specs/<modulo>/<feature>/specs/`)** são contratos propostos/aprovados de mudança (governados por `spec-driven-development`).
 - **Documentação viva (`docs/<modulo>/`)** descreve o comportamento **atualmente implementado**, confirmado pelo código-fonte e pelos contratos backend consumidos.
-- **`AGENTS.md` locais (`src/features/<modulo>/AGENTS.md` e `src/shared/AGENTS.md`)** são o ponto de entrada operacional de agentes naquele módulo e devem refletir fielmente os documentos e invariantes de `docs/<modulo>/`.
+- **`AGENTS.md` locais (`src/features/<modulo>/AGENTS.md` e `src/shared/AGENTS.md`)** são o ponto de entrada operacional de agentes naquele módulo e devem refletir fielmente os documentos e invariantes de `docs/<modulo>/`. Todo `AGENTS.md` local deve ter ao lado um `CLAUDE.md` contendo apenas `@AGENTS.md` (shim de carregamento automático para o Claude Code; nunca duplique regras nele).
 
 ## Estrutura Modular Canônica (A1)
 
