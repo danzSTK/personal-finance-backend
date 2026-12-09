@@ -126,6 +126,10 @@ Skills genéricas de terceiros (MIT, copiadas de `jeffallan/claude-skills`, com 
 - Como a branch padrão do repositório no GitHub é `main` e PRs de entrega miram `develop`, apenas `Closes #<numero>` na descrição **não** vincula automaticamente a PR no painel `Development` da issue nem fecha a issue ao fazer merge em `develop`.
 - Garanta o vínculo real logo após criar a PR, vinculando-a diretamente no painel `Development` da issue via GraphQL `addCloseIssueReferences` (ou GitHub UI), e confirme antes de marcar a PR pronta com `gh pr view <PR> --json closingIssuesReferences`.
 - **Não** crie outra branch quando o trabalho já estiver em um worktree/branch existente; use `gh issue develop <N> --base develop --name <branch>` apenas se ainda não existir branch criada para a issue.
+- **Política de merge (obrigatória, sem alternativas):**
+  - PRs de feature/fix/chore/docs → `develop`: sempre **Squash and Merge**, com título em Conventional Commits seguido de `(#<PR>)`. Nunca use rebase merge ou merge commit nesse fluxo, mesmo que a branch tenha commits organizados.
+  - `develop` → `main`: sempre **merge commit** (`Merge pull request #<PR> from <owner>/develop`). Nunca squash nem rebase nesse fluxo.
+  - O merge só acontece com aprovação do usuário.
 
 ## Architecture Rules
 
