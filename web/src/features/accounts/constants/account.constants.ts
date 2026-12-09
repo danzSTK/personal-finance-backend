@@ -36,6 +36,10 @@ export const ACCOUNT_QUERY_KEYS = {
   }) => [...ACCOUNT_QUERY_KEYS.accounts, 'summary', params] as const,
 } as const
 
+export const ACCOUNT_EXTERNAL_QUERY_KEY_PREFIXES = {
+  budgets: ['budgets'] as const,
+} as const
+
 export const ACCOUNT_TYPE_LABELS: Record<AccountType, string> = {
   CASH: 'Carteira',
   BANK: 'Conta bancária',

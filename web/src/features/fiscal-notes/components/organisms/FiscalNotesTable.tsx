@@ -7,13 +7,9 @@ import {
 import { Badge } from '@/shared/components/ui/badge'
 import { Button } from '@/shared/components/ui/button'
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/shared/components/ui/dropdown-menu'
+  ResponsiveActionMenu,
+  type ResponsiveActionMenuItem,
+} from '@/shared/components/molecules/ResponsiveActionMenu'
 import {
   Table,
   TableBody,
@@ -232,9 +228,48 @@ function FiscalNoteActionsMenu({
   onOpenTransaction,
   onUnlinkNote,
 }: FiscalNoteActionsMenuProps) {
+  const menuItems: ResponsiveActionMenuItem[] = [
+    {
+      type: 'action',
+      key: 'view-items',
+      label: 'Ver lista de compras',
+      icon: <ShoppingBag className="h-4 w-4" />,
+      onSelect: onSelectNote,
+    },
+  ]
+
+  if (onOpenTransaction) {
+    menuItems.push({
+      type: 'action',
+      key: 'open-transaction',
+      label: 'Ver despesa vinculada',
+      icon: <ReceiptText className="h-4 w-4" />,
+      onSelect: onOpenTransaction,
+    })
+  }
+
+  menuItems.push(
+    { type: 'separator', key: 'sep-danger' },
+    {
+      type: 'action',
+      key: 'unlink',
+      label: 'Desvincular NFC-e',
+      icon: <Unlink className="h-4 w-4" />,
+      variant: 'destructive',
+      disabled: isMutating,
+      onSelect: onUnlinkNote,
+    }
+  )
+
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
+    <ResponsiveActionMenu
+      title={note.issuerName}
+      menuLabel="Ações da nota fiscal"
+      description="Ações disponíveis para esta nota fiscal."
+      contentClassName="w-60"
+      stopPropagation
+      items={menuItems}
+      trigger={
         <Button
           type="button"
           variant="ghost"
@@ -246,43 +281,8 @@ function FiscalNoteActionsMenu({
         >
           <EllipsisVertical className="h-4 w-4" />
         </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent
-        align="end"
-        onClick={(event) => event.stopPropagation()}
-        className="w-60 rounded-2xl border-border bg-card p-2 text-foreground"
-      >
-        <DropdownMenuLabel className="text-xs text-muted-foreground">
-          Ações da nota fiscal
-        </DropdownMenuLabel>
-        <DropdownMenuSeparator className="bg-border" />
-        <DropdownMenuItem
-          className="cursor-pointer rounded-xl focus:bg-accent focus:text-foreground"
-          onSelect={onSelectNote}
-        >
-          <ShoppingBag className="h-4 w-4" />
-          Ver lista de compras
-        </DropdownMenuItem>
-        {onOpenTransaction ? (
-          <DropdownMenuItem
-            className="cursor-pointer rounded-xl focus:bg-accent focus:text-foreground"
-            onSelect={onOpenTransaction}
-          >
-            <ReceiptText className="h-4 w-4" />
-            Ver despesa vinculada
-          </DropdownMenuItem>
-        ) : null}
-        <DropdownMenuSeparator className="bg-border" />
-        <DropdownMenuItem
-          disabled={isMutating}
-          className="cursor-pointer rounded-xl text-destructive focus:bg-destructive/10 focus:text-destructive"
-          onSelect={onUnlinkNote}
-        >
-          <Unlink className="h-4 w-4" />
-          Desvincular NFC-e
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
+      }
+    />
   )
 }
 

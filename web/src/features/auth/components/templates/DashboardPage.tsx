@@ -13,6 +13,10 @@ import {
 import { useAccountSummary } from '@/features/accounts/api/queries'
 import { AUTH_ROUTES } from '@/features/auth/constants/auth.constants'
 import {
+  DashboardBudgetsWidget,
+  yearMonthToString,
+} from '@/features/budgets'
+import {
   usePendingTransactionRange,
   useTransactions,
 } from '@/features/transactions/api/queries'
@@ -347,6 +351,11 @@ export function DashboardPage() {
             onRetry={() => void refetchExpense()}
           />
         ) : null}
+
+        <DashboardBudgetsWidget
+          yearMonth={yearMonthToString(selectedPeriod)}
+          budgetsRoute={AUTH_ROUTES.budgets}
+        />
 
         <section className="grid gap-5 xl:grid-cols-2">
           <section

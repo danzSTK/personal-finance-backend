@@ -4,6 +4,7 @@ import { toast } from '@/shared/hooks/use-toast'
 import { showApiErrorToast } from '@/shared/errors'
 import {
   ACCOUNT_API_ENDPOINTS,
+  ACCOUNT_EXTERNAL_QUERY_KEY_PREFIXES,
   ACCOUNT_QUERY_KEYS,
 } from '../constants/account.constants'
 import type {
@@ -18,11 +19,16 @@ const accountPath = (accountId: string) =>
 const useInvalidateAccounts = () => {
   const queryClient = useQueryClient()
 
-  return () =>
-    queryClient.invalidateQueries({
+  return () => {
+    void queryClient.invalidateQueries({
       queryKey: ACCOUNT_QUERY_KEYS.accounts,
       exact: false,
     })
+    void queryClient.invalidateQueries({
+      queryKey: ACCOUNT_EXTERNAL_QUERY_KEY_PREFIXES.budgets,
+      exact: false,
+    })
+  }
 }
 
 export const useCreateAccount = () => {

@@ -101,7 +101,11 @@ const createRoot = (
   children: overrides.children ?? [],
 })
 
-const makeApiError = (code: string, statusCode = 409) => ({
+const makeApiError = (
+  code: string,
+  statusCode = 409,
+  details: Record<string, unknown> | null = null
+) => ({
   isAxiosError: true,
   response: {
     status: statusCode,
@@ -111,7 +115,7 @@ const makeApiError = (code: string, statusCode = 409) => ({
       message: 'technical message must not leak',
       path: '/categories',
       timestamp: '2026-12-04T12:00:00.000Z',
-      details: null,
+      details,
     },
   },
 })
@@ -510,4 +514,63 @@ describe('CategoryFormSheet', () => {
       expect(nameInput).toHaveValue('Restaurante')
     }
   )
+
+  it('exibe ApiErrorAlert com meses em conflito para CATEGORY_MOVE_BUDGET_LIMIT_EXCEEDED ao mover categoria sob novo pai', async () => {
+    const user = userEvent.setup()
+    const foodParent = queryState.parents[0]
+    const child = createCategory({
+      id: CHILD_MARKET_ID,
+      parentId: ROOT_FOOD_ID,
+      name: 'mercado',
+      displayName: 'Mercado',
+      colorToken: null,
+      iconKey: null,
+    })
+    const sheetState = {
+      mode: 'edit' as const,
+      category: child,
+      parent: foodParent,
+      hasKnownChildren: false,
+    }
+
+    const { rerender } = render(
+      <CategoryFormSheet state={sheetState} onOpenChange={vi.fn()} />
+    )
+
+    const dialog = screen.getByRole('dialog')
+    await user.click(
+      within(dialog).getByRole('combobox', { name: 'Categoria pai' })
+    )
+    await user.click(screen.getByRole('option', { name: /Transporte/i }))
+    await user.click(
+      within(dialog).getByRole('button', { name: 'Salvar subcategoria' })
+    )
+
+    await waitFor(() => {
+      expect(mutationState.update).toHaveBeenCalledTimes(1)
+    })
+
+    mutationState.updateError = makeApiError(
+      API_ERROR_CODES.categoryMoveBudgetLimitExceeded,
+      409,
+      {
+        conflicts: [
+          { yearMonth: '2026-12' },
+          { yearMonth: '2027-01' },
+        ],
+      }
+    )
+    rerender(<CategoryFormSheet state={sheetState} onOpenChange={vi.fn()} />)
+
+    expect(
+      within(dialog).getByText('Movimentação excede o limite do orçamento')
+    ).toBeInTheDocument()
+    expect(within(dialog).getByText(/12\/2026, 01\/2027/)).toBeInTheDocument()
+    expect(
+      within(dialog).queryByText(/technical message/i)
+    ).not.toBeInTheDocument()
+    expect(
+      within(dialog).getByRole('combobox', { name: 'Categoria pai' })
+    ).toHaveTextContent('Transporte')
+  })
 })

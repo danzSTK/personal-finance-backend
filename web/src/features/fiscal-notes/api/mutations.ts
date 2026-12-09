@@ -57,6 +57,10 @@ export const useImportFiscalNote = () => {
         queryKey: FISCAL_NOTES_EXTERNAL_QUERY_KEY_PREFIXES.dashboard,
         exact: false,
       })
+      void queryClient.invalidateQueries({
+        queryKey: FISCAL_NOTES_EXTERNAL_QUERY_KEY_PREFIXES.budgets,
+        exact: false,
+      })
     },
   })
 }

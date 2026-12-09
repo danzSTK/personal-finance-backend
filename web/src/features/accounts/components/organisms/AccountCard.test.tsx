@@ -175,7 +175,7 @@ describe('AccountCard details', () => {
     await user.click(
       screen.getByRole('button', { name: 'Abrir ações de Conta principal' })
     )
-    await user.click(screen.getByRole('menuitem', { name: 'Ver transações' }))
+    await user.click(screen.getByRole('button', { name: 'Ver transações' }))
 
     expect(onViewTransactions).toHaveBeenCalledOnce()
   })
@@ -205,7 +205,7 @@ describe('AccountCard details', () => {
     )
     expect(screen.queryByText('Planejado')).not.toBeInTheDocument()
 
-    await user.click(screen.getByRole('menuitem', { name: 'Reajustar saldo' }))
+    await user.click(screen.getByRole('button', { name: 'Reajustar saldo' }))
     expect(onAdjustBalance).toHaveBeenCalledTimes(1)
 
     const card = screen
@@ -250,7 +250,7 @@ describe('AccountCard details', () => {
       screen.getByRole('button', { name: 'Abrir ações de Conta principal' })
     )
     expect(
-      screen.queryByRole('menuitem', { name: 'Reajustar saldo' })
+      screen.queryByRole('button', { name: 'Reajustar saldo' })
     ).not.toBeInTheDocument()
     await user.keyboard('{Escape}')
 

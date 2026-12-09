@@ -89,7 +89,11 @@ const createCategory = (overrides: Partial<Category> = {}): Category => ({
   ...overrides,
 })
 
-const makeApiError = (code: string, statusCode = 409) => ({
+const makeApiError = (
+  code: string,
+  statusCode = 409,
+  details: Record<string, unknown> | null = null
+) => ({
   isAxiosError: true,
   response: {
     status: statusCode,
@@ -99,7 +103,7 @@ const makeApiError = (code: string, statusCode = 409) => ({
       message: 'technical detail must stay hidden',
       path: '/categories',
       timestamp: '2026-12-04T12:00:00.000Z',
-      details: null,
+      details,
     },
   },
 })
@@ -213,6 +217,11 @@ describe('CategoryDeleteDialogs', () => {
     const alertDialog = screen.getByRole('alertdialog')
     expect(
       within(alertDialog).getByText(
+        /lançamentos, orçamentos ou subcategorias vinculados/i
+      )
+    ).toBeInTheDocument()
+    expect(
+      within(alertDialog).getByText(
         /Esta categoria possui subcategorias vinculadas/i
       )
     ).toBeInTheDocument()
@@ -254,6 +263,67 @@ describe('CategoryDeleteDialogs', () => {
     expect(
       within(alertDialog).getByText('Esta categoria possui subcategorias')
     ).toBeInTheDocument()
+    expect(
+      within(alertDialog).queryByRole('button', {
+        name: 'Mover para outra categoria',
+      })
+    ).not.toBeInTheDocument()
+  })
+
+  it('mantém AlertDialog aberto com erro contextual e CTA Mover para outra categoria quando backend retorna CATEGORY_HAS_BUDGETS', async () => {
+    const user = userEvent.setup()
+    const onStateChange = vi.fn()
+    const category = createCategory()
+    const hasBudgetsError = makeApiError(
+      API_ERROR_CODES.categoryHasBudgets,
+      409,
+      { budgetsCount: 3 }
+    )
+
+    mutationState.deleteCategory.mockImplementation((_id, options) => {
+      options?.onError?.(hasBudgetsError)
+    })
+
+    const { rerender } = render(
+      <CategoryDeleteDialogs
+        state={{ mode: 'confirm', category }}
+        onStateChange={onStateChange}
+      />
+    )
+
+    await user.click(screen.getByRole('button', { name: 'Excluir' }))
+    expect(onStateChange).not.toHaveBeenCalled()
+
+    mutationState.deleteError = hasBudgetsError
+    rerender(
+      <CategoryDeleteDialogs
+        state={{ mode: 'confirm', category }}
+        onStateChange={onStateChange}
+      />
+    )
+
+    const alertDialog = screen.getByRole('alertdialog')
+    expect(
+      within(alertDialog).getByText(
+        'Esta categoria possui orçamentos vinculados'
+      )
+    ).toBeInTheDocument()
+    expect(
+      within(alertDialog).getByText(
+        /Esta categoria possui 3 orçamentos vinculados/i
+      )
+    ).toBeInTheDocument()
+
+    const moveButton = within(alertDialog).getByRole('button', {
+      name: 'Mover para outra categoria',
+    })
+    await user.click(moveButton)
+
+    expect(mutationState.resetDelete).toHaveBeenCalledTimes(1)
+    expect(onStateChange).toHaveBeenCalledWith({
+      mode: 'merge',
+      category,
+    })
   })
 
   it('transiciona para merge em CATEGORY_HAS_TRANSACTIONS e permite buscar/selecionar o próprio pai ou outra subcategoria', async () => {
@@ -294,8 +364,13 @@ describe('CategoryDeleteDialogs', () => {
     const dialog = screen.getByRole('dialog')
     expect(
       within(dialog).getByRole('heading', {
-        name: 'Mover lançamentos antes de excluir',
+        name: 'Mover lançamentos e orçamentos',
       })
+    ).toBeInTheDocument()
+    expect(
+      within(dialog).getByText(
+        /para receber os lançamentos e os orçamentos sem conflito de Supermercado/i
+      )
     ).toBeInTheDocument()
 
     // Source subcategory excluded; own parent included and badged as "Categoria principal"
@@ -337,6 +412,65 @@ describe('CategoryDeleteDialogs', () => {
       },
       expect.any(Object)
     )
+  })
+
+  it('exibe meses em conflito no diálogo de merge para CATEGORY_MERGE_BUDGET_CONFLICT', () => {
+    const category = createCategory()
+    mutationState.mergeError = makeApiError(
+      API_ERROR_CODES.categoryMergeBudgetConflict,
+      409,
+      { conflictingYearMonths: ['2026-12', '2027-01'] }
+    )
+
+    render(
+      <CategoryDeleteDialogs
+        state={{ mode: 'merge', category }}
+        onStateChange={vi.fn()}
+      />
+    )
+
+    const dialog = screen.getByRole('dialog')
+    expect(
+      within(dialog).getByText('Conflito de orçamentos ao mesclar')
+    ).toBeInTheDocument()
+    expect(
+      within(dialog).getByText(/12\/2026, 01\/2027/)
+    ).toBeInTheDocument()
+    expect(
+      within(dialog).queryByText(/technical detail/i)
+    ).not.toBeInTheDocument()
+  })
+
+  it('exibe meses em conflito no diálogo de merge para CATEGORY_MERGE_BUDGET_LIMIT_EXCEEDED', () => {
+    const category = createCategory()
+    mutationState.mergeError = makeApiError(
+      API_ERROR_CODES.categoryMergeBudgetLimitExceeded,
+      409,
+      {
+        conflicts: [
+          { yearMonth: '2026-12' },
+          { yearMonth: '2027-02' },
+        ],
+      }
+    )
+
+    render(
+      <CategoryDeleteDialogs
+        state={{ mode: 'merge', category }}
+        onStateChange={vi.fn()}
+      />
+    )
+
+    const dialog = screen.getByRole('dialog')
+    expect(
+      within(dialog).getByText('Mesclagem excede o limite do orçamento')
+    ).toBeInTheDocument()
+    expect(
+      within(dialog).getByText(/12\/2026, 02\/2027/)
+    ).toBeInTheDocument()
+    expect(
+      within(dialog).queryByText(/technical detail/i)
+    ).not.toBeInTheDocument()
   })
 
   it('exibe orientação vazia e desabilita Mover e excluir quando não há destinos elegíveis', () => {

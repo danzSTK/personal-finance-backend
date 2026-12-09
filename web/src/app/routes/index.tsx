@@ -31,6 +31,7 @@ import { PendingEmailVerificationPage } from '@/features/auth/components/pages/P
 import { AccountsPage } from '@/features/accounts/components/pages/AccountsPage'
 import { CategoriesPage } from '@/features/categories/components/pages/CategoriesPage'
 import { TransactionsPage } from '@/features/transactions/components/pages/TransactionsPage'
+import { BudgetsRoutePage } from '@/app/pages/BudgetsRoutePage'
 import { FiscalNotesRoutePage } from '@/app/pages/FiscalNotesRoutePage'
 import { NotificationsRoutePage } from '@/app/pages/NotificationsRoutePage'
 import { AuthCallbackPage } from '@/features/auth/components/templates/AuthCallbackPage'
@@ -42,6 +43,7 @@ const DOCUMENT_TITLE_ROUTES = [
   { path: AUTH_ROUTES.signInAlias, title: 'Entrar' },
   { path: AUTH_ROUTES.signUp, title: 'Criar conta' },
   { path: AUTH_ROUTES.dashboard, title: 'Dashboard' },
+  { path: AUTH_ROUTES.budgets, title: 'Orçamentos' },
   { path: AUTH_ROUTES.accounts, title: 'Contas' },
   { path: AUTH_ROUTES.categories, title: 'Categorias' },
   { path: AUTH_ROUTES.transactions, title: 'Transações' },
@@ -273,6 +275,15 @@ export function AppRoutes() {
             allowPendingEmailVerification
           >
             <PendingEmailVerificationPage />
+          </PrivateRoute>
+        }
+      />
+
+      <Route
+        path={AUTH_ROUTES.budgets}
+        element={
+          <PrivateRoute isBootstrappingAuth={isBootstrappingAuth}>
+            <BudgetsRoutePage />
           </PrivateRoute>
         }
       />

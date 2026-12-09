@@ -20,13 +20,9 @@ import {
   CollapsibleTrigger,
 } from '@/shared/components/ui/collapsible'
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/shared/components/ui/dropdown-menu'
+  ResponsiveActionMenu,
+  type ResponsiveActionMenuItem,
+} from '@/shared/components/molecules/ResponsiveActionMenu'
 import {
   Table,
   TableBody,
@@ -794,9 +790,98 @@ function CategoryActionsMenu({
   const restoreDisabled = isMutating || !canRestore
   const deleteDisabled = isMutating || !canManage
 
+  const menuItems: ResponsiveActionMenuItem[] = []
+
+  if (canAddSubcategory && onCreateSubcategory) {
+    menuItems.push({
+      type: 'action',
+      key: 'create-subcategory',
+      label: 'Nova subcategoria',
+      icon: <FolderPlus className="h-4 w-4" aria-hidden="true" />,
+      disabled: isMutating,
+      onSelect: onCreateSubcategory,
+    })
+  }
+
+  if (!category.isArchived) {
+    menuItems.push({
+      type: 'action',
+      key: 'edit',
+      label: 'Editar',
+      icon: <Edit3 className="h-4 w-4" aria-hidden="true" />,
+      disabled: editDisabled,
+      onSelect: onEdit,
+    })
+  }
+
+  if (canPromoteChild && onPromote) {
+    menuItems.push({
+      type: 'action',
+      key: 'promote',
+      label: 'Tornar principal',
+      icon: <ArrowUpRight className="h-4 w-4" aria-hidden="true" />,
+      disabled: isMutating,
+      onSelect: onPromote,
+    })
+  }
+
+  if (category.isArchived) {
+    menuItems.push({
+      type: 'action',
+      key: 'unarchive',
+      label: 'Restaurar',
+      icon: <RotateCcw className="h-4 w-4" aria-hidden="true" />,
+      disabled: restoreDisabled,
+      title: isRestoreBlockedByArchivedParent
+        ? 'Restaure a categoria principal antes de restaurar esta subcategoria.'
+        : undefined,
+      hint: isRestoreBlockedByArchivedParent
+        ? 'Restaure a categoria principal primeiro'
+        : undefined,
+      onSelect: onUnarchive,
+    })
+  } else {
+    menuItems.push({
+      type: 'action',
+      key: 'archive',
+      label: 'Arquivar',
+      icon: <Archive className="h-4 w-4" aria-hidden="true" />,
+      disabled: archiveDisabled,
+      title: hasActiveChildren
+        ? 'Arquive ou mova as subcategorias ativas antes de arquivar esta categoria.'
+        : undefined,
+      hint: hasActiveChildren
+        ? 'Arquive ou mova as subcategorias ativas primeiro'
+        : undefined,
+      onSelect: onArchive,
+    })
+  }
+
+  menuItems.push(
+    { type: 'separator', key: 'sep-danger' },
+    {
+      type: 'action',
+      key: 'delete',
+      label: 'Excluir',
+      icon: <Trash2 className="h-4 w-4" aria-hidden="true" />,
+      variant: 'destructive',
+      disabled: deleteDisabled,
+      onSelect: onDelete,
+    }
+  )
+
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
+    <ResponsiveActionMenu
+      title={category.displayName}
+      menuLabel={isChild ? 'Ações da subcategoria' : 'Ações da categoria'}
+      description={
+        isChild
+          ? 'Ações disponíveis para esta subcategoria.'
+          : 'Ações disponíveis para esta categoria.'
+      }
+      contentClassName="w-64"
+      items={menuItems}
+      trigger={
         <Button
           type="button"
           variant="ghost"
@@ -807,103 +892,7 @@ function CategoryActionsMenu({
         >
           <EllipsisVertical className="h-4 w-4" aria-hidden="true" />
         </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent
-        align="end"
-        className="w-64 rounded-2xl border-border bg-card p-2 text-foreground"
-      >
-        <DropdownMenuLabel className="text-xs text-muted-foreground">
-          {isChild ? 'Ações da subcategoria' : 'Ações da categoria'}
-        </DropdownMenuLabel>
-        <DropdownMenuSeparator className="bg-border" />
-
-        {canAddSubcategory ? (
-          <DropdownMenuItem
-            className="rounded-xl focus:bg-accent focus:text-foreground"
-            disabled={isMutating}
-            onSelect={onCreateSubcategory}
-          >
-            <FolderPlus className="h-4 w-4" aria-hidden="true" />
-            Nova subcategoria
-          </DropdownMenuItem>
-        ) : null}
-
-        {!category.isArchived ? (
-          <DropdownMenuItem
-            className="rounded-xl focus:bg-accent focus:text-foreground"
-            disabled={editDisabled}
-            onSelect={onEdit}
-          >
-            <Edit3 className="h-4 w-4" aria-hidden="true" />
-            Editar
-          </DropdownMenuItem>
-        ) : null}
-
-        {canPromoteChild ? (
-          <DropdownMenuItem
-            className="rounded-xl focus:bg-accent focus:text-foreground"
-            disabled={isMutating}
-            onSelect={onPromote}
-          >
-            <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
-            Tornar principal
-          </DropdownMenuItem>
-        ) : null}
-
-        {category.isArchived ? (
-          <DropdownMenuItem
-            className="flex-col items-start gap-0.5 rounded-xl focus:bg-accent focus:text-foreground"
-            disabled={restoreDisabled}
-            title={
-              isRestoreBlockedByArchivedParent
-                ? 'Restaure a categoria principal antes de restaurar esta subcategoria.'
-                : undefined
-            }
-            onSelect={onUnarchive}
-          >
-            <span className="flex items-center gap-2">
-              <RotateCcw className="h-4 w-4" aria-hidden="true" />
-              Restaurar
-            </span>
-            {isRestoreBlockedByArchivedParent ? (
-              <span className="pl-6 text-[11px] leading-4 text-muted-foreground">
-                Restaure a categoria principal primeiro
-              </span>
-            ) : null}
-          </DropdownMenuItem>
-        ) : (
-          <DropdownMenuItem
-            className="flex-col items-start gap-0.5 rounded-xl focus:bg-accent focus:text-foreground"
-            disabled={archiveDisabled}
-            title={
-              hasActiveChildren
-                ? 'Arquive ou mova as subcategorias ativas antes de arquivar esta categoria.'
-                : undefined
-            }
-            onSelect={onArchive}
-          >
-            <span className="flex items-center gap-2">
-              <Archive className="h-4 w-4" aria-hidden="true" />
-              Arquivar
-            </span>
-            {hasActiveChildren ? (
-              <span className="pl-6 text-[11px] leading-4 text-muted-foreground">
-                Arquive ou mova as subcategorias ativas primeiro
-              </span>
-            ) : null}
-          </DropdownMenuItem>
-        )}
-
-        <DropdownMenuSeparator className="bg-border" />
-        <DropdownMenuItem
-          className="rounded-xl text-destructive focus:bg-destructive/10 focus:text-destructive"
-          disabled={deleteDisabled}
-          onSelect={onDelete}
-        >
-          <Trash2 className="h-4 w-4" aria-hidden="true" />
-          Excluir
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
+      }
+    />
   )
 }

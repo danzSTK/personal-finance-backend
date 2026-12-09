@@ -12,6 +12,7 @@ import {
   ReceiptText,
   Settings,
   Tags,
+  Target,
   WalletCards,
 } from 'lucide-react'
 import { useLocation, useNavigate } from 'react-router-dom'
@@ -55,6 +56,7 @@ import { getUserInitials, resolveUserFullName } from '../../utils/user'
 
 type MainSection =
   | 'dashboard'
+  | 'budgets'
   | 'accounts'
   | 'categories'
   | 'transactions'
@@ -83,6 +85,13 @@ const primaryNavigation: Array<{
     description: 'Visão geral',
     icon: <LayoutDashboard className="h-4 w-4" />,
     route: AUTH_ROUTES.dashboard,
+  },
+  {
+    id: 'budgets',
+    label: 'Orçamentos',
+    description: 'Limites e saldo livre',
+    icon: <Target className="h-4 w-4" />,
+    route: AUTH_ROUTES.budgets,
   },
   {
     id: 'accounts',
@@ -419,6 +428,7 @@ const SidebarContent = ({
           )}
           title={isCollapsed ? item.label : undefined}
           aria-label={item.label}
+          aria-current={activeSection === item.id ? 'page' : undefined}
         >
           <span
             className={cn(
@@ -642,6 +652,7 @@ const MobileBottomNavigation = ({
 }: MobileBottomNavigationProps) => {
   const [isQuickActionsOpen, setIsQuickActionsOpen] = useState(false)
   const isMoreActive = [
+    'accounts',
     'notifications',
     'fiscal-notes',
     'categories',
@@ -707,11 +718,11 @@ const MobileBottomNavigation = ({
           />
 
           <MobileNavButton
-            label="Contas"
-            icon={<WalletCards className="h-5 w-5" />}
-            isActive={activeSection === 'accounts'}
+            label="Orçamentos"
+            icon={<Target className="h-5 w-5" />}
+            isActive={activeSection === 'budgets'}
             disabled={isQuickActionsOpen}
-            onClick={() => onNavigate(AUTH_ROUTES.accounts)}
+            onClick={() => onNavigate(AUTH_ROUTES.budgets)}
           />
           <MobileNavButton
             label="Mais"
@@ -743,6 +754,13 @@ const MobileBottomNavigation = ({
 
           <div className="mt-5">
             <div className="overflow-hidden rounded-2xl border border-border bg-background">
+              <MobileMoreMenuItem
+                label="Contas"
+                description="Carteiras e bancos"
+                icon={<WalletCards className="h-4 w-4" />}
+                isActive={activeSection === 'accounts'}
+                onClick={() => onNavigate(AUTH_ROUTES.accounts)}
+              />
               <MobileMoreMenuItem
                 label="Notificações"
                 description={
@@ -820,7 +838,7 @@ const MobileNavButton = ({
     disabled={disabled}
     aria-label={ariaLabel}
     className={cn(
-      'flex min-w-0 flex-col items-center gap-1 rounded-2xl px-1 py-2 text-xs font-medium transition focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card disabled:pointer-events-none disabled:opacity-30',
+      'flex min-h-11 min-w-0 flex-col items-center justify-center gap-1 rounded-2xl px-1 py-2 text-xs font-medium transition focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card disabled:pointer-events-none disabled:opacity-30',
       isActive
         ? 'bg-primary/15 text-primary'
         : 'text-muted-foreground hover:bg-secondary hover:text-foreground'
@@ -864,13 +882,14 @@ const MobileMoreMenuItem = ({
   <button
     type="button"
     className={cn(
-      'flex w-full items-center gap-3 border-b border-border px-4 py-3 text-left transition last:border-b-0 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60',
+      'flex min-h-11 w-full items-center gap-3 border-b border-border px-4 py-3 text-left transition last:border-b-0 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60',
       isActive && 'bg-primary/15',
       isDestructive
         ? 'text-destructive hover:bg-destructive/10'
         : 'text-foreground hover:bg-secondary'
     )}
     disabled={disabled}
+    aria-current={isActive ? 'page' : undefined}
     onClick={onClick}
   >
     <span

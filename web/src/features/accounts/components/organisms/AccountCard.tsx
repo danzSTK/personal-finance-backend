@@ -29,13 +29,9 @@ import { Button } from '@/shared/components/ui/button'
 import { cn } from '@/shared/lib/utils'
 import { formatCurrencyFromCents } from '@/shared/utils/formatters'
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/shared/components/ui/dropdown-menu'
+  ResponsiveActionMenu,
+  type ResponsiveActionMenuItem,
+} from '@/shared/components/molecules/ResponsiveActionMenu'
 import {
   Dialog,
   DialogContent,
@@ -605,13 +601,87 @@ function AccountActionsMenu({
   onSetDefault,
   onViewTransactions,
 }: AccountActionsMenuProps) {
+  const menuItems: ResponsiveActionMenuItem[] = []
+
+  if (!isArchived) {
+    menuItems.push({
+      type: 'action',
+      key: 'edit',
+      label: 'Editar',
+      icon: <Edit3 className="h-4 w-4" />,
+      onSelect: onEdit,
+    })
+  }
+
+  if (canDefault) {
+    menuItems.push({
+      type: 'action',
+      key: 'set-default',
+      label: 'Tornar padrão',
+      icon: <Star className="h-4 w-4" />,
+      disabled: isMutating,
+      onSelect: onSetDefault,
+    })
+  }
+
+  if (menuItems.length > 0) {
+    menuItems.push({ type: 'separator', key: 'sep-primary' })
+  }
+
+  menuItems.push({
+    type: 'action',
+    key: 'view-transactions',
+    label: 'Ver transações',
+    icon: <ReceiptText className="h-4 w-4" />,
+    onSelect: onViewTransactions,
+  })
+
+  if (!isArchived) {
+    menuItems.push({
+      type: 'action',
+      key: 'adjust-balance',
+      label: 'Reajustar saldo',
+      icon: <SlidersHorizontal className="h-4 w-4" />,
+      disabled: isMutating,
+      onSelect: onAdjustBalance,
+    })
+  }
+
+  menuItems.push({ type: 'separator', key: 'sep-status' })
+
+  if (isArchived) {
+    menuItems.push({
+      type: 'action',
+      key: 'unarchive',
+      label: 'Restaurar',
+      icon: <RotateCcw className="h-4 w-4" />,
+      disabled: isMutating,
+      onSelect: onUnarchive,
+    })
+  } else {
+    menuItems.push({
+      type: 'action',
+      key: 'archive',
+      label: 'Arquivar',
+      icon: <Archive className="h-4 w-4" />,
+      variant: 'destructive',
+      disabled: !canArchive || isMutating,
+      onSelect: onArchive,
+    })
+  }
+
   return (
     <div
       onClick={(event) => event.stopPropagation()}
       onKeyDown={(event) => event.stopPropagation()}
     >
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
+      <ResponsiveActionMenu
+        title={accountName}
+        menuLabel="Ações da conta"
+        description="Ações disponíveis para esta conta."
+        stopPropagation
+        items={menuItems}
+        trigger={
           <Button
             type="button"
             variant="ghost"
@@ -621,79 +691,8 @@ function AccountActionsMenu({
           >
             <EllipsisVertical className="h-4 w-4" />
           </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent
-          align="end"
-          className="w-60 border-border bg-card text-foreground"
-        >
-          <DropdownMenuLabel className="text-xs text-muted-foreground">
-            Ações da conta
-          </DropdownMenuLabel>
-
-          {!isArchived ? (
-            <DropdownMenuItem
-              className="focus:bg-accent focus:text-foreground"
-              onSelect={onEdit}
-            >
-              <Edit3 className="h-4 w-4" />
-              Editar
-            </DropdownMenuItem>
-          ) : null}
-
-          {canDefault ? (
-            <DropdownMenuItem
-              className="focus:bg-accent focus:text-foreground"
-              disabled={isMutating}
-              onSelect={onSetDefault}
-            >
-              <Star className="h-4 w-4" />
-              Tornar padrão
-            </DropdownMenuItem>
-          ) : null}
-
-          <DropdownMenuSeparator className="bg-border" />
-
-          <DropdownMenuItem
-            className="focus:bg-accent focus:text-foreground"
-            onSelect={onViewTransactions}
-          >
-            <ReceiptText className="h-4 w-4" />
-            Ver transações
-          </DropdownMenuItem>
-          {!isArchived ? (
-            <DropdownMenuItem
-              className="focus:bg-accent focus:text-foreground"
-              disabled={isMutating}
-              onSelect={onAdjustBalance}
-            >
-              <SlidersHorizontal className="h-4 w-4" />
-              Reajustar saldo
-            </DropdownMenuItem>
-          ) : null}
-
-          <DropdownMenuSeparator className="bg-border" />
-
-          {isArchived ? (
-            <DropdownMenuItem
-              className="focus:bg-accent focus:text-foreground"
-              disabled={isMutating}
-              onSelect={onUnarchive}
-            >
-              <RotateCcw className="h-4 w-4" />
-              Restaurar
-            </DropdownMenuItem>
-          ) : (
-            <DropdownMenuItem
-              className="text-destructive focus:bg-destructive/10 focus:text-destructive"
-              disabled={!canArchive || isMutating}
-              onSelect={onArchive}
-            >
-              <Archive className="h-4 w-4" />
-              Arquivar
-            </DropdownMenuItem>
-          )}
-        </DropdownMenuContent>
-      </DropdownMenu>
+        }
+      />
     </div>
   )
 }

@@ -28,6 +28,10 @@ const proxyConfig = {
     target: 'http://localhost:3000',
     bypass: htmlBypass,
   },
+  '/budgets': {
+    target: 'http://localhost:3000',
+    bypass: htmlBypass,
+  },
 }
 
 export default defineConfig({

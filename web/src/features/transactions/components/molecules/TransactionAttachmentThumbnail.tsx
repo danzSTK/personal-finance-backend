@@ -7,13 +7,7 @@ import {
   MoreVertical,
   Trash2,
 } from 'lucide-react'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/shared/components/ui/dropdown-menu'
+import { ResponsiveActionMenu } from '@/shared/components/molecules/ResponsiveActionMenu'
 import { Button } from '@/shared/components/ui/button'
 import { cn } from '@/shared/lib/utils'
 import type { TransactionAttachment } from '../../types/transaction-attachment.types'
@@ -126,8 +120,41 @@ export function TransactionAttachmentThumbnail({
 
       {/* Menu de Ações (Canto superior direito) */}
       <div className="absolute top-1.5 right-1.5 z-10">
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
+        <ResponsiveActionMenu
+          title={`Comprovante ${index + 1}`}
+          menuLabel=""
+          description="Reordene ou remova este comprovante."
+          contentClassName="w-48"
+          stopPropagation
+          items={[
+            {
+              type: 'action',
+              key: 'move-earlier',
+              label: 'Mover para esquerda',
+              icon: <ArrowLeft className="h-4 w-4" />,
+              disabled: isFirst || isMutating,
+              onSelect: () => onMoveEarlier?.(),
+            },
+            {
+              type: 'action',
+              key: 'move-later',
+              label: 'Mover para direita',
+              icon: <ArrowRight className="h-4 w-4" />,
+              disabled: isLast || isMutating,
+              onSelect: () => onMoveLater?.(),
+            },
+            { type: 'separator', key: 'sep-danger' },
+            {
+              type: 'action',
+              key: 'delete',
+              label: 'Excluir comprovante',
+              icon: <Trash2 className="h-4 w-4" />,
+              variant: 'destructive',
+              disabled: isMutating,
+              onSelect: () => onDelete(attachment.id),
+            },
+          ]}
+          trigger={
             <Button
               type="button"
               variant="ghost"
@@ -137,38 +164,8 @@ export function TransactionAttachmentThumbnail({
             >
               <MoreVertical className="h-3.5 w-3.5" />
             </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-48">
-            <DropdownMenuItem
-              disabled={isFirst || isMutating}
-              onClick={onMoveEarlier}
-              className="cursor-pointer gap-2"
-            >
-              <ArrowLeft className="h-4 w-4" />
-              <span>Mover para esquerda</span>
-            </DropdownMenuItem>
-
-            <DropdownMenuItem
-              disabled={isLast || isMutating}
-              onClick={onMoveLater}
-              className="cursor-pointer gap-2"
-            >
-              <ArrowRight className="h-4 w-4" />
-              <span>Mover para direita</span>
-            </DropdownMenuItem>
-
-            <DropdownMenuSeparator />
-
-            <DropdownMenuItem
-              disabled={isMutating}
-              onClick={() => onDelete(attachment.id)}
-              className="cursor-pointer gap-2 text-destructive focus:bg-destructive/10 focus:text-destructive"
-            >
-              <Trash2 className="h-4 w-4" />
-              <span>Excluir comprovante</span>
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+          }
+        />
       </div>
     </div>
   )

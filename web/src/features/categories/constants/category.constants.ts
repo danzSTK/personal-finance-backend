@@ -80,6 +80,7 @@ export const CATEGORY_QUERY_KEYS = {
 
 export const CATEGORY_EXTERNAL_QUERY_KEY_PREFIXES = {
   transactions: ['transactions'] as const,
+  budgets: ['budgets'] as const,
 } as const
 
 export const CATEGORY_TYPE_LABELS: Record<CategoryType, string> = {
