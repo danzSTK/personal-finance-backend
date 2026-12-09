@@ -26,6 +26,7 @@ Tabelas internas criadas pelo TypeORM, como a tabela de controle de migrations, 
 | `password_change_events` | Eventos de segurança usados para auditoria e limites da alteração de senha. |
 | `accounts`        | Contas financeiras do usuário, como `CASH`, `BANK`, `CREDIT_CARD` e `INVESTMENT`.   |
 | `categories`      | Categorias financeiras e técnicas do usuário, incluindo receita, despesa, transferência, ajuste e investimento. |
+| `budgets`         | Orçamentos mensais (`YYYY-MM`) de despesas definidos por categoria raiz ou subcategoria. |
 | `transactions`    | Movimentações financeiras registradas para usuário, conta e categoria.              |
 | `transaction_attachments` | Galeria e associação de comprovantes/anexos às transações.           |
 | `fiscal_notes`    | Notas fiscais eletrônicas de consumidor (`NFC-e`) sanitizadas e vinculadas a despesas. |
@@ -64,6 +65,7 @@ Representa a identidade principal do usuário. É a raiz que conecta autenticaç
 | `status` | `varchar(50)` | `not null default 'PENDING_PROFILE'` | Estado operacional do usuário: `PENDING_PROFILE`, `PENDING_EMAIL_VERIFICATION`, `ACTIVE` ou `BLOCKED`. |
 | `avatar_asset_id` | `uuid` | `nullable` | Referência ao asset que representa o avatar atual do usuário. |
 | `credential_version` | `integer` | `not null default 1` | Versão durável incluída nos JWTs; seu incremento revoga logicamente todos os tokens anteriores. |
+| `timezone` | `varchar(64)` | `not null default 'America/Sao_Paulo'` | Identificador IANA oficial do fuso horário do usuário usado para calcular a data civil ("hoje") e a competência mensal sem distorção de virada em UTC. |
 | `last_changelog_seen_at` | `timestamptz` | `nullable` | Instante UTC da última confirmação de leitura do changelog pelo usuário; `null` enquanto nunca confirmada. |
 | `created_at` | `timestamptz` | `not null default now()` | Quando o usuário foi criado. |
 | `updated_at` | `timestamptz` | `not null default now()` | Última atualização do usuário. |
@@ -75,6 +77,7 @@ Representa a identidade principal do usuário. É a raiz que conecta autenticaç
 | `PK_users` | primary key | `id` | Garante identidade única da linha. |
 | `CHK_users_status` | check | `status IN ('PENDING_PROFILE', 'PENDING_EMAIL_VERIFICATION', 'ACTIVE', 'BLOCKED')` | Impede estados de usuário fora do contrato do domínio. |
 | `CHK_users_credential_version` | check | `credential_version > 0` | Mantém a versão usada para revogação global em um domínio válido. |
+| `CHK_users_timezone_format` | check (`NOT VALID`) | `timezone ~ '^[A-Za-z0-9_+-]+(/[A-Za-z0-9_+-]+){0,2}$'` | Impõe formato sintático IANA seguro enquanto o catálogo oficial permanece sob governança exclusiva do backend. Adicionada como `NOT VALID` na migration `1789300000000-AddUserTimezoneAndBudgets.ts` (sem scan sob `ACCESS EXCLUSIVE` em `users`), protegendo imediatamente todas as novas escritas; validação posterior (`VALIDATE CONSTRAINT` sob `SHARE UPDATE EXCLUSIVE`) rastreada em [`DB-COMPAT-004`](../architecture/compatibility.md). |
 | `UQ_074a1f262efaca6aba16f7ed920` | unique | `user_name` | Evita dois usuários com o mesmo `user_name`. A entidade declara o nome lógico `UQ_user_name`, mas a migration histórica criou esse nome automático. |
 | `UQ_users_avatar_asset_id` | unique | `avatar_asset_id` | Impede que o mesmo asset seja usado como avatar atual por usuários diferentes. |
 | `FK_users_avatar_asset` | foreign key | `avatar_asset_id -> assets.id ON DELETE SET NULL` | Mantém o usuário válido caso uma linha de asset seja removida fisicamente. |
@@ -95,6 +98,7 @@ Representa a identidade principal do usuário. É a raiz que conecta autenticaç
 | `password_change_events.user_id -> users.id` | `ON DELETE CASCADE` | Remove eventos de alteração de senha quando o usuário é removido. |
 | `accounts.user_id -> users.id` | `ON DELETE CASCADE` | Remove contas quando o usuário é removido. |
 | `categories.user_id -> users.id` | `ON DELETE CASCADE` | Remove categorias quando o usuário é removido. |
+| `budgets.user_id -> users.id` | `ON DELETE CASCADE` | Remove orçamentos quando o usuário é removido. |
 | `transactions.user_id -> users.id` | `ON DELETE CASCADE` | Remove transações quando o usuário é removido. |
 | `assets.user_id -> users.id` | `ON DELETE RESTRICT` | Exige que os objetos do usuário sejam tratados antes de remover sua identidade. |
 | `fiscal_notes.user_id -> users.id` | `ON DELETE RESTRICT` | Impede remoção física de usuário enquanto houver notas fiscais associadas. |
@@ -402,6 +406,7 @@ Mesmo categorias técnicas pertencem a um usuário. Isso mantém isolamento mult
 | --- | --- | --- |
 | `categories.user_id -> users.id` | `ON DELETE CASCADE` | Remove categorias quando o usuário é removido. |
 | `categories.parent_id -> categories.id` | `ON DELETE NO ACTION` | Impede exclusão direta de categoria pai que ainda possui subcategorias, preservando exclusão em cascata via `users.id` (`ON DELETE CASCADE`). |
+| `budgets.category_id -> categories.id` | `ON DELETE NO ACTION` | Impede exclusão direta de categoria que ainda possui orçamentos vinculados, preservando exclusão em cascata via `users.id` (`ON DELETE CASCADE`). |
 
 ### Triggers
 
@@ -409,8 +414,62 @@ Mesmo categorias técnicas pertencem a um usuário. Isso mantém isolamento mult
 | --- | --- | --- |
 | `trg_categories_updated_at` | `set_updated_at()` | Atualiza `updated_at` automaticamente em updates. |
 | `trg_categories_validate_hierarchy` | `validate_category_hierarchy()` | `BEFORE INSERT OR UPDATE OF parent_id, user_id, type, is_system, is_archived` — garante no banco profundidade máxima de 2 níveis, mesmo `user_id`, mesmo `type`, pai não sistêmico/não técnico, impossibilidade de categoria sistêmica/técnica ter pai, impedimento de alterar `user_id`, `type` ou `is_system` de raiz com filhas e proteção de ciclo de vida pai/filha em `is_archived` (impede arquivar pai com subcategoria ativa e criar/reativar subcategoria ativa sob pai arquivado, com `SELECT ... FOR SHARE` no pai). |
+| `trg_categories_validate_budget_integrity` | `validate_category_budget_integrity()` | `BEFORE UPDATE OF user_id, type, is_system, parent_id` — impede alterar `user_id`, `type` (para diferente de `EXPENSE`) ou `is_system` (para `true`) de categoria com orçamentos vinculados e bloqueia mudança de `parent_id` caso a soma das subcategorias sob a nova categoria pai exceda o orçamento da pai em qualquer `year_month` (com lock `FOR UPDATE` no novo pai). |
 
 Mais detalhes de domínio estão em [Categories](../categories/README.md).
+
+## `budgets`
+
+Representa orçamentos mensais (`year_month` no formato `YYYY-MM`) configurados por categoria raiz ou subcategoria gerenciável de despesa (`EXPENSE`).
+
+### Colunas
+
+| Coluna | Tipo | Nulo/default | Responsabilidade |
+| --- | --- | --- | --- |
+| `id` | `uuid` | `default gen_random_uuid()` | Identificador interno do orçamento. |
+| `user_id` | `uuid` | `not null` | Dono do orçamento para isolamento multi-tenant. |
+| `category_id` | `uuid` | `not null` | Categoria raiz ou subcategoria `EXPENSE` vinculada ao teto mensal. |
+| `year_month` | `varchar(7)` | `not null` | Competência civil do orçamento no formato estrito `YYYY-MM` (ano `1000`–`9999`, mês `01`–`12`). |
+| `limit_cents` | `bigint` | `not null` | Teto mensal em centavos inteiros estritamente positivo (`> 0`). |
+| `created_at` | `timestamptz` | `not null default now()` | Quando o orçamento foi criado. |
+| `updated_at` | `timestamptz` | `not null default now()` | Última atualização do orçamento. |
+
+### Constraints
+
+| Nome | Tipo | Regra | Utilidade |
+| --- | --- | --- | --- |
+| `PK_budgets` | primary key | `id` | Garante identidade única da linha. |
+| `FK_budgets_user` | foreign key | `user_id -> users.id ON DELETE CASCADE` | Garante ownership e acompanha exclusão em cascata do usuário. |
+| `FK_budgets_category` | foreign key | `category_id -> categories.id ON DELETE NO ACTION` | Bloqueia deleção física direta de categoria com orçamentos (`23503`), preservando `DELETE FROM users` em cascata. |
+| `UQ_budgets_user_category_month` | unique | `(user_id, category_id, year_month)` | Garante no máximo um orçamento por usuário, categoria e competência mensal. |
+| `CHK_budgets_limit_cents` | check | `limit_cents > 0` | Impede tetos zerados ou negativos no banco. |
+| `CHK_budgets_year_month` | check | `year_month ~ '^[1-9][0-9]{3}-(0[1-9]|1[0-2])$'` | Impede competências inválidas e bloqueia ano `0000` (que falharia em conversões `::date`). |
+
+### Índices
+
+| Nome | Colunas/filtro | Utilidade |
+| --- | --- | --- |
+| `idx_budgets_user_month` | `(user_id, year_month)` | Consulta principal dos orçamentos de um usuário em uma competência (`GET /budgets?yearMonth=...` e cópia mensal). |
+| `idx_budgets_category_user_month` | `(category_id, user_id, year_month)` | Cobre a FK `FK_budgets_category` (evita seq scan ao excluir categoria) e acelera validações de lifecycle (`hasBudgets`, merge e triggers). |
+
+### Relacionamentos
+
+| Relacionamento | Regra | Utilidade |
+| --- | --- | --- |
+| `budgets.user_id -> users.id` | `ON DELETE CASCADE` | Remove orçamentos quando o usuário é excluído. |
+| `budgets.category_id -> categories.id` | `ON DELETE NO ACTION` | Impede exclusão direta de categoria com orçamentos mantendo remoção atômica via `users`. |
+
+### Triggers
+
+| Nome | Função | Utilidade |
+| --- | --- | --- |
+| `trg_budgets_updated_at` | `set_updated_at()` | Atualiza `updated_at` automaticamente em updates. |
+| `trg_budgets_validate_integrity` | `validate_budget_integrity()` | `BEFORE INSERT OR UPDATE OF user_id, category_id, year_month, limit_cents` — aplica lock `FOR UPDATE` determinístico em `categories` (`ORDER BY id ASC`), garante ownership (`category.user_id = NEW.user_id`), elegibilidade (`type = 'EXPENSE'`, `is_system = false`, `is_archived = false`) e a invariante hierárquica `sum(childrenLimits) <= parentLimit` nos dois sentidos. |
+
+### Regras de Integridade
+
+- Um usuário pode orçar apenas a Categoria Pai, apenas Subcategorias, ou ambos simultaneamente no mesmo `year_month`, desde que $\sum \text{limit\_cents}(\text{filhas}) \le \text{limit\_cents}(\text{pai})$ quando a Pai possuir orçamento naquele mês.
+- `DELETE` em `budgets` é permitido mesmo quando a categoria vinculada está arquivada (`is_archived = true`), enquanto `INSERT` e `UPDATE` ficam bloqueados pela trigger.
 
 ## `transactions`
 
@@ -837,6 +896,7 @@ Usada por:
 - `trg_account_templates_updated_at`
 - `trg_accounts_updated_at`
 - `trg_categories_updated_at`
+- `trg_budgets_updated_at`
 - `trg_transactions_updated_at`
 - `trg_transaction_attachments_updated_at`
 - `trg_fiscal_notes_updated_at`
@@ -859,6 +919,34 @@ Responsabilidade:
 Usada por:
 
 - `trg_categories_validate_hierarchy` (`BEFORE INSERT OR UPDATE OF parent_id, user_id, type, is_system, is_archived ON categories FOR EACH ROW`)
+
+### `validate_budget_integrity()`
+
+Função PL/pgSQL criada pela migration `1789300000000-AddUserTimezoneAndBudgets.ts` para garantir no PostgreSQL elegibilidade, isolamento multi-tenant, serialização determinística de concorrência e invariante hierárquica dos orçamentos mensais.
+
+Responsabilidade:
+
+- Localizar a categoria alvo (`NEW.category_id`) e adquirir locks `SELECT ... FOR UPDATE` em `categories` (categoria + `parent_id`, quando subcategoria) em ordem crescente de `id` (`ORDER BY id ASC`), prevenindo *write-skew* sob `READ COMMITTED` e deadlocks por inversão de lock (revalidando caso `parent_id` mude concorrentemente antes do lock).
+- Exigir que a categoria pertença ao mesmo `user_id` (`v_category.user_id = NEW.user_id`), seja de despesa gerenciável (`type = 'EXPENSE'` e `is_system = false`) e esteja ativa (`is_archived = false`).
+- Quando categoria raiz (`parent_id IS NULL`): validar que `NEW.limit_cents >= SUM(limit_cents)` das subcategorias já orçadas no mesmo `(user_id, year_month)`.
+- Quando subcategoria (`parent_id IS NOT NULL`): se a Categoria Pai possuir orçamento no mesmo `(user_id, year_month)`, validar que `SUM(irmãs) + NEW.limit_cents <= parent.limit_cents`.
+
+Usada por:
+
+- `trg_budgets_validate_integrity` (`BEFORE INSERT OR UPDATE OF user_id, category_id, year_month, limit_cents ON budgets FOR EACH ROW`)
+
+### `validate_category_budget_integrity()`
+
+Função PL/pgSQL criada pela migration `1789300000000-AddUserTimezoneAndBudgets.ts` para impedir que alterações estruturais em `categories` violem orçamentos já persistidos.
+
+Responsabilidade:
+
+- Quando `UPDATE` em `categories` alterar `user_id`, `type` ou `is_system`: bloquear a alteração caso existam linhas em `budgets` vinculadas à categoria (`category_id = NEW.id`) e a mudança altere `user_id`, troque `type` para algo diferente de `'EXPENSE'` ou torne `is_system = true`.
+- Quando `UPDATE` em `categories` definir ou alterar `parent_id` (`NEW.parent_id IS NOT NULL AND NEW.parent_id IS DISTINCT FROM OLD.parent_id`): travar `NEW.parent_id` com `SELECT ... FOR UPDATE` e verificar se, em algum `year_month` em que a categoria movida e o novo pai possuam orçamento, a soma projetada das subcategorias ultrapassaria `b_parent.limit_cents`.
+
+Usada por:
+
+- `trg_categories_validate_budget_integrity` (`BEFORE UPDATE OF user_id, type, is_system, parent_id ON categories FOR EACH ROW`)
 
 ### `accounts_account_type_enum`
 
@@ -886,3 +974,5 @@ Utilidade:
 - O banco protege FKs simples para account/category; ownership multi-tenant entre `transactions.user_id`, accounts e categories ainda deve ser validado na aplicação.
 - `email_messages` é tabela operacional de envio. Ela não deve ser tratada como recurso multi-tenant de usuário sem uma spec futura que adicione ownership explícito ou defina uma política de exposição segura.
 - `trg_categories_validate_hierarchy` (`validate_category_hierarchy()`) concentra **propositalmente** regras de hierarquia e ciclo de vida de arquivamento pai/filha (`is_archived`) no PostgreSQL (além da camada de aplicação), para defense-in-depth e proteção em rollbacks N/N+1. Qualquer alteração futura nas regras de negócio de hierarquia ou arquivamento de `categories` exige revisão conjunta dessa trigger.
+- `trg_budgets_validate_integrity` (`validate_budget_integrity()`) e `trg_categories_validate_budget_integrity` (`validate_category_budget_integrity()`) concentram **propositalmente** a invariante `sum(childrenLimits) <= parentLimit` e as restrições de elegibilidade/ownership de orçamento (`type = 'EXPENSE'`, `is_system = false`, `is_archived = false`, mesmo `user_id`) como defense-in-depth no PostgreSQL, utilizando locks `FOR UPDATE` em `ORDER BY id ASC`. Qualquer evolução futura nas regras de hierarquia ou elegibilidade de `budgets` exige revisão conjunta da camada de aplicação e dessas triggers.
+- `users.timezone` usa uma constraint sintática genérica (`CHK_users_timezone_format`) no PostgreSQL enquanto o catálogo oficial de fusos suportados (`SUPPORTED_USER_TIMEZONES`) permanece sob governança exclusiva do backend, evitando migrations a cada novo fuso adicionado. Essa constraint foi criada como `NOT VALID` na migration `1789300000000-AddUserTimezoneAndBudgets.ts` (operação O(1) metadata-only que protege imediatamente todos os novos `INSERT`/`UPDATE` sem reter lock `ACCESS EXCLUSIVE` durante scan em `users`), com validação posterior (`ALTER TABLE "users" VALIDATE CONSTRAINT "CHK_users_timezone_format"` sob `SHARE UPDATE EXCLUSIVE`) rastreada em `DB-COMPAT-004` em `docs/architecture/compatibility.md`.

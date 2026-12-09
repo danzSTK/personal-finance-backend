@@ -1,4 +1,6 @@
 import {
+  DEFAULT_USER_TIMEZONE,
+  SupportedUserTimezone,
   USER_FIRST_NAME_MAX_LENGTH,
   USER_FIRST_NAME_MIN_LENGTH,
   USER_LAST_NAME_MAX_LENGTH,
@@ -26,6 +28,7 @@ export interface UserProps {
   email: Email;
   status: UserStatus;
   avatarAssetId: string | null;
+  timezone?: SupportedUserTimezone;
   authProviders: AuthProvider[];
   credentialVersion?: number;
   lastChangelogSeenAt?: Date | null;
@@ -63,6 +66,10 @@ export class User extends AggregateRoot {
 
   get avatarAssetId(): string | null {
     return this.props.avatarAssetId;
+  }
+
+  get timezone(): SupportedUserTimezone {
+    return this.props.timezone ?? DEFAULT_USER_TIMEZONE;
   }
 
   get authProviders(): ReadonlyArray<AuthProvider> {
@@ -240,6 +247,7 @@ export class User extends AggregateRoot {
       email: this.email.value,
       status: this.status,
       avatarAssetId: this.avatarAssetId,
+      timezone: this.timezone,
       lastChangelogSeenAt: this.lastChangelogSeenAt,
       createdAt: this.createdAt,
       updatedAt: this.updatedAt,

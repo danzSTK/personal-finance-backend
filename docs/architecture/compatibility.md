@@ -62,6 +62,7 @@ release em que ele foi introduzido.
 | `DB-COMPAT-001` | default de `email_verification_challenges.origin` para code N (`v0.1.3`)                     | `v0.2.0` (PR #85)     | Aposentada na `v0.3.0` (`1789100000000-ContractEmailVerificationOriginDefault`)         | `RETIRED`   |
 | `DB-COMPAT-002` | colunas físicas `accounts.color`/`icon` `nullable` para rollback da `v0.2.0` (Fase 1 concluída na `v0.3.0`) | `v0.2.0` (issue #91)  | Fase 2 (`DROP COLUMN color`, `DROP COLUMN icon`) na `v0.4.0`, após `v0.2.0` sair de `previous.env` | `MIGRATING` |
 | `DB-COMPAT-003` | `POSTGRES_SSL` para migração Amazon RDS → PostgreSQL auto-hospedado no Compose               | `v0.2.0`              | Aposentada na `v0.3.0` (`v0.1.3` fora de `previous.env`)                                | `RETIRED`   |
+| `DB-COMPAT-004` | `users.timezone` (`DEFAULT 'America/Sao_Paulo'`) + `CHK_users_timezone_format` `NOT VALID` e fallback de cache Redis `users:id:*` | issue `#159` (PR #161) | Validação posterior (`VALIDATE CONSTRAINT`) em migration/transação separada + remoção de fallback após saída de code N de `previous.env` | `EXPAND_ACTIVE` |
 
 ### DB-COMPAT-001 - Default legado de `email_verification_challenges.origin` (`RETIRED` na `v0.3.0`)
 
@@ -138,6 +139,41 @@ Na mesma release `v0.4.0`, remover `color` e `icon` de `docs/database/schema.md`
 | code N+1 (`v0.2.0+`) com PostgreSQL gerenciado / TLS (`POSTGRES_SSL` ausente) | sim | default de produção com TLS preservado |
 
 **Aposentadoria (`v0.3.0` — `RETIRED`).** A release `v0.2.0` contendo `POSTGRES_SSL` foi ativada com sucesso na topologia Compose e `v0.1.3` deixou de ser alvo elegível em `previous.env`. A variável `POSTGRES_SSL` permanece como configuração estável da aplicação, e o contrato transitório de migração está encerrado.
+
+### DB-COMPAT-004 - Coluna aditiva `users.timezone`, `CHK_users_timezone_format` `NOT VALID` e fallback no cache Redis (`EXPAND_ACTIVE`)
+
+**Contexto.** A feature de Orçamentos Mensais (Issue `#159`, PR `#161`) introduz o cálculo de data civil por usuário via `users.timezone`. Em produção, a tabela `users` já está populada e pode receber escritas concorrentes durante o deploy; portanto, adicionar a `CHECK` constraint diretamente sem `NOT VALID` faria um full-table scan sob `ACCESS EXCLUSIVE`, enfileirando requisições que atualizam `users`. Além disso, payloads já armazenados no cache Redis `users:id:*` pela imagem `N` não possuem o campo `timezone`, exigindo compatibilidade bidirecional de leitura/escrita durante deploy e rollback.
+
+**Expand (Issue `#159` — migration `1789300000000-AddUserTimezoneAndBudgets.ts`).**
+- A migration adiciona `users.timezone varchar(64) NOT NULL DEFAULT 'America/Sao_Paulo'` e cria `CHK_users_timezone_format` como `NOT VALID` (`CHECK ("timezone" ~ '^[A-Za-z0-9_+-]+(/[A-Za-z0-9_+-]+){0,2}$') NOT VALID`), operação metadata-only em $O(1)$ que evita full-table scan sob `ACCESS EXCLUSIVE` e passa a validar imediatamente todos os novos `INSERT`/`UPDATE`.
+- Code `N` continua inserindo e atualizando `users` sem informar `timezone` (o PostgreSQL preenche `'America/Sao_Paulo'` via `DEFAULT`).
+- Code `N+1` grava `timezone` explícito (`SUPPORTED_USER_TIMEZONES`) e aplica fallback defensivo via `resolveSupportedUserTimezone(cached.timezone)` (retornando `DEFAULT_USER_TIMEZONE` = `'America/Sao_Paulo'`) para payloads legados em `users:id:*` no Redis.
+
+| Combinação | Compatível? | Motivo/ordem |
+| --- | --- | --- |
+| code `N` antes da migration `1789300000000` | sim | comportamento baseline sem coluna `timezone` |
+| code `N` depois da migration `1789300000000` | sim | `users.timezone` possui `DEFAULT 'America/Sao_Paulo'`, ignorado por code `N`; rollback da aplicação não requer rollback de banco |
+| code `N+1` antes da migration `1789300000000` | não | `UserOrmEntity` mapeia `users.timezone`; deploy executa a migration de expand antes de ativar code `N+1` |
+| code `N+1` depois da migration `1789300000000` | sim | banco possui `users.timezone` + `CHK_users_timezone_format` (`NOT VALID`) e `CachedUserRepository` aplica fallback `DEFAULT_USER_TIMEZONE` para cache legado |
+
+**Gate objetivo para validação da constraint (próxima fase — Contract parcial de banco).**
+- Confirmar rollout concluído da migration `1789300000000-AddUserTimezoneAndBudgets.ts` e ausência de linhas inválidas em `users`:
+  ```sql
+  SELECT COUNT(*) FROM "users"
+  WHERE "timezone" !~ '^[A-Za-z0-9_+-]+(/[A-Za-z0-9_+-]+){0,2}$';
+  -- esperado: 0
+  ```
+- Para aposentadoria completa de `DB-COMPAT-004` (remoção opcional do fallback em `CachedUserRepository` e atualização do estado para `RETIRED`), exigir adicionalmente que code `N` tenha saído da janela de rollback (`previous.env`) e que os payloads legados de `users:id:*` sem `timezone` tenham expirado do Redis.
+
+**SQL exato da validação posterior (em transação/migration incremental separada).**
+
+```sql
+ALTER TABLE "users"
+VALIDATE CONSTRAINT "CHK_users_timezone_format";
+```
+
+- O `VALIDATE CONSTRAINT` adquire lock `SHARE UPDATE EXCLUSIVE` (não bloqueia leituras `SELECT` nem escritas `INSERT`/`UPDATE`/`DELETE` em `users`) e promove `convalidated = true` em `pg_constraint`.
+- Ao executar essa migration incremental (e após expiração do rollback de code `N`), atualizar `docs/database/schema.md` removendo a indicação `NOT VALID` de `CHK_users_timezone_format` e atualizar este registro para `RETIRED`.
 
 ## Registro De Novos Contratos
 

@@ -10,6 +10,7 @@ import {
 import { CacheKeys } from '@/common/utils/cache-keys.factory';
 import { ENTITIES } from '@/config/entities';
 import { AddCategorySubcategories1789200000000 } from '@/database/migrations/1789200000000-AddCategorySubcategories';
+import { AddUserTimezoneAndBudgets1789300000000 } from '@/database/migrations/1789300000000-AddUserTimezoneAndBudgets';
 import { RedisService } from '@/database/redis/redis.service';
 import {
   CategoryHasActiveSubcategoriesError,
@@ -28,6 +29,7 @@ import { ListCategoriesUseCase } from '@/modules/categories/application/use-case
 import { UnarchiveCategoryUseCase } from '@/modules/categories/application/use-cases/unarchive-category/unarchive-category.use-case';
 import { UpdateCategoryUseCase } from '@/modules/categories/application/use-cases/update-category/update-category.use-case';
 import { CategoryFactory } from '@/modules/categories/domain/factories/category.factory';
+import { BudgetCategoryLifecycleAdapter } from '@/modules/budgets/infrastructure/adapters/budget-category-lifecycle.adapter';
 import { CategoryHierarchyQueryAdapter } from '@/modules/categories/infrastructure/adapters/category-hierarchy-query.adapter';
 import { CachedCategoryRepository } from '@/modules/categories/infrastructure/persistence/cached-category.repository';
 import { CategoryRepository } from '@/modules/categories/infrastructure/persistence/category.repository';
@@ -145,12 +147,26 @@ describe('Categories subcategories PostgreSQL 16 + Redis 7 integration', () => {
     cachedCategoryRepository = new CachedCategoryRepository(baseCategoryRepository, redisService);
     transactionRepository = new TransactionRepository(dataSource.getRepository(TransactionOrmEntity));
 
+    const budgetCategoryLifecycleAdapter = new BudgetCategoryLifecycleAdapter();
+
     createCategoryUseCase = new CreateCategoryUseCase(cachedCategoryRepository, dataSource);
-    updateCategoryUseCase = new UpdateCategoryUseCase(cachedCategoryRepository, dataSource);
+    updateCategoryUseCase = new UpdateCategoryUseCase(
+      cachedCategoryRepository,
+      dataSource,
+      budgetCategoryLifecycleAdapter,
+    );
     archiveCategoryUseCase = new ArchiveCategoryUseCase(cachedCategoryRepository, dataSource);
     unarchiveCategoryUseCase = new UnarchiveCategoryUseCase(cachedCategoryRepository, dataSource);
-    deleteCategoryUseCase = new DeleteCategoryUseCase(cachedCategoryRepository, dataSource);
-    deleteCategoryWithMergeUseCase = new DeleteCategoryWithMergeUseCase(cachedCategoryRepository, dataSource);
+    deleteCategoryUseCase = new DeleteCategoryUseCase(
+      cachedCategoryRepository,
+      dataSource,
+      budgetCategoryLifecycleAdapter,
+    );
+    deleteCategoryWithMergeUseCase = new DeleteCategoryWithMergeUseCase(
+      cachedCategoryRepository,
+      dataSource,
+      budgetCategoryLifecycleAdapter,
+    );
     listCategoriesUseCase = new ListCategoriesUseCase(cachedCategoryRepository);
     getCategoryUseCase = new GetCategoryUseCase(cachedCategoryRepository);
 
@@ -203,11 +219,17 @@ describe('Categories subcategories PostgreSQL 16 + Redis 7 integration', () => {
   describe('Bloco A — Migration up/down/up, compatibilidade N/N+1 e proteção no PostgreSQL', () => {
     it('executes AddCategorySubcategories1789200000000 up -> down -> up cleanly with structural idempotency', async () => {
       const migration = new AddCategorySubcategories1789200000000();
+      const budgetsMigration = new AddUserTimezoneAndBudgets1789300000000();
 
       await assertUpSchemaPresent();
 
+      let budgetsRolledBack = false;
       let migrationRolledBack = false;
       try {
+        // Reverte antes a migration posterior (1789300000000), cujo trigger em categories.parent_id depende desta coluna.
+        await runMigration(queryRunner => budgetsMigration.down(queryRunner));
+        budgetsRolledBack = true;
+
         await runMigration(queryRunner => migration.down(queryRunner));
         migrationRolledBack = true;
 
@@ -240,6 +262,9 @@ describe('Categories subcategories PostgreSQL 16 + Redis 7 integration', () => {
       } finally {
         if (migrationRolledBack) {
           await runMigration(queryRunner => migration.up(queryRunner));
+        }
+        if (budgetsRolledBack) {
+          await runMigration(queryRunner => budgetsMigration.up(queryRunner));
         }
       }
 

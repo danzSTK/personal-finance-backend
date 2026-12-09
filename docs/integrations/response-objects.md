@@ -47,6 +47,12 @@ Valores iniciais:
 | `fiscal_note.summary`          | Item leve de listagem em `data[]` de `GET /fiscal-notes` (sem `items[]`/`payments[]`). |
 | `fiscal_note.summary_totals`   | Totais financeiros agregados no campo `summary` de `GET /fiscal-notes`.              |
 | `user.changelog_seen`          | Confirmação de leitura do changelog em `POST /users/me/changelog-seen`.              |
+| `budget.item`                  | Item de orçamento persistido (`POST`/`PATCH /budgets`) e cada item/subcategoria em `GET /budgets`. |
+| `budget.overview`              | Response raiz do painel mensal consolidado de `GET /budgets`.                        |
+| `budget.summary.current`       | Resumo financeiro (`Safe-to-Spend`) quando `periodType = "CURRENT"` em `GET /budgets`. |
+| `budget.summary.past`          | Resumo de fechamento histórico quando `periodType = "PAST"` em `GET /budgets`.       |
+| `budget.summary.future`        | Resumo de planejamento futuro quando `periodType = "FUTURE"` em `GET /budgets`.      |
+| `budget.copy_result`           | Relatório detalhado da cópia idempotente entre meses em `POST /budgets/copy`.        |
 
 ## Regra Para Consumers
 

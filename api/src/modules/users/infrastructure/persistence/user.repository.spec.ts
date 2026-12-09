@@ -1,3 +1,4 @@
+import { DEFAULT_USER_TIMEZONE } from '@/common/models/constants';
 import { UserStatus } from '@/common/models/enums';
 import { UserOrmEntity } from '@/modules/users/infrastructure/persistence/user-orm-entity';
 import { UserRepository } from '@/modules/users/infrastructure/persistence/user.repository';
@@ -98,6 +99,7 @@ describe('UserRepository', () => {
       lastName: null,
       status: UserStatus.ACTIVE,
       avatarAssetId: null,
+      timezone: DEFAULT_USER_TIMEZONE,
       credentialVersion: 1,
       lastChangelogSeenAt: null,
       created_at: new Date(),
@@ -107,6 +109,7 @@ describe('UserRepository', () => {
       assets: [],
       avatarAsset: null,
       transactions: [],
+      budgets: [],
       authProviders: [],
     };
   }

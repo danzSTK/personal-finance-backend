@@ -1,4 +1,6 @@
+import { BudgetCategoryLifecyclePort } from '@/modules/budgets/application/ports';
 import {
+  CategoryHasBudgetsError,
   CategoryHasSubcategoriesError,
   CategoryHasTransactionsError,
   CategoryNotFoundError,
@@ -16,6 +18,7 @@ export class DeleteCategoryUseCase {
     private readonly categoryRepository: ICategoryRepository,
     @InjectDataSource()
     private readonly dataSource: DataSource,
+    private readonly budgetCategoryLifecyclePort: BudgetCategoryLifecyclePort,
   ) {}
 
   async execute(data: DeleteCategoryUseCaseInput): Promise<void> {
@@ -43,6 +46,14 @@ export class DeleteCategoryUseCase {
 
       if (hasTransactions) {
         throw new CategoryHasTransactionsError();
+      }
+
+      const budgetsCount = await this.budgetCategoryLifecyclePort.countByCategoryId(category.id, category.userId, {
+        manager,
+      });
+
+      if (budgetsCount > 0) {
+        throw new CategoryHasBudgetsError(budgetsCount);
       }
 
       await this.categoryRepository.delete(category.id, category.userId, { manager });

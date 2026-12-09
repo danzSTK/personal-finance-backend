@@ -5,6 +5,8 @@ status: current
 related:
   - ../README.md
   - ./categories.md
+  - ../../budgets/README.md
+  - ../../budgets/decisions/monthly-budgets.md
   - ../../database/schema.md
   - ../../integrations/categories/README.md
   - ../../integrations/transactions/list-transactions.md
@@ -97,6 +99,33 @@ As regras e escolhas consolidadas são:
 
 6. **Resolução hierárquica de transações na aplicação via `CategoryHierarchyQueryPort` vs. `JOIN` em `TransactionRepository`:**
    - Consultar os IDs filhos via `CategoryHierarchyQueryPort` (exposto por `CategoriesCoreModule` via `CategoryHierarchyQueryAdapter`) em `ListTransactionsUseCase` e filtrar `category_id IN (...)` em `TransactionRepository` respeita os limites entre módulos (sem injetar `ICategoryRepository` diretamente em `transactions` e sem ampliar `DT-01`/`DT-02`) e aproveita o índice parcial existente `idx_transactions_category_date`.
+
+## Integração de Lifecycle com Orçamentos Mensais (`budgets`)
+
+Para preservar a invariante hierárquica dos orçamentos mensais ($\sum \text{childrenLimits} \le \text{parentLimit}$) e impedir órfãos ou desvios silenciosos durante operações de ciclo de vida de categorias, `CategoriesCoreModule` consome a porta `BudgetCategoryLifecyclePort` (exposta por `BudgetsCoreModule`) dentro da mesma transação PostgreSQL (`EntityManager`) com locks `FOR UPDATE` ordenados deterministicamente por UUID (`id ASC`).
+
+As 4 regras de integração são:
+
+1. **Arquivar categoria com orçamento (`PATCH /categories/:id/archive`):**
+   - **Permitido** mesmo quando existem orçamentos vinculados na categoria (em meses passados, atual ou futuros), desde que respeitadas as regras normais de arquivamento de subcategorias (`CATEGORY_HAS_ACTIVE_SUBCATEGORIES`).
+   - A partir do arquivamento (`isArchived = true`), os orçamentos daquela categoria tornam-se **somente leitura para criação e edição**: `POST /budgets` e `PATCH /budgets/:id` falham com `409 BUDGET_CATEGORY_ARCHIVED` (reforçado no banco pela trigger `trg_budgets_validate_integrity`).
+   - Os orçamentos históricos permanecem visíveis em `GET /budgets`, `DELETE /budgets/:id` continua permitido para limpeza e `POST /budgets/copy` pula automaticamente a categoria com motivo `ARCHIVED_CATEGORY`.
+
+2. **Delete simples de categoria com orçamento (`DELETE /categories/:id`):**
+   - **Bloqueado com `409 CATEGORY_HAS_BUDGETS`** (`details: { budgetsCount }`) enquanto existir qualquer orçamento vinculado à categoria (em qualquer `yearMonth`), após validar `CATEGORY_HAS_SUBCATEGORIES` e `CATEGORY_HAS_TRANSACTIONS`.
+   - Reforçado no PostgreSQL via `FK_budgets_category` com **`ON DELETE NO ACTION`**: qualquer `DELETE FROM categories` direto falha com SQLSTATE `23503`, mas a exclusão em cascata da conta (`DELETE FROM users`) apaga categorias e orçamentos atomicamente no mesmo statement.
+
+3. **Delete com Merge (`POST /categories/:id/delete-with-merge`, `origem → destino`):**
+   - Executado atomicamente no mesmo `EntityManager` com locks `FOR UPDATE` ordenados por UUID sobre `[sourceId, targetId]` (ou `[sourceId, targetId, target.parentId]` quando `target` for subcategoria).
+   - Se a categoria `origem` possuir orçamentos, o backend avalia na ordem:
+     - **Caso C — Conflito de mesmo mês (`409 CATEGORY_MERGE_BUDGET_CONFLICT`):** se existir qualquer `yearMonth` em que **ambas** (`origem` e `destino`) possuam orçamento simultaneamente, o merge é bloqueado retornando `details: { conflictingYearMonths }`. O backend **nunca** soma limites nem descarta orçamentos silenciosamente.
+     - **Caso A — `destino` é Subcategoria (inclusive irmãs sob o mesmo Pai) (`409 CATEGORY_MERGE_BUDGET_LIMIT_EXCEEDED`):** para cada `yearMonth` em que `origem` possui orçamento e `target.parentId` também possui orçamento, valida $\sum \text{childrenLimits}(\text{excluindo origem}) + \text{sourceBudget.limitCents} \le \text{targetParentBudget.limitCents}$. A exclusão de `origem` na soma evita dupla contagem quando `origem` e `destino` já são subcategorias irmãs sob o mesmo Pai. Em caso de violação, bloqueia com `details: { conflicts }`.
+     - **Caso B — `destino` é Categoria Raiz com subcategorias orçadas (inclusive filha mesclada na própria Pai) (`409 CATEGORY_MERGE_BUDGET_LIMIT_EXCEEDED`):** para cada `yearMonth` em que `origem` possui orçamento e `destino` já possui subcategorias orçadas (excluindo `origem` quando uma subcategoria está sendo mesclada na própria Categoria Pai), valida $\sum \text{budgetedChildren}(\text{destino}, \text{excluindo origem}) \le \text{sourceBudget.limitCents}$. Em caso de violação, bloqueia com `details: { conflicts }`.
+   - Se não houver conflitos, todos os orçamentos da `origem` têm seu `category_id` movido atomicamente para `destino` antes da movimentação de transações e da exclusão de `origem`.
+
+4. **Reorganização de `parentId` em `PATCH /categories/:id`:**
+   - **Promover subcategoria para raiz (`parentId: null`):** sempre seguro para orçamentos (apenas desvincula a filha e libera espaço no teto da antiga Categoria Pai).
+   - **Mover subcategoria para novo Pai ou rebaixar raiz sem filhas para subcategoria (`parentId: newParentId`):** para cada `yearMonth` em que **tanto** a categoria movida **quanto** `newParentId` possuam orçamento, o backend valida $\sum \text{existingBudgetedChildren}(\text{newParentId}) + \text{movedBudget.limitCents} \le \text{newParentBudget.limitCents}$. Se violar em qualquer mês, bloqueia com **`409 CATEGORY_MOVE_BUDGET_LIMIT_EXCEEDED`** (`details: { conflicts }`), reforçado no PostgreSQL pela trigger `trg_categories_validate_budget_integrity`.
 
 ## Trade-offs e Riscos Aceitos
 

@@ -2,11 +2,12 @@
 area: categories
 type: index
 status: current
-last_reviewed: 2026-12-04
+last_reviewed: 2026-12-08
 related:
   - ./decisions/categories.md
   - ./decisions/subcategories.md
   - ./reference/visual-tokens.md
+  - ../budgets/README.md
   - ../events/user-created.md
   - ../integrations/categories/README.md
 ---
@@ -49,11 +50,11 @@ O backend já possui CRUD completo de categorias gerenciáveis com suporte a **s
 - deletar sem transações (bloqueado para raiz com subcategorias) e deletar com merge (inclusive de subcategoria para o próprio pai);
 - obter metadata de tokens visuais para criação/edição;
 - expandir `GET /transactions?categoryId=...` para incluir subcategorias (ativas e arquivadas) por padrão (`includeSubcategories=true`);
+- integrar lifecycle com [Budgets](../budgets/README.md) via `BudgetCategoryLifecyclePort` (arquivamento somente leitura, bloqueio de exclusão com orçamentos, merge Casos A/B/C e validação na mudança de `parentId`);
 - provisionar categorias iniciais planas (`parentId: null`) e categorias técnicas (`TRANSFER` e `ADJUSTMENT`) via evento `user.created`.
 
 Ainda está planejado (etapas futuras fora do escopo atual):
 
-- orçamentos por categoria/subcategoria e cálculo de Saldo Livre vs. Comprometido;
 - ponte de classificação entre itens de NFC-e e subcategorias;
 - possível evolução futura dos templates de onboarding com subcategorias pré-definidas.
 

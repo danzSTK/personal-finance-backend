@@ -1,3 +1,4 @@
+import { resolveSupportedUserTimezone } from '@/common/models/constants';
 import { AuthProviderType, UserStatus } from '@/common/models/enums';
 import { IRepositoryOptions } from '@/common/models/interfaces/repository-options.interface';
 import { CacheKeys } from '@/common/utils/cache-keys.factory';
@@ -30,6 +31,7 @@ interface CachedUser {
   lastName: string | null;
   status: UserStatus;
   avatarAssetId?: string | null;
+  timezone?: string;
   credentialVersion?: number;
   lastChangelogSeenAt?: string | null;
   createdAt: string;
@@ -232,6 +234,7 @@ export class CachedUserRepository implements IUserRepository {
       lastName: user.lastName,
       status: user.status,
       avatarAssetId: user.avatarAssetId,
+      timezone: user.timezone,
       credentialVersion: user.credentialVersion,
       lastChangelogSeenAt: user.lastChangelogSeenAt ? user.lastChangelogSeenAt.toISOString() : null,
       createdAt: user.createdAt.toISOString(),
@@ -257,6 +260,7 @@ export class CachedUserRepository implements IUserRepository {
         lastName: cached.lastName,
         status: cached.status,
         avatarAssetId: cached.avatarAssetId ?? null,
+        timezone: resolveSupportedUserTimezone(cached.timezone),
         credentialVersion: cached.credentialVersion ?? 1,
         lastChangelogSeenAt: cached.lastChangelogSeenAt ? new Date(cached.lastChangelogSeenAt) : null,
         createdAt: new Date(cached.createdAt),

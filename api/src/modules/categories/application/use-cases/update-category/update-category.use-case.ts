@@ -1,7 +1,9 @@
 import { getPostgresConstraintName, isPostgresUniqueViolation } from '@/common/utils/database-errors';
 import { applyIfDefined } from '@/common/utils/utils';
+import { BudgetCategoryLifecyclePort } from '@/modules/budgets/application/ports';
 import {
   CategoryHierarchyDepthExceededError,
+  CategoryMoveBudgetLimitExceededError,
   CategoryNameAlreadyExistsError,
   CategoryNotFoundError,
   CategoryNotManageableApplicationError,
@@ -29,6 +31,7 @@ export class UpdateCategoryUseCase {
     private readonly categoryRepository: ICategoryRepository,
     @InjectDataSource()
     private readonly dataSource: DataSource,
+    private readonly budgetCategoryLifecyclePort: BudgetCategoryLifecyclePort,
   ) {}
 
   async execute(data: UpdateCategoryUseCaseInput): Promise<UpdateCategoryUseCaseOutput> {
@@ -97,6 +100,19 @@ export class UpdateCategoryUseCase {
           if (hasChildren) {
             throw new CategoryHierarchyDepthExceededError('Cannot demote a category that already has subcategories.');
           }
+        }
+
+        const budgetValidation = await this.budgetCategoryLifecyclePort.validateMoveParentForBudgets(
+          {
+            userId: data.userId,
+            categoryId: category.id,
+            newParentId: targetParentId,
+          },
+          { manager },
+        );
+
+        if (!budgetValidation.ok) {
+          throw new CategoryMoveBudgetLimitExceededError(budgetValidation.conflicts);
         }
       }
 
