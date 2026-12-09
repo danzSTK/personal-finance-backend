@@ -60,7 +60,7 @@ release em que ele foi introduzido.
 | ID              | Compatibilidade                                                                              | Introduzida em        | Remoção / Próxima fase                                                                  | Estado      |
 | --------------- | -------------------------------------------------------------------------------------------- | --------------------- | --------------------------------------------------------------------------------------- | ----------- |
 | `DB-COMPAT-001` | default de `email_verification_challenges.origin` para code N (`v0.1.3`)                     | `v0.2.0` (PR #85)     | Aposentada na `v0.3.0` (`1789100000000-ContractEmailVerificationOriginDefault`)         | `RETIRED`   |
-| `DB-COMPAT-002` | colunas físicas `accounts.color`/`icon` `nullable` para rollback da `v0.2.0` (Fase 1 concluída na `v0.3.0`) | `v0.2.0` (issue #91)  | Fase 2 (`DROP COLUMN color`, `DROP COLUMN icon`) na `v0.4.0`, após `v0.2.0` sair de `previous.env` | `MIGRATING` |
+| `DB-COMPAT-002` | colunas físicas `accounts.color`/`icon` `nullable` para rollback da `v0.2.0` (Fase 1 na `v0.3.0`; Fase 2 na `v0.4.0`) | `v0.2.0` (issue #91)  | Aposentada na `v0.4.0` (`1789400000000-ContractAccountsDropLegacyVisualColumns`)         | `RETIRED`   |
 | `DB-COMPAT-003` | `POSTGRES_SSL` para migração Amazon RDS → PostgreSQL auto-hospedado no Compose               | `v0.2.0`              | Aposentada na `v0.3.0` (`v0.1.3` fora de `previous.env`)                                | `RETIRED`   |
 | `DB-COMPAT-004` | `users.timezone` (`DEFAULT 'America/Sao_Paulo'`) + `CHK_users_timezone_format` `NOT VALID` e fallback de cache Redis `users:id:*` | issue `#159` (PR #161) | Validação posterior (`VALIDATE CONSTRAINT`) em migration/transação separada + remoção de fallback após saída de code N de `previous.env` | `EXPAND_ACTIVE` |
 
@@ -94,7 +94,7 @@ ALTER COLUMN "origin" DROP DEFAULT;
 - Rollback de `v0.3.0` para `v0.2.0` permanece 100% compatível, pois `v0.2.0` sempre grava `origin` explícito (`AUTOMATIC` ou `MANUAL_RESEND`).
 - A constraint `CHK_email_verification_challenges_origin` preserva o valor `'LEGACY_UNKNOWN'` para não invalidar eventuais linhas históricas até uma decisão separada provar ausência de linhas e leitores dependentes.
 
-### DB-COMPAT-002 - Identidade visual legada de accounts (Fase 1 concluída na `v0.3.0`; Fase 2 na `v0.4.0`)
+### DB-COMPAT-002 - Identidade visual legada de accounts (`RETIRED` na `v0.4.0`)
 
 **Contexto.** A imagem legada anterior à `v0.2.0` lia e escrevia `accounts.color`/`accounts.icon` e desconhecia templates. Na `v0.2.0`, o sistema introduziu `account_templates` e `accounts.template_id`, mantendo `color`/`icon` e o reconciliador enquanto o rollback para a geração anterior existia.
 
@@ -113,17 +113,22 @@ ALTER COLUMN "origin" DROP DEFAULT;
 | `v0.3.0` antes da migration `1789100100000` | sim (ordem padrão: migration antes da ativação) | `v0.3.0` não escreve `color`/`icon` (já `nullable`) e sempre grava `template_id` não nulo |
 | `v0.3.0` depois da migration `1789100100000` | sim | estado alvo da `v0.3.0` |
 
-**Gates de remoção da Fase 2 (`v0.4.0`).** O drop físico das colunas legadas permanece bloqueado até `v0.3.0` estar consolidada em produção e `v0.2.0` (e qualquer imagem que ainda mapeie `accounts.color`/`accounts.icon` no ORM) não ser mais elegível para rollback (`previous.env`).
-
-**Contract exato da Fase 2 (`v0.4.0`).** Em migration incremental separada (sem editar migrations anteriores nem exigir mudanças de código de aplicação):
+**Contract — Fase 2 executada (`v0.4.0` — `RETIRED`).** Com `v0.3.0` consolidada em produção desde `2026-12-02` e `v0.2.0` fora da janela de rollback (`previous.env` atualizado para `v0.3.0` no rollout da `v0.4.0`), a migration incremental `1789400000000-ContractAccountsDropLegacyVisualColumns` executou o encerramento físico:
 
 ```sql
 ALTER TABLE "accounts"
-DROP COLUMN "color",
-DROP COLUMN "icon";
+DROP COLUMN IF EXISTS "color",
+DROP COLUMN IF EXISTS "icon";
 ```
 
-Na mesma release `v0.4.0`, remover `color` e `icon` de `docs/database/schema.md`, atualizar este registro e marcar `DB-COMPAT-002` como `RETIRED`.
+| Combinação (Fase 2 — `v0.3.0` ↔ `v0.4.0`) | Compatível? | Motivo/ordem |
+| --- | --- | --- |
+| `v0.3.0` antes da migration `1789400000000` | sim | comportamento baseline da `v0.3.0` (aplicação e `AccountOrmEntity` já não leem nem escrevem `color`/`icon`) |
+| `v0.3.0` depois da migration `1789400000000` | sim | rollback da `v0.4.0` para `v0.3.0` é 100% seguro sem reverter banco |
+| `v0.4.0` antes da migration `1789400000000` | sim | `v0.4.0` não referencia `color`/`icon` (deploy padrão mantém migration antes da ativação) |
+| `v0.4.0` depois da migration `1789400000000` | sim | estado alvo com `color` e `icon` removidas e `template_id` `NOT NULL` |
+
+- `docs/database/schema.md`, `docs/accounts/**` e as specs históricas aplicáveis foram atualizados removendo `color` e `icon`, e `DB-COMPAT-002` passa a `RETIRED`.
 
 ### DB-COMPAT-003 - Migração para PostgreSQL auto-hospedado no Compose (`RETIRED` na `v0.3.0`)
 

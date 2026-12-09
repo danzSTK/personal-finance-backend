@@ -24,6 +24,7 @@ Todas as suítes `api/test/*.integration-spec.ts` executam pelo comando agregado
 | [budgets-postgres](./budgets-postgres.md)                                     |     1      |     não     |     não      |    não    |      não       |
 | [categories-subcategories-postgres-redis](./categories-subcategories-postgres-redis.md) |     1      |      1      |     não      |    não    |      não       |
 | [v0-3-migrations-postgres](./v0-3-migrations-postgres.md)                     |     1      |     não     |     não      |    não    |      não       |
+| [v0-4-migrations-postgres](./v0-4-migrations-postgres.md)                     |     1      |     não     |     não      |    não    |      não       |
 
 As imagens atuais são `postgres:16-alpine`, `redis:7-alpine` e a imagem padrão do
 Testcontainers para Toxiproxy. Portas são efêmeras e nenhuma suíte acessa produção.

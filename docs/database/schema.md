@@ -313,8 +313,6 @@ Representa uma conta financeira do usuário. O saldo não é persistido aqui; el
 | `name` | `varchar(255)` | `not null` | Nome exibido para o usuário. |
 | `initial_balance_cents` | `bigint` | `not null default 0` | Saldo inicial em centavos usado no cálculo derivado do saldo. |
 | `template_id` | `uuid` | `not null` | Referência obrigatória ao `account_template` de identidade visual da conta (`SET NOT NULL` na `v0.3.0`). |
-| `color` | `varchar(20)` | `nullable` | Coluna física legada não utilizada pela aplicação; mantida `nullable` para rollback seguro para `v0.2.0` até `DB-COMPAT-002` Fase 2 (`DROP COLUMN` na `v0.4.0`). |
-| `icon` | `varchar(100)` | `nullable` | Coluna física legada não utilizada pela aplicação; mantida `nullable` para rollback seguro para `v0.2.0` até `DB-COMPAT-002` Fase 2 (`DROP COLUMN` na `v0.4.0`). |
 | `include_in_total` | `boolean` | `not null default true` | Define se a conta entra em totais e relatórios agregados. |
 | `is_archived` | `boolean` | `not null default false` | Indica se a account está arquivada. |
 | `is_default` | `boolean` | `not null default false` | Indica a conta default do usuário. |

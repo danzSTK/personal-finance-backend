@@ -26,7 +26,7 @@ related:
 - Template institucional é global e não pode ser alterado pelo usuário.
 - Template customizado só pode ser selecionado/alterado por seu owner autenticado.
 - Template institucional inativo não aceita nova associação, mas continua renderizando accounts existentes.
-- Os shims legados `color`/`icon` e o dual-write foram removidos da aplicação na `v0.3.0` (`DB-COMPAT-002` Fase 1); o cache de contas utiliza o namespace isolado `accounts:v2:*`, e as colunas físicas legadas permanecem `nullable` no banco apenas até o `DROP COLUMN` na `v0.4.0` (Fase 2).
+- Os shims legados `color`/`icon` e o dual-write foram removidos da aplicação na `v0.3.0` (`DB-COMPAT-002` Fase 1) com cache isolado em `accounts:v2:*`, e as colunas físicas legadas `accounts.color` e `accounts.icon` foram removidas do PostgreSQL na `v0.4.0` (`DB-COMPAT-002` Fase 2 via `1789400000000-ContractAccountsDropLegacyVisualColumns`, estado `RETIRED`).
 
 ## Planejadas
 
