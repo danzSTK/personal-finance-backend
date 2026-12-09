@@ -32,4 +32,4 @@ Todo acesso a account deve ser filtrado por `userId` do usuário autenticado. O 
 
 O usuário deve sempre ter pelo menos uma account ativa no sistema.
 
-A partir da `v0.3.0` (`DB-COMPAT-002` Fase 1), toda account possui `templateId` obrigatório tanto no domínio quanto no PostgreSQL (`NOT NULL`), sem os shims legados `color`/`icon` na aplicação ou no contrato HTTP. As colunas físicas `accounts.color` e `accounts.icon` permanecem `nullable` e não utilizadas no banco apenas até a Fase 2 (`v0.4.0`) para garantir rollback seguro para `v0.2.0`.
+A partir da `v0.3.0` (`DB-COMPAT-002` Fase 1), toda account possui `templateId` obrigatório tanto no domínio quanto no PostgreSQL (`NOT NULL`), sem os shims legados `color`/`icon` na aplicação ou no contrato HTTP. Na `v0.4.0` (`DB-COMPAT-002` Fase 2, migration `1789400000000-ContractAccountsDropLegacyVisualColumns`), as colunas físicas legadas `accounts.color` e `accounts.icon` foram removidas em definitivo do banco (`RETIRED`).

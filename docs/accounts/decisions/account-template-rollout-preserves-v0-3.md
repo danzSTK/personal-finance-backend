@@ -61,9 +61,9 @@ O deploy executa migrations antes da nova imagem e rollback da aplicação não 
 - A v0.3 pode criar linhas com `template_id=NULL` depois de rollback; a imagem nova deve tolerar e reconciliar esse estado.
 - A limpeza exige gate objetivo, evidência e nova migration; não se altera a migration expand aplicada.
 
-## Evolução na `v0.3.0` (`DB-COMPAT-002` em Duas Fases)
+## Evolução na `v0.3.0` e Conclusão na `v0.4.0` (`DB-COMPAT-002` em Duas Fases — `RETIRED`)
 
 O expand descrito acima foi publicado na `v0.2.0`. Na `v0.3.0`, com a imagem pré-templates fora da janela de rollback, o contract foi executado em duas fases para preservar rollback seguro para `v0.2.0` (ver [`docs/architecture/compatibility.md`](../../architecture/compatibility.md) e [`docs/specs/platform/v0-3-compatibility-contracts/specs/decisions.md`](../../specs/platform/v0-3-compatibility-contracts/specs/decisions.md)):
 
 - **Fase 1 (concluída na `v0.3.0`):** `accounts.template_id SET NOT NULL`, remoção completa de `color`/`icon`, dual-write, `ACCOUNT_TEMPLATE_INPUT_CONFLICT` e do reconciliador da aplicação, além do versionamento do cache para `accounts:v2:*`.
-- **Fase 2 (planejada para `v0.4.0`):** `DROP COLUMN color` e `DROP COLUMN icon` assim que `v0.2.0` deixar de ser imagem elegível para rollback.
+- **Fase 2 (concluída na `v0.4.0` — `RETIRED`):** `DROP COLUMN color` e `DROP COLUMN icon` via `1789400000000-ContractAccountsDropLegacyVisualColumns`, após consolidação da `v0.3.0` em produção desde `2026-12-02` e saída da `v0.2.0` de `previous.env`.

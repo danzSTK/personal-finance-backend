@@ -42,7 +42,7 @@ related:
 
 ## Contract Futuro — `v0.4.0` (`DB-COMPAT-002` Fase 2)
 
-Bloqueado até `v0.3.0` ser promovida a produção e `v0.2.0` deixar de ser imagem elegível para rollback (`previous.env`):
+Liberado após `v0.3.0` consolidada em produção desde `2026-12-02` e saída de `v0.2.0` de `previous.env`:
 
-- [ ] 16. Criar migration `DROP COLUMN color` e `DROP COLUMN icon` em `accounts`.
-- [ ] 17. Remover `color` e `icon` de `docs/database/schema.md` e marcar `DB-COMPAT-002` como `RETIRED`.
+- [x] 16. Criar migration `DROP COLUMN color` e `DROP COLUMN icon` em `accounts` (`1789400000000-ContractAccountsDropLegacyVisualColumns.ts`, com cobertura de integração em `api/test/v0-4-migrations-postgres.integration-spec.ts`).
+- [x] 17. Remover `color` e `icon` de `docs/database/schema.md` e marcar `DB-COMPAT-002` como `RETIRED` em `docs/architecture/compatibility.md` (e atualizar `docs/accounts/**`).
