@@ -199,6 +199,26 @@ Before creating a component, check `docs/design-system/material-3-reference.md` 
 - Secondary and ghost actions use app surfaces and clear hover states.
 - Destructive actions use `destructive`, not `state-expense`.
 - Disabled buttons must visibly communicate unavailable state and avoid layout shift.
+- Form/sheet action buttons on mobile use `h-11 rounded-xl` touch targets.
+
+### Options Menus (`ResponsiveActionMenu`)
+
+- All options/overflow menus (`⋮`) across cards, table rows, and page headers MUST use `@/shared/components/molecules/ResponsiveActionMenu`.
+- On desktop (`>= 768px`), renders an anchored `DropdownMenu`.
+- On mobile (`< 768px`), opens a bottom `Sheet` (`side="bottom"`, `rounded-t-3xl`) with grouped touch-friendly rows (`min-h-12`, `safe-area-inset-bottom`) and destructive actions separated at the end.
+
+### Standard Danfy Components (Reuse First)
+
+Before creating any custom control in a feature, inspect `src/shared/AGENTS.md` and `src/shared/components/{atoms,molecules,organisms,ui}` and reuse the existing Danfy standard components:
+
+- **Month / competence selector:** ALWAYS use `MonthYearPicker` (`@/shared/components/molecules/MonthYearPicker`) — do not build bespoke previous/next month toggle buttons.
+- **Civil date (`YYYY-MM-DD`) picker:** ALWAYS use `DateOnlyPicker` (`@/shared/components/molecules/DateOnlyPicker`).
+- **Monetary input (cents):** ALWAYS use `CurrencyInput` (`@/shared/components/atoms/CurrencyInput`).
+- **Search bar in lists:** reuse `ExpandableSearch` (`@/shared/components/molecules/ExpandableSearch`) when compact expandable search fits the header.
+- **Category selector & badge:** ALWAYS reuse `CategoryCombobox`, `CategoryHierarchyCommand`, and `CategoryVisualBadge` from `@/features/categories`.
+- **Responsive contextual sheets:** on mobile (`< 768px`, via `useIsMobile()`), contextual create/edit/copy/filter sheets MUST open bottom-up (`side="bottom"`, `rounded-t-3xl`, `pb-[max(env(safe-area-inset-bottom),...)]`) rather than sliding from the side.
+- **Sheet & dialog footer buttons:** use `h-11 rounded-xl` touch targets for primary/secondary actions in form sheets and dialogs.
+- **Error surfaces:** ALWAYS use `ApiErrorAlert` (inline blocking/form errors) and `ErrorState` (panel/page failure with retry).
 
 ### Empty, Loading, and Error States
 

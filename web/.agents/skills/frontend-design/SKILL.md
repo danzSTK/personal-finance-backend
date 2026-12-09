@@ -89,7 +89,9 @@ Every meaningful UI change should account for:
 
 ## Implementation Rules
 
-- Use React 18 + TypeScript, Tailwind CSS, Shadcn/UI/Radix primitives, CVA, `cn()`, and Lucide icons.
+- **Reuse existing Danfy standard components first:** before creating any custom control, check `src/shared/AGENTS.md` and `src/shared/components/{atoms,molecules,organisms,ui}` (plus public feature barrels like `@/features/categories`). Always reuse `MonthYearPicker` (month toggles), `DateOnlyPicker`, `CurrencyInput`, `MaskedInput`, `ResponsiveActionMenu` (all `⋮` options menus — desktop dropdown, mobile bottom sheet), `ExpandableSearch`, `ApiErrorAlert`, `ErrorState`, `CategoryCombobox`, and `CategoryVisualBadge`.
+- **Mobile sheets & dialog touch targets:** contextual create/edit/copy/filter `Sheet` components MUST open bottom-up on mobile (`side={isMobile ? 'bottom' : 'right'}`, `rounded-t-3xl`), and form/dialog footer buttons use `h-11 rounded-xl`.
+- Use React 19 + TypeScript, Tailwind CSS, Shadcn/UI/Radix primitives, CVA, `cn()`, and Lucide icons.
 - Use named exports; avoid default exports.
 - Define TypeScript interfaces or types for props.
 - Keep one primary component per file.
