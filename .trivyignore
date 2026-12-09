@@ -1,12 +1,17 @@
-# Excecoes temporarias do Trivy para a release v0.3.0
+# Excecoes temporarias do Trivy para a release v0.4.1
 # Todas as vulnerabilidades HIGH/CRITICAL corrigiveis de app/node_modules, Alpine OS e
 # demais dependencias do npm global foram eliminadas.
 
 # tar@7.5.22 embutido no npm global (/usr/local/lib/node_modules/npm/node_modules/tar)
 # Cadeia: imagem node:24-alpine / npm@11.21.3 (mesmo npm@12.2.3 ainda empacota tar@7.5.22)
 # Motivo: npm CLI e necessario no container para `npm run migration:run:prod` em producao;
-# 16 CVEs exigem tar@8.0.0/8.0.2 (major ainda nao adotado pelo npm upstream) e
+# 21 CVEs exigem tar@8.0.0/8.0.2 (major ainda nao adotado pelo npm upstream) e
 # CVE-2026-140242 exige tar@7.5.24 (ainda nao empacotado pelo npm upstream).
+CVE-2026-140118
+CVE-2026-140119
+CVE-2026-140229
+CVE-2026-140230
+CVE-2026-140231
 CVE-2026-140234
 CVE-2026-140235
 CVE-2026-140236
