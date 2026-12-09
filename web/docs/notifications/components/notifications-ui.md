@@ -2,7 +2,7 @@
 area: notifications
 type: component
 status: current
-last_reviewed: 2026-12-02
+last_reviewed: 2026-12-09
 related:
   - ../README.md
   - ../flows/notifications-and-release-popup.md
@@ -16,8 +16,8 @@ related:
 
 | Nível | Componentes | Responsabilidade |
 | --- | --- | --- |
-| `atoms` | `ChangelogTagBadge`, `UnreadIndicator`, `ChangelogIllustrationFallback` | Selos semânticos (ícone + cor + texto), indicadores `dot`/`count`/`pill` e ilustrações responsivas Danfy Dark de cada etapa do fluxo. |
-| `molecules` | `ChangelogMediaPreview`, `NotificationSummaryItem`, `ChangelogHighlightCard` | Carrossel responsivo de etapas do fluxo (com suporte a imagens estáticas opcionais, `video` e `gif`), barra integrada de navegação (`< 1/3 >`); item resumido do Popover; card de destaque com bullets e CTA. |
+| `atoms` | `ChangelogTagBadge`, `UnreadIndicator`, `ChangelogStageCanvas`, cenas `<Grupo>ChangelogScene` (`FiscalNotes`, `Notifications`, `Accounts`, `Budgets`, `Categories`, `MoneyPrivacy`, `Everyday`) | Selos semânticos (ícone + cor + texto), indicadores `dot`/`count`/`pill`, palco das ilustrações (`role="img"` + `aria-label`, brilhos e altura mínima) e cenas Danfy Dark que reproduzem em miniatura a UI real de cada etapa do fluxo (uma cena por grupo, só `react`, `lucide-react`, `cn` e tipos). |
+| `molecules` | `ChangelogIllustrationFallback`, `ChangelogMediaPreview`, `NotificationSummaryItem`, `ChangelogHighlightCard` | Despachante que escolhe a cena pelo `ChangelogMediaPreviewKind` e a envolve no `ChangelogStageCanvas`; carrossel responsivo de etapas do fluxo (com suporte a imagens estáticas opcionais, `video` e `gif`), barra integrada de navegação (`< 1/3 >`); item resumido do Popover; card de destaque com bullets e CTA. |
 | `organisms` | `NotificationsBellPopover`, `WhatsNewModal`, `ChangelogReleaseCard` | Popover da sidebar desktop (sem divisor superior para visual limpo); popup responsivo (`Dialog` desktop / `Drawer` mobile) com CTA contextual no corpo do destaque e footer enxuto de linha única (`Ver todas`, dots e `<` / `Próximo`/`Entendi`); card de release (destaque para `'modal'` e editorial compacto para `'feed'`). |
 | `pages` | `NotificationsPage` | Composição completa de `/notifications` com filtros/busca na URL, snapshot de `initialCutoffMs`, auto-mark, retry manual e empty state. |
 

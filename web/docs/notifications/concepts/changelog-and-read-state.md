@@ -2,7 +2,7 @@
 area: notifications
 type: concept
 status: current
-last_reviewed: 2026-12-02
+last_reviewed: 2026-12-09
 related:
   - ../README.md
   - ../flows/notifications-and-release-popup.md
@@ -31,10 +31,10 @@ Cada `ChangelogRelease` declara explicitamente como deve ser anunciada quando n�
 
 | Modo | Badge / Popover / `/notifications` | Popup automático (`WhatsNewModal`) | Uso típico |
 | --- | --- | --- | --- |
-| `'modal'` | Sim | Sim (para usuário `ACTIVE` fora de `/notifications`) | Releases relevantes com novos recursos (`v0.3.0`) |
+| `'modal'` | Sim | Sim (para usuário `ACTIVE` fora de `/notifications`) | Releases relevantes com novos recursos (`v0.4.0`; a `v0.3.0` permanece `'modal'` como histórico rico) |
 | `'feed'` | Sim | Não | Versões passadas (`v0.2.0`, `v0.1.0`) e ajustes menores |
 
-Quando múltiplas releases `'modal'` se acumulam sem leitura, `getPendingModalRelease` seleciona apenas a mais recente (sem empilhar modais) e direciona o restante para `/notifications`.
+Quando múltiplas releases `'modal'` se acumulam sem leitura, `getPendingModalRelease` seleciona apenas a mais recente (sem empilhar modais) e direciona o restante para `/notifications`. Ex.: um usuário que não leu nem a `v0.3.0` nem a `v0.4.0` vê apenas o popup da `v0.4.0`; a `v0.3.0` segue acessível como release rica em `/notifications`.
 
 ## Invariantes de Catálogo
 

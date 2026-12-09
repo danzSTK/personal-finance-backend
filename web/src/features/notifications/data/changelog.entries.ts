@@ -12,6 +12,186 @@ import type { ChangelogRelease } from '../types/notifications.types'
  */
 export const CHANGELOG_RELEASES: readonly ChangelogRelease[] = [
   {
+    id: 'v0-4-0',
+    version: '0.4.0',
+    publishedAt: '2026-12-09T17:40:00.000Z',
+    announcementMode: 'modal',
+    headline:
+      'Orçamentos mensais com Saldo Livre, subcategorias e modo privacidade',
+    summary:
+      'Defina limites por categoria, saiba quanto está livre para gastar hoje e organize suas despesas em subcategorias — e, quando precisar, esconda seus valores com um toque.',
+    highlights: [
+      {
+        id: 'v0-4-0-budgets',
+        tag: 'new',
+        title: 'Orçamentos mensais com Saldo Livre e ritmo do mês',
+        description:
+          'Defina quanto quer gastar em cada categoria e saiba, a qualquer momento, quanto ainda está livre para gastar hoje — já descontando as contas pendentes e o que resta reservado nos seus orçamentos.',
+        bullets: [
+          'Saldo Livre calculado na hora, separado das receitas que ainda vão entrar e da sua reserva de investimentos',
+          'Barra de consumo com marcador do dia e alertas de No ritmo, Atenção e Estourado em cada categoria',
+          'Sub-limites por subcategoria, resumo no Painel e cópia do plano do mês anterior em poucos toques',
+        ],
+        media: {
+          type: 'carousel',
+          alt: 'Fluxo de Orçamentos no Danfy: Saldo Livre, ritmo por categoria, sub-limites e planejamento do mês',
+          slides: [
+            {
+              id: 'budgets-step-1',
+              title: '1. Saiba quanto está livre para gastar hoje',
+              caption:
+                'Saldo em contas menos contas pendentes e envelopes restantes',
+              alt: 'Etapa 1: painel Livre para gastar hoje com saldo operacional, contas pendentes, envelopes restantes e reserva fora do saldo livre',
+              illustration: 'budgets-safe-to-spend',
+            },
+            {
+              id: 'budgets-step-2',
+              title: '2. Acompanhe o ritmo de cada categoria',
+              caption: 'Pago, pendente e o dia do mês na mesma barra',
+              alt: 'Etapa 2: cards de orçamento com barra de consumo, marcador do dia e selos No ritmo, Atenção e Estourado',
+              illustration: 'budgets-pacing',
+            },
+            {
+              id: 'budgets-step-3',
+              title: '3. Divida limites em subcategorias',
+              caption:
+                'Sub-limites sempre dentro do teto da categoria principal',
+              alt: 'Etapa 3: orçamento de Alimentação expandido com sub-limites de Mercado e Restaurantes e o valor ainda não alocado',
+              illustration: 'budgets-subcategory-limits',
+            },
+            {
+              id: 'budgets-step-4',
+              title: '4. Planeje o mês seguinte em segundos',
+              caption:
+                'Copie o plano anterior e acompanhe os alertas no Painel',
+              alt: 'Etapa 4: resumo de orçamentos no Painel com alertas urgentes e cópia dos limites do mês anterior',
+              illustration: 'budgets-planning',
+            },
+          ],
+        },
+        cta: {
+          label: 'Criar meus orçamentos',
+          route: '/budgets',
+        },
+      },
+      {
+        id: 'v0-4-0-subcategories',
+        tag: 'new',
+        title: 'Subcategorias para enxergar seus gastos em detalhe',
+        description:
+          'Crie subcategorias dentro das suas categorias — como Mercado e Restaurantes dentro de Alimentação — e analise seus lançamentos no nível de detalhe que fizer sentido para você.',
+        bullets: [
+          'Subcategorias herdam a cor e o ícone da categoria principal ou ganham identidade própria',
+          'Seletor com busca em transações, notas fiscais e orçamentos, sempre com o caminho Principal › Subcategoria',
+          'Filtre transações por uma categoria principal e veja junto tudo o que caiu nas subcategorias',
+        ],
+        media: {
+          type: 'carousel',
+          alt: 'Fluxo de subcategorias: hierarquia em dois níveis, busca no seletor e filtro de transações por grupo',
+          slides: [
+            {
+              id: 'subcategories-step-1',
+              title: '1. Organize suas categorias em dois níveis',
+              caption: 'Agrupe gastos parecidos sob uma categoria principal',
+              alt: 'Etapa 1: lista de categorias com Alimentação expandida mostrando as subcategorias Mercado, Restaurantes e Delivery',
+              illustration: 'categories-subcategories-tree',
+            },
+            {
+              id: 'subcategories-step-2',
+              title: '2. Encontre qualquer categoria digitando',
+              caption: 'Busca por nome com o caminho completo da hierarquia',
+              alt: 'Etapa 2: seletor de categorias com busca destacando Alimentação › Restaurantes',
+              illustration: 'categories-hierarchy-search',
+            },
+            {
+              id: 'subcategories-step-3',
+              title: '3. Filtre transações pelo grupo inteiro',
+              caption: 'A categoria principal já inclui todas as subcategorias',
+              alt: 'Etapa 3: transações filtradas por Alimentação incluindo lançamentos de Mercado e Restaurantes',
+              illustration: 'categories-transactions-filter',
+            },
+          ],
+        },
+        cta: {
+          label: 'Organizar categorias',
+          route: '/categories',
+        },
+      },
+      {
+        id: 'v0-4-0-money-privacy',
+        tag: 'security',
+        title: 'Modo privacidade: esconda seus valores com um toque',
+        description:
+          'Vai abrir o Danfy no trabalho, no transporte ou compartilhando a tela? Toque no ícone de olho e seus valores viram R$ **** em todo o app, enquanto sinais, cores, percentuais e barras de progresso continuam visíveis.',
+        bullets: [
+          'Atalho no Painel, no menu de perfil da barra lateral e no menu Mais do celular',
+          'Escolha esconder todos os valores ou apenas saldos e totais em Configurações › Preferências',
+          'Vale somente para este dispositivo e acompanha todas as abas abertas',
+        ],
+        media: {
+          type: 'carousel',
+          alt: 'Fluxo do modo privacidade: valores ocultos com o ícone de olho e escolha do que fica escondido',
+          slides: [
+            {
+              id: 'privacy-step-1',
+              title: '1. Esconda os valores com o ícone de olho',
+              caption: 'Saldos e lançamentos viram R$ **** na hora',
+              alt: 'Etapa 1: card de saldo do Painel antes e depois do modo privacidade, com os valores trocados por R$ ****',
+              illustration: 'money-privacy-toggle',
+            },
+            {
+              id: 'privacy-step-2',
+              title: '2. Escolha o que fica oculto',
+              caption: 'Todos os valores ou apenas saldos e totais',
+              alt: 'Etapa 2: preferências de privacidade com a chave ligada e as opções Todos os valores monetários e Apenas saldos e totais',
+              illustration: 'money-privacy-levels',
+            },
+          ],
+        },
+        cta: {
+          label: 'Ajustar privacidade',
+          route: '/settings/preferences',
+        },
+      },
+      {
+        id: 'v0-4-0-everyday-polish',
+        tag: 'improvement',
+        title: 'Total do dia nas transações e Orçamentos sempre à mão',
+        description:
+          'Cada dia da lista de transações agora mostra quanto entrou ou saiu no total, Orçamentos ganhou lugar fixo na barra inferior do celular e os menus de opções ficaram mais confortáveis de tocar.',
+        bullets: [
+          'Total líquido de cada dia ao lado da data, com sinal e cor de entrada ou saída',
+          'Orçamentos na barra inferior do celular; Contas continua a um toque no menu Mais',
+          'Menus de opções (⋮) abrem em painel inferior no celular, com botões maiores para o toque',
+        ],
+        media: {
+          type: 'carousel',
+          alt: 'Melhorias do dia a dia: total líquido por dia nas transações e Orçamentos na barra inferior do celular',
+          slides: [
+            {
+              id: 'everyday-step-1',
+              title: '1. Veja o saldo de cada dia',
+              caption: 'Entradas e saídas somadas ao lado da data',
+              alt: 'Etapa 1: lista de transações agrupada por dia com o total líquido de cada data',
+              illustration: 'everyday-daily-total',
+            },
+            {
+              id: 'everyday-step-2',
+              title: '2. Orçamentos na barra do celular',
+              caption: 'Contas, Categorias e Notas fiscais seguem no menu Mais',
+              alt: 'Etapa 2: barra inferior do celular com Principal, Transações, botão de adicionar, Orçamentos e Mais',
+              illustration: 'everyday-mobile-navigation',
+            },
+          ],
+        },
+        cta: {
+          label: 'Ver transações',
+          route: '/transactions',
+        },
+      },
+    ],
+  },
+  {
     id: 'v0-3-0',
     version: '0.3.0',
     publishedAt: '2026-12-02T15:00:00.000Z',
@@ -45,14 +225,16 @@ export const CHANGELOG_RELEASES: readonly ChangelogRelease[] = [
             {
               id: 'fiscal-notes-step-2',
               title: '2. Confira os dados e importe na conta certa',
-              caption: 'Estabelecimento, valor total e itens preenchidos automaticamente',
+              caption:
+                'Estabelecimento, valor total e itens preenchidos automaticamente',
               alt: 'Etapa 2: prévia da nota com estabelecimento, valor total, conta e categoria prontos para importar',
               illustration: 'fiscal-notes-review',
             },
             {
               id: 'fiscal-notes-step-3',
               title: '3. Consulte a lista de compras sempre que precisar',
-              caption: 'Cada despesa fica vinculada 1:1 aos itens em Notas fiscais',
+              caption:
+                'Cada despesa fica vinculada 1:1 aos itens em Notas fiscais',
               alt: 'Etapa 3: lista de compras detalhada com itens, quantidades e valores vinculada à despesa',
               illustration: 'fiscal-notes-shopping-list',
             },
@@ -88,7 +270,8 @@ export const CHANGELOG_RELEASES: readonly ChangelogRelease[] = [
             {
               id: 'notifications-step-2',
               title: '2. Filtre e consulte o histórico completo',
-              caption: 'Busque por versão ou filtre por categoria em /notifications',
+              caption:
+                'Busque por versão ou filtre por categoria em /notifications',
               alt: 'Etapa 2: página de notificações com filtros por categoria, busca e histórico de versões',
               illustration: 'notifications-timeline',
             },

@@ -28,7 +28,7 @@ const mockUser: User = {
   status: AUTH_USER_STATUS.active,
   createdAt: '2026-08-26T00:00:00.000Z',
   updatedAt: '2026-08-26T00:00:00.000Z',
-  lastChangelogSeenAt: '2026-12-02T16:00:00.000Z',
+  lastChangelogSeenAt: '2026-12-10T00:00:00.000Z',
   providers: [{ provider: 'EMAIL', linkedAt: '2026-08-26T00:00:00.000Z' }],
 }
 
@@ -92,7 +92,7 @@ describe('AuthAppShell', () => {
     vi.mocked(api.post).mockResolvedValue({
       data: {
         object: 'user.changelog_seen',
-        lastChangelogSeenAt: '2026-12-02T16:00:00.000Z',
+        lastChangelogSeenAt: '2026-12-10T00:00:00.000Z',
       },
     })
     useAuthStore.setState({ user: mockUser, isAuthenticated: true })
@@ -133,7 +133,9 @@ describe('AuthAppShell', () => {
     })
 
     expect(budgetsButton).toBeInTheDocument()
-    expect(within(sidebar).getByText('Limites e saldo livre')).toBeInTheDocument()
+    expect(
+      within(sidebar).getByText('Limites e saldo livre')
+    ).toBeInTheDocument()
     expect(accountsButton).toBeInTheDocument()
     expect(within(sidebar).getByText('Carteiras e bancos')).toBeInTheDocument()
 
@@ -299,7 +301,7 @@ describe('AuthAppShell', () => {
     ).toBeInTheDocument()
   })
 
-  it('abre o popup automático da v0.3.0 para usuário ACTIVE com novidades não lidas e dispara POST /users/me/changelog-seen ao fechar', async () => {
+  it('abre o popup automático da v0.4.0 para usuário ACTIVE com novidades não lidas e dispara POST /users/me/changelog-seen ao fechar', async () => {
     const user = userEvent.setup()
     const unreadUser: User = {
       ...mockUser,
@@ -313,7 +315,7 @@ describe('AuthAppShell', () => {
     const dialog = await screen.findByRole('dialog')
     expect(
       within(dialog).getByText(
-        'Leitor de Notas Fiscais (NFC-e) e Central de Notificações'
+        'Orçamentos mensais com Saldo Livre, subcategorias e modo privacidade'
       )
     ).toBeInTheDocument()
 

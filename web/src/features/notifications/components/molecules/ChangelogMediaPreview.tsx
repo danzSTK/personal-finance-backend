@@ -14,7 +14,7 @@ import type {
   ChangelogMedia,
   ChangelogMediaSlide,
 } from '../../types/notifications.types'
-import { ChangelogIllustrationFallback } from '../atoms/ChangelogIllustrationFallback'
+import { ChangelogIllustrationFallback } from './ChangelogIllustrationFallback'
 
 interface ChangelogMediaPreviewProps {
   media: ChangelogMedia

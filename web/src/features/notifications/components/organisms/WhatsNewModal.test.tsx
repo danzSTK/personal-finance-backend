@@ -23,7 +23,7 @@ describe('WhatsNewModal', () => {
     })
   })
 
-  it('exibe os destaques da v0.3.0, permite clicar no CTA e chama onDismiss + onNavigate', async () => {
+  it('exibe os destaques da v0.4.0, permite clicar no CTA e chama onDismiss + onNavigate', async () => {
     const user = userEvent.setup()
     const onDismiss = vi.fn()
     const onNavigate = vi.fn()
@@ -38,17 +38,19 @@ describe('WhatsNewModal', () => {
     )
 
     expect(
-      screen.getByText('Leitor de Notas Fiscais (NFC-e) e Central de Notificações')
+      screen.getByText(
+        'Orçamentos mensais com Saldo Livre, subcategorias e modo privacidade'
+      )
     ).toBeInTheDocument()
-    expect(screen.getByText('Novidades • v0.3.0')).toBeInTheDocument()
-    expect(screen.getByText('1 de 3')).toBeInTheDocument()
+    expect(screen.getByText('Novidades • v0.4.0')).toBeInTheDocument()
+    expect(screen.getByText('1 de 4')).toBeInTheDocument()
 
     await user.click(
-      screen.getByRole('button', { name: /Explorar Notas fiscais/i })
+      screen.getByRole('button', { name: /Criar meus orçamentos/i })
     )
 
     expect(onDismiss).toHaveBeenCalledTimes(1)
-    expect(onNavigate).toHaveBeenCalledWith('/fiscal-notes')
+    expect(onNavigate).toHaveBeenCalledWith('/budgets')
   })
 
   it('navega entre destaques pelo footer enxuto e fecha ao clicar em Entendi no último destaque', async () => {
@@ -69,13 +71,16 @@ describe('WhatsNewModal', () => {
     ).not.toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: /Próximo/i }))
-    expect(screen.getByText('2 de 3')).toBeInTheDocument()
+    expect(screen.getByText('2 de 4')).toBeInTheDocument()
     expect(
       screen.getByRole('button', { name: 'Destaque anterior' })
     ).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: /Próximo/i }))
-    expect(screen.getByText('3 de 3')).toBeInTheDocument()
+    expect(screen.getByText('3 de 4')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: /Próximo/i }))
+    expect(screen.getByText('4 de 4')).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: /Entendi/i }))
     expect(onDismiss).toHaveBeenCalledTimes(1)
