@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.1](https://github.com/danzSTK/personal-finance-backend/compare/v0.4.0...v0.4.1) (2026-12-09)
+
+
+### Bug Fixes
+
+* **ci:** adiciona 5 novos CVEs upstream de tar@7.5.22 do npm global no .trivyignore ([#167](https://github.com/danzSTK/personal-finance-backend/issues/167)) ([131f746](https://github.com/danzSTK/personal-finance-backend/commit/131f74672ea954aa786b04947bd400225d528a1a))
+
 ## [0.4.0](https://github.com/danzSTK/personal-finance-backend/compare/v0.3.0...v0.4.0) (2026-12-09)
 
 
