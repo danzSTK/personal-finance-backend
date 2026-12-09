@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.4.0](https://github.com/danzSTK/personal-finance-backend/compare/v0.3.0...v0.4.0) (2026-12-09)
+
+
+### Features
+
+* **budgets:** implementar orçamentos mensais, pacing e painel Safe-to-Spend ([#159](https://github.com/danzSTK/personal-finance-backend/issues/159)) ([14c98cc](https://github.com/danzSTK/personal-finance-backend/commit/14c98ccb9b77c91c3ba634874ea3b1088d1040a4))
+* **categories:** implementa subcategorias em 2 niveis e filtro hierarquico de transacoes ([#158](https://github.com/danzSTK/personal-finance-backend/issues/158)) ([f022442](https://github.com/danzSTK/personal-finance-backend/commit/f02244266f87fb69700052e3cc1cdc2bf7a5d44c))
+
 ## [0.3.0](https://github.com/danzSTK/personal-finance-backend/compare/v0.2.0...v0.3.0) (2026-12-02)
 
 
