@@ -2,7 +2,7 @@
 area: design-system
 type: reference
 status: current
-last_reviewed: 2026-11-26
+last_reviewed: 2026-12-09
 related:
   - ../README.md
   - ./material-3-reference.md
@@ -214,6 +214,8 @@ Before creating any custom control in a feature, inspect `src/shared/AGENTS.md` 
 - **Month / competence selector:** ALWAYS use `MonthYearPicker` (`@/shared/components/molecules/MonthYearPicker`) — do not build bespoke previous/next month toggle buttons.
 - **Civil date (`YYYY-MM-DD`) picker:** ALWAYS use `DateOnlyPicker` (`@/shared/components/molecules/DateOnlyPicker`).
 - **Monetary input (cents):** ALWAYS use `CurrencyInput` (`@/shared/components/atoms/CurrencyInput`).
+- **Monetary display (read-only):** ALWAYS use `MoneyValue` (`@/shared/components/atoms/MoneyValue`) with `scope="balance"` (balances, aggregate totals, KPIs) or `scope="detail"` (individual transactions, category budgets, fiscal-note details), and `useMoneyFormatter` (`@/shared/hooks/useMoneyPrivacy`) for strings (`title`, `aria-label`). Preserves `.numeric`, signs (`+`/`-`), semantic colors, and applies fixed mask `R$ ****` without leaking digits into DOM/accessibility attributes when privacy mode is active. NEVER call `formatCurrencyFromCents` directly in read-only UI.
+- **Money privacy toggle:** ALWAYS use `MoneyPrivacyToggle` (`@/shared/components/molecules/MoneyPrivacyToggle`) or `useMoneyPrivacy` for quick device-local masking controls.
 - **Search bar in lists:** reuse `ExpandableSearch` (`@/shared/components/molecules/ExpandableSearch`) when compact expandable search fits the header.
 - **Category selector & badge:** ALWAYS reuse `CategoryCombobox`, `CategoryHierarchyCommand`, and `CategoryVisualBadge` from `@/features/categories`.
 - **Responsive contextual sheets:** on mobile (`< 768px`, via `useIsMobile()`), contextual create/edit/copy/filter sheets MUST open bottom-up (`side="bottom"`, `rounded-t-3xl`, `pb-[max(env(safe-area-inset-bottom),...)]`) rather than sliding from the side.

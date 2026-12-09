@@ -1,9 +1,9 @@
 import { useMemo } from 'react'
 import { AlertTriangle } from 'lucide-react'
+import { MoneyValue } from '@/shared/components/atoms/MoneyValue'
 import { ApiErrorAlert } from '@/shared/components/molecules/ApiErrorAlert'
 import { Button } from '@/shared/components/ui/button'
 import { resolveApiError } from '@/shared/errors'
-import { formatCurrencyFromCents } from '@/shared/utils/formatters'
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -16,7 +16,7 @@ import {
 import { useDeleteTransaction } from '../../api/mutations'
 import type { TransactionDeleteDialogState } from '../../types/transaction-ui.types'
 import {
-  formatSignedTransactionAmount,
+  getTransactionAmountSign,
   getTransactionDescription,
   getTransactionTypeLabel,
 } from '../../utils/transaction.utils'
@@ -68,14 +68,22 @@ export function TransactionDeleteDialog({
                 Excluir {getTransactionTypeLabel(transaction.type).toLowerCase()}?
               </AlertDialogTitle>
               <AlertDialogDescription className="text-muted-foreground">
-                {transaction.type === 'TRANSFER'
-                  ? 'Transferências não podem ser excluídas nesta versão.'
-                  : `Você vai excluir "${getTransactionDescription(
+                {transaction.type === 'TRANSFER' ? (
+                  'Transferências não podem ser excluídas nesta versão.'
+                ) : (
+                  <>
+                    {`Você vai excluir "${getTransactionDescription(
                       transaction
-                    )}" no valor de ${formatSignedTransactionAmount(
-                      transaction,
-                      formatCurrencyFromCents
-                    )}. Essa ação não pode ser revertida.`}
+                    )}" no valor de `}
+                    <MoneyValue
+                      cents={transaction.amountCents}
+                      scope="detail"
+                      sign={getMoneySignFromTransaction(transaction)}
+                      minusChar="−"
+                    />
+                    . Essa ação não pode ser revertida.
+                  </>
+                )}
               </AlertDialogDescription>
             </AlertDialogHeader>
 
@@ -122,4 +130,16 @@ export function TransactionDeleteDialog({
       </AlertDialogContent>
     </AlertDialog>
   )
+}
+
+const getMoneySignFromTransaction = (
+  transaction: Pick<
+    NonNullable<TransactionDeleteDialogState>['transaction'],
+    'type' | 'direction'
+  >
+): 'plus' | 'minus' | 'none' => {
+  const sign = getTransactionAmountSign(transaction.type, transaction.direction)
+  if (sign === '+') return 'plus'
+  if (sign === '−') return 'minus'
+  return 'none'
 }

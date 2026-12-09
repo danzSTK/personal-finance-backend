@@ -2,7 +2,7 @@
 area: transactions
 type: component
 status: current
-last_reviewed: 2026-12-04
+last_reviewed: 2026-12-09
 related:
   - ../README.md
   - ../flows/list-filter-and-kpis.md
@@ -43,14 +43,14 @@ TransactionsPage (pages/TransactionsPage.tsx)
 │   ├── TransactionsErrorState (organisms/)       [erro de query -> ApiErrorAlert + retry]
 │   ├── TransactionsEmptyState (organisms/)       [vazio -> limpar filtros ou criar]
 │   └── TransactionsTable (organisms/)            [dados]
-│       ├── TransactionDayDivider                 [agrupamento por DateOnly dd/MM/yyyy]
-│       ├── TransactionRow (desktop)
+│       ├── TransactionDayDivider                 [agrupamento por DateOnly dd/MM/yyyy + total líquido diário via MoneyValue scope="balance"; align="between" | "center"]
+│       ├── TransactionRow (desktop)              [valor via MoneyValue scope="detail"]
 │       │   ├── TransactionCategory
 │       │   ├── TransactionStatusPill (molecules/)
 │       │   ├── TransactionAttachmentBadge (atoms/)
 │       │   ├── FiscalNoteBadge (cross-feature: fiscal-notes)
 │       │   └── TransactionActionsMenu            [inclui "Vincular NFC-e" se EXPENSE sem nota]
-│       └── TransactionMobileItem (mobile)
+│       └── TransactionMobileItem (mobile)        [valor via MoneyValue scope="detail"]
 │           ├── TransactionStatusPill (molecules/)
 │           ├── TransactionAttachmentBadge (atoms/)
 │           ├── FiscalNoteBadge (cross-feature: fiscal-notes)
@@ -82,7 +82,7 @@ TransactionsPage (pages/TransactionsPage.tsx)
 
 ### Organismos de Listagem e Estado
 - **`TransactionsKpiGrid` (`organisms/TransactionsKpiGrid.tsx`):** renderiza 4 cards para `overview` e 3 cards para visão filtrada por tipo (`INCOME`, `EXPENSE`, `TRANSFER`, `ADJUSTMENT`), usando `KpiScrollTrack` para rolagem horizontal responsiva.
-- **`TransactionsTable` (`organisms/TransactionsTable.tsx`):** agrupa itens por data civil (`TransactionDayDivider`), alterna layout de tabela (`TransactionRow`) e cartões móveis (`TransactionMobileItem`), renderiza categorias no formato `Pai › Subcategoria` com herança visual (inclusive para subcategorias arquivadas), exibe `FiscalNoteBadge` quando `transaction.hasFiscalNote` é verdadeiro e hospeda o menu contextual (`TransactionActionsMenu`) com proteção contra exclusão de `TRANSFER` e ação *"Vincular NFC-e"* para `EXPENSE` sem nota.
+- **`TransactionsTable` (`organisms/TransactionsTable.tsx`):** agrupa itens por data civil via `groupTransactionsByDate` e exibe `TransactionDayDivider` com o total diário calculado por `getTransactionDayTotal` (desktop `align="between"`, mobile `align="center"`, renderizado com `<MoneyValue scope="balance" />`), alterna layout de tabela (`TransactionRow`) e cartões móveis (`TransactionMobileItem`) com valores em `<MoneyValue scope="detail" />`, renderiza categorias no formato `Pai › Subcategoria` com herança visual (inclusive para subcategorias arquivadas), exibe `FiscalNoteBadge` quando `transaction.hasFiscalNote` é verdadeiro e hospeda o menu contextual (`TransactionActionsMenu`) com proteção contra exclusão de `TRANSFER` e ação *"Vincular NFC-e"* para `EXPENSE` sem nota.
 - **`TransactionsEmptyState` (`organisms/TransactionsStatePanels.tsx`):** contêiner limpo sem borda nem fundo tonal decorativo; aplica a cor semântica do tipo apenas no ícone contextual e nas ações (`Limpar filtros` ou `Nova transação`).
 - **`TransactionsErrorState` (`organisms/TransactionsStatePanels.tsx`):** separado do estado vazio; exibe `ApiErrorAlert` com botão de retry.
 - **`TransactionsSkeleton` (`organisms/TransactionsSkeleton.tsx`):** placeholders alinhados ao layout da tabela e KPIs durante carregamento inicial.
@@ -107,6 +107,9 @@ TransactionsPage (pages/TransactionsPage.tsx)
 - **URL (`useSearchParams`):** fonte de verdade para `view`, `status`, `accountId`, `categoryId`, `includeSubcategories` (serializado apenas quando `false` com `categoryId` ativo), `search`, `dateFrom`, `dateTo`, `sort`, `page`, `limit` e gatilhos transitórios `?create=` e `?openTransaction=`.
 - **TanStack Query:** dono de todos os dados remotos (`useTransactions`, `usePendingTransactionRange`, `useTransactionAttachments` e mutações); não existe store Zustand em `transactions`.
 - **React Hook Form + Zod:** estado transitório dos formulários `TransactionFormSheet` (`transactionFormSchema`) e `TransactionConfirmSheet` (`transactionConfirmSchema`).
+- **Dependências `shared`:**
+  - `MoneyValue` (`@/shared/components/atoms/MoneyValue`): obrigatório em toda exibição monetária em leitura (`scope="balance"` em `TransactionsKpiGrid`, `TransactionDayDivider`, `BalanceAdjustmentPreview` e `BalanceAdjustmentSheet`; `scope="detail"` em `TransactionRow`, `TransactionMobileItem`, `TransactionDetailsSheet` e `TransactionDeleteDialog`).
+  - `CurrencyInput` (`@/shared/components/atoms/CurrencyInput`), `DateOnlyPicker` (`@/shared/components/molecules/DateOnlyPicker`), `ResponsiveActionMenu` (`@/shared/components/molecules/ResponsiveActionMenu`), `ApiErrorAlert` (`@/shared/components/molecules/ApiErrorAlert`).
 - **Dependências cross-feature:**
   - `accounts`: `useAccounts`, `useAccountSummary`, `ACCOUNT_QUERY_KEYS`, `AccountIdentity`, `Account`.
   - `categories` (exclusivamente via API pública `@/features/categories`): `useCategories`, `Category`, `CategoryTreeItem`, `CategoryCombobox`, `CategoryVisualBadge` e helpers de árvore/herança/formatação (`buildCategoryLookup`, `filterActiveCategoryTree`, `flattenCategoryTree`, `formatCategoryHierarchyLabel`, `resolveCategoryColorOption`, `resolveCategoryIconOption`).

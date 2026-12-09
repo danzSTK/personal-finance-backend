@@ -1,5 +1,10 @@
 import { render, screen } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { useMoneyPrivacyStore } from '@/shared/stores/moneyPrivacy.store'
+import {
+  MASKED_MONEY_ARIA_LABEL,
+  MASKED_MONEY_VALUE,
+} from '@/shared/utils/moneyPrivacy.utils'
 import type { TransactionListResponse } from '../../types/transaction.types'
 import { TransactionsKpiGrid } from './TransactionsKpiGrid'
 
@@ -54,6 +59,16 @@ const typeExpenseResponse: TransactionListResponse = {
 }
 
 describe('TransactionsKpiGrid', () => {
+  beforeEach(() => {
+    localStorage.clear()
+    useMoneyPrivacyStore.setState({ isHidden: false, privacyLevel: 'all' })
+  })
+
+  afterEach(() => {
+    localStorage.clear()
+    useMoneyPrivacyStore.setState({ isHidden: false, privacyLevel: 'all' })
+  })
+
   it('renderiza os 4 cards da visão geral em trilha horizontal limitada sem w-max', () => {
     const { container } = render(
       <TransactionsKpiGrid
@@ -110,6 +125,44 @@ describe('TransactionsKpiGrid', () => {
       )
       expect(track).not.toHaveClass('grid-cols-2')
       expect(container.querySelector('.w-max')).toBeNull()
+    }
+  )
+
+  it.each(['all', 'balances'] as const)(
+    'mascara todos os KPIs agregados com scope="balance" no modo %s mantendo textos de loading/fallback visíveis',
+    (privacyLevel) => {
+      useMoneyPrivacyStore.setState({ isHidden: true, privacyLevel })
+
+      const { rerender } = render(
+        <TransactionsKpiGrid
+          response={overviewResponse}
+          view="ALL"
+          currentBalanceCents={500000}
+        />
+      )
+
+      const maskedValues = screen.getAllByLabelText(MASKED_MONEY_ARIA_LABEL)
+      expect(maskedValues).toHaveLength(4)
+      for (const el of maskedValues) {
+        expect(el).toHaveTextContent(MASKED_MONEY_VALUE)
+        expect(el).toHaveAttribute('data-money-masked', 'true')
+        expect(el.textContent).not.toMatch(/\d/)
+      }
+
+      rerender(
+        <TransactionsKpiGrid
+          response={overviewResponse}
+          view="ALL"
+          isCurrentBalanceLoading
+        />
+      )
+      expect(screen.getByText('Carregando')).toBeInTheDocument()
+      expect(screen.getAllByLabelText(MASKED_MONEY_ARIA_LABEL)).toHaveLength(3)
+
+      rerender(
+        <TransactionsKpiGrid response={typeExpenseResponse} view="EXPENSE" />
+      )
+      expect(screen.getAllByLabelText(MASKED_MONEY_ARIA_LABEL)).toHaveLength(3)
     }
   )
 })

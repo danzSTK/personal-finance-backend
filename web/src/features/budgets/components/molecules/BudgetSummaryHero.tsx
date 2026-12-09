@@ -8,9 +8,9 @@ import {
   TrendingDown,
   TrendingUp,
 } from 'lucide-react'
+import { MoneyValue } from '@/shared/components/atoms/MoneyValue'
 import { Badge } from '@/shared/components/ui/badge'
 import { cn } from '@/shared/lib/utils'
-import { formatCurrencyFromCents } from '@/shared/utils/formatters'
 import type { BudgetOverviewResponse } from '../../types/budget.types'
 import { formatBudgetYearMonthLabel } from '../../utils/budget.utils'
 
@@ -22,17 +22,9 @@ export interface BudgetSummaryHeroProps {
   className?: string
 }
 
-const formatSignedCurrency = (cents: number): string => {
-  if (cents > 0) {
-    return `+${formatCurrencyFromCents(cents)}`
-  }
-
-  return formatCurrencyFromCents(cents)
-}
-
 interface SummaryMetricTileProps {
   label: string
-  value: string
+  value: ReactNode
   helper?: ReactNode
   valueClassName?: string
   icon?: ReactNode
@@ -111,7 +103,11 @@ export function BudgetSummaryHero({
                   isDeficit ? 'text-state-expense' : 'text-state-income'
                 )}
               >
-                {formatCurrencyFromCents(summary.safeToSpendCents)}
+                <MoneyValue
+                  cents={summary.safeToSpendCents}
+                  scope="balance"
+                  className={isDeficit ? 'text-state-expense' : 'text-state-income'}
+                />
               </p>
 
               <p className="text-xs text-muted-foreground">
@@ -129,7 +125,10 @@ export function BudgetSummaryHero({
                   <span className="truncate">Saldo operacional</span>
                 </div>
                 <p className="numeric mt-0.5 text-base font-semibold text-foreground sm:text-lg">
-                  {formatCurrencyFromCents(summary.operationalBalanceCents)}
+                  <MoneyValue
+                    cents={summary.operationalBalanceCents}
+                    scope="balance"
+                  />
                 </p>
                 <p className="hidden text-[11px] text-muted-foreground md:block">
                   Bancos e carteira ativos
@@ -150,9 +149,18 @@ export function BudgetSummaryHero({
                       : 'text-muted-foreground'
                   )}
                 >
-                  {summary.committedTotalCents > 0
-                    ? `- ${formatCurrencyFromCents(summary.committedTotalCents)}`
-                    : formatCurrencyFromCents(0)}
+                  <MoneyValue
+                    cents={summary.committedTotalCents}
+                    scope="balance"
+                    sign={summary.committedTotalCents > 0 ? 'minus' : 'none'}
+                    className={
+                      summary.committedTotalCents > 0
+                        ? isDeficit
+                          ? 'text-state-expense'
+                          : 'text-state-warning'
+                        : 'text-muted-foreground'
+                    }
+                  />
                 </p>
                 <p className="hidden text-[11px] text-muted-foreground md:block">
                   Pendentes + envelopes livres
@@ -169,9 +177,16 @@ export function BudgetSummaryHero({
           <SummaryMetricTile
             label="Contas pendentes"
             value={
-              summary.pendingExpensesCents > 0
-                ? `- ${formatCurrencyFromCents(summary.pendingExpensesCents)}`
-                : formatCurrencyFromCents(0)
+              <MoneyValue
+                cents={summary.pendingExpensesCents}
+                scope="balance"
+                sign={summary.pendingExpensesCents > 0 ? 'minus' : 'none'}
+                className={
+                  summary.pendingExpensesCents > 0
+                    ? 'text-state-expense'
+                    : 'text-muted-foreground'
+                }
+              />
             }
             valueClassName={
               summary.pendingExpensesCents > 0
@@ -183,9 +198,16 @@ export function BudgetSummaryHero({
           <SummaryMetricTile
             label="Envelopes restantes"
             value={
-              summary.unspentBudgetsCents > 0
-                ? `- ${formatCurrencyFromCents(summary.unspentBudgetsCents)}`
-                : formatCurrencyFromCents(0)
+              <MoneyValue
+                cents={summary.unspentBudgetsCents}
+                scope="balance"
+                sign={summary.unspentBudgetsCents > 0 ? 'minus' : 'none'}
+                className={
+                  summary.unspentBudgetsCents > 0
+                    ? 'text-state-warning'
+                    : 'text-muted-foreground'
+                }
+              />
             }
             valueClassName={
               summary.unspentBudgetsCents > 0
@@ -194,21 +216,34 @@ export function BudgetSummaryHero({
             }
             helper={
               <span className="numeric">
-                De {formatCurrencyFromCents(summary.totalBudgetedCents)} orçados
+                De <MoneyValue cents={summary.totalBudgetedCents} scope="balance" />{' '}
+                orçados
               </span>
             }
           />
 
           <SummaryMetricTile
             label="Projetado c/ receitas"
-            value={formatCurrencyFromCents(summary.projectedSafeToSpendCents)}
+            value={
+              <MoneyValue
+                cents={summary.projectedSafeToSpendCents}
+                scope="balance"
+                className={
+                  isProjectedDeficit ? 'text-state-expense' : 'text-state-income'
+                }
+              />
+            }
             valueClassName={
               isProjectedDeficit ? 'text-state-expense' : 'text-state-income'
             }
             helper={
               summary.pendingIncomeCents > 0 ? (
                 <span className="numeric">
-                  + {formatCurrencyFromCents(summary.pendingIncomeCents)}{' '}
+                  <MoneyValue
+                    cents={summary.pendingIncomeCents}
+                    scope="balance"
+                    sign="plus"
+                  />{' '}
                   pendentes
                 </span>
               ) : undefined
@@ -218,7 +253,9 @@ export function BudgetSummaryHero({
           <SummaryMetricTile
             label="Reserva (Investimentos)"
             icon={<ShieldCheck className="size-3.5 shrink-0" aria-hidden="true" />}
-            value={formatCurrencyFromCents(summary.reserveBalanceCents)}
+            value={
+              <MoneyValue cents={summary.reserveBalanceCents} scope="balance" />
+            }
           />
         </div>
       </section>
@@ -284,7 +321,15 @@ export function BudgetSummaryHero({
                   isPositive ? 'text-state-income' : 'text-state-expense'
                 )}
               >
-                {formatSignedCurrency(summary.netVarianceCents)}
+                <MoneyValue
+                  cents={summary.netVarianceCents}
+                  scope="balance"
+                  sign="auto"
+                  signSpacing="none"
+                  className={
+                    isPositive ? 'text-state-income' : 'text-state-expense'
+                  }
+                />
               </p>
             </div>
 
@@ -303,22 +348,41 @@ export function BudgetSummaryHero({
         >
           <SummaryMetricTile
             label="Total orçado"
-            value={formatCurrencyFromCents(summary.totalBudgetedCents)}
+            value={
+              <MoneyValue cents={summary.totalBudgetedCents} scope="balance" />
+            }
           />
           <SummaryMetricTile
             label="Efetivado"
-            value={formatCurrencyFromCents(summary.totalSpentEffectiveCents)}
+            value={
+              <MoneyValue
+                cents={summary.totalSpentEffectiveCents}
+                scope="balance"
+              />
+            }
           />
           {hasPending ? (
             <SummaryMetricTile
               label="Pendentes no mês"
-              value={formatCurrencyFromCents(summary.totalCommittedPendingCents)}
+              value={
+                <MoneyValue
+                  cents={summary.totalCommittedPendingCents}
+                  scope="balance"
+                  className="text-state-warning"
+                />
+              }
               valueClassName="text-state-warning"
             />
           ) : null}
           <SummaryMetricTile
             label="Total consumido"
-            value={formatCurrencyFromCents(summary.totalConsumedCents)}
+            value={
+              <MoneyValue
+                cents={summary.totalConsumedCents}
+                scope="balance"
+                className={!isPositive ? 'text-state-expense' : undefined}
+              />
+            }
             valueClassName={!isPositive ? 'text-state-expense' : undefined}
           />
         </div>
@@ -360,7 +424,13 @@ export function BudgetSummaryHero({
               isPlannedDeficit ? 'text-state-expense' : 'text-state-income'
             )}
           >
-            {formatCurrencyFromCents(summary.plannedBalanceCents)}
+            <MoneyValue
+              cents={summary.plannedBalanceCents}
+              scope="balance"
+              className={
+                isPlannedDeficit ? 'text-state-expense' : 'text-state-income'
+              }
+            />
           </p>
 
           <p className="text-xs text-muted-foreground">
@@ -376,15 +446,30 @@ export function BudgetSummaryHero({
       >
         <SummaryMetricTile
           label="Receitas previstas"
-          value={formatCurrencyFromCents(summary.pendingIncomeCents)}
+          value={
+            <MoneyValue
+              cents={summary.pendingIncomeCents}
+              scope="balance"
+              className="text-state-income"
+            />
+          }
           valueClassName="text-state-income"
         />
         <SummaryMetricTile
           label="Saída planejada"
           value={
-            summary.plannedOutflowCents > 0
-              ? `- ${formatCurrencyFromCents(summary.plannedOutflowCents)}`
-              : formatCurrencyFromCents(0)
+            <MoneyValue
+              cents={summary.plannedOutflowCents}
+              scope="balance"
+              sign={summary.plannedOutflowCents > 0 ? 'minus' : 'none'}
+              className={
+                summary.plannedOutflowCents > 0
+                  ? isPlannedDeficit
+                    ? 'text-state-expense'
+                    : 'text-state-warning'
+                  : 'text-muted-foreground'
+              }
+            />
           }
           valueClassName={
             summary.plannedOutflowCents > 0
@@ -396,14 +481,23 @@ export function BudgetSummaryHero({
         />
         <SummaryMetricTile
           label="Total orçado"
-          value={formatCurrencyFromCents(summary.totalBudgetedCents)}
+          value={
+            <MoneyValue cents={summary.totalBudgetedCents} scope="balance" />
+          }
         />
         <SummaryMetricTile
           label="Despesas pendentes"
           value={
-            summary.pendingExpensesCents > 0
-              ? `- ${formatCurrencyFromCents(summary.pendingExpensesCents)}`
-              : formatCurrencyFromCents(0)
+            <MoneyValue
+              cents={summary.pendingExpensesCents}
+              scope="balance"
+              sign={summary.pendingExpensesCents > 0 ? 'minus' : 'none'}
+              className={
+                summary.pendingExpensesCents > 0
+                  ? 'text-state-expense'
+                  : 'text-muted-foreground'
+              }
+            />
           }
           valueClassName={
             summary.pendingExpensesCents > 0

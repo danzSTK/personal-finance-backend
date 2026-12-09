@@ -2,6 +2,7 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import {
   afterAll,
+  afterEach,
   beforeAll,
   beforeEach,
   describe,
@@ -9,6 +10,12 @@ import {
   it,
   vi,
 } from 'vitest'
+import { useMoneyPrivacyStore } from '@/shared/stores/moneyPrivacy.store'
+import { formatCurrencyFromCents } from '@/shared/utils/formatters'
+import {
+  MASKED_MONEY_ARIA_LABEL,
+  MASKED_MONEY_VALUE,
+} from '@/shared/utils/moneyPrivacy.utils'
 import type { Account, AccountTemplate } from '../../types/account.types'
 import { AccountFormSheet } from './AccountFormSheet'
 
@@ -107,7 +114,14 @@ describe('AccountFormSheet create', () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
+    localStorage.clear()
+    useMoneyPrivacyStore.setState({ isHidden: false, privacyLevel: 'all' })
     templateState.templates = [nubankTemplate]
+  })
+
+  afterEach(() => {
+    localStorage.clear()
+    useMoneyPrivacyStore.setState({ isHidden: false, privacyLevel: 'all' })
   })
 
   it('avança pelo template, preenche o nome e envia o branch institucional', async () => {
@@ -221,5 +235,37 @@ describe('AccountFormSheet create', () => {
         onSuccess: expect.any(Function),
       })
     )
+  })
+
+  it('mascara saldo inicial read-only na edição com scope="balance" sem ocultar o CurrencyInput na criação', async () => {
+    const user = userEvent.setup()
+    useMoneyPrivacyStore.setState({ isHidden: true, privacyLevel: 'balances' })
+
+    const { rerender } = render(
+      <AccountFormSheet
+        state={{ mode: 'edit', account: customAccount }}
+        onOpenChange={vi.fn()}
+      />
+    )
+
+    const editDialog = screen.getByRole('dialog')
+    expect(within(editDialog).queryByText('R$ 123,45')).not.toBeInTheDocument()
+    expect(
+      within(editDialog).getByLabelText(MASKED_MONEY_ARIA_LABEL)
+    ).toHaveTextContent(MASKED_MONEY_VALUE)
+
+    rerender(
+      <AccountFormSheet state={{ mode: 'create' }} onOpenChange={vi.fn()} />
+    )
+
+    const createDialog = screen.getByRole('dialog')
+    await user.click(
+      within(createDialog).getByRole('button', { name: 'Criar personalizada' })
+    )
+
+    const balanceInput = within(createDialog).getByLabelText('Saldo inicial')
+    await user.click(balanceInput)
+    await user.keyboard('50000')
+    expect(balanceInput).toHaveValue(formatCurrencyFromCents(50000))
   })
 })

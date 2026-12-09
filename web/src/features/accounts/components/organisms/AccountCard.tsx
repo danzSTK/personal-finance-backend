@@ -15,6 +15,7 @@ import {
 } from 'lucide-react'
 import { useTransactions } from '@/features/transactions/api/queries'
 import type { TransactionView } from '@/features/transactions/types/transaction-ui.types'
+import { MoneyValue } from '@/shared/components/atoms/MoneyValue'
 import { ApiErrorAlert } from '@/shared/components/molecules/ApiErrorAlert'
 import { Skeleton } from '@/shared/components/ui/skeleton'
 import {
@@ -27,7 +28,6 @@ import { resolveApiError } from '@/shared/errors'
 import { useIsMobile } from '@/shared/hooks/use-mobile'
 import { Button } from '@/shared/components/ui/button'
 import { cn } from '@/shared/lib/utils'
-import { formatCurrencyFromCents } from '@/shared/utils/formatters'
 import {
   ResponsiveActionMenu,
   type ResponsiveActionMenuItem,
@@ -279,7 +279,7 @@ function AccountBalanceRows({
           Saldo atual
         </span>
         <span className="numeric shrink-0 text-sm font-semibold text-foreground">
-          {formatCurrencyFromCents(account.balance.currentCents)}
+          <MoneyValue cents={account.balance.currentCents} scope="balance" />
         </span>
       </div>
 
@@ -289,9 +289,14 @@ function AccountBalanceRows({
           <Info className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
         </span>
         <span className="numeric shrink-0 text-sm font-semibold text-state-info">
-          {typeof account.balance.projectedCents === 'number'
-            ? formatCurrencyFromCents(account.balance.projectedCents)
-            : 'Não calculado'}
+          {typeof account.balance.projectedCents === 'number' ? (
+            <MoneyValue
+              cents={account.balance.projectedCents}
+              scope="balance"
+            />
+          ) : (
+            'Não calculado'
+          )}
         </span>
       </div>
     </div>
@@ -350,13 +355,18 @@ function AccountDetailsPanel({
       <div>
         <p className="text-sm font-medium text-muted-foreground">Saldo atual</p>
         <p className="numeric mt-2 text-4xl font-semibold tracking-tight text-foreground">
-          {formatCurrencyFromCents(account.balance.currentCents)}
+          <MoneyValue cents={account.balance.currentCents} scope="balance" />
         </p>
         <p className="numeric mt-3 text-sm font-semibold text-state-info">
           {projectedBalanceLabel}:{' '}
-          {typeof account.balance.projectedCents === 'number'
-            ? formatCurrencyFromCents(account.balance.projectedCents)
-            : 'Não calculado'}
+          {typeof account.balance.projectedCents === 'number' ? (
+            <MoneyValue
+              cents={account.balance.projectedCents}
+              scope="balance"
+            />
+          ) : (
+            'Não calculado'
+          )}
         </p>
       </div>
 
@@ -409,7 +419,7 @@ function AccountDetailsPanel({
             iconTone="info"
             isNumeric
           >
-            {formatCurrencyFromCents(account.initialBalanceCents)}
+            <MoneyValue cents={account.initialBalanceCents} scope="balance" />
           </AccountDetailItem>
           <AccountDetailItem
             label="Receitas"
@@ -426,7 +436,7 @@ function AccountDetailsPanel({
             {isPeriodSummaryLoading ? (
               <Skeleton className="h-5 w-20" aria-label="Carregando receitas" />
             ) : typeof incomeCents === 'number' ? (
-              formatCurrencyFromCents(incomeCents)
+              <MoneyValue cents={incomeCents} scope="balance" />
             ) : (
               'Não carregado'
             )}
@@ -446,7 +456,7 @@ function AccountDetailsPanel({
             {isPeriodSummaryLoading ? (
               <Skeleton className="h-5 w-20" aria-label="Carregando despesas" />
             ) : typeof expenseCents === 'number' ? (
-              formatCurrencyFromCents(expenseCents)
+              <MoneyValue cents={expenseCents} scope="balance" />
             ) : (
               'Não carregado'
             )}

@@ -2,7 +2,7 @@
 area: transactions
 type: flow
 status: current
-last_reviewed: 2026-12-04
+last_reviewed: 2026-12-09
 related:
   - ../README.md
   - ../concepts/transaction-model-and-types.md
@@ -47,10 +47,10 @@ Descreve o funcionamento da tela principal `/transactions`, incluindo sincroniza
 
 ## KPIs (`TransactionsKpiGrid`) e Agrupamento (`TransactionsTable`)
 
-- **Visão `ALL` (`summary.object === 'transaction_summary.overview'`):** 4 cards — `Saldo atual` (de `useAccountSummary()`), `Receitas` (`summary.income.totalCents`), `Despesas` (`summary.expense.totalCents`) e `Balanço mensal` (`summary.balance.expectedBalanceCents`). Falha em `useAccountSummary()` exibe alerta inline `accounts.summary`.
-- **Visões `INCOME` / `EXPENSE` / `TRANSFER` (`summary.object === 'transaction_summary.type'`):** 3 cards — pendentes (`pendingCents`), efetivadas (`effectiveCents`) e total (`totalCents`).
+- **Visão `ALL` (`summary.object === 'transaction_summary.overview'`):** 4 cards — `Saldo atual` (de `useAccountSummary()`), `Receitas` (`summary.income.totalCents`), `Despesas` (`summary.expense.totalCents`) e `Balanço mensal` (`summary.balance.expectedBalanceCents`), todos renderizados via `<MoneyValue scope="balance" />` (`@/shared/components/atoms/MoneyValue`). Falha em `useAccountSummary()` exibe alerta inline `accounts.summary`.
+- **Visões `INCOME` / `EXPENSE` / `TRANSFER` (`summary.object === 'transaction_summary.type'`):** 3 cards — pendentes (`pendingCents`), efetivadas (`effectiveCents`) e total (`totalCents`), também renderizados via `<MoneyValue scope="balance" />`.
 - **Layout responsivo de KPIs:** trilha horizontal com snap (`KpiScrollTrack`) e controles `<`/`>` com fade até o breakpoint de grade desktop (`xl` para 4 colunas, `md` para 3 colunas).
-- **Agrupamento por dia:** `groupTransactionsByDate` agrupa por `DateOnly` (`dd/MM/yyyy`) preservando a ordem da API (`date:desc`). Renderiza `<Table>` com `TransactionDayDivider` em `md+` e cards `TransactionMobileItem` em `< md`. Linhas/cards com `hasFiscalNote === true` exibem `FiscalNoteBadge` sem consultas adicionais; linhas `EXPENSE` sem nota oferecem *"Vincular NFC-e"* no menu `...`. Clicar em uma linha/card abre `TransactionDetailsSheet`.
+- **Agrupamento por dia e total líquido diário:** `groupTransactionsByDate` agrupa por `DateOnly` (`dd/MM/yyyy`) preservando a ordem da API (`date:desc`) e calcula o total líquido do dia via `getTransactionDayTotal` (`INCOME`/`INCREASE` somam, `EXPENSE`/`DECREASE` subtraem; dias exclusivamente com `TRANSFER` somam o volume transferido em tom neutro). Renderiza `<Table>` com `TransactionDayDivider` em `md+` (`align="between"`, com data à esquerda e total à direita) e cards `TransactionMobileItem` precedidos por `TransactionDayDivider` em `< md` (`align="center"`, centralizado com a data e o total separados por `·`). O total diário do divisor usa `<MoneyValue scope="balance" />`, enquanto cada lançamento em `TransactionRow` e `TransactionMobileItem` renderiza o valor via `<MoneyValue scope="detail" />`. Linhas/cards com `hasFiscalNote === true` exibem `FiscalNoteBadge` sem consultas adicionais; linhas `EXPENSE` sem nota oferecem *"Vincular NFC-e"* no menu `...`. Clicar em uma linha/card abre `TransactionDetailsSheet`.
 
 ## Estados de Interface e Recuperação
 

@@ -2,12 +2,17 @@ import type { PropsWithChildren } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Account } from '@/features/accounts'
 import { ACCOUNT_QUERY_KEYS } from '@/features/accounts/constants/account.constants'
 import { api } from '@/features/auth/api/auth.api'
+import { useMoneyPrivacyStore } from '@/shared/stores/moneyPrivacy.store'
 import { getTodayDateOnly } from '@/shared/utils/dateOnly'
 import { formatCurrencyFromCents } from '@/shared/utils/formatters'
+import {
+  MASKED_MONEY_ARIA_LABEL,
+  MASKED_MONEY_VALUE,
+} from '@/shared/utils/moneyPrivacy.utils'
 import { BalanceAdjustmentSheet } from './BalanceAdjustmentSheet'
 
 vi.mock('@/shared/hooks/use-mobile', () => ({
@@ -81,6 +86,13 @@ const renderWithClient = (
 describe('BalanceAdjustmentSheet', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    localStorage.clear()
+    useMoneyPrivacyStore.setState({ isHidden: false, privacyLevel: 'all' })
+  })
+
+  afterEach(() => {
+    localStorage.clear()
+    useMoneyPrivacyStore.setState({ isHidden: false, privacyLevel: 'all' })
   })
 
   it('calcula prévia de redução no modo target, envia POST /transactions/balance-adjustments e fecha o sheet', async () => {
@@ -486,5 +498,34 @@ describe('BalanceAdjustmentSheet', () => {
     } finally {
       getComputedStyleSpy.mockRestore()
     }
+  })
+
+  it('mascara saldos e prévia com scope="balance" no modo balances sem ocultar o CurrencyInput', async () => {
+    const user = userEvent.setup()
+    const account = makeAccount()
+    useMoneyPrivacyStore.setState({ isHidden: true, privacyLevel: 'balances' })
+
+    renderWithClient(
+      <BalanceAdjustmentSheet
+        state={{ account }}
+        accounts={[account]}
+        onOpenChange={vi.fn()}
+      />
+    )
+
+    expect(screen.queryByText('R$ 1.000,00')).not.toBeInTheDocument()
+    expect(screen.getByLabelText(MASKED_MONEY_ARIA_LABEL)).toHaveTextContent(
+      MASKED_MONEY_VALUE
+    )
+
+    const input = screen.getByRole('textbox', { name: 'Novo saldo' })
+    await user.click(input)
+    await user.keyboard('50000')
+
+    expect(input).toHaveValue(formatCurrencyFromCents(50000))
+    expect(screen.getByText(`− ${MASKED_MONEY_VALUE}`)).toHaveClass(
+      'text-state-expense'
+    )
+    expect(screen.getAllByLabelText(MASKED_MONEY_ARIA_LABEL)).toHaveLength(3)
   })
 })

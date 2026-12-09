@@ -1,7 +1,8 @@
 import { ListOrdered, Unlink } from 'lucide-react'
+import { MoneyValue } from '@/shared/components/atoms/MoneyValue'
 import { Button } from '@/shared/components/ui/button'
 import { cn } from '@/shared/lib/utils'
-import { formatCurrencyFromCents, formatDateTime } from '@/shared/utils/formatters'
+import { formatDateTime } from '@/shared/utils/formatters'
 import { FISCAL_NOTE_PREVIEW_ITEMS_LIMIT } from '../../constants/fiscal-notes.constants'
 import type { FiscalNoteDetail } from '../../types/fiscal-note.types'
 import { formatFiscalNoteNumberAndSeries } from '../../utils/fiscalNoteFormat.utils'
@@ -73,11 +74,15 @@ export function FiscalNoteSummaryCard({
             Total da nota
           </p>
           <p className="numeric text-sm font-semibold text-foreground">
-            {formatCurrencyFromCents(fiscalNote.payableAmountCents)}
+            <MoneyValue cents={fiscalNote.payableAmountCents} scope="detail" />
           </p>
           {fiscalNote.discountAmountCents > 0 ? (
             <p className="numeric text-[11px] text-state-income">
-              Desc. {formatCurrencyFromCents(fiscalNote.discountAmountCents)}
+              Desc.{' '}
+              <MoneyValue
+                cents={fiscalNote.discountAmountCents}
+                scope="detail"
+              />
             </p>
           ) : null}
         </div>

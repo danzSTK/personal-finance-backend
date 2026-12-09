@@ -24,13 +24,13 @@ import {
   FiscalNoteSummaryCard,
   useTransactionFiscalNote,
 } from '@/features/fiscal-notes'
+import { MoneyValue } from '@/shared/components/atoms/MoneyValue'
 import { ApiErrorAlert } from '@/shared/components/molecules/ApiErrorAlert'
 import { Button } from '@/shared/components/ui/button'
 import { Skeleton } from '@/shared/components/ui/skeleton'
 import { resolveApiError } from '@/shared/errors'
 import { useIsMobile } from '@/shared/hooks/use-mobile'
 import { cn } from '@/shared/lib/utils'
-import { formatCurrencyFromCents } from '@/shared/utils/formatters'
 import {
   Sheet,
   SheetContent,
@@ -42,12 +42,12 @@ import {
 import type { Transaction } from '../../types/transaction.types'
 import type { TransactionDetailsSheetState } from '../../types/transaction-ui.types'
 import {
-  formatSignedTransactionAmount,
   formatTransactionDate,
   getAccountName,
   getCategoryName,
   getConfirmActionLabel,
   getTransactionAmountClassName,
+  getTransactionAmountSign,
   getTransactionCreatedDescription,
   getTransactionDateLabel,
   getTransactionDerivedStatus,
@@ -127,19 +127,17 @@ export function TransactionDetailsSheet({
               </SheetHeader>
 
               <div className="mt-6 rounded-2xl border border-border bg-secondary p-4">
-                <p
-                  className={cn(
-                    'numeric text-2xl font-semibold',
-                    getTransactionAmountClassName(
+                <p className="text-2xl font-semibold">
+                  <MoneyValue
+                    cents={transaction.amountCents}
+                    scope="detail"
+                    sign={getMoneySignFromTransaction(transaction)}
+                    minusChar="−"
+                    className={getTransactionAmountClassName(
                       transaction.type,
                       transaction.direction
-                    )
-                  )}
-                >
-                  {formatSignedTransactionAmount(
-                    transaction,
-                    formatCurrencyFromCents
-                  )}
+                    )}
+                  />
                 </p>
               </div>
 
@@ -341,6 +339,15 @@ export function TransactionDetailsSheet({
       </SheetContent>
     </Sheet>
   )
+}
+
+const getMoneySignFromTransaction = (
+  transaction: Pick<Transaction, 'type' | 'direction'>
+): 'plus' | 'minus' | 'none' => {
+  const sign = getTransactionAmountSign(transaction.type, transaction.direction)
+  if (sign === '+') return 'plus'
+  if (sign === '−') return 'minus'
+  return 'none'
 }
 
 interface DetailItemProps {

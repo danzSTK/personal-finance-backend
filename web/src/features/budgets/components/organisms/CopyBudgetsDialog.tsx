@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { ArrowRight, CheckCircle2, Copy, Info, Loader2 } from 'lucide-react'
+import { MoneyValue } from '@/shared/components/atoms/MoneyValue'
 import { ApiErrorAlert } from '@/shared/components/molecules/ApiErrorAlert'
 import { MonthYearPicker } from '@/shared/components/molecules/MonthYearPicker'
 import { Badge } from '@/shared/components/ui/badge'
@@ -25,7 +26,6 @@ import { resolveApiError } from '@/shared/errors'
 import { useIsMobile } from '@/shared/hooks/use-mobile'
 import { cn } from '@/shared/lib/utils'
 import { getCurrentYearMonth } from '@/shared/utils/dateOnly'
-import { formatCurrencyFromCents } from '@/shared/utils/formatters'
 import { useCopyBudgets } from '../../api/mutations'
 import { BUDGET_COPY_SKIP_REASON_LABELS } from '../../constants/budget.constants'
 import type { BudgetCopyResultResponse } from '../../types/budget.types'
@@ -188,7 +188,7 @@ export function CopyBudgetsDialog({
                       {skippedItem.categoryDisplayName}
                     </span>
                     <span className="numeric text-xs font-medium text-muted-foreground">
-                      {formatCurrencyFromCents(skippedItem.limitCents)}
+                      <MoneyValue cents={skippedItem.limitCents} scope="detail" />
                     </span>
                   </div>
                   <div className="mt-1.5">

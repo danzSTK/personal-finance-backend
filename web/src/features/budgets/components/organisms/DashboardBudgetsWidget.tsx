@@ -9,6 +9,7 @@ import {
   Target,
 } from 'lucide-react'
 import { CategoryVisualBadge } from '@/features/categories'
+import { MoneyValue } from '@/shared/components/atoms/MoneyValue'
 import { ApiErrorAlert } from '@/shared/components/molecules/ApiErrorAlert'
 import { Badge } from '@/shared/components/ui/badge'
 import { Button } from '@/shared/components/ui/button'
@@ -16,7 +17,6 @@ import { Card, CardContent } from '@/shared/components/ui/card'
 import { Skeleton } from '@/shared/components/ui/skeleton'
 import { resolveApiError } from '@/shared/errors'
 import { cn } from '@/shared/lib/utils'
-import { formatCurrencyFromCents } from '@/shared/utils/formatters'
 import { useBudgetsOverview } from '../../api/queries'
 import { BUDGET_PACING_PRIORITY } from '../../constants/budget.constants'
 import {
@@ -151,7 +151,7 @@ export function DashboardBudgetsWidget({
                 isDeficit ? 'text-state-expense' : 'text-state-income'
               )}
             >
-              {formatCurrencyFromCents(summary.safeToSpendCents)}
+              <MoneyValue cents={summary.safeToSpendCents} scope="balance" />
             </p>
           </div>
 
@@ -161,7 +161,10 @@ export function DashboardBudgetsWidget({
                 Saldo operacional
               </p>
               <p className="numeric mt-0.5 text-sm font-semibold text-foreground">
-                {formatCurrencyFromCents(summary.operationalBalanceCents)}
+                <MoneyValue
+                  cents={summary.operationalBalanceCents}
+                  scope="balance"
+                />
               </p>
             </div>
             <div className="min-w-0 sm:border-l sm:border-border sm:pl-4">
@@ -176,9 +179,11 @@ export function DashboardBudgetsWidget({
                     : 'text-muted-foreground'
                 )}
               >
-                {summary.committedTotalCents > 0
-                  ? `- ${formatCurrencyFromCents(summary.committedTotalCents)}`
-                  : formatCurrencyFromCents(0)}
+                <MoneyValue
+                  cents={summary.committedTotalCents}
+                  scope="balance"
+                  sign={summary.committedTotalCents > 0 ? 'minus' : 'none'}
+                />
               </p>
             </div>
             <div className="col-span-2 min-w-0 border-t border-border/70 pt-2.5 sm:col-span-1 sm:border-t-0 sm:border-l sm:border-border sm:pt-0 sm:pl-4">
@@ -187,7 +192,10 @@ export function DashboardBudgetsWidget({
                 <span className="truncate">Reserva (fora do livre)</span>
               </div>
               <p className="numeric mt-0.5 text-sm font-semibold text-foreground">
-                {formatCurrencyFromCents(summary.reserveBalanceCents)}
+                <MoneyValue
+                  cents={summary.reserveBalanceCents}
+                  scope="balance"
+                />
               </p>
             </div>
           </div>
@@ -258,11 +266,12 @@ export function DashboardBudgetsWidget({
                           </div>
                           <span className="numeric shrink-0 text-xs text-muted-foreground">
                             <strong className="font-semibold text-foreground">
-                              {formatCurrencyFromCents(
-                                alert.consumedTotalCents
-                              )}
+                              <MoneyValue
+                                cents={alert.consumedTotalCents}
+                                scope="detail"
+                              />
                             </strong>{' '}
-                            / {formatCurrencyFromCents(alert.limitCents)}
+                            / <MoneyValue cents={alert.limitCents} scope="detail" />
                           </span>
                         </div>
 
@@ -303,8 +312,8 @@ export function DashboardBudgetsWidget({
                   </span>
                 </div>
                 <span className="numeric text-xs text-muted-foreground">
-                  {formatCurrencyFromCents(totalConsumedCents)} de{' '}
-                  {formatCurrencyFromCents(summary.totalBudgetedCents)}
+                  <MoneyValue cents={totalConsumedCents} scope="balance" /> de{' '}
+                  <MoneyValue cents={summary.totalBudgetedCents} scope="balance" />
                 </span>
               </div>
             )}
@@ -366,9 +375,12 @@ export function DashboardBudgetsWidget({
                 isPositive ? 'text-state-income' : 'text-state-expense'
               )}
             >
-              {summary.netVarianceCents > 0
-                ? `+${formatCurrencyFromCents(summary.netVarianceCents)}`
-                : formatCurrencyFromCents(summary.netVarianceCents)}
+              <MoneyValue
+                cents={summary.netVarianceCents}
+                scope="balance"
+                sign="auto"
+                signSpacing="none"
+              />
             </p>
           </div>
 
@@ -376,7 +388,7 @@ export function DashboardBudgetsWidget({
             <div>
               <p className="text-[11px] text-muted-foreground">Total orçado</p>
               <p className="numeric mt-0.5 text-sm font-semibold text-foreground">
-                {formatCurrencyFromCents(summary.totalBudgetedCents)}
+                <MoneyValue cents={summary.totalBudgetedCents} scope="balance" />
               </p>
             </div>
             <div className="border-l border-border pl-4">
@@ -389,7 +401,7 @@ export function DashboardBudgetsWidget({
                     : 'text-foreground'
                 )}
               >
-                {formatCurrencyFromCents(summary.totalConsumedCents)}
+                <MoneyValue cents={summary.totalConsumedCents} scope="balance" />
               </p>
             </div>
           </div>
@@ -435,7 +447,7 @@ export function DashboardBudgetsWidget({
               isPlannedDeficit ? 'text-state-expense' : 'text-state-income'
             )}
           >
-            {formatCurrencyFromCents(summary.plannedBalanceCents)}
+            <MoneyValue cents={summary.plannedBalanceCents} scope="balance" />
           </p>
         </div>
 
@@ -445,7 +457,7 @@ export function DashboardBudgetsWidget({
               Receitas previstas
             </p>
             <p className="numeric mt-0.5 text-sm font-semibold text-state-income">
-              {formatCurrencyFromCents(summary.pendingIncomeCents)}
+              <MoneyValue cents={summary.pendingIncomeCents} scope="balance" />
             </p>
           </div>
           <div className="border-l border-border pl-4">
@@ -460,9 +472,11 @@ export function DashboardBudgetsWidget({
                   : 'text-muted-foreground'
               )}
             >
-              {summary.plannedOutflowCents > 0
-                ? `- ${formatCurrencyFromCents(summary.plannedOutflowCents)}`
-                : formatCurrencyFromCents(0)}
+              <MoneyValue
+                cents={summary.plannedOutflowCents}
+                scope="balance"
+                sign={summary.plannedOutflowCents > 0 ? 'minus' : 'none'}
+              />
             </p>
           </div>
         </div>

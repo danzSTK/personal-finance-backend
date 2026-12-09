@@ -4,6 +4,7 @@ import {
   ShoppingBag,
   Unlink,
 } from 'lucide-react'
+import { MoneyValue } from '@/shared/components/atoms/MoneyValue'
 import { Badge } from '@/shared/components/ui/badge'
 import { Button } from '@/shared/components/ui/button'
 import {
@@ -18,7 +19,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/shared/components/ui/table'
-import { formatCurrencyFromCents, formatDateTime } from '@/shared/utils/formatters'
+import { formatDateTime } from '@/shared/utils/formatters'
 import type { FiscalNoteSummaryItem } from '../../types/fiscal-note.types'
 import {
   formatCnpj,
@@ -109,15 +110,19 @@ export function FiscalNotesTable({
                 </TableCell>
                 <TableCell className="numeric text-right whitespace-nowrap">
                   {note.discountAmountCents > 0 ? (
-                    <span className="text-state-income">
-                      -{formatCurrencyFromCents(note.discountAmountCents)}
-                    </span>
+                    <MoneyValue
+                      cents={note.discountAmountCents}
+                      scope="detail"
+                      sign="minus"
+                      signSpacing="none"
+                      className="text-state-income"
+                    />
                   ) : (
                     <span className="text-muted-foreground">—</span>
                   )}
                 </TableCell>
                 <TableCell className="numeric text-right font-semibold whitespace-nowrap text-foreground">
-                  {formatCurrencyFromCents(note.payableAmountCents)}
+                  <MoneyValue cents={note.payableAmountCents} scope="detail" />
                 </TableCell>
                 <TableCell
                   onClick={(event) => event.stopPropagation()}
@@ -178,13 +183,17 @@ export function FiscalNotesTable({
                       variant="secondary"
                       className="numeric border-transparent bg-state-income/10 text-state-income"
                     >
-                      Desconto {formatCurrencyFromCents(note.discountAmountCents)}
+                      Desconto{' '}
+                      <MoneyValue
+                        cents={note.discountAmountCents}
+                        scope="detail"
+                      />
                     </Badge>
                   ) : null}
                 </div>
 
                 <span className="numeric text-base font-semibold text-foreground">
-                  {formatCurrencyFromCents(note.payableAmountCents)}
+                  <MoneyValue cents={note.payableAmountCents} scope="detail" />
                 </span>
               </div>
             </button>

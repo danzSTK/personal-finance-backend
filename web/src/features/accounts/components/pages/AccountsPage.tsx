@@ -12,12 +12,12 @@ import {
   BalanceAdjustmentSheet,
   type BalanceAdjustmentSheetState,
 } from '@/features/transactions'
+import { MoneyValue } from '@/shared/components/atoms/MoneyValue'
 import { ApiErrorAlert } from '@/shared/components/molecules/ApiErrorAlert'
 import { MonthYearPicker } from '@/shared/components/molecules/MonthYearPicker'
 import { resolveApiError } from '@/shared/errors'
 import { Button } from '@/shared/components/ui/button'
 import { cn } from '@/shared/lib/utils'
-import { formatCurrencyFromCents } from '@/shared/utils/formatters'
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -266,11 +266,16 @@ export function AccountsPage() {
               icon={<CircleDollarSign className="h-4 w-4" />}
               label="Saldo atual"
               value={
-                accountSummary
-                  ? formatCurrencyFromCents(accountSummary.currentCents)
-                  : isAccountSummaryLoading
-                    ? 'Carregando'
-                    : 'Não carregado'
+                accountSummary ? (
+                  <MoneyValue
+                    cents={accountSummary.currentCents}
+                    scope="balance"
+                  />
+                ) : isAccountSummaryLoading ? (
+                  'Carregando'
+                ) : (
+                  'Não carregado'
+                )
               }
               tone="brand"
               isNumeric={Boolean(accountSummary)}
@@ -279,11 +284,16 @@ export function AccountsPage() {
               icon={<Clock3 className="h-4 w-4" />}
               label={projectedSummaryLabel}
               value={
-                hasProjectedBalance
-                  ? formatCurrencyFromCents(accountSummary.projectedCents)
-                  : isAccountSummaryLoading
-                    ? 'Carregando'
-                    : 'Não calculado'
+                hasProjectedBalance && accountSummary ? (
+                  <MoneyValue
+                    cents={accountSummary.projectedCents}
+                    scope="balance"
+                  />
+                ) : isAccountSummaryLoading ? (
+                  'Carregando'
+                ) : (
+                  'Não calculado'
+                )
               }
               tone="info"
               isNumeric={hasProjectedBalance}

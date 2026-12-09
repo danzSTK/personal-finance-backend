@@ -1,5 +1,6 @@
 import { render, screen } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { useMoneyPrivacyStore } from '@/shared/stores/moneyPrivacy.store'
 import { BudgetSummaryHero } from './BudgetSummaryHero'
 
 const BASE_CALENDAR = {
@@ -12,6 +13,16 @@ const BASE_CALENDAR = {
 }
 
 describe('BudgetSummaryHero', () => {
+  beforeEach(() => {
+    localStorage.clear()
+    useMoneyPrivacyStore.setState({ isHidden: false, privacyLevel: 'all' })
+  })
+
+  afterEach(() => {
+    localStorage.clear()
+    useMoneyPrivacyStore.setState({ isHidden: false, privacyLevel: 'all' })
+  })
+
   it('renders CURRENT positive Safe-to-Spend with separated reserve and projected income', () => {
     render(
       <BudgetSummaryHero
@@ -52,7 +63,9 @@ describe('BudgetSummaryHero', () => {
     )
     expect(screen.getByText('Projetado c/ receitas')).toBeInTheDocument()
     expect(screen.getByText(/4\.350,00/)).toBeInTheDocument()
-    expect(screen.getByText(/\+ .*2\.500,00 pendentes/)).toBeInTheDocument()
+    expect(
+      screen.getByText(/\+ R\$\s*2\.500,00/).parentElement
+    ).toHaveTextContent(/\+ .*2\.500,00 pendentes/)
     expect(screen.getByText('Reserva (Investimentos)')).toBeInTheDocument()
     expect(screen.queryByText('Fora do saldo livre')).not.toBeInTheDocument()
     expect(
@@ -174,5 +187,63 @@ describe('BudgetSummaryHero', () => {
     expect(screen.getByText('Saída planejada')).toBeInTheDocument()
     expect(screen.getByText('Total orçado')).toBeInTheDocument()
     expect(screen.getByText('Despesas pendentes')).toBeInTheDocument()
+  })
+
+  it('masks all aggregated hero values as scope="balance" even when privacyLevel is balances', () => {
+    useMoneyPrivacyStore.setState({ isHidden: true, privacyLevel: 'balances' })
+
+    const { container, rerender } = render(
+      <BudgetSummaryHero
+        overview={{
+          yearMonth: '2026-12',
+          periodType: 'CURRENT',
+          calendar: BASE_CALENDAR,
+          summary: {
+            object: 'budget.summary.current',
+            operationalBalanceCents: 350000,
+            reserveBalanceCents: 1200000,
+            totalBudgetedCents: 200000,
+            pendingExpensesCents: 45000,
+            unspentBudgetsCents: 120000,
+            committedTotalCents: 165000,
+            safeToSpendCents: 185000,
+            pendingIncomeCents: 250000,
+            projectedSafeToSpendCents: 435000,
+          },
+        }}
+      />
+    )
+
+    expect(container.textContent).not.toMatch(
+      /1\.850,00|3\.500,00|450,00|1\.200,00|1\.650,00|2\.000,00|4\.350,00|2\.500,00|12\.000,00/
+    )
+    expect(screen.getAllByText('- R$ ****')).toHaveLength(3)
+    expect(screen.getByText('+ R$ ****')).toBeInTheDocument()
+    expect(screen.getByText('Dia 8 de 31 · 23 dias restantes no mês')).toBeInTheDocument()
+
+    rerender(
+      <BudgetSummaryHero
+        overview={{
+          yearMonth: '2026-11',
+          periodType: 'PAST',
+          calendar: { ...BASE_CALENDAR, dayOfMonth: 30, remainingDays: 0 },
+          summary: {
+            object: 'budget.summary.past',
+            totalBudgetedCents: 200000,
+            totalSpentEffectiveCents: 170000,
+            totalCommittedPendingCents: 0,
+            totalConsumedCents: 170000,
+            totalRemainingCents: 30000,
+            totalExceededCents: 0,
+            netVarianceCents: 30000,
+            budgetsCount: 4,
+            exceededBudgetsCount: 0,
+          },
+        }}
+      />
+    )
+
+    expect(screen.getByText('+R$ ****')).toHaveClass('text-state-income')
+    expect(container.textContent).not.toMatch(/300,00|2\.000,00|1\.700,00/)
   })
 })

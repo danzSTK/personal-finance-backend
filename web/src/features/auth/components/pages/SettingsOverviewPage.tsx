@@ -1,4 +1,4 @@
-import { useEffect, type ComponentType } from 'react'
+import { useEffect, useMemo, type ComponentType } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import {
   Bell,
@@ -12,6 +12,7 @@ import {
   AvatarFallback,
   AvatarImage,
 } from '@/shared/components/ui/avatar'
+import { useMoneyPrivacy } from '@/shared/hooks/useMoneyPrivacy'
 import { AUTH_ROUTES } from '../../constants/auth.constants'
 import { useAuthStore } from '../../stores/auth.store'
 import { useUser } from '../../api/queries'
@@ -29,7 +30,9 @@ interface SettingsOverviewGroup {
   options: SettingsOverviewOption[]
 }
 
-const settingsOverviewGroups: SettingsOverviewGroup[] = [
+const getSettingsOverviewGroups = (
+  preferencesSummary: string
+): SettingsOverviewGroup[] => [
   {
     title: 'Conta',
     options: [
@@ -55,7 +58,7 @@ const settingsOverviewGroups: SettingsOverviewGroup[] = [
     options: [
       {
         title: 'Preferências do app',
-        value: 'Padrão',
+        value: preferencesSummary,
         to: AUTH_ROUTES.settingsPreferences,
         icon: SlidersHorizontal,
       },
@@ -67,10 +70,22 @@ export const SettingsOverviewPage = () => {
   const navigate = useNavigate()
   const { data: userFromApi } = useUser()
   const userFromStore = useAuthStore((state) => state.user)
+  const { isHidden, privacyLevel } = useMoneyPrivacy()
   const currentUser = userFromApi ?? userFromStore
   const fullName = resolveUserFullName(currentUser)
   const email = currentUser?.email ?? 'Email indisponível'
   const initials = getUserInitials(fullName)
+
+  const preferencesSummary = !isHidden
+    ? 'Padrão'
+    : privacyLevel === 'balances'
+      ? 'Saldos ocultos'
+      : 'Valores ocultos'
+
+  const settingsOverviewGroups = useMemo(
+    () => getSettingsOverviewGroups(preferencesSummary),
+    [preferencesSummary]
+  )
 
   useEffect(() => {
     const desktopQuery = window.matchMedia('(min-width: 1024px)')
