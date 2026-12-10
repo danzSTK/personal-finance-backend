@@ -1,3 +1,4 @@
+import { TRANSACTION_LIST_MAX_PAGE } from '@/common/models/constants';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 import { ListTransactionsQueryDto } from './list-transactions.query.dto';
@@ -44,6 +45,18 @@ describe('ListTransactionsQueryDto', () => {
         expect(errors.length).toBeGreaterThan(0);
         expect(errors.some(error => error.property === 'includeSubcategories')).toBe(true);
       }
+    });
+  });
+
+  describe('page', () => {
+    it('accepts the maximum page and rejects values above it, including 1e18', async () => {
+      const atLimit = await transformAndValidate({ page: String(TRANSACTION_LIST_MAX_PAGE) });
+      const aboveLimit = await transformAndValidate({ page: String(TRANSACTION_LIST_MAX_PAGE + 1) });
+      const huge = await transformAndValidate({ page: '1000000000000000000' });
+
+      expect(atLimit.errors).toHaveLength(0);
+      expect(aboveLimit.errors.some(error => error.property === 'page')).toBe(true);
+      expect(huge.errors.some(error => error.property === 'page')).toBe(true);
     });
   });
 });

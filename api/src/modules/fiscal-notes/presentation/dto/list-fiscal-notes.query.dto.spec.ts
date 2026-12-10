@@ -1,5 +1,6 @@
 import { RESPONSE_OBJECT_TYPES } from '@/common/models/constants';
 import {
+  FISCAL_NOTE_LIST_MAX_PAGE,
   FiscalNoteListSort,
   FiscalNoteListSorts,
 } from '@/modules/fiscal-notes/domain/constants/fiscal-notes.constants';
@@ -83,5 +84,15 @@ describe('ListFiscalNotesQueryDto', () => {
 
     const invalidProperties = errors.map(error => error.property);
     expect(invalidProperties).toEqual(expect.arrayContaining(['sort', 'limit', 'page', 'minAmountCents', 'search']));
+  });
+
+  it('accepts the maximum page and rejects values above it, including 1e18', async () => {
+    const atLimit = await transformAndValidate({ page: String(FISCAL_NOTE_LIST_MAX_PAGE) });
+    const aboveLimit = await transformAndValidate({ page: String(FISCAL_NOTE_LIST_MAX_PAGE + 1) });
+    const huge = await transformAndValidate({ page: '1000000000000000000' });
+
+    expect(atLimit.errors).toHaveLength(0);
+    expect(aboveLimit.errors.some(error => error.property === 'page')).toBe(true);
+    expect(huge.errors.some(error => error.property === 'page')).toBe(true);
   });
 });

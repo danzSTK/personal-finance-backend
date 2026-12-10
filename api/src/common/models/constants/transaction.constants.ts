@@ -1,6 +1,8 @@
 export const TRANSACTION_LIST_DEFAULT_PAGE = 1;
 export const TRANSACTION_LIST_DEFAULT_LIMIT = 20;
 export const TRANSACTION_LIST_MAX_LIMIT = 100;
+/** Limite superior de `page`: com `limit` máximo de 100, o `OFFSET` fica em no máximo 999.900, longe do overflow de `bigint`. */
+export const TRANSACTION_LIST_MAX_PAGE = 10_000;
 export const TRANSACTION_LIST_SORT_DATE_DESC = 'date:desc';
 export const TRANSACTION_LIST_SORT_DATE_ASC = 'date:asc';
 export const TRANSACTION_LIST_DEFAULT_SORT = TRANSACTION_LIST_SORT_DATE_DESC;

@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/unbound-method */
+import { CATEGORY_LIST_MAX_PAGE } from '@/common/models/constants';
 import { CategoryType } from '@/common/models/enums';
 import { CategoryInvalidListQueryError } from '@/modules/categories/application/errors';
 import { ListCategoriesUseCase } from '@/modules/categories/application/use-cases/list-categories/list-categories.use-case';
@@ -120,6 +121,9 @@ describe('ListCategoriesUseCase', () => {
         CategoryInvalidListQueryError,
       );
       await expect(useCase.execute({ userId, page: 0 })).rejects.toThrow(CategoryInvalidListQueryError);
+      await expect(useCase.execute({ userId, page: CATEGORY_LIST_MAX_PAGE + 1 })).rejects.toThrow(
+        CategoryInvalidListQueryError,
+      );
       await expect(useCase.execute({ userId, limit: 0 })).rejects.toThrow(CategoryInvalidListQueryError);
     });
   });
