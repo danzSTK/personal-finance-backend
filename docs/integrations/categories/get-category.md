@@ -110,6 +110,6 @@ Retorna `GetCategoryResponseDto` (`CategoryTreeItemResponseDto | CategoryRespons
 | Status | Quando |
 |---:|---|
 | `200` | Categoria encontrada |
-| `400` | Query params inválidos |
+| `400` | Query params inválidos (`VALIDATION_ERROR`) ou `:id` que não é UUID (`BAD_REQUEST`) |
 | `401` | Sessão ausente ou inválida |
 | `404` | `CATEGORY_NOT_FOUND` — categoria inexistente, técnica, sistêmica ou de outro usuário |

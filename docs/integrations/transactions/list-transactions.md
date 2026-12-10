@@ -21,7 +21,7 @@ Lista transactions não deletadas do usuário autenticado.
 | `includeSubcategories` | `boolean` | Opcional, default `true`. Controla a expansão hierárquica quando `categoryId` é informado; ignorado sem `categoryId`. |
 | `dateFrom` | `YYYY-MM-DD` | Data inicial inclusiva. |
 | `dateTo` | `YYYY-MM-DD` | Data final inclusiva. |
-| `page` | `number` | Página, default `1`. |
+| `page` | `number` | Página, default `1`, máximo `10000` (acima disso retorna `400 VALIDATION_ERROR`). |
 | `limit` | `number` | Limite por página, default `20`, máximo `100`. |
 | `sort` | `date:desc \| date:asc` | Ordenação por data. Default `date:desc`. |
 

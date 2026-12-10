@@ -202,7 +202,7 @@ Campos editáveis:
 - `colorToken`;
 - `iconKey`;
 - `includeInReports`;
-- `sortOrder`.
+- `sortOrder` (inteiro entre `0` e `2147483647`, o máximo da coluna `integer` do PostgreSQL).
 
 O tipo não é editável. Trocar uma categoria de `EXPENSE` para `INCOME`, por exemplo, alteraria a semântica das transactions antigas e da hierarquia pai/filha. Para subcategorias, `colorToken` e `iconKey` são retornados crus como salvos no banco (`null` quando não sobrescritos), cabendo ao frontend aplicar herança visual a partir do pai.
 

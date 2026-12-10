@@ -280,7 +280,7 @@ Retorna listagem paginada leve das notas fiscais ativas do usuário autenticado,
 | `minAmountCents` | `integer` (`>= 0`) | — | Valor mínimo a pagar em centavos. Deve ser `<= maxAmountCents`. |
 | `maxAmountCents` | `integer` (`>= 0`) | — | Valor máximo a pagar em centavos. |
 | `search` | `string` (máx. 120) | — | Busca case-insensitive no nome do emitente ou na descrição dos itens. |
-| `page` | `integer` (`>= 1`) | `1` | Número da página. |
+| `page` | `integer` (`1..10000`) | `1` | Número da página. Acima de `10000` retorna `400 VALIDATION_ERROR`. |
 | `limit` | `integer` (`1..100`) | `20` | Itens por página. |
 | `sort` | `enum` | `issuedAt:desc` | `issuedAt:desc`, `issuedAt:asc`, `payableAmountCents:desc`, `payableAmountCents:asc`, `createdAt:desc`, `createdAt:asc`. |
 
