@@ -30,7 +30,7 @@ Sincroniza entre dispositivos o instante UTC da última visualização confirmad
    - se `seenAt <= last_changelog_seen_at` atual, preserva o valor já persistido sem retroceder;
    - nenhuma outra coluna do usuário (`first_name`, `last_name`, `user_name`, `avatar_asset_id`, `credential_version`, `email`, `status`) é lida ou sobrescrita.
 4. Se nenhuma linha for atualizada, lança `UserNotFoundError` (`404 USER_NOT_FOUND`) sem tocar no cache.
-5. Caso contrário, `CachedUserRepository` invalida a entrada de perfil em cache (`users:id:<userId>`) via `del` (sem reescrever um snapshot completo potencialmente obsoleto), para que a próxima leitura recarregue o estado fresco do banco.
+5. Caso contrário, `CachedUserRepository` invalida a entrada de perfil em cache (`users:v2:id:<userId>`) via `del` (sem reescrever um snapshot completo potencialmente obsoleto), para que a próxima leitura recarregue o estado fresco do banco.
 6. O endpoint responde HTTP `200 OK` com `{ object: "user.changelog_seen", lastChangelogSeenAt }`.
 7. Leituras subsequentes de `GET /users/me` (e demais endpoints que retornam `UserProfileResponseDto`) refletem imediatamente o novo `lastChangelogSeenAt`.
 
@@ -53,5 +53,5 @@ Sincroniza entre dispositivos o instante UTC da última visualização confirmad
 | Sessão ausente, inválida ou expirada | Rejeita na camada de autenticação com `401 UNAUTHORIZED` | Nenhuma escrita no banco ou cache |
 | Usuário com status `PENDING_EMAIL_VERIFICATION` | Rejeita com `403 EMAIL_VERIFICATION_REQUIRED` | Nenhuma escrita no banco ou cache (`GET /users/me` continua legível com `lastChangelogSeenAt: null`) |
 | Usuário autenticado não encontrado na persistência | Lança `UserNotFoundError` e retorna `404 USER_NOT_FOUND` | Nenhuma escrita no banco ou cache |
-| Entrada legada em Redis (`v0.2.0`) sem `lastChangelogSeenAt` | Hidrata o campo ausente como `null` em leituras; `POST /users/me/changelog-seen` invalida a chave antiga | Banco atualizado e cache `users:id:*` invalidado para recarga no formato `v0.3.0` |
+| Entrada legada em Redis (`v0.2.0`) sem `lastChangelogSeenAt` | Hidrata o campo ausente como `null` em leituras; `POST /users/me/changelog-seen` invalida a chave de cache atual (a chave `users:id:*` antiga não é mais lida e expira pelo TTL) | Banco atualizado e cache `users:v2:id:*` invalidado para recarga no formato `v0.3.0` (a chave `users:id:*` anterior deixou de ser lida) |
 | Chamadas concorrentes em duas abas/dispositivos ou com edição simultânea de perfil/avatar | `UPDATE` atômico por coluna com row lock e guarda monotônica impede regressão e lost updates; cache é invalidado | Estado converge para o instante mais recente sem sobrescrever perfil nem `avatar_asset_id` |

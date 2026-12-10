@@ -23,8 +23,8 @@
 ## Composição e dependências
 
 Usa `AuthController`, `LocalAuthGuard`, `LocalStrategy`, `ValidateCredentialsUseCase`,
-`FindUserByEmailUseCase`, `BcryptHashService`, `ValidationPipe`, `AppExceptionFilter`
-e Supertest reais. `IUserRepository`, `SignInUseCase` e o alerta operacional
+`BcryptHashService`, `ValidationPipe`, `AppExceptionFilter`
+e Supertest reais. `IUserRepository` (`findCredentialsByEmail`), `SignInUseCase` e o alerta operacional
 (`notify`) são mocks. Não usa Docker, rede ou credenciais reais.
 
 ## Isolamento e execução

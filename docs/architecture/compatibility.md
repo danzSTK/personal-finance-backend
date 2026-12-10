@@ -163,6 +163,8 @@ DROP COLUMN IF EXISTS "icon";
 | code `N+1` antes da migration `1789300000000` | não | `UserOrmEntity` mapeia `users.timezone`; deploy executa a migration de expand antes de ativar code `N+1` |
 | code `N+1` depois da migration `1789300000000` | sim | banco possui `users.timezone` + `CHK_users_timezone_format` (`NOT VALID`) e `CachedUserRepository` aplica fallback `DEFAULT_USER_TIMEZONE` para cache legado |
 
+> Nota (Issue `#173`): o cache de perfil passou a usar a chave versionada `users:v2:id:*` e a chave `users:id:*` deixou de ser lida. O fallback de `timezone` em `CachedUserRepository` permanece apenas como defesa; o gate abaixo sobre expiração de payloads legados `users:id:*` fica automaticamente satisfeito para code `N+1`.
+
 **Gate objetivo para validação da constraint (próxima fase — Contract parcial de banco).**
 - Confirmar rollout concluído da migration `1789300000000-AddUserTimezoneAndBudgets.ts` e ausência de linhas inválidas em `users`:
   ```sql

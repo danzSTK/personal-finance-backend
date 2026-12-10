@@ -45,6 +45,13 @@ O módulo mantém `lastChangelogSeenAt` (`timestamptz`, nullable) no usuário pa
 
 Fluxo: [Mark changelog seen](./flows/mark-changelog-seen.md).
 
+## Hash de senha e cache
+
+Leituras comuns de usuário não carregam `auth_providers.password_hash` e o cache Redis nunca o
+grava; sign-in e troca de senha usam caminhos dedicados sem cache.
+
+Referência: [Hash de senha e cache de usuário](./reference/credentials-and-cache.md).
+
 ## Fluxos Separados
 
 `email` também fica separado porque interfere em autenticação, confirmação de endereço, providers vinculados e segurança de sessão.
