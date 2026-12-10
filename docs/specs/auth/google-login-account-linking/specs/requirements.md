@@ -93,9 +93,15 @@ de entrada clicou no link, mas não que foi ele quem definiu a senha da conta.
   (código inválido, expirado ou reutilizado, consentimento negado, falha na
   chamada ao Google), THE SYSTEM SHALL redirecionar para
   `${FRONTEND_URL}/auth/callback?error=google_oauth_failed` (login) ou
-  `${FRONTEND_URL}/auth/link?error=google_oauth_failed` (vínculo), sem cookies,
-  sem resposta `500` e sem alerta operacional `CRITICAL`; o evento é registrado
-  em log `warn` sem código OAuth, query string ou dado pessoal.
+  `${FRONTEND_URL}/auth/link?error=google_oauth_failed` (vínculo), sem cookies de
+  sessão (o callback pode emitir `Set-Cookie` apenas para expirar o cookie de
+  `state`), sem resposta `500` e sem alerta operacional `CRITICAL`; o evento é
+  registrado em log `warn` sem código OAuth, query string ou dado pessoal. A mesma
+  rejeição vale para `state` ausente, desconhecido, expirado ou reutilizado, cookie
+  de navegador ausente ou divergente e, no vínculo, sessão ausente ou de outro
+  usuário (motivos de log `MissingState`, `InvalidState`, `BrowserMismatch`,
+  `SessionMismatch`); no vínculo o redirect é `missing_state` ou `invalid_state`
+  (issue #170).
 
 ## Fluxo Do Usuário Com Conta Por Senha
 

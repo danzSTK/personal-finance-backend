@@ -14,6 +14,7 @@ Todas as suítes `api/test/*.integration-spec.ts` executam pelo comando agregado
 | [email-verification-resend-postgres](./email-verification-resend-postgres.md) |     1      |     não     |     não      |    não    |      não       |
 | [fiscal-notes](./fiscal-notes.md)                                             |     1      |      1      |     não      |    não    |  stub HTTP local |
 | [google-login-account-linking-postgres](./google-login-account-linking-postgres.md) |     1      |     não     |     não      |    não    |      não       |
+| [google-oauth-state-redis](./google-oauth-state-redis.md)                     |    não     |      1      |     não      |    não    |      não       |
 | [link-email-provider-flow](./link-email-provider-flow.md)                     |     1      |     não     |     não      |    não    |      não       |
 | [observability-alerts](./observability-alerts.md)                             |    não     |      1      |     não      |    não    |      não       |
 | [outbox-postgres](./outbox-postgres.md)                                       |     1      |     não     |     não      |    não    |      não       |

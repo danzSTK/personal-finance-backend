@@ -30,10 +30,12 @@ A arquitetura adota o **Nível 1** de observabilidade: entrega logs estruturados
 ## Mapa do Contexto
 
 ### Conceitos
+
 - [Logging Estruturado, Correlação e Zero-PII](./concepts/logging-and-correlation.md) — Engine unificada `nestjs-pino`/`pino`, JSON em produção vs `pino-pretty` em dev, contrato de `X-Request-Id`, `AsyncLocalStorage` em jobs BullMQ, redaction global, `sanitizeUrl` e supressão de ruído em `/health/*`.
 - [Métricas Leves e Alertas Operacionais](./concepts/metrics-and-alerts.md) — Porta `IMetricsRecorder` (`StructuredLogMetricsRecorder`), `OperationalAlertService`, Telegram Bot API, cooldown distribuído em Redis com fallback em memória, fluxo `RESOLVED`, isolamento `fire-and-forget`, taxonomia de `alertKey` (rota não casada usa `UNMATCHED_ROUTE`; erros `4xx` do parser de corpo não alertam) e proteção de `/health`.
 
 ### Referências Relacionadas
+
 - [Configuração por variáveis de ambiente](../../configuration.md) — Parâmetros `LOG_LEVEL`, `TELEGRAM_*` e `ALERT_COOLDOWN_*`.
 - [Baseline de segurança](../../security/README.md) — Higiene de segredos e proibição de exposição de dados sensíveis em logs e payloads.
 - [Workers e processamento assíncrono](../workers/README.md) — Contexto de execução de jobs BullMQ e operações do Worker.
@@ -42,6 +44,7 @@ A arquitetura adota o **Nível 1** de observabilidade: entrega logs estruturados
 ## Responsabilidade da Pasta
 
 Consulte esta pasta quando a tarefa envolver:
+
 - Emissão de logs estruturados, correlação de requisições HTTP (`X-Request-Id`) ou jobs BullMQ (`runWithJobLogContext`).
 - Revisão de política Zero-PII, `redact` ou sanitização de URLs em logs.
 - Instrumentação de contadores/durações via `IMetricsRecorder` (`METRICS_RECORDER`).
@@ -70,5 +73,5 @@ O módulo `fiscal-notes` instrumenta métricas via `IMetricsRecorder` e alertas 
 ### `auth` (Google OAuth)
 
 - **Logs (`ObservabilityLogEvents`):**
-  - `GOOGLE_OAUTH_CALLBACK_FAILED` (`warn`, sem alerta operacional) — troca do código OAuth rejeitada em `GET /auth/google/callback` ou `GET /auth/providers/link/google/callback` (`TokenError`, `AuthorizationError`, `InternalOAuthError`) ou rejeição do provedor sem erro, como consentimento negado (`ProviderRejection`). Campos: `flow` (`login` | `link`) e `errorName` (nome da classe do erro ou `ProviderRejection`). Nunca registra `code`, `state`, query string, mensagem do Google nem e-mail. O usuário é redirecionado com `error=google_oauth_failed`; a resposta não é `500` e não aciona `UNHANDLED_HTTP_EXCEPTION` nem `CRITICAL`.
+  - `GOOGLE_OAUTH_CALLBACK_FAILED` (`warn`, sem alerta operacional) — troca do código OAuth rejeitada em `GET /auth/google/callback` ou `GET /auth/providers/link/google/callback` (`TokenError`, `AuthorizationError`, `InternalOAuthError`) rejeição do provedor sem erro, como consentimento negado (`ProviderRejection`), rejeição do `state`/cookie de navegador/sessão antes da troca do código (`MissingState`, `InvalidState`, `BrowserMismatch`, `SessionMismatch`) ou callback de vínculo sem `code` nem `error` (`MissingAuthorizationResponse`). Campos: `flow` (`login` | `link`) e `errorName` (nome da classe do erro, `ProviderRejection` ou o motivo do `state`). Nunca registra `code`, `state`, query string, mensagem do Google nem e-mail. O usuário é redirecionado com `error=google_oauth_failed`; a resposta não é `500` e não aciona `UNHANDLED_HTTP_EXCEPTION` nem `CRITICAL`.
   - `REFRESH_TOKEN_REPLAY_DETECTED` (`warn`, sem alerta operacional) — refresh token já rotado apresentado novamente em `POST /auth/refresh`; todas as sessões de refresh do usuário são revogadas e `credential_version` é incrementada. Campos: `userId`. Nunca registra token, `jti` nem cookie.

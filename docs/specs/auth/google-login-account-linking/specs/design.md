@@ -160,8 +160,17 @@ relança, o `AppExceptionFilter` não conhece essas classes e responde `500` com
   mensagem do Google ou e-mail.
 - `GoogleAuthGuard` também protege `GET /auth/google`; ali o Passport redireciona
   antes de `handleRequest`, então o início do fluxo não muda.
-- No vínculo, o `state` do Redis só é consumido em `validate`; com falha no
-  código ele expira pelo TTL, sem efeito colateral.
+- O `state` (login e vínculo) é consumido atomicamente no `verify` do
+  `GoogleOAuthStateStore`, antes da troca do `code`; ele queima mesmo se a troca
+  falhar depois, então o usuário reinicia o fluxo. Nenhum vínculo ou sessão é
+  criado nesses casos. Ver [#170](https://github.com/danzSTK/personal-finance-backend/issues/170)
+  e `docs/auth/decisions/google-link-state-in-redis.md`.
+- A rejeição sem erro (`!err && !user`) também cobre a rejeição de
+  state/cookie/sessão feita pelo store via `fail({ reason })`, com os motivos
+  `MissingState`, `InvalidState`, `BrowserMismatch` e `SessionMismatch` (este só no
+  vínculo), usados como `errorName` do log. No login o redirect é sempre
+  `google_oauth_failed`; no vínculo, `missing_state` (sem `state`) ou
+  `invalid_state` (demais motivos).
 
 ## Segurança
 

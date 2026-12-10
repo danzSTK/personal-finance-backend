@@ -100,3 +100,10 @@ o callback continuando a ser uma navegação de navegador.
 Alternative rejected:
 Mapear as classes do Passport no `AppExceptionFilter` como `4xx`: o usuário ainda
 veria JSON no meio do fluxo OAuth.
+
+Update (#170):
+A rejeição sem erro também inclui a rejeição de `state`, cookie de navegador e
+sessão do `GoogleOAuthStateStore` (`MissingState`, `InvalidState`, `BrowserMismatch`,
+`SessionMismatch`), antes da troca do `code`. No login vira `google_oauth_failed`;
+no vínculo, `missing_state`/`invalid_state`. O `state` é consumido no `verify` e
+queima mesmo se a troca do `code` falhar depois.
