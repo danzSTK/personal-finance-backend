@@ -17,7 +17,8 @@ related:
 | ------------------------------------------------------------------------------- | --------------------: |
 | DTO inválido                                                                    |                 `400` |
 | Credenciais inválidas                                                           |                 `401` |
-| Refresh token sem sessão Redis                                                  |                 `401` |
+| Refresh token sem sessão Redis (logout, revogada ou expirada; `INVALID_REFRESH_TOKEN`) |                 `401` |
+| Refresh token já rotacionado reapresentado (`POTENTIAL_SESSION_HIJACKING`; revoga todas as sessões) |                 `401` |
 | E-mail ou username duplicado                                                    |                 `409` |
 | Provider já vinculado ou em conflito                                            |                 `409` |
 | E-mail pendente tentando acessar recurso bloqueado, vincular provider ou trocar senha (`EMAIL_VERIFICATION_REQUIRED`) |                 `403` |
