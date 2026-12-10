@@ -21,7 +21,7 @@ export class GoogleAuthGuard extends AuthGuard('google') {
     context: ExecutionContext,
     status?: unknown,
   ): TUser {
-    const failureName = resolveGoogleOAuthCallbackFailureName(err, user);
+    const failureName = resolveGoogleOAuthCallbackFailureName(err, user, info);
 
     if (failureName) {
       logGoogleOAuthCallbackFailure(this.logger, GoogleOAuthFlows.LOGIN, failureName);

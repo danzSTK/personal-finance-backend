@@ -6,6 +6,7 @@ import {
 } from '@/modules/auth/infrastructure/constants/google-oauth-redirect.constants';
 import { GoogleAuthGuard } from '@/modules/auth/infrastructure/guards/google-auth.guard';
 import { GoogleLoginAuthPayload } from '@/modules/auth/infrastructure/strategies/google.strategy';
+import { GoogleOAuthStateFailureReasons } from '@/modules/auth/infrastructure/constants/google-oauth-state.constants';
 import { GOOGLE_OAUTH_PROVIDER_REJECTION } from '@/modules/auth/infrastructure/guards/google-oauth-callback-failure';
 import { ObservabilityLogEvents } from '@/shared/observability/constants/observability.constants';
 
@@ -72,5 +73,21 @@ describe('GoogleAuthGuard', () => {
       expect(guard.handleRequest(null, payload, undefined, context)).toBe(payload);
       expect(warnSpy).not.toHaveBeenCalled();
     });
+  });
+
+  describe('state rejection', () => {
+    it.each(Object.values(GoogleOAuthStateFailureReasons))(
+      'sends %s to the generic login error redirect and logs only the reason',
+      reason => {
+        const result = guard.handleRequest(null, false, { reason }, context, 403);
+
+        expect(result).toEqual({ success: false, errorCode: GoogleLoginRedirectErrorCode.GOOGLE_OAUTH_FAILED });
+        expect(warnSpy).toHaveBeenCalledWith({
+          event: ObservabilityLogEvents.GOOGLE_OAUTH_CALLBACK_FAILED,
+          flow: GoogleOAuthFlows.LOGIN,
+          errorName: reason,
+        });
+      },
+    );
   });
 });

@@ -2,11 +2,17 @@ import { Inject, Injectable } from '@nestjs/common';
 import { type ConfigType } from '@nestjs/config';
 import { PassportStrategy } from '@nestjs/passport';
 import { Profile, Strategy } from 'passport-google-oauth20';
+import { type StateStore } from 'passport-oauth2';
+import { RedisService } from '@/database/redis/redis.service';
 import googleOauthConfig from '@/config/google-oauth.config';
 import { AccountLinkRequiredError, GoogleEmailNotVerifiedError } from '@/modules/auth/application/errors';
 import { type OAuthCallbackEmail } from '@/modules/auth/application/use-cases/oauth-callback/oauth-callback.dto';
 import { OAuthCallbackUseCase } from '@/modules/auth/application/use-cases/oauth-callback/oauth-callback.use-case';
-import { GoogleLoginRedirectErrorCode } from '@/modules/auth/infrastructure/constants/google-oauth-redirect.constants';
+import { GoogleOAuthStateStore } from '@/modules/auth/infrastructure/cache/google-oauth-state.store';
+import {
+  GoogleLoginRedirectErrorCode,
+  GoogleOAuthFlows,
+} from '@/modules/auth/infrastructure/constants/google-oauth-redirect.constants';
 import { User } from '@/modules/users/domain/entities/user.entity';
 
 export type GoogleLoginAuthPayload =
@@ -25,12 +31,16 @@ export class GoogleStrategy extends PassportStrategy(Strategy, 'google') {
     @Inject(googleOauthConfig.KEY)
     private readonly googleOauthConfiguration: ConfigType<typeof googleOauthConfig>,
     private readonly oauthCallbackUseCase: OAuthCallbackUseCase,
+    redisService: RedisService,
   ) {
     super({
       clientID: googleOauthConfiguration.clientID,
       clientSecret: googleOauthConfiguration.clientSecret,
       callbackURL: googleOauthConfiguration.callbackURL,
       scope: ['email', 'profile'],
+      // `state` aleatório de uso único ligado ao navegador por cookie + PKCE (S256).
+      pkce: true,
+      store: new GoogleOAuthStateStore(redisService, GoogleOAuthFlows.LOGIN) as unknown as StateStore,
     });
   }
 

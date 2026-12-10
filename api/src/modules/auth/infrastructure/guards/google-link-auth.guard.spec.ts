@@ -6,6 +6,7 @@ import {
 } from '@/modules/auth/infrastructure/constants/google-oauth-redirect.constants';
 import { GoogleLinkAuthPayload } from '@/modules/auth/infrastructure/strategies/google-link.strategy';
 import { GoogleLinkAuthGuard } from '@/modules/auth/infrastructure/guards/google-link-auth.guard';
+import { GoogleOAuthStateFailureReasons } from '@/modules/auth/infrastructure/constants/google-oauth-state.constants';
 import { GOOGLE_OAUTH_PROVIDER_REJECTION } from '@/modules/auth/infrastructure/guards/google-oauth-callback-failure';
 import { ObservabilityLogEvents } from '@/shared/observability/constants/observability.constants';
 
@@ -68,6 +69,35 @@ describe('GoogleLinkAuthGuard', () => {
 
       expect(guard.handleRequest(null, payload, undefined, context)).toBe(payload);
       expect(warnSpy).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('state rejection', () => {
+    it.each([
+      [GoogleOAuthStateFailureReasons.MISSING_STATE, GoogleLinkRedirectErrorCode.MISSING_STATE],
+      [GoogleOAuthStateFailureReasons.INVALID_STATE, GoogleLinkRedirectErrorCode.INVALID_STATE],
+      [GoogleOAuthStateFailureReasons.BROWSER_MISMATCH, GoogleLinkRedirectErrorCode.INVALID_STATE],
+      [GoogleOAuthStateFailureReasons.SESSION_MISMATCH, GoogleLinkRedirectErrorCode.INVALID_STATE],
+    ])('maps %s to the %s link redirect and logs only the reason', (reason, errorCode) => {
+      const result = guard.handleRequest(null, false, { reason }, context, 403);
+
+      expect(result).toEqual({ success: false, errorCode });
+      expect(warnSpy).toHaveBeenCalledWith({
+        event: ObservabilityLogEvents.GOOGLE_OAUTH_CALLBACK_FAILED,
+        flow: GoogleOAuthFlows.LINK,
+        errorName: reason,
+      });
+    });
+  });
+
+  describe('canActivate', () => {
+    it('rejects a callback without code or error without starting a new Google authorization', async () => {
+      const request: { query: Record<string, string>; user?: unknown } = { query: {} };
+      const executionContext = { switchToHttp: () => ({ getRequest: () => request }) } as unknown as ExecutionContext;
+
+      await expect(guard.canActivate(executionContext)).resolves.toBe(true);
+
+      expect(request.user).toEqual({ success: false, errorCode: GoogleLinkRedirectErrorCode.GOOGLE_OAUTH_FAILED });
     });
   });
 });

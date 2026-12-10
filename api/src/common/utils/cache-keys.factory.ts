@@ -18,7 +18,7 @@ export const CacheKeys = {
     refreshTokenFamily: (userId: string, familyId: string) => `auth:rt-family:${userId}:${familyId}`,
 
     userSessions: (userId: string) => `auth:sessions:${userId}`,
-    googleLinkState: (state: string) => `auth:google-link:${state}`,
+    googleOAuthState: (flow: string, state: string) => `auth:google-oauth-state:${flow}:${state}`,
     emailVerification: {
       manualResends: (userId: string): string => `${emailVerificationScope(userId)}:manual-resends`,
       cooldown: (userId: string): string => `${emailVerificationScope(userId)}:cooldown`,

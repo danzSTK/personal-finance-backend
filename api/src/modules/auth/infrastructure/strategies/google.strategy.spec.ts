@@ -1,3 +1,4 @@
+import { RedisService } from '@/database/redis/redis.service';
 import googleOauthConfig from '@/config/google-oauth.config';
 import { AccountLinkRequiredError, GoogleEmailNotVerifiedError } from '@/modules/auth/application/errors';
 import { OAuthCallbackUseCase } from '@/modules/auth/application/use-cases/oauth-callback/oauth-callback.use-case';
@@ -31,6 +32,7 @@ describe('GoogleStrategy', () => {
           },
         },
         { provide: OAuthCallbackUseCase, useValue: oauthCallbackUseCase },
+        { provide: RedisService, useValue: {} },
       ],
     }).compile();
 
