@@ -2,6 +2,10 @@
 area: notifications
 type: email-template
 status: current
+related:
+  - ../../specs/notifications/email-params-encryption/specs/requirements.md
+  - ../../specs/notifications/email-params-encryption/specs/design.md
+  - ../../architecture/compatibility.md
 template_key: email-verification
 template_version: 1
 email_type: EMAIL_VERIFICATION
@@ -55,12 +59,45 @@ para auditoria e compatibilidade.
 ## Segurança
 
 - O token completo aparece na URL enviada e não pode ser registrado em logs.
-- O challenge guarda `token_hash`, mas a intenção atualmente persiste a URL
-  completa em `template_params` para o worker assíncrono.
-- A proteção desse valor em repouso será decidida em estudo de criptografia
-  separado antes da produção.
-- Erros e observabilidade podem registrar chave, versão e `emailMessageId`, mas
-  nunca os parâmetros.
+- O challenge guarda `token_hash`. Para o worker assíncrono montar o e-mail, a
+  intenção guarda `verification_url` em `email_messages.template_params`; a
+  proteção desse valor em repouso está descrita nos itens abaixo (issue #182,
+  spec
+  [`email-params-encryption`](../../specs/notifications/email-params-encryption/specs/requirements.md)).
+- **Cifragem em repouso.** Com `EMAIL_TEMPLATE_PARAMS_ENCRYPTION_WRITE_ENABLED=true`,
+  a API persiste `verification_url` como envelope
+  `enc:v1:<keyId>:<iv>:<tag>:<ciphertext>` (AES-256-GCM, partes binárias em
+  base64url, IV aleatório por valor). O AAD é
+  `email-verification:1:verification_url`, então o envelope não pode ser movido
+  para outro campo, template ou versão. Somente o worker decifra, na hora do
+  envio; o valor em claro existe só em memória até a chamada ao provider.
+- **Escrita atrás de flag.** A flag tem default `false` e só é ligada depois que
+  o worker com dual-read está ativo e a chave existe nos env files de API e
+  worker. Com a flag desligada, o valor continua sendo gravado em claro, mas é
+  descartado no estado terminal (ver abaixo); por isso a flag precisa estar
+  ligada em produção antes de o link de verificação ser considerado protegido em
+  repouso.
+- **Dual-read.** O worker aceita envelope cifrado e valor legado em claro enquanto
+  o shim `DB-COMPAT-005` do
+  [registro de compatibilidade](../../architecture/compatibility.md) estiver
+  ativo.
+- **Descarte terminal.** Ao entrar em `SENT`, `FAILED_PERMANENT` ou `CANCELED`, a
+  mensagem remove `verification_url` de `template_params` na mesma escrita da
+  transição. Uma migration de dados removeu o valor de linhas já terminais.
+  Depois do descarte não resta token, em claro ou cifrado, no PostgreSQL.
+- **Falha permanente de decifragem.** Chave ausente, `keyId` desconhecido ou
+  envelope adulterado encerram a intenção como `FAILED_PERMANENT` com o código
+  `EMAIL_TEMPLATE_PARAMS_DECRYPTION_FAILED`, sem chamar o provider e sem retry
+  infinito. Repetir não corrige chave errada; o usuário pode pedir reenvio, que
+  gera um token novo.
+- **Chave.** As variáveis `EMAIL_TEMPLATE_PARAMS_ENCRYPTION_*` estão em
+  [Configuração](../../configuration.md). O valor de produção fica no Bitwarden
+  Secrets Manager, projeto `Danfy Production`
+  (`EMAIL_TEMPLATE_PARAMS_ENCRYPTION_KEY`), e nunca é documentado nem versionado.
+  O `danfy-infra` precisa injetá-lo nos env files de API e worker antes de ligar
+  a flag.
+- Erros e observabilidade podem registrar chave, versão, `keyId` e
+  `emailMessageId`, mas nunca os parâmetros, o valor em claro nem o envelope.
 
 ## Prazo De Entrega
 

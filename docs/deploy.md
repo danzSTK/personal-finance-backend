@@ -198,6 +198,14 @@ BREVO_TEMPLATE_EMAIL_VERIFICATION_V1_ID=2
 BREVO_TEMPLATE_PASSWORD_CHANGED_V1_ID=3
 BREVO_TEMPLATE_PASSWORD_CHANGE_BLOCKED_V1_ID=4
 
+# Cifragem em repouso dos parâmetros sensíveis de e-mail (API e worker)
+# O valor da chave vem do Bitwarden Secrets Manager (projeto 'Danfy Production',
+# segredo EMAIL_TEMPLATE_PARAMS_ENCRYPTION_KEY), injetado pelo danfy-infra.
+EMAIL_TEMPLATE_PARAMS_ENCRYPTION_KEY=<base64 de 32 bytes>
+EMAIL_TEMPLATE_PARAMS_ENCRYPTION_KEY_ID=k1
+# Só depois de o worker com dual-read e a chave estarem ativos nos dois processos:
+EMAIL_TEMPLATE_PARAMS_ENCRYPTION_WRITE_ENABLED=false
+
 # Cloudflare R2
 R2_ENDPOINT=...
 R2_ACCOUNT_ID=...

@@ -90,6 +90,7 @@ O banco não guarda HTML nem ID externo do template.
 - Marcar links com bearer token como sensíveis.
 - Manter mappings e API keys em configuração de ambiente.
 
-`email-verification:v1` ainda persiste a URL de verificação completa no JSONB.
-Esse comportamento está documentado e será avaliado em estudo de criptografia
-separado antes da produção.
+`email-verification:v1` declara `verification_url` como parâmetro sensível: o valor
+é persistido como envelope AES-256-GCM (com a escrita cifrada habilitada) e
+descartado ao entrar em estado terminal. Detalhes em
+[Email Verification](./email-verification.md#segurança).

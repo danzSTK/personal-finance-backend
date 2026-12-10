@@ -8,6 +8,8 @@ related:
   - ./deploy.md
   - ./platform/workers/README.md
   - ./platform/observability/README.md
+  - ./specs/notifications/email-params-encryption/specs/design.md
+  - ./architecture/compatibility.md
 ---
 
 # Configuração por variáveis de ambiente
@@ -117,6 +119,24 @@ Use credenciais com privilégio mínimo e acesso somente aos buckets necessário
 ¹ `SUPPORT_URL` é obrigatória quando `MAIL_ENABLED=true`. O default só é aplicado quando o envio está desabilitado.
 
 Essas variáveis são compartilhadas porque o fluxo de verificação pode ser iniciado pela API, em reenvios, ou pelo worker, ao consumir eventos persistidos na outbox.
+
+### Parâmetros sensíveis de e-mail (cifragem em repouso)
+
+Intenções de e-mail com parâmetro sensível (hoje, `verification_url` de `email-verification:v1`) guardam o valor em `email_messages.template_params` como envelope AES-256-GCM, e o descartam ao entrar em estado terminal. Contrato e rollout: [spec `email-params-encryption`](./specs/notifications/email-params-encryption/specs/requirements.md), [Email Verification](./notifications/email-templates/email-verification.md) e `DB-COMPAT-005` em [Compatibilidade de migrations](./architecture/compatibility.md).
+
+| Variável                                           | Regra       | Default | Processo                 | Uso                                                                                                      |
+| -------------------------------------------------- | ----------- | ------- | ------------------------ | -------------------------------------------------------------------------------------------------------- |
+| `EMAIL_TEMPLATE_PARAMS_ENCRYPTION_WRITE_ENABLED`   | Default     | `false` | API (escrita)            | quando `true`, a API grava parâmetros sensíveis como envelope cifrado; o worker não depende da flag      |
+| `EMAIL_TEMPLATE_PARAMS_ENCRYPTION_KEY`             | Condicional | —       | API (escrita) e worker   | chave atual, base64 de 32 bytes; obrigatória quando a escrita está habilitada                            |
+| `EMAIL_TEMPLATE_PARAMS_ENCRYPTION_KEY_ID`          | Default     | `k1`    | API (escrita) e worker   | id gravado no envelope; formato `[a-z0-9-]{1,16}`                                                        |
+| `EMAIL_TEMPLATE_PARAMS_ENCRYPTION_PREVIOUS_KEY`    | Opcional    | —       | worker (leitura)         | chave anterior, base64 de 32 bytes, usada apenas para decifrar após rotação; exige o par `_PREVIOUS_KEY_ID` |
+| `EMAIL_TEMPLATE_PARAMS_ENCRYPTION_PREVIOUS_KEY_ID` | Opcional    | —       | worker (leitura)         | id da chave anterior; exige o par `_PREVIOUS_KEY`                                                        |
+
+- Se `EMAIL_TEMPLATE_PARAMS_ENCRYPTION_KEY` estiver presente, precisa decodificar para exatamente 32 bytes; com `WRITE_ENABLED=true` a API não sobe sem chave válida.
+- **API e worker precisam da mesma chave.** O worker sem a chave (ou com `keyId` desconhecido) não consegue decifrar: a intenção vira `FAILED_PERMANENT` com o código `EMAIL_TEMPLATE_PARAMS_DECRYPTION_FAILED`. Por isso, em produção, o worker deve receber a chave antes de a flag ser ligada na API.
+- O worker lê envelopes e valores legados em claro independentemente da flag (dual-read), e `WRITE_ENABLED=false` nunca impede a leitura de envelopes já persistidos.
+- **Produção.** O valor da chave fica no Bitwarden Secrets Manager, projeto `Danfy Production`, segredo `EMAIL_TEMPLATE_PARAMS_ENCRYPTION_KEY`. Ele é injetado nos env files de API e worker pelo repositório `danfy-infra`, que deve ser atualizado **antes** de `EMAIL_TEMPLATE_PARAMS_ENCRYPTION_WRITE_ENABLED=true`. O valor nunca é comitado nem documentado; em desenvolvimento local use uma chave descartável gerada com `openssl rand -base64 32`.
+- **Rotação (ordem obrigatória).** (1) O worker recebe primeiro `_KEY`/`_KEY_ID` com a chave nova e `_PREVIOUS_KEY`/`_PREVIOUS_KEY_ID` com a anterior, com ids **distintos**; (2) só depois a API passa a escrever com a nova chave (`_KEY`/`_KEY_ID` novos). **Nunca atualize a API antes do worker:** um envelope com `keyId` que o worker ainda não conhece falha na decifragem, e essa falha é permanente (`FAILED_PERMANENT` com `EMAIL_TEMPLATE_PARAMS_DECRYPTION_FAILED`, sem retry), perdendo a intenção de e-mail. Remova a chave anterior quando não existir mais mensagem não terminal cifrada com ela. Não há rotação automática.
 
 ### Observabilidade (logging e alertas operacionais)
 
@@ -262,8 +282,8 @@ em `email_messages`.
 
 Na revisão desta referência:
 
-- o schema Joi declarou 81 variáveis;
-- as 81 variáveis aparecem em `.env.exemple`;
+- o schema Joi declarou 86 variáveis;
+- as 86 variáveis aparecem em `.env.exemple`;
 - `.env.exemple` contém ainda `APP_VERSION` e `WORKER_INSTANCE_ID`, consumidas fora do schema;
 - nenhuma variável exigida pelo Joi ficou ausente;
 - os sete campos obrigatórios do Cloudflare R2 estão presentes;
