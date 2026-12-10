@@ -18,6 +18,7 @@ dependem de Docker ou serviços persistentes. Elas executam no job
 | [user-changelog-seen](./user-changelog-seen.md)             | contrato HTTP de `GET /users/me` (`lastChangelogSeenAt`) e `POST /users/me/changelog-seen` | nenhuma |
 | [categories-subcategories](./categories-subcategories.md)   | contrato HTTP de subcategorias (`parentId`, `children`, erros hierárquicos) e filtro hierárquico em `GET /transactions` | nenhuma |
 | [budgets](./budgets.md)                                     | contrato HTTP de `budgets` (`GET`/`POST`/`PATCH`/`DELETE /budgets`, `POST /budgets/copy`) e `timezone` em `GET /users/me` | nenhuma |
+| [sign-up-first-name](./sign-up-first-name.md)               | contrato HTTP de `POST /auth/sign-up` para a allowlist de `firstName` (`400 VALIDATION_ERROR`) | nenhuma |
 | [route-input-limits](./route-input-limits.md)       | limites de borda: `:id` UUID em `accounts`/`categories`, `page` máximo e `sortOrder` máximo (`400` sem alerta operacional) | nenhuma |
 
 Se um E2E passar a exigir PostgreSQL, Redis ou outro serviço real, reclassifique o

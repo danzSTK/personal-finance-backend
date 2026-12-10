@@ -24,10 +24,16 @@ Envie pelo menos um campo:
 }
 ```
 
-| Campo       | Tipo             | Obrigatório | Regra                                   |
-| ----------- | ---------------- | ----------: | --------------------------------------- |
-| `firstName` | `string \| null` |         não | Entre 2 e 255 caracteres; `null` remove |
-| `lastName`  | `string \| null` |         não | Entre 2 e 255 caracteres; `null` remove |
+| Campo       | Tipo             | Obrigatório | Regra                                                                                                  |
+| ----------- | ---------------- | ----------: | ------------------------------------------------------------------------------------------------------ |
+| `firstName` | `string \| null` |         não | 2 a 50 caracteres: letras Unicode separadas por espaço, hífen ou apóstrofo (ver abaixo); `null` remove |
+| `lastName`  | `string \| null` |         não | Entre 2 e 255 caracteres; `null` remove                                                                |
+
+`firstName` aparece na saudação de e-mails transacionais, então só aceita letras Unicode
+(com marcas combinantes) separadas por um único espaço, hífen ou apóstrofo (`'` ou `’`),
+após remover espaços externos. Dígitos, `<`, `>`, `/`, `:`, quebras de linha, pontuação e
+as palavras `http`, `https` e `www` retornam `400 VALIDATION_ERROR`. `lastName` mantém a
+regra de tamanho (2 a 255 caracteres), pois não é usado em e-mails.
 
 Campos omitidos permanecem inalterados. O backend remove espaços externos antes de persistir.
 
@@ -55,12 +61,12 @@ Retorna o perfil completo atualizado:
 
 ## Erros
 
-| Status | Code                     | Quando                                  |
-| -----: | ------------------------ | --------------------------------------- |
-|  `400` | `VALIDATION_ERROR`       | Campo enviado falha na validação do DTO |
-|  `400` | `USER_UPDATE_INPUT_VOID` | Nenhum campo editável foi informado     |
-|  `400` | `INVALID_USER`           | Nome viola regra do domínio             |
-|  `401` | `UNAUTHORIZED`           | Sessão ausente ou inválida              |
+| Status | Code                     | Quando                                                             |
+| -----: | ------------------------ | ------------------------------------------------------------------ |
+|  `400` | `VALIDATION_ERROR`       | Campo enviado falha na validação do DTO                            |
+|  `400` | `USER_UPDATE_INPUT_VOID` | Nenhum campo editável foi informado                                |
+|  `400` | `INVALID_USER`           | Nome viola regra do domínio (inclusive a allowlist de `firstName`) |
+|  `401` | `UNAUTHORIZED`           | Sessão ausente ou inválida                                         |
 
 O frontend deve usar `code`, não `message`, para decidir o comportamento.
 

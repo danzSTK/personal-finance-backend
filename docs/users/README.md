@@ -17,6 +17,8 @@ O fluxo atual permite alterar:
 
 Fluxo: [Update user profile](./flows/update-user-profile.md).
 
+Regras de `firstName` (allowlist usada em e-mails): [Invariantes](./reference/invariants.md).
+
 ## Username
 
 O `username` tem fluxo próprio porque exige normalização, consulta de disponibilidade, unicidade global e tratamento de concorrência.

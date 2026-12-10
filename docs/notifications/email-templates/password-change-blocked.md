@@ -41,16 +41,16 @@ bloqueio já ativo não geram outro e-mail.
 
 ## Parâmetros V1
 
-| Parâmetro          | Tipo                  | Origem                            | Sensível                |
-| ------------------ | --------------------- | --------------------------------- | ----------------------- |
-| `first_name`       | string não vazia      | usuário, com fallback pelo e-mail | não                     |
-| `blocked_until`    | `DD/MM/AAAA às HH:mm` | término convertido para Brasília  | não                     |
-| `ip_address`       | string não vazia      | contexto sanitizado ou fallback   | dado pessoal            |
-| `location`         | string não vazia      | contexto sanitizado ou fallback   | dado pessoal aproximado |
-| `browser`          | string não vazia      | contexto sanitizado ou fallback   | não                     |
-| `operating_system` | string não vazia      | contexto sanitizado ou fallback   | não                     |
-| `device`           | string não vazia      | contexto sanitizado ou fallback   | não                     |
-| `support_url`      | URL absoluta          | `SUPPORT_URL`                     | não                     |
+| Parâmetro          | Tipo                  | Origem                           | Sensível                |
+| ------------------ | --------------------- | -------------------------------- | ----------------------- |
+| `first_name`       | nome válido (2–50)    | usuário; fallback seguro         | não                     |
+| `blocked_until`    | `DD/MM/AAAA às HH:mm` | término convertido para Brasília | não                     |
+| `ip_address`       | string não vazia      | contexto sanitizado ou fallback  | dado pessoal            |
+| `location`         | string não vazia      | contexto sanitizado ou fallback  | dado pessoal aproximado |
+| `browser`          | string não vazia      | contexto sanitizado ou fallback  | não                     |
+| `operating_system` | string não vazia      | contexto sanitizado ou fallback  | não                     |
+| `device`           | string não vazia      | contexto sanitizado ou fallback  | não                     |
+| `support_url`      | URL absoluta          | `SUPPORT_URL`                    | não                     |
 
 ## Conteúdo V1
 
@@ -66,6 +66,7 @@ bloqueio já ativo não geram outro e-mail.
 
 ## Segurança
 
+- `first_name` segue a mesma allowlist do [e-mail de verificação](./email-verification.md#segurança), com saudação neutra `cliente` para dados legados.
 - Não informar quantas tentativas faltavam ou confirmar qualquer senha.
 - Não incluir senha, hash, JWT, JTI, cookie ou segredo.
 - IP e localização servem somente como contexto de reconhecimento.

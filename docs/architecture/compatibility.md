@@ -65,6 +65,7 @@ release em que ele foi introduzido.
 | `DB-COMPAT-003` | `POSTGRES_SSL` para migração Amazon RDS → PostgreSQL auto-hospedado no Compose               | `v0.2.0`              | Aposentada na `v0.3.0` (`v0.1.3` fora de `previous.env`)                                | `RETIRED`   |
 | `DB-COMPAT-004` | `users.timezone` (`DEFAULT 'America/Sao_Paulo'`) + `CHK_users_timezone_format` `NOT VALID` e fallback de cache Redis `users:id:*` | issue `#159` (PR #161) | Validação posterior (`VALIDATE CONSTRAINT`) em migration/transação separada + remoção de fallback após saída de code N de `previous.env` | `EXPAND_ACTIVE` |
 | `DB-COMPAT-005` | dual-read de `email_messages.template_params` sensível (envelope `enc:v1:` ou valor legado em claro); a API sempre grava cifrado (sem flag, DEC-005) | issue `#182` (R1 da spec `email-params-encryption`) | Remover a leitura em claro em R2 quando não houver mensagem não terminal com valor em claro e R1 for o mínimo de rollback (gate SQL na seção do contrato) | `EXPAND_ACTIVE` |
+| `DB-COMPAT-006` | leitura tolerante de `email_messages.template_params.first_name` no envio: valor fora da allowlist vira `cliente` em vez de `FAILED_PERMANENT` | issue `#180` | Remover `parseForDelivery` quando não houver `email_messages` não terminal criada antes do release da #180 e o release da #180 for o mínimo de rollback (gate SQL na seção do contrato) | `EXPAND_ACTIVE` |
 
 ### DB-COMPAT-001 - Default legado de `email_verification_challenges.origin` (`RETIRED` na `v0.3.0`)
 
@@ -230,6 +231,31 @@ WHERE "status" IN ('SENT', 'FAILED_PERMANENT', 'CANCELED')
 ```
 
 Se a contagem for maior que 0, executar a limpeza (`UPDATE "email_messages" SET "template_params" = "template_params" - 'verification_url' WHERE ...` com o mesmo predicado) em lotes se o volume for grande, em migration nova de dados (nunca editando a migration aplicada). Depois, remover do `SendEmailMessageUseCase` o ramo que usa valor sensível em claro (a partir de então, valor sensível sem envelope válido falha com `EMAIL_TEMPLATE_PARAMS_DECRYPTION_FAILED`), remover os testes do ramo legado, atualizar `docs/notifications/email-templates/email-verification.md` e `docs/database/schema.md` e marcar este registro como `RETIRED` com a versão de remoção. Ausência de evidência mantém o contrato ativo.
+
+### DB-COMPAT-006 - Leitura tolerante de `first_name` em `email_messages.template_params` (`EXPAND_ACTIVE`)
+
+**Contexto.** A issue `#180` restringiu `first_name` (2 a 50 caracteres, letras Unicode, espaço, hífen e apóstrofo) no cadastro, no domínio e no contrato dos templates. O envio (`SendEmailMessageUseCase`) relê `email_messages.template_params` já persistidos e os valida contra o mesmo contrato. Intenções em voo criadas por code N (antes da `#180`) podem trazer `first_name` fora da regra: parte local do e-mail (`john.doe`), nome legado com dígitos ou acima de 50 caracteres. Sem tolerância, o schema estrito levaria a `FAILED_PERMANENT` e o usuário perderia o link de verificação.
+
+**Mecanismo (sem migration).** A allowlist é estrita só na **criação** (`EmailTemplateContractRegistry.validate`/`parse`, usados pelos 4 `Create*EmailMessageUseCase`). No **envio**, `EmailTemplateContractRegistry.parseForDelivery` substitui um `first_name` string fora da regra por `EMAIL_GREETING_FALLBACK_NAME` (`cliente`) antes de aplicar o mesmo schema; os demais campos continuam estritos. Vale para os 4 templates V1.
+
+| Combinação | Compatível? | Motivo/ordem |
+| --- | --- | --- |
+| code N antes do deploy da `#180` | sim | baseline: criação e envio sem allowlist |
+| code N depois do deploy da `#180` (rollback) | sim | nenhuma mudança de schema/dados; intenções criadas pela `#180` têm `first_name` válido ou `cliente` |
+| code N+1 (`#180`) enviando intenção criada por code N | sim | `parseForDelivery` normaliza `first_name` para `cliente` em vez de falhar |
+| code N+1 (`#180`) criando intenção | sim | criação estrita; nome legado já cai em `cliente` antes da validação |
+
+**Gate objetivo de remoção.**
+1. Não há intenção pendente criada por code N:
+   ```sql
+   SELECT COUNT(*) FROM "email_messages"
+   WHERE "status" NOT IN ('SENT', 'FAILED_PERMANENT', 'CANCELED')
+     AND "created_at" < '<instante do deploy da #180>';
+   -- esperado: 0
+   ```
+2. O release da `#180` é a versão mínima de rollback (code N sai de `previous.env`).
+
+**Limpeza exata do contract.** Remover `parseForDelivery` e `normalizeStoredFirstName` do registry, voltar `SendEmailMessageUseCase` a `parse`, remover os testes de leitura tolerante, atualizar `docs/notifications/email-templates/template-model.md` e marcar este registro como `RETIRED` com a versão de remoção. Ausência de evidência mantém o contrato ativo.
 
 ## Registro De Novos Contratos
 

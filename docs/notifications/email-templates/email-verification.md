@@ -49,15 +49,22 @@ para auditoria e compatibilidade.
 
 ## Parâmetros V1
 
-| Parâmetro            | Tipo             | Origem                            | Sensível |
-| -------------------- | ---------------- | --------------------------------- | -------- |
-| `first_name`         | string não vazia | usuário, com fallback pelo e-mail | não      |
-| `verification_url`   | URL absoluta     | frontend + token de uso único     | sim      |
-| `expires_in_minutes` | inteiro positivo | TTL do challenge                  | não      |
-| `support_url`        | URL absoluta     | configuração de suporte           | não      |
+| Parâmetro            | Tipo               | Origem                        | Sensível |
+| -------------------- | ------------------ | ----------------------------- | -------- |
+| `first_name`         | nome válido (2–50) | usuário; fallback seguro      | não      |
+| `verification_url`   | URL absoluta       | frontend + token de uso único | sim      |
+| `expires_in_minutes` | inteiro positivo   | TTL do challenge              | não      |
+| `support_url`        | URL absoluta       | configuração de suporte       | não      |
 
 ## Segurança
 
+- `first_name` é entrada de terceiros: o cadastro é público e o e-mail vai ao
+  endereço informado, então o campo só aceita nome válido (2 a 50 caracteres de
+  letras Unicode separadas por espaço, hífen ou apóstrofo; sem `http`, `https`,
+  `www`). Contas legadas com valor fora da regra recebem a saudação neutra
+  `cliente` (e a parte local do e-mail só é usada quando também respeita a regra).
+  A semântica de escape do provider não é confirmada pelo repositório e não é
+  usada como defesa — veja [modelo de templates](./template-model.md#segurança).
 - O token completo aparece na URL enviada e não pode ser registrado em logs.
 - O challenge guarda `token_hash`. Para o worker assíncrono montar o e-mail, a
   intenção guarda `verification_url` em `email_messages.template_params`; a

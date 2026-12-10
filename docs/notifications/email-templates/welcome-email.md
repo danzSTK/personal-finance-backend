@@ -40,16 +40,17 @@ Reprocessar `user.created` recupera a mesma intenção e preserva sua versão.
 
 ## Parâmetros V1
 
-| Parâmetro           | Tipo             | Origem                            | Sensível |
-| ------------------- | ---------------- | --------------------------------- | -------- |
-| `first_name`        | string não vazia | usuário, com fallback pelo e-mail | não      |
-| `dashboard_url`     | URL absoluta     | `FRONTEND_URL` + dashboard path   | não      |
-| `support_url`       | URL absoluta     | `SUPPORT_URL`                     | não      |
-| `support_url_label` | string não vazia | `SUPPORT_URL_LABEL`               | não      |
-| `preferences_url`   | URL absoluta     | `FRONTEND_URL` + preferences path | não      |
+| Parâmetro           | Tipo               | Origem                            | Sensível |
+| ------------------- | ------------------ | --------------------------------- | -------- |
+| `first_name`        | nome válido (2–50) | usuário; fallback seguro          | não      |
+| `dashboard_url`     | URL absoluta       | `FRONTEND_URL` + dashboard path   | não      |
+| `support_url`       | URL absoluta       | `SUPPORT_URL`                     | não      |
+| `support_url_label` | string não vazia   | `SUPPORT_URL_LABEL`               | não      |
+| `preferences_url`   | URL absoluta       | `FRONTEND_URL` + preferences path | não      |
 
 ## Segurança E Operação
 
+- `first_name` segue a mesma allowlist do [e-mail de verificação](./email-verification.md#segurança), com saudação neutra `cliente` para dados legados.
 - Não adicionar token ou segredo aos parâmetros.
 - Não registrar params ou resposta bruta da Brevo.
 - Publicar uma nova versão no provider antes de ativar seu mapping.
