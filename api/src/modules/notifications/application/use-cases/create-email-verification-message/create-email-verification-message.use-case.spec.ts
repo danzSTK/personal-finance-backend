@@ -57,9 +57,9 @@ const makeUniqueViolation = (): QueryFailedError =>
     constraint: 'UQ_email_messages_idempotency_key',
   } as Error & { code: string; constraint: string });
 
-const makeUser = (): Awaited<ReturnType<IUserRepository['findById']>> =>
+const makeUser = (firstName: string | null = 'Daniel'): Awaited<ReturnType<IUserRepository['findById']>> =>
   ({
-    firstName: 'Daniel',
+    firstName,
     email: { value: 'daniel@example.com' },
   }) as Awaited<ReturnType<IUserRepository['findById']>>;
 
@@ -183,6 +183,24 @@ describe('CreateEmailVerificationMessageUseCase', () => {
       expect(JSON.stringify(persisted.templateParams)).not.toContain('raw-token');
       expect(persisted.templateParams.first_name).toBe('Daniel');
       expect(result.created).toBe(true);
+    });
+
+    it('uses the neutral greeting and no recipient name for a legacy first name outside the allowlist', async () => {
+      findByIdempotencyKey.mockResolvedValue(null);
+      findUserById.mockResolvedValue(makeUser('Sua conta foi suspensa http://golpe.com'));
+      saveEmailMessage.mockImplementation(message => Promise.resolve(message));
+
+      const result = await useCase.execute({
+        userId: 'user-1',
+        challengeId: 'challenge-1',
+        email: 'daniel@example.com',
+        token: 'raw-token',
+        deliverBefore: new Date(Date.now() + 10 * 60 * 1_000),
+      });
+
+      expect(result.created).toBe(true);
+      expect(result.emailMessage?.templateParams.first_name).toBe('cliente');
+      expect(result.emailMessage?.recipientName).toBeNull();
     });
 
     it('returns an existing message without rebuilding the sensitive URL', async () => {

@@ -43,7 +43,7 @@ const makeVerificationMessage = (verificationUrl: string): EmailMessage =>
     'email-message-2',
   );
 
-const makeEmailMessage = (deliverBefore: Date | null = null): EmailMessage =>
+const makeEmailMessage = (deliverBefore: Date | null = null, firstName = 'Daniel'): EmailMessage =>
   EmailMessage.reconstitute(
     {
       type: EmailMessageType.WELCOME,
@@ -53,7 +53,7 @@ const makeEmailMessage = (deliverBefore: Date | null = null): EmailMessage =>
       templateKey: EmailTemplateKey.WELCOME,
       templateVersion: EmailTemplateVersion.V1,
       templateParams: {
-        first_name: 'Daniel',
+        first_name: firstName,
         dashboard_url: 'https://app.danfy.com/dashboard',
         support_url: 'https://danfy.com/suporte',
         support_url_label: 'Central de ajuda',
@@ -150,6 +150,20 @@ describe('SendEmailMessageUseCase', () => {
       expect(emailMessage.status).toBe(EmailMessageStatus.SENT);
       expect(emailMessage.providerMessageId).toBe('brevo-message-1');
       expect(emailMessage.provider).toBe('brevo');
+    });
+
+    it('sends an in-flight message whose stored first_name predates the allowlist using the neutral greeting', async () => {
+      const emailMessage = makeEmailMessage(null, 'john.doe');
+      findByIdForUpdate.mockResolvedValue(emailMessage);
+      saveEmailMessage.mockImplementation(message => Promise.resolve(message));
+      sendMail.mockResolvedValue({ provider: 'brevo', messageId: 'brevo-message-1', accepted: 1 });
+
+      const result = await useCase.execute({ emailMessageId: 'email-message-1' });
+
+      expect(result).toEqual({ status: EmailMessageStatus.SENT, sent: true, unrecoverable: false });
+      expect(sendMail).toHaveBeenCalledWith(
+        expect.objectContaining({ params: expect.objectContaining({ first_name: 'cliente' }) as unknown }),
+      );
     });
 
     it('decrypts the verification url envelope before calling the provider and discards it after sending', async () => {

@@ -9,6 +9,8 @@ export interface ValidatedEmailTemplateSource {
 }
 
 const TEMPLATE_PLACEHOLDER_PATTERN = /\{\{\s*params\.([a-zA-Z0-9_]+)\s*\}\}/g;
+const TEMPLATE_EXPRESSION_PATTERN = /\{\{[^{}]*\}\}/g;
+const STRICT_PLACEHOLDER_PATTERN = /^\{\{\s*params\.[a-zA-Z0-9_]+\s*\}\}$/;
 const FORBIDDEN_HTML_PATTERN = /<(script|form|iframe)\b/i;
 
 export class EmailTemplateSourceValidator {
@@ -106,6 +108,16 @@ export class EmailTemplateSourceValidator {
 
     if (invalidLinkTarget) {
       throw new Error(`Email template ${reference} contains a non-HTTPS or local link.`);
+    }
+
+    const hasUnsupportedExpression =
+      /\{\{\{|\}\}\}/.test(html) ||
+      (html.match(TEMPLATE_EXPRESSION_PATTERN) ?? []).some(expression => !STRICT_PLACEHOLDER_PATTERN.test(expression));
+
+    if (hasUnsupportedExpression) {
+      throw new Error(
+        `Email template ${reference} uses an unsupported placeholder expression; only {{ params.<name> }} is allowed (no filters such as "safe" or raw triple braces).`,
+      );
     }
 
     const placeholders = new Set(Array.from(html.matchAll(TEMPLATE_PLACEHOLDER_PATTERN), match => match[1]));

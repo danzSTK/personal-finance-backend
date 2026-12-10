@@ -1,8 +1,10 @@
 import { IsPasswordWithinUtf8ByteLimit } from '@/common/decorators/is-password-within-utf8-byte-limit.decorator';
-import { TrimAndLowerCase } from '@/common/decorators/normalize-string.decorator';
+import { Trim, TrimAndLowerCase } from '@/common/decorators/normalize-string.decorator';
 import {
   USER_FIRST_NAME_MAX_LENGTH,
   USER_FIRST_NAME_MIN_LENGTH,
+  USER_FIRST_NAME_PATTERN_MESSAGE,
+  USER_FIRST_NAME_REGEX,
   USER_LAST_NAME_MAX_LENGTH,
   USER_LAST_NAME_MIN_LENGTH,
   USER_NAME_MAX_LENGTH,
@@ -12,7 +14,7 @@ import {
   USER_PASSWORD_MIN_LENGTH,
 } from '@/common/models/constants';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsEmail, IsNotEmpty, IsOptional, IsString, Length } from 'class-validator';
+import { IsEmail, IsNotEmpty, IsOptional, IsString, Length, Matches } from 'class-validator';
 
 export class RegisterDto {
   @ApiProperty({
@@ -30,16 +32,19 @@ export class RegisterDto {
   userName!: string;
 
   @ApiPropertyOptional({
-    description: 'Primeiro nome do usuário',
+    description:
+      'Primeiro nome do usuário. Apenas letras Unicode, espaço, hífen e apóstrofo (usado na saudação de e-mails).',
     example: 'João',
     minLength: USER_FIRST_NAME_MIN_LENGTH,
     maxLength: USER_FIRST_NAME_MAX_LENGTH,
   })
+  @Trim()
   @IsOptional()
   @IsString()
   @Length(USER_FIRST_NAME_MIN_LENGTH, USER_FIRST_NAME_MAX_LENGTH, {
     message: `First name must be between ${USER_FIRST_NAME_MIN_LENGTH} and ${USER_FIRST_NAME_MAX_LENGTH} characters long.`,
   })
+  @Matches(USER_FIRST_NAME_REGEX, { message: USER_FIRST_NAME_PATTERN_MESSAGE })
   firstName?: string;
 
   @ApiPropertyOptional({

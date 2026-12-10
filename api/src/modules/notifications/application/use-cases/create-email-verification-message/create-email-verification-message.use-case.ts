@@ -20,6 +20,10 @@ import {
   EmailVerificationV1Params,
   getSensitiveEmailTemplateParamNames,
 } from '@/modules/notifications/domain/templates/email-template.contract';
+import {
+  resolveEmailGreetingName,
+  resolveEmailRecipientName,
+} from '@/modules/notifications/application/templates/email-greeting-name';
 import { EmailTemplateContractRegistry } from '@/modules/notifications/application/templates/email-template-contract.registry';
 import { IUserRepository } from '@/modules/users/domain/repositories/user.respository.interface';
 import { Inject, Injectable } from '@nestjs/common';
@@ -69,13 +73,13 @@ export class CreateEmailVerificationMessageUseCase {
     }
 
     const recipientEmail = user.email.value;
-    const recipientName = user.firstName ?? null;
+    const recipientName = resolveEmailRecipientName(user.firstName);
     const templateKey = EmailTemplateKey.EMAIL_VERIFICATION;
     const templateVersion = ActiveEmailTemplateVersion[templateKey];
     const params = EmailTemplateContractRegistry.validate(
       templateKey,
       templateVersion,
-      this.buildTemplateParams(recipientName, recipientEmail, input.token),
+      this.buildTemplateParams(user.firstName, recipientEmail, input.token),
     );
 
     const emailMessage = EmailMessage.create(
@@ -128,7 +132,7 @@ export class CreateEmailVerificationMessageUseCase {
 
   private buildTemplateParams(firstName: string | null, email: string, token: string): EmailVerificationV1Params {
     return {
-      first_name: this.resolveFirstName(firstName, email),
+      first_name: resolveEmailGreetingName(firstName, email),
       verification_url: this.buildVerificationUrl(token),
       expires_in_minutes: this.notifications.emailVerificationTokenTtlMinutes,
       support_url: this.notifications.supportUrl,
@@ -154,18 +158,6 @@ export class CreateEmailVerificationMessageUseCase {
     }
 
     return protectedParams;
-  }
-
-  private resolveFirstName(firstName: string | null, email: string): string {
-    const normalizedFirstName = firstName?.trim();
-
-    if (normalizedFirstName) {
-      return normalizedFirstName;
-    }
-
-    const localPart = email.split('@')[0]?.trim();
-
-    return localPart || 'cliente';
   }
 
   private buildVerificationUrl(token: string): string {

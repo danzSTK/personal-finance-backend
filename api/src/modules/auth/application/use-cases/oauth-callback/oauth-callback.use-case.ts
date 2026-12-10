@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { AuthProviderType, UserStatus } from '@/common/models/enums';
+import { isValidUserFirstName } from '@/common/utils/user-first-name.util';
 import { User } from '@/modules/users/domain/entities/user.entity';
 import { IUserRepository } from '@/modules/users/domain/repositories/user.respository.interface';
 import { FindUserByEmailUseCase } from '@/modules/users/application/use-cases/find-by-user-email/find-user-by-email.use-case';
@@ -41,7 +42,10 @@ export class OAuthCallbackUseCase {
         throw new AccountLinkRequiredError();
       }
 
-      const [firstName, ...rest] = name.split(' ');
+      const [givenName, ...rest] = name.split(' ');
+      // `displayName` do Google é texto livre: só vira `firstName` se respeitar a allowlist; senão a conta nasce sem
+      // primeiro nome (PENDING_PROFILE) em vez de rejeitar o login.
+      const firstName = isValidUserFirstName(givenName) ? givenName.trim() : undefined;
 
       return this.createUserUseCase.execute(
         {

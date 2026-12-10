@@ -44,6 +44,20 @@ describe('EmailTemplateSourceValidator', () => {
       ).toThrow('uses unknown params: secret');
     });
 
+    it.each(['{{ params.first_name | safe }}', '{{{ params.first_name }}}', '{{ params.first_name|safe }}'])(
+      'rejects a placeholder marked as trusted markup (%s)',
+      placeholder => {
+        expect(() =>
+          EmailTemplateSourceValidator.validateHtml(
+            'example-email',
+            1,
+            ['first_name'],
+            validHtml().replace('{{ params.first_name }}', placeholder),
+          ),
+        ).toThrow('unsupported placeholder expression');
+      },
+    );
+
     it('rejects declared parameters that are absent from the HTML', () => {
       expect(() =>
         EmailTemplateSourceValidator.validateHtml('example-email', 1, ['first_name', 'support_url'], validHtml()),

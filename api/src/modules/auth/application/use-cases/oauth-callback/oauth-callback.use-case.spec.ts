@@ -151,5 +151,26 @@ describe('OAuthCallbackUseCase', () => {
       );
       expect(userRepository.save).not.toHaveBeenCalled();
     });
+
+    it.each([
+      ['dígitos e símbolos', 'Maria2 http://golpe.com', undefined, 'http://golpe.com'],
+      ['URL como primeiro token', 'http://golpe.com Silva', undefined, 'Silva'],
+      ['apelido com ponto', 'M. Silva', undefined, 'Silva'],
+      ['nome vazio', '', undefined, ''],
+      ['primeiro token acima de 50 caracteres', `${'a'.repeat(51)} Silva`, undefined, 'Silva'],
+    ])('cria a conta sem firstName quando o displayName tem %s', async (_label, displayName, firstName, lastName) => {
+      createUserUseCase.execute.mockResolvedValue(buildUser(UserStatus.PENDING_PROFILE));
+
+      await useCase.execute({
+        googleId,
+        name: displayName,
+        emails: [{ value: 'maria@example.com', verified: true }],
+      });
+
+      expect(createUserUseCase.execute).toHaveBeenCalledWith(
+        expect.objectContaining({ firstName, lastName, status: UserStatus.PENDING_PROFILE }),
+        { manager },
+      );
+    });
   });
 });

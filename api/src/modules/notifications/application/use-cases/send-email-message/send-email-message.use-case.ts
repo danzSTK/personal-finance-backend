@@ -68,7 +68,7 @@ export class SendEmailMessageUseCase {
     let templateParams: Record<string, unknown>;
 
     try {
-      templateParams = EmailTemplateContractRegistry.parse(
+      templateParams = EmailTemplateContractRegistry.parseForDelivery(
         emailMessage.templateKey,
         emailMessage.templateVersion,
         this.revealSensitiveParams(emailMessage),
