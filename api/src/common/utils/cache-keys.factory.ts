@@ -15,6 +15,7 @@ export const CacheKeys = {
     blackList: (jti: string) => `auth:blacklist:${jti}`,
 
     refreshToken: (userId: string, jti: string) => `auth:rt:${userId}:${jti}`,
+    refreshTokenFamily: (userId: string, familyId: string) => `auth:rt-family:${userId}:${familyId}`,
 
     userSessions: (userId: string) => `auth:sessions:${userId}`,
     googleLinkState: (state: string) => `auth:google-link:${state}`,

@@ -139,6 +139,7 @@ describe('Google login redirects and pending-email access control (e2e)', () => 
           context.switchToHttp().getRequest<{ user?: unknown }>().user = {
             id: authenticatedUser?.id,
             oldRefreshTokenJti: sessionId,
+            familyId: null,
           };
 
           return true;

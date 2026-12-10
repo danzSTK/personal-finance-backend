@@ -150,7 +150,7 @@ describe('ChangeUserPasswordUseCase', () => {
     };
     sessionRepository = {
       createSession: jest.fn(),
-      getSession: jest.fn(),
+      rotateSession: jest.fn(),
       revokeSession: jest.fn(),
       revokeAllSessions: jest.fn(),
       getActiveSessions: jest.fn(),

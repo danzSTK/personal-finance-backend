@@ -400,6 +400,7 @@ export class AuthController {
     const { accessToken, refreshToken } = await this.refreshTokensUseCase.execute({
       userId: refreshStrategyResponse.id,
       oldJti: refreshStrategyResponse.oldRefreshTokenJti,
+      oldFamilyId: refreshStrategyResponse.familyId,
       sessionMetadata: sessionInfo,
     });
 

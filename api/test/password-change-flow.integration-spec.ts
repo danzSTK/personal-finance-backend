@@ -149,7 +149,7 @@ describe('Password change real flow integration', () => {
     const findUserById = new FindUserByIdUseCase(userRepository);
     validateCredentials = new ValidateCredentialsUseCase(findUserByEmail, hashService);
     jwtStrategy = new JwtStrategy(findUserById, userRepository, sessionRepository, jwtConfiguration);
-    jwtRefreshStrategy = new JwtRefreshStrategy(jwtConfiguration, sessionRepository, userRepository);
+    jwtRefreshStrategy = new JwtRefreshStrategy(jwtConfiguration, userRepository);
   });
 
   afterAll(async () => {
@@ -306,6 +306,7 @@ describe('Password change real flow integration', () => {
     await sessionRepository.createSession(
       userId,
       sessionId,
+      randomUUID(),
       {
         browser: 'Jest',
         os: 'Linux',

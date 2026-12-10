@@ -2,43 +2,119 @@ import { Injectable } from '@nestjs/common';
 import { type ActiveSession, type SessionMetadata } from '@/common/models/interfaces';
 import { CacheKeys } from '@/common/utils/cache-keys.factory';
 import { RedisService } from '@/database/redis/redis.service';
-import { ISessionRepository } from '@/modules/auth/domain/repositories/session.repository.interface';
+import { SessionConsumptionResult } from '@/modules/auth/domain/constants/session-consumption.constants';
+import {
+  ISessionRepository,
+  type RotateSessionInput,
+} from '@/modules/auth/domain/repositories/session.repository.interface';
+import { CONSUME_REFRESH_SESSION_SCRIPT } from '@/modules/auth/infrastructure/cache/scripts/consume-refresh-session.script';
+import { REVOKE_REFRESH_SESSION_SCRIPT } from '@/modules/auth/infrastructure/cache/scripts/revoke-refresh-session.script';
+
+const REFRESH_ROTATION_MODE = {
+  FAMILY: 'FAMILY',
+  LEGACY: 'LEGACY',
+} as const;
+
+interface StoredSession extends SessionMetadata {
+  /** Absent on sessions created before token families existed. */
+  familyId?: string;
+}
 
 @Injectable()
 export class RedisSessionRepository implements ISessionRepository {
   constructor(private readonly redis: RedisService) {}
 
-  async createSession(userId: string, jti: string, metadata: SessionMetadata, ttlSeconds: number): Promise<void> {
-    const rtKey = CacheKeys.auth.refreshToken(userId, jti);
+  async createSession(
+    userId: string,
+    jti: string,
+    familyId: string,
+    metadata: SessionMetadata,
+    ttlSeconds: number,
+  ): Promise<void> {
     const sessionKey = CacheKeys.auth.userSessions(userId);
-    const rtValue = JSON.stringify(metadata);
 
-    await this.redis.setex(rtKey, ttlSeconds, rtValue);
-    await this.redis.sadd(sessionKey, jti);
-    await this.redis.expire(sessionKey, ttlSeconds);
+    const results = await this.redis
+      .getClient()
+      .multi()
+      .setex(CacheKeys.auth.refreshToken(userId, jti), ttlSeconds, this.serializeSession(metadata, familyId))
+      .sadd(sessionKey, jti)
+      .expire(sessionKey, ttlSeconds)
+      .setex(CacheKeys.auth.refreshTokenFamily(userId, familyId), ttlSeconds, jti)
+      .exec();
+
+    this.assertTransactionSucceeded(results);
   }
 
-  async getSession(userId: string, jti: string): Promise<SessionMetadata | null> {
-    const rtKey = CacheKeys.auth.refreshToken(userId, jti);
-    return this.redis.get<SessionMetadata>(rtKey);
+  async rotateSession(input: RotateSessionInput): Promise<SessionConsumptionResult> {
+    const { userId, previousJti, newJti, familyId, legacyToken, metadata, ttlSeconds } = input;
+
+    const rawResult = await this.redis
+      .getClient()
+      .eval(
+        CONSUME_REFRESH_SESSION_SCRIPT,
+        4,
+        CacheKeys.auth.refreshToken(userId, previousJti),
+        CacheKeys.auth.userSessions(userId),
+        CacheKeys.auth.refreshTokenFamily(userId, familyId),
+        CacheKeys.auth.refreshToken(userId, newJti),
+        previousJti,
+        newJti,
+        ttlSeconds,
+        this.serializeSession(metadata, familyId),
+        legacyToken ? REFRESH_ROTATION_MODE.LEGACY : REFRESH_ROTATION_MODE.FAMILY,
+      );
+
+    switch (rawResult) {
+      case 0:
+        return SessionConsumptionResult.NOT_FOUND;
+      case 1:
+        return SessionConsumptionResult.CONSUMED;
+      case 2:
+        return SessionConsumptionResult.REPLAYED;
+      default:
+        throw new Error('Invalid refresh session rotation result from Redis.');
+    }
   }
 
   async revokeSession(userId: string, jti: string): Promise<void> {
     const rtKey = CacheKeys.auth.refreshToken(userId, jti);
     const sessionKey = CacheKeys.auth.userSessions(userId);
+    const stored = this.parseSession(await this.redis.getClient().get(rtKey));
 
-    await Promise.all([this.redis.del(rtKey), this.redis.srem(sessionKey, jti)]);
+    if (!stored?.familyId) {
+      await Promise.all([this.redis.del(rtKey), this.redis.srem(sessionKey, jti)]);
+      return;
+    }
+
+    await this.redis
+      .getClient()
+      .eval(
+        REVOKE_REFRESH_SESSION_SCRIPT,
+        3,
+        rtKey,
+        sessionKey,
+        CacheKeys.auth.refreshTokenFamily(userId, stored.familyId),
+        jti,
+      );
   }
 
   async revokeAllSessions(userId: string): Promise<void> {
     const sessionKey = CacheKeys.auth.userSessions(userId);
     const jtis = await this.redis.smembers(sessionKey);
 
-    if (jtis.length > 0) {
-      const rtKeys = jtis.map(jti => CacheKeys.auth.refreshToken(userId, jti));
-
-      await Promise.all([...rtKeys.map(key => this.redis.del(key)), this.redis.del(sessionKey)]);
+    if (jtis.length === 0) {
+      return;
     }
+
+    const rtKeys = jtis.map(jti => CacheKeys.auth.refreshToken(userId, jti));
+    const storedSessions = await this.redis.mget(...rtKeys);
+    const familyKeys = storedSessions.flatMap(raw => {
+      const familyId = this.parseSession(raw)?.familyId;
+
+      return familyId ? [CacheKeys.auth.refreshTokenFamily(userId, familyId)] : [];
+    });
+
+    await this.redis.getClient().del(...rtKeys, ...familyKeys, sessionKey);
   }
 
   async getActiveSessions(userId: string, currentSessionJti: string): Promise<ActiveSession[]> {
@@ -54,23 +130,18 @@ export class RedisSessionRepository implements ISessionRepository {
 
     const sessions = sessionsData
       .map((data, index) => {
-        if (!data) {
+        const stored = this.parseSession(data);
+
+        if (!stored) {
           staleJtis.push(jtis[index]);
           return null;
         }
 
-        try {
-          const metadata = JSON.parse(data) as SessionMetadata;
-
-          return {
-            jti: jtis[index],
-            isCurrent: jtis[index] === currentSessionJti,
-            ...metadata,
-          };
-        } catch {
-          staleJtis.push(jtis[index]);
-          return null;
-        }
+        return {
+          jti: jtis[index],
+          isCurrent: jtis[index] === currentSessionJti,
+          ...stored.metadata,
+        };
       })
       .filter((session): session is ActiveSession => session !== null);
 
@@ -96,5 +167,34 @@ export class RedisSessionRepository implements ISessionRepository {
     const blacklistKey = CacheKeys.auth.blackList(jti);
     const result = await this.redis.exists(blacklistKey);
     return result > 0;
+  }
+
+  private serializeSession(metadata: SessionMetadata, familyId: string): string {
+    const stored: StoredSession = { ...metadata, familyId };
+
+    return JSON.stringify(stored);
+  }
+
+  /** Splits the stored value into public metadata and family; `null` when absent or corrupt. */
+  private parseSession(raw: string | null): { metadata: SessionMetadata; familyId: string | null } | null {
+    if (!raw) {
+      return null;
+    }
+
+    try {
+      const { familyId, ...metadata } = JSON.parse(raw) as StoredSession;
+
+      return { metadata, familyId: familyId ?? null };
+    } catch {
+      return null;
+    }
+  }
+
+  private assertTransactionSucceeded(results: [Error | null, unknown][] | null): void {
+    const failure = results?.find(([error]) => error !== null);
+
+    if (!results || failure) {
+      throw failure?.[0] ?? new Error('Redis transaction was discarded.');
+    }
   }
 }
