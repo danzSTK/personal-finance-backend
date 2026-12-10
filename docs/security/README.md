@@ -12,6 +12,8 @@ related:
   - ../database/schema.md
   - ../../SECURITY.md
   - ../specs/platform/http-client-error-handling/specs/requirements.md
+  - ../specs/notifications/email-params-encryption/specs/requirements.md
+  - ../architecture/compatibility.md
 ---
 
 # Baseline de Segurança e Modelo de Ameaças (Danfy Backend)
@@ -61,6 +63,7 @@ Todo novo uso dos decorators abaixo abre a superfície de ataque e deve ser audi
 
 - **Cookies de sessão:** access token e refresh token trafegam em cookies `HttpOnly`, com `secure`, `sameSite` e `path` definidos em `AUTH_CONSTANTS`. Tokens nunca devem ser retornados no corpo de endpoints comuns de login ou logados.
 - **Rotação e revogação:** refresh tokens rotacionam a cada uso; sessões são rastreadas no Redis; logout e troca de senha invalidam tokens via blacklist/sessões e incremento de `users.credential_version`.
+- **Uso único do refresh token:** cada login cria uma família de refresh token (claim `fid`), preservada nas rotações. A chave `auth:rt-family:{userId}:{fid}` guarda o `jti` do único token vivo da cadeia, com TTL do refresh renovado a cada rotação; a memória cresce com as sessões ativas, nunca com as rotações. A rotação é atômica (script Lua): só aceita o token cujo `jti` é o atual da família e já cria a sessão seguinte. Reapresentar qualquer token anterior da cadeia (replay) responde `401 POTENTIAL_SESSION_HIJACKING`, revoga todas as sessões e famílias e incrementa `users.credential_version`; requisições concorrentes com o mesmo token resultam em uma rotação e um replay. Logout, revogação manual e expiração removem a família e respondem `401 INVALID_REFRESH_TOKEN` sem revogar outras sessões. Tokens emitidos antes das famílias (sem `fid`) rotacionam sem detecção de replay até expirarem (no máximo 7 dias). Clientes devem serializar o refresh, inclusive entre abas. Veja [detecção de replay](../auth/decisions/refresh-token-replay-detection.md).
 - **Senhas locais:** validadas contra o limite UTF-8 de 72 bytes do bcrypt (`@IsPasswordWithinUtf8ByteLimit()`) para evitar truncamento silencioso. Consulte `docs/auth/concepts/local-password-policy.md`.
 - **OAuth linking:** nenhum fluxo faz auto-link silencioso de provedor, inclusive o login Google (`GET /auth/google/callback`): ele só autentica quem já possui aquele `googleId` vinculado ou cria conta nova para e-mail Google verificado; e-mail já cadastrado é recusado com redirect `account_link_required` (sem cookies) e o vínculo só ocorre pelo fluxo autenticado `GET /auth/providers/link/google`, que usa `state` efêmero armazenado no Redis (`CacheKeys.auth.googleLinkState`). E-mail Google não verificado nunca localiza nem cria conta. Veja [login Google](../auth/flows/google-login.md) e a [spec](../specs/auth/google-login-account-linking/specs/requirements.md).
 - **Proteção CSRF (`OriginGuard`):** `OriginGuard` permite requisições sem cabeçalhos `Origin` e `Referer` por compatibilidade com clientes não-navegador/CLI. Por isso, a proteção contra CSRF em navegadores depende da combinação de `OriginGuard` + política `SameSite` dos cookies + proibição de mutações via métodos seguros (`GET`/`HEAD`/`OPTIONS`).
@@ -84,6 +87,9 @@ Todo novo uso dos decorators abaixo abre a superfície de ataque e deve ser audi
   - objetos aninhados sem `@ValidateNested()` e `@Type()`, ou propriedades tipadas como `any`/`Record<string, unknown>`;
   - coerções inesperadas causadas por `enableImplicitConversion: true` (ex.: strings convertidas para boolean/number sem decorator específico como `@ParseBooleanQueryParam()` ou validação explícita de inteiro seguro);
   - limites ausentes em coleções (`@ArrayMaxSize()`), strings (`@MaxLength()` usando constantes de `@/common/models/constants`) e parâmetros de paginação.
+- **Parâmetros de rota:** IDs em `@Param()` usam `ParseUUIDPipe`; valor não-UUID responde `400 BAD_REQUEST` antes de chegar ao use case ou ao PostgreSQL, sem alerta operacional.
+- **Limites numéricos:** todo DTO de listagem paginada limita `page` com `@Max(<ENTIDADE>_LIST_MAX_PAGE)` (constante centralizada, hoje `10000`, mantendo `(page - 1) * limit` longe do overflow de `bigint`). Campos mapeados a colunas `integer` (ex.: `categories.sort_order`) têm `@Max(2147483647)` por constante, com a mesma checagem na entidade de domínio.
+- **Corpo de rotas com Passport:** rotas cujo guard roda antes do `ValidationPipe` global (ex.: `POST /auth/sign-in` com `LocalAuthGuard`) validam o corpo no próprio guard com o mesmo contrato de erro, para que tipos inválidos respondam `400` e nunca `500`, sem diferença entre conta existente e inexistente.
 - **Saída segura:** controllers sempre retornam Response DTOs explícitos (nunca entidades ORM nem entidades de domínio cruas). Campos sensíveis (`passwordHash`, `refreshTokenHash`, tokens internos) têm `{ select: false }` no ORM e nunca aparecem em DTOs de resposta.
 
 ---
@@ -111,7 +117,8 @@ Todo novo uso dos decorators abaixo abre a superfície de ataque e deve ser audi
 - **SQL:** usar exclusivamente queries parametrizadas (TypeORM repository/QueryBuilder com parâmetros ligados). Nunca interpolar entrada externa em SQL bruto, cláusulas `ORDER BY`, nomes de coluna ou filtros dinâmicos (usar allowlist fechada).
 - **Redis / Scripts Lua:** passar chaves via `KEYS` e argumentos via `ARGV` (nunca concatenar input no script) e respeitar hash tags (`{userId}`) quando exigido pelo contrato de cluster.
 - **Templates de e-mail:** validar via `npm run email-templates:validate`; nunca injetar HTML não escapado de entrada do usuário em placeholders de e-mail.
-- **Transactional Outbox e BullMQ:** payloads persistidos em `outbox_messages`, `email_messages` ou jobs BullMQ **nunca** devem carregar senhas, tokens em claro, cookies ou secrets.
+- **Transactional Outbox e BullMQ:** payloads persistidos em `outbox_messages`, `email_messages` ou jobs BullMQ **nunca** devem carregar senhas, tokens utilizáveis em claro, cookies ou secrets.
+- **Parâmetros sensíveis de e-mail em repouso:** parâmetros sensíveis de `email_messages.template_params` (hoje, `verification_url` de `email-verification:v1`, que contém o token de uso único) são persistidos como envelope AES-256-GCM `enc:v1:<keyId>:<iv>:<tag>:<ciphertext>`, com AAD `<templateKey>:<templateVersion>:<paramName>`, e removidos ao entrar em estado terminal (`SENT`, `FAILED_PERMANENT`, `CANCELED`). A escrita cifrada é controlada por `EMAIL_TEMPLATE_PARAMS_ENCRYPTION_WRITE_ENABLED` (default `false`, habilitada após o worker com dual-read estar ativo). A chave (`EMAIL_TEMPLATE_PARAMS_ENCRYPTION_KEY`, 32 bytes em base64) é lida só via `ConfigService`, fica no Bitwarden Secrets Manager (projeto `Danfy Production`) e precisa existir nos env files de API e worker. Falha de decifragem encerra a mensagem em `FAILED_PERMANENT` com `EMAIL_TEMPLATE_PARAMS_DECRYPTION_FAILED`; nunca se registra o valor nem o envelope. Ver [`email-params-encryption`](../specs/notifications/email-params-encryption/specs/requirements.md) e `DB-COMPAT-005` em [`compatibility.md`](../architecture/compatibility.md).
 - **Erros e Logs:** `AppExceptionFilter` traduz `DomainError`/`ApplicationError` para códigos estáveis sem expor stack traces, SQL bruto, nomes de constraints internas ou segredos. Logs estruturados devem omitir senhas, tokens, cabeçalhos `Cookie`/`Authorization` e PII desnecessária.
 
 ---

@@ -8,6 +8,7 @@ dependem de Docker ou serviços persistentes. Elas executam no job
 | ----------------------------------------------------------- | --------------------------------------------- | ------------------- |
 | [app](./app.md)                                             | contrato `GET /`                              | nenhuma             |
 | [change-password](./change-password.md)                     | contrato HTTP da alteração de senha           | nenhuma             |
+| [sign-in](./sign-in.md)                                     | contrato HTTP do `POST /auth/sign-in` (validação do corpo, 400 vs 401) | nenhuma |
 | [email-verification-resend](./email-verification-resend.md) | contrato HTTP de resend/status de verificação | nenhuma             |
 | [link-email-provider](./link-email-provider.md)             | contrato HTTP do vínculo EMAIL                | nenhuma             |
 | [google-login](./google-login.md)                           | redirects do callback Google e acesso de contas com e-mail pendente | nenhuma |
@@ -17,6 +18,7 @@ dependem de Docker ou serviços persistentes. Elas executam no job
 | [user-changelog-seen](./user-changelog-seen.md)             | contrato HTTP de `GET /users/me` (`lastChangelogSeenAt`) e `POST /users/me/changelog-seen` | nenhuma |
 | [categories-subcategories](./categories-subcategories.md)   | contrato HTTP de subcategorias (`parentId`, `children`, erros hierárquicos) e filtro hierárquico em `GET /transactions` | nenhuma |
 | [budgets](./budgets.md)                                     | contrato HTTP de `budgets` (`GET`/`POST`/`PATCH`/`DELETE /budgets`, `POST /budgets/copy`) e `timezone` em `GET /users/me` | nenhuma |
+| [route-input-limits](./route-input-limits.md)       | limites de borda: `:id` UUID em `accounts`/`categories`, `page` máximo e `sortOrder` máximo (`400` sem alerta operacional) | nenhuma |
 
 Se um E2E passar a exigir PostgreSQL, Redis ou outro serviço real, reclassifique o
 cenário como integração ou atualize previamente a arquitetura e a pipeline.

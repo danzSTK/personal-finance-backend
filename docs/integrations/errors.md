@@ -83,8 +83,8 @@ Erros `413`, `415` e `400` gerados antes do roteamento usam mensagem fixa (`Requ
 | `ACCOUNT_LINK_REQUIRED`                   |  `409` | Login Google com e-mail que já pertence a uma conta sem o Google vinculado (no callback vira redirect `account_link_required`) |
 | `GOOGLE_EMAIL_NOT_VERIFIED`               |  `403` | Login Google sem e-mail verificado em identidade ainda não vinculada (no callback vira redirect `google_email_not_verified`) |
 | `INVALID_ACCESS_TOKEN`                    |  `401` | Access token ausente, inválido ou inconsistente                         |
-| `INVALID_REFRESH_TOKEN`                   |  `401` | Refresh token ausente, inválido, expirado ou inconsistente              |
-| `POTENTIAL_SESSION_HIJACKING`             |  `401` | Refresh token aponta para sessão inexistente e o backend revoga sessões |
+| `INVALID_REFRESH_TOKEN`                   |  `401` | Refresh token ausente, inválido, expirado, revogado por logout ou inconsistente |
+| `POTENTIAL_SESSION_HIJACKING`             |  `401` | Refresh token já rotacionado reapresentado (replay); o backend revoga todas as sessões e invalida os access tokens |
 | `SESSION_NOT_FOUND`                       |  `404` | Sessão solicitada não existe para o usuário                             |
 | `CURRENT_PASSWORD_INVALID`                |  `403` | Senha atual informada na alteração não confere                          |
 | `NEW_PASSWORD_MUST_DIFFER`                |  `400` | Nova senha é igual à senha atual                                        |

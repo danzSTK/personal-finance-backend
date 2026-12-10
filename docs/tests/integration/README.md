@@ -8,6 +8,7 @@ Todas as suítes `api/test/*.integration-spec.ts` executam pelo comando agregado
 | ----------------------------------------------------------------------------- | :--------: | :---------: | :----------: | :-------: | :------------: |
 | [api-worker-flow](./api-worker-flow.md)                                       |     1      |      1      |      1       |    não    |  API + worker  |
 | [bullmq-redis](./bullmq-redis.md)                                             |    não     |     não     |      1       |    não    |      não       |
+| [email-params-encryption-postgres](./email-params-encryption-postgres.md)     |     1      |     não     |     não      |    não    |      não       |
 | [email-template-registry-postgres](./email-template-registry-postgres.md)     |     1      |     não     |     não      |    não    |      não       |
 | [email-verification-redis](./email-verification-redis.md)                     |    não     |      1      |     não      |    não    |      não       |
 | [email-verification-resend-postgres](./email-verification-resend-postgres.md) |     1      |     não     |     não      |    não    |      não       |
@@ -19,6 +20,7 @@ Todas as suítes `api/test/*.integration-spec.ts` executam pelo comando agregado
 | [password-change-flow](./password-change-flow.md)                             |     1      |      1      |     não      |    não    |      não       |
 | [password-change-postgres](./password-change-postgres.md)                     |     1      |     não     |     não      |    não    |      não       |
 | [password-change-redis](./password-change-redis.md)                           |    não     |      1      |     não      |    não    |      não       |
+| [refresh-token-rotation](./refresh-token-rotation.md)                         |     1      |      1      |     não      |    não    |      não       |
 | [process-config](./process-config.md)                                         |    não     |     não     |     não      |    não    |  subprocessos  |
 | [worker-health-recovery](./worker-health-recovery.md)                         |     1      |      1      |      1       |     1     |      não       |
 | [account-templates-postgres](./account-templates-postgres.md)                 |     1      |     não     |     não      |    não    |      não       |
