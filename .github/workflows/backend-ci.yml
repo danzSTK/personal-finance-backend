@@ -12,6 +12,7 @@ on:
       - "docker-compose.dev.yml"
       - ".env.exemple"
       - ".github/compose/backend-ci.override.yml"
+      - ".github/compose/check-published-ports.sh"
       - ".github/dependabot.yml"
       - ".github/workflows/*.yml"
       - "!**/*.md"
@@ -26,6 +27,7 @@ on:
       - "docker-compose.dev.yml"
       - ".env.exemple"
       - ".github/compose/backend-ci.override.yml"
+      - ".github/compose/check-published-ports.sh"
       - ".github/dependabot.yml"
       - ".github/workflows/*.yml"
       - "!**/*.md"
@@ -231,6 +233,11 @@ jobs:
           docker compose --env-file "$CONTAINER_SMOKE_ENV_FILE"
           -f docker-compose.yml -f docker-compose.dev.yml
           config --quiet
+
+      # Falha se alguma porta for publicada fora de 127.0.0.1 ou se o bullmq-redis
+      # publicar porta no compose base (issue #181).
+      - name: Check published ports are loopback-only
+        run: .github/compose/check-published-ports.sh "$CONTAINER_SMOKE_ENV_FILE"
 
       - name: Build application image
         run: >-

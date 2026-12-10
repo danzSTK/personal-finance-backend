@@ -1,4 +1,5 @@
 import { ProcessRoles } from '@/common/models/constants/process-role.constants';
+import { bullmqRedisPasswordSchema } from '@/config/bullmq-env.schema';
 import fiscalNotesConfig, { fiscalNotesEnvSchema } from '@/config/fiscal-notes.config';
 import mailConfig from '@/config/mail.config';
 import notificationsConfig, {
@@ -287,7 +288,7 @@ export const getEmailTemplateParamsEncryptionConfigInvariantError = (value: Reco
         // bullmq
         BULLMQ_REDIS_HOST: Joi.string().required(),
         BULLMQ_REDIS_PORT: Joi.number().port().default(6379),
-        BULLMQ_REDIS_PASSWORD: Joi.string().allow('').optional(),
+        BULLMQ_REDIS_PASSWORD: bullmqRedisPasswordSchema,
         BULLMQ_REDIS_DB: Joi.number().integer().min(0).default(1),
         BULLMQ_PREFIX: Joi.string().trim().min(1).default('personal-finance'),
         BULLMQ_DEFAULT_ATTEMPTS: Joi.number().integer().min(1).default(5),
