@@ -11,25 +11,18 @@ describe('Email template params encryption configuration', () => {
       jest.clearAllMocks();
     });
 
-    it('accepts the disabled default without any key', () => {
-      expect(getEmailTemplateParamsEncryptionConfigInvariantError({})).toBeNull();
+    it('requires a key', () => {
+      expect(getEmailTemplateParamsEncryptionConfigInvariantError({})).toContain(
+        'EMAIL_TEMPLATE_PARAMS_ENCRYPTION_KEY is required',
+      );
       expect(
-        getEmailTemplateParamsEncryptionConfigInvariantError({ EMAIL_TEMPLATE_PARAMS_ENCRYPTION_WRITE_ENABLED: false }),
-      ).toBeNull();
+        getEmailTemplateParamsEncryptionConfigInvariantError({ EMAIL_TEMPLATE_PARAMS_ENCRYPTION_KEY: '' }),
+      ).toContain('EMAIL_TEMPLATE_PARAMS_ENCRYPTION_KEY is required');
     });
 
-    it('requires a key when encrypted writes are enabled', () => {
-      const error = getEmailTemplateParamsEncryptionConfigInvariantError({
-        EMAIL_TEMPLATE_PARAMS_ENCRYPTION_WRITE_ENABLED: true,
-      });
-
-      expect(error).toContain('EMAIL_TEMPLATE_PARAMS_ENCRYPTION_KEY is required');
-    });
-
-    it('accepts a valid 32-byte key with encrypted writes enabled', () => {
+    it('accepts a valid 32-byte key', () => {
       expect(
         getEmailTemplateParamsEncryptionConfigInvariantError({
-          EMAIL_TEMPLATE_PARAMS_ENCRYPTION_WRITE_ENABLED: true,
           EMAIL_TEMPLATE_PARAMS_ENCRYPTION_KEY: KEY,
           EMAIL_TEMPLATE_PARAMS_ENCRYPTION_KEY_ID: 'k1',
         }),
@@ -108,16 +101,14 @@ describe('Email template params encryption configuration', () => {
       process.env = originalEnv;
     });
 
-    it('defaults to disabled writes with key id k1 and no keys', () => {
-      delete process.env.EMAIL_TEMPLATE_PARAMS_ENCRYPTION_WRITE_ENABLED;
-      delete process.env.EMAIL_TEMPLATE_PARAMS_ENCRYPTION_KEY;
+    it('defaults the key id to k1 and leaves the previous key absent', () => {
+      process.env.EMAIL_TEMPLATE_PARAMS_ENCRYPTION_KEY = KEY;
       delete process.env.EMAIL_TEMPLATE_PARAMS_ENCRYPTION_KEY_ID;
       delete process.env.EMAIL_TEMPLATE_PARAMS_ENCRYPTION_PREVIOUS_KEY;
       delete process.env.EMAIL_TEMPLATE_PARAMS_ENCRYPTION_PREVIOUS_KEY_ID;
 
       expect(notificationsConfig().paramsEncryption).toEqual({
-        writeEnabled: false,
-        key: undefined,
+        key: KEY,
         keyId: 'k1',
         previousKey: undefined,
         previousKeyId: undefined,
@@ -125,14 +116,12 @@ describe('Email template params encryption configuration', () => {
     });
 
     it('reads values from the environment treating empty strings as absent', () => {
-      process.env.EMAIL_TEMPLATE_PARAMS_ENCRYPTION_WRITE_ENABLED = 'true';
       process.env.EMAIL_TEMPLATE_PARAMS_ENCRYPTION_KEY = KEY;
       process.env.EMAIL_TEMPLATE_PARAMS_ENCRYPTION_KEY_ID = 'k2';
       process.env.EMAIL_TEMPLATE_PARAMS_ENCRYPTION_PREVIOUS_KEY = OTHER_KEY;
       process.env.EMAIL_TEMPLATE_PARAMS_ENCRYPTION_PREVIOUS_KEY_ID = '';
 
       expect(notificationsConfig().paramsEncryption).toEqual({
-        writeEnabled: true,
         key: KEY,
         keyId: 'k2',
         previousKey: OTHER_KEY,

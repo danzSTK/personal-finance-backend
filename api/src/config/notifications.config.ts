@@ -6,7 +6,6 @@ export const EmailTemplateParamsEncryptionEnv = {
   KEY_ID: 'EMAIL_TEMPLATE_PARAMS_ENCRYPTION_KEY_ID',
   PREVIOUS_KEY: 'EMAIL_TEMPLATE_PARAMS_ENCRYPTION_PREVIOUS_KEY',
   PREVIOUS_KEY_ID: 'EMAIL_TEMPLATE_PARAMS_ENCRYPTION_PREVIOUS_KEY_ID',
-  WRITE_ENABLED: 'EMAIL_TEMPLATE_PARAMS_ENCRYPTION_WRITE_ENABLED',
 } as const;
 
 const BASE64_PATTERN = /^[A-Za-z0-9+/]+={0,2}$/;
@@ -23,8 +22,7 @@ export const decodeEmailTemplateParamsEncryptionKey = (value: string): Buffer | 
 };
 
 export interface EmailTemplateParamsEncryptionConfig {
-  writeEnabled: boolean;
-  key?: string;
+  key: string;
   keyId: string;
   previousKey?: string;
   previousKeyId?: string;
@@ -68,8 +66,7 @@ export default registerAs(
     supportUrl: process.env.SUPPORT_URL ?? `${process.env.FRONTEND_URL ?? 'http://localhost:5173'}/support`,
     supportUrlLabel: process.env.SUPPORT_URL_LABEL ?? 'Central de ajuda',
     paramsEncryption: {
-      writeEnabled: process.env[EmailTemplateParamsEncryptionEnv.WRITE_ENABLED]?.toLowerCase() === 'true',
-      key: readOptionalString(EmailTemplateParamsEncryptionEnv.KEY),
+      key: process.env[EmailTemplateParamsEncryptionEnv.KEY] ?? '',
       keyId: readOptionalString(EmailTemplateParamsEncryptionEnv.KEY_ID) ?? EmailTemplateParamsEnvelope.DEFAULT_KEY_ID,
       previousKey: readOptionalString(EmailTemplateParamsEncryptionEnv.PREVIOUS_KEY),
       previousKeyId: readOptionalString(EmailTemplateParamsEncryptionEnv.PREVIOUS_KEY_ID),

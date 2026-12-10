@@ -14,7 +14,7 @@ const makeCipher = (
   paramsEncryption: Partial<ConfigType<typeof notificationsConfig>['paramsEncryption']> = {},
 ): AesGcmEmailTemplateParamsCipher =>
   new AesGcmEmailTemplateParamsCipher({
-    paramsEncryption: { writeEnabled: true, key: newKey(), keyId: 'k1', ...paramsEncryption },
+    paramsEncryption: { key: newKey(), keyId: 'k1', ...paramsEncryption },
   } as ConfigType<typeof notificationsConfig>);
 
 const tamper = (envelope: string, index: number): string => {
@@ -106,13 +106,14 @@ describe('AesGcmEmailTemplateParamsCipher', () => {
       }
     });
 
-    it('fails to decrypt when no key is configured and refuses to encrypt', () => {
-      const withKey = makeCipher();
-      const envelope = withKey.encrypt(PLAINTEXT, AAD);
-      const withoutKey = makeCipher({ key: undefined });
+    it('fails to decrypt envelopes written with an unconfigured key id', () => {
+      const envelope = makeCipher({ keyId: 'k9' }).encrypt(PLAINTEXT, AAD);
 
-      expect(() => withoutKey.decrypt(envelope, AAD)).toThrow(EmailTemplateParamsDecryptionError);
-      expect(() => withoutKey.encrypt(PLAINTEXT, AAD)).toThrow('not configured');
+      expect(() => makeCipher({ keyId: 'k1' }).decrypt(envelope, AAD)).toThrow(EmailTemplateParamsDecryptionError);
+    });
+
+    it('refuses to construct without a key', () => {
+      expect(() => makeCipher({ key: '' })).toThrow('32-byte');
     });
   });
 

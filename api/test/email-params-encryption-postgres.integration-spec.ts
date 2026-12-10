@@ -23,6 +23,13 @@ interface TemplateParamsRow {
 }
 
 const VERIFICATION_PATH = '/verification-email';
+const LEGACY_URL = `https://app.danfy.com${VERIFICATION_PATH}?token=legacy-token`;
+const LEGACY_PARAMS = {
+  first_name: 'Daniel',
+  verification_url: LEGACY_URL,
+  expires_in_minutes: 15,
+  support_url: 'https://danfy.com/suporte',
+};
 const ENCRYPTION_KEY = randomBytes(32).toString('base64');
 
 describe('Email template params encryption (PostgreSQL)', () => {
@@ -33,10 +40,10 @@ describe('Email template params encryption (PostgreSQL)', () => {
   let sendUseCase: SendEmailMessageUseCase;
 
   const cipher = new AesGcmEmailTemplateParamsCipher({
-    paramsEncryption: { writeEnabled: true, key: ENCRYPTION_KEY, keyId: 'k1' },
+    paramsEncryption: { key: ENCRYPTION_KEY, keyId: 'k1' },
   } as ConfigType<typeof notificationsConfig>);
 
-  const buildCreateUseCase = (writeEnabled: boolean): CreateEmailVerificationMessageUseCase =>
+  const buildCreateUseCase = (): CreateEmailVerificationMessageUseCase =>
     new CreateEmailVerificationMessageUseCase(
       repository,
       {
@@ -47,7 +54,7 @@ describe('Email template params encryption (PostgreSQL)', () => {
         emailVerificationPath: VERIFICATION_PATH,
         emailVerificationTokenTtlMinutes: 15,
         supportUrl: 'https://danfy.com/suporte',
-        paramsEncryption: { writeEnabled, keyId: 'k1' },
+        paramsEncryption: { keyId: 'k1' },
       } as ConfigType<typeof notificationsConfig>,
       cipher,
     );
@@ -61,8 +68,8 @@ describe('Email template params encryption (PostgreSQL)', () => {
     return rows[0];
   };
 
-  const createMessage = async (token: string, writeEnabled = true): Promise<string> => {
-    const result = await buildCreateUseCase(writeEnabled).execute({
+  const createMessage = async (token: string): Promise<string> => {
+    const result = await buildCreateUseCase().execute({
       userId: randomUUID(),
       challengeId: randomUUID(),
       email: 'daniel@example.com',
@@ -130,7 +137,7 @@ describe('Email template params encryption (PostgreSQL)', () => {
     await postgres?.stop();
   });
 
-  describe('create with encrypted writes enabled', () => {
+  describe('create', () => {
     it('persists no token in template_params while the message is pending', async () => {
       const id = await createMessage('raw-secret-token');
 
@@ -141,14 +148,6 @@ describe('Email template params encryption (PostgreSQL)', () => {
       expect(JSON.stringify(row.template_params)).not.toContain('raw-secret-token');
       expect(row.template_params.verification_url).toMatch(/^enc:v1:k1:/);
       expect(row.template_params.first_name).toBe('Daniel');
-    });
-
-    it('keeps the plaintext url when encrypted writes are disabled', async () => {
-      const id = await createMessage('legacy-token', false);
-
-      const row = await loadRow(id);
-
-      expect(row.template_params.verification_url).toBe(`https://app.danfy.com${VERIFICATION_PATH}?token=legacy-token`);
     });
   });
 
@@ -174,14 +173,14 @@ describe('Email template params encryption (PostgreSQL)', () => {
     });
 
     it('sends a legacy plaintext row and clears verification_url after SENT', async () => {
-      const id = await createMessage('legacy-token', false);
+      const id = await insertRow(EmailMessageStatus.PENDING, LEGACY_PARAMS);
 
       await sendUseCase.execute({ emailMessageId: id });
 
       expect(sendMail).toHaveBeenCalledWith(
         expect.objectContaining({
           params: expect.objectContaining({
-            verification_url: `https://app.danfy.com${VERIFICATION_PATH}?token=legacy-token`,
+            verification_url: LEGACY_URL,
           }) as unknown,
         }),
       );

@@ -140,10 +140,6 @@ export class CreateEmailVerificationMessageUseCase {
     templateVersion: number,
     params: Record<string, unknown>,
   ): Record<string, unknown> {
-    if (!this.notifications.paramsEncryption.writeEnabled) {
-      return params;
-    }
-
     const protectedParams = { ...params };
 
     for (const name of getSensitiveEmailTemplateParamNames(templateKey, templateVersion)) {

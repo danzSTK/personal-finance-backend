@@ -73,7 +73,7 @@ describe('CreateEmailVerificationMessageUseCase', () => {
   let paramsCipher: EmailTemplateParamsCipher;
   let useCase: CreateEmailVerificationMessageUseCase;
 
-  const buildUseCase = (writeEnabled: boolean): CreateEmailVerificationMessageUseCase =>
+  const buildUseCase = (): CreateEmailVerificationMessageUseCase =>
     new CreateEmailVerificationMessageUseCase(
       emailMessageRepository,
       userRepository,
@@ -87,7 +87,7 @@ describe('CreateEmailVerificationMessageUseCase', () => {
         emailVerificationPath: '/verification-email',
         emailVerificationTokenTtlMinutes: 15,
         supportUrl: 'https://danfy.com/suporte',
-        paramsEncryption: { writeEnabled, keyId: 'k1' },
+        paramsEncryption: { keyId: 'k1' },
       } as ConfigType<typeof notificationsConfig>,
       paramsCipher,
     );
@@ -124,7 +124,7 @@ describe('CreateEmailVerificationMessageUseCase', () => {
       isEnvelope: jest.fn(),
     } as unknown as EmailTemplateParamsCipher;
 
-    useCase = buildUseCase(false);
+    useCase = buildUseCase();
   });
 
   describe('execute', () => {
@@ -146,35 +146,19 @@ describe('CreateEmailVerificationMessageUseCase', () => {
       expect(result.emailMessage?.provider).toBeNull();
       expect(result.emailMessage?.templateKey).toBe(EmailTemplateKey.EMAIL_VERIFICATION);
       expect(result.emailMessage?.templateVersion).toBe(EmailTemplateVersion.V1);
+      expect(encryptParam).toHaveBeenCalledWith(
+        'https://app.danfy.com/verification-email?token=token%2B%2Fwith%3Dspecial%3Fcharacters',
+        'email-verification:1:verification_url',
+      );
       expect(result.emailMessage?.templateParams).toEqual({
         first_name: 'Daniel',
-        verification_url: 'https://app.danfy.com/verification-email?token=token%2B%2Fwith%3Dspecial%3Fcharacters',
+        verification_url: expect.stringMatching(/^enc:v1:k1:/) as unknown,
         expires_in_minutes: 15,
         support_url: 'https://danfy.com/suporte',
       });
     });
 
-    it('persists the plaintext url and never touches the cipher while encrypted writes are disabled', async () => {
-      findByIdempotencyKey.mockResolvedValue(null);
-      findUserById.mockResolvedValue(makeUser());
-      saveEmailMessage.mockImplementation(message => Promise.resolve(message));
-
-      const result = await useCase.execute({
-        userId: 'user-1',
-        challengeId: 'challenge-1',
-        email: 'daniel@example.com',
-        token: 'raw-token',
-        deliverBefore: new Date(Date.now() + 10 * 60 * 1_000),
-      });
-
-      expect(encryptParam).not.toHaveBeenCalled();
-      expect(result.emailMessage?.templateParams.verification_url).toBe(
-        'https://app.danfy.com/verification-email?token=raw-token',
-      );
-    });
-
-    it('persists only the encrypted envelope, bound to template, version and field, when encrypted writes are enabled', async () => {
-      useCase = buildUseCase(true);
+    it('persists only the encrypted envelope, bound to template, version and field', async () => {
       findByIdempotencyKey.mockResolvedValue(null);
       findUserById.mockResolvedValue(makeUser());
       saveEmailMessage.mockImplementation(message => Promise.resolve(message));

@@ -59,18 +59,16 @@ const isPresent = (value: unknown): boolean => typeof value === 'string' && valu
 
 export const getEmailTemplateParamsEncryptionConfigInvariantError = (value: Record<string, unknown>): string | null => {
   const env = EmailTemplateParamsEncryptionEnv;
-  const writeEnabled = value[env.WRITE_ENABLED] === true || value[env.WRITE_ENABLED] === 'true';
-  const hasKey = isPresent(value[env.KEY]);
   const hasPreviousKey = isPresent(value[env.PREVIOUS_KEY]);
   const hasPreviousKeyId = isPresent(value[env.PREVIOUS_KEY_ID]);
   const keyId = isPresent(value[env.KEY_ID]) ? String(value[env.KEY_ID]) : EmailTemplateParamsEnvelope.DEFAULT_KEY_ID;
 
   // Error messages never echo key material.
-  if (writeEnabled && !hasKey) {
-    return `${env.KEY} is required when ${env.WRITE_ENABLED} is true`;
+  if (!isPresent(value[env.KEY])) {
+    return `${env.KEY} is required`;
   }
 
-  if (hasKey && decodeEmailTemplateParamsEncryptionKey(String(value[env.KEY])) === null) {
+  if (decodeEmailTemplateParamsEncryptionKey(String(value[env.KEY])) === null) {
     return `${env.KEY} must be a base64-encoded 32-byte key`;
   }
 
@@ -91,10 +89,6 @@ export const getEmailTemplateParamsEncryptionConfigInvariantError = (value: Reco
 
     if (!EmailTemplateParamsEnvelope.KEY_ID_PATTERN.test(previousKeyId)) {
       return `${env.PREVIOUS_KEY_ID} must match ${EmailTemplateParamsEnvelope.KEY_ID_PATTERN.source}`;
-    }
-
-    if (!hasKey) {
-      return `${env.KEY} is required when ${env.PREVIOUS_KEY} is configured`;
     }
 
     if (previousKeyId === keyId) {
@@ -283,8 +277,7 @@ export const getEmailTemplateParamsEncryptionConfigInvariantError = (value: Reco
         }),
         SUPPORT_URL_LABEL: Joi.string().trim().min(1).default('Central de ajuda'),
         // Key material is validated by getEmailTemplateParamsEncryptionConfigInvariantError so errors never echo it.
-        [EmailTemplateParamsEncryptionEnv.WRITE_ENABLED]: Joi.boolean().truthy('true').falsy('false').default(false),
-        [EmailTemplateParamsEncryptionEnv.KEY]: Joi.string().empty('').optional(),
+        [EmailTemplateParamsEncryptionEnv.KEY]: Joi.string().empty('').required(),
         [EmailTemplateParamsEncryptionEnv.KEY_ID]: Joi.string()
           .empty('')
           .default(EmailTemplateParamsEnvelope.DEFAULT_KEY_ID),

@@ -10,14 +10,10 @@ const ALGORITHM = 'aes-256-gcm';
 const ENCODING = 'base64url';
 const ENVELOPE_FIELDS_AFTER_PREFIX = 4;
 
-interface CipherKey {
-  id: string;
-  material: Buffer;
-}
-
 @Injectable()
 export class AesGcmEmailTemplateParamsCipher extends EmailTemplateParamsCipher {
-  private readonly currentKey: CipherKey | null;
+  private readonly currentKeyId: string;
+  private readonly currentKey: Buffer;
   private readonly keysById: ReadonlyMap<string, Buffer>;
 
   constructor(
@@ -29,33 +25,27 @@ export class AesGcmEmailTemplateParamsCipher extends EmailTemplateParamsCipher {
     const { key, keyId, previousKey, previousKeyId } = notifications.paramsEncryption;
     const keys = new Map<string, Buffer>();
 
-    this.currentKey = key ? { id: keyId, material: AesGcmEmailTemplateParamsCipher.loadKey(key, keyId) } : null;
+    this.currentKeyId = keyId;
+    this.currentKey = AesGcmEmailTemplateParamsCipher.loadKey(key, keyId);
 
     if (previousKey && previousKeyId) {
       keys.set(previousKeyId, AesGcmEmailTemplateParamsCipher.loadKey(previousKey, previousKeyId));
     }
 
-    if (this.currentKey) {
-      keys.set(this.currentKey.id, this.currentKey.material);
-    }
-
+    keys.set(keyId, this.currentKey);
     this.keysById = keys;
   }
 
   encrypt(plaintext: string, aad: string): string {
-    if (!this.currentKey) {
-      throw new Error('Email template params encryption key is not configured.');
-    }
-
     const iv = randomBytes(EmailTemplateParamsEnvelope.IV_BYTES);
-    const cipher = createCipheriv(ALGORITHM, this.currentKey.material, iv, {
+    const cipher = createCipheriv(ALGORITHM, this.currentKey, iv, {
       authTagLength: EmailTemplateParamsEnvelope.TAG_BYTES,
     });
     cipher.setAAD(Buffer.from(aad, 'utf8'));
     const ciphertext = Buffer.concat([cipher.update(plaintext, 'utf8'), cipher.final()]);
 
     return [
-      EmailTemplateParamsEnvelope.PREFIX + this.currentKey.id,
+      EmailTemplateParamsEnvelope.PREFIX + this.currentKeyId,
       iv.toString(ENCODING),
       cipher.getAuthTag().toString(ENCODING),
       ciphertext.toString(ENCODING),
