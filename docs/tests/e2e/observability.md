@@ -14,6 +14,7 @@
 - `X-Request-Id` inválido ou fora do padrão (`invalid space value!`) é descartado e substituído por um novo UUID v4 tanto no header de resposta quanto no contexto;
 - erros `4xx` (`BadRequestException` retornando `400`) não disparam `OperationalAlertService.notify`;
 - erro `500` inesperado em rota parametrizada (`/observability-test/items/:id/boom`) retorna `X-Request-Id` e dispara `OperationalAlertService.notify` com severidade `CRITICAL`, `event: 'UNHANDLED_HTTP_EXCEPTION'`, `requestId` e `alertKey` normalizada (`api:http-500:GET:/observability-test/items/:id/boom`).
+- erros do parser de corpo antes do roteamento, em `POST` para rota inexistente, respondem no contrato padrão de erro sem disparar `OperationalAlertService.notify`: `charset` inválido e `Content-Encoding` desconhecido → `415 UNSUPPORTED_MEDIA_TYPE`; JSON acima de 100 KB → `413 PAYLOAD_TOO_LARGE`; JSON malformado → `400 BAD_REQUEST`.
 
 ## Composição
 

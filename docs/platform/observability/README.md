@@ -11,6 +11,8 @@ related:
   - ../../configuration.md
   - ../../security/README.md
   - ../../notifications/README.md
+  - ../../errors/README.md
+  - ../../specs/platform/http-client-error-handling/specs/requirements.md
 ---
 
 # Observabilidade da Plataforma (Nível 1)
@@ -29,7 +31,7 @@ A arquitetura adota o **Nível 1** de observabilidade: entrega logs estruturados
 
 ### Conceitos
 - [Logging Estruturado, Correlação e Zero-PII](./concepts/logging-and-correlation.md) — Engine unificada `nestjs-pino`/`pino`, JSON em produção vs `pino-pretty` em dev, contrato de `X-Request-Id`, `AsyncLocalStorage` em jobs BullMQ, redaction global, `sanitizeUrl` e supressão de ruído em `/health/*`.
-- [Métricas Leves e Alertas Operacionais](./concepts/metrics-and-alerts.md) — Porta `IMetricsRecorder` (`StructuredLogMetricsRecorder`), `OperationalAlertService`, Telegram Bot API, cooldown distribuído em Redis com fallback em memória, fluxo `RESOLVED`, isolamento `fire-and-forget`, taxonomia de `alertKey` e proteção de `/health`.
+- [Métricas Leves e Alertas Operacionais](./concepts/metrics-and-alerts.md) — Porta `IMetricsRecorder` (`StructuredLogMetricsRecorder`), `OperationalAlertService`, Telegram Bot API, cooldown distribuído em Redis com fallback em memória, fluxo `RESOLVED`, isolamento `fire-and-forget`, taxonomia de `alertKey` (rota não casada usa `UNMATCHED_ROUTE`; erros `4xx` do parser de corpo não alertam) e proteção de `/health`.
 
 ### Referências Relacionadas
 - [Configuração por variáveis de ambiente](../../configuration.md) — Parâmetros `LOG_LEVEL`, `TELEGRAM_*` e `ALERT_COOLDOWN_*`.

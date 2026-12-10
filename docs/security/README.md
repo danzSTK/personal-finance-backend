@@ -11,6 +11,7 @@ related:
   - ../errors/README.md
   - ../database/schema.md
   - ../../SECURITY.md
+  - ../specs/platform/http-client-error-handling/specs/requirements.md
 ---
 
 # Baseline de Segurança e Modelo de Ameaças (Danfy Backend)
@@ -92,6 +93,7 @@ Todo novo uso dos decorators abaixo abre a superfície de ataque e deve ser audi
 - **Rate limiting distribuído:** `ThrottlerGuard` usa Redis; fluxos críticos de credenciais (login, cadastro, reenvio de e-mail, alteração de senha) devem manter limites dedicados (ex.: `@Throttle()`, `PasswordChangeCostGuard`, scripts Lua atômicos).
 - **Paginação e consultas:** endpoints de listagem e comandos de lote precisam impor limite máximo por página/batch e evitar varreduras ilimitadas.
 - **Custo criptográfico e de mídia:** respeitar limites de tamanho de senha (UTF-8 bytes) e limites de tamanho/dimensão no processamento de arquivos com `sharp`.
+- **Erros do parser de corpo e alertas sem autenticação:** requisições rejeitadas pelo parser antes do roteamento (corpo acima de `100kb`, charset ou `Content-Encoding` não suportado) respondem `413`/`415`/`400` com código estável e mensagem fixa, sem log `UNHANDLED_HTTP_EXCEPTION` nem alerta operacional. A `alertKey` de `500` nunca deriva do path enviado pelo cliente (rota não casada usa `UNMATCHED_ROUTE`), impedindo que requisições anônimas multipliquem chaves de cooldown no Redis ou disparem alertas `CRITICAL`. Veja [erros de cliente antes do roteamento](../errors/README.md#erros-de-cliente-antes-do-roteamento).
 
 ---
 

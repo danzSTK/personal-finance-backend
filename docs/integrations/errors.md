@@ -2,6 +2,9 @@
 area: platform
 type: integration
 status: current
+related:
+  - ../errors/README.md
+  - ../specs/platform/http-client-error-handling/specs/requirements.md
 ---
 
 # Error Contract
@@ -65,6 +68,11 @@ Erros de DTO usam `VALIDATION_ERROR`.
 | `TOO_MANY_REQUESTS`            |  `429` | Throttling rejeitou requests acima do limite da rota      |
 | `PASSWORD_BYTE_LIMIT_EXCEEDED` |  `400` | Defesa interna rejeitou senha acima de 72 bytes UTF-8     |
 | `INTERNAL_SERVER_ERROR`        |  `500` | Erro inesperado; mensagem interna não é exposta           |
+| `PAYLOAD_TOO_LARGE`            |  `413` | Corpo da request acima do limite do parser, rejeitado antes do roteamento |
+| `UNSUPPORTED_MEDIA_TYPE`       |  `415` | Charset do `Content-Type` ou `Content-Encoding` não suportado, rejeitado antes do roteamento |
+| `BAD_REQUEST`                  |  `400` | Request malformada rejeitada antes do roteamento; também fallback de `4xx` sem código específico |
+
+Erros `413`, `415` e `400` gerados antes do roteamento usam mensagem fixa (`Request body is too large.`, `Unsupported request body encoding or charset.`, `Malformed request.`) e `details: null`, valem para rotas existentes e inexistentes e não são falhas internas. Outros `4xx` expostos pelo parser usam o nome do `HttpStatus` em `UPPER_SNAKE_CASE` como `code`. Trate como erro de cliente: não reenvie a mesma request sem alterá-la.
 
 ## Auth And Sessions
 

@@ -11,6 +11,8 @@ related:
   - ../../../configuration.md
   - ../../../notifications/README.md
   - ../../../security/README.md
+  - ../../../errors/README.md
+  - ../../../specs/platform/http-client-error-handling/specs/requirements.md
 ---
 
 # Métricas Leves e Alertas Operacionais
@@ -105,14 +107,14 @@ Para evitar tempestades de alertas no celular do mantenedor:
 | `WARN` | Degradação parcial ou anomalia recorrente não fatal que exige acompanhamento sem urgência imediata. | `1800s` (30 min) |
 | `RESOLVED` | Recuperação explícita de uma condição anteriormente alertada pela mesma `alertKey`. | Limpa o cooldown e envia |
 
-**Regra negativa:** erros `4xx` esperados de negócio, validação, autenticação ou autorização (`DomainError`, `ApplicationError`, `VALIDATION_ERROR`, `401`, `403`, `404`, `409`, `429`) **nunca** devem disparar alertas operacionais.
+**Regra negativa:** erros `4xx` esperados de negócio, validação, autenticação ou autorização (`DomainError`, `ApplicationError`, `VALIDATION_ERROR`, `401`, `403`, `404`, `409`, `429`) **nunca** devem disparar alertas operacionais. O mesmo vale para erros `4xx` de cliente lançados pelo parser de corpo antes do roteamento (`413 PAYLOAD_TOO_LARGE`, `415 UNSUPPORTED_MEDIA_TYPE`, `400 BAD_REQUEST`): o `AppExceptionFilter` os responde com mensagem fixa, sem log `UNHANDLED_HTTP_EXCEPTION` e sem `notify`.
 
 ### Padrão de `alertKey`
 
 Use chaves hierárquicas estáveis e de **baixa cardinalidade** (`<processRole>:<modulo-ou-componente>:<condicao>:<alvo-normalizado>`):
 
 - **Incluídos na V1:**
-  - `AppExceptionFilter` (injetando `@Optional() OperationalAlertService`): apenas quando `statusCode === 500 && code === 'INTERNAL_SERVER_ERROR'`, registra log `error` (`UNHANDLED_HTTP_EXCEPTION`, sem `req.body`) e dispara `CRITICAL` com `alertKey` `api:http-500:{METHOD}:{NORMALIZED_ROUTE}` (usando `req.route?.path` + `req.baseUrl` ou pathname sanitizado truncado a 120 chars, evitando explosão de chaves no Redis).
+  - `AppExceptionFilter` (injetando `@Optional() OperationalAlertService`): apenas quando `statusCode === 500 && code === 'INTERNAL_SERVER_ERROR'`, registra log `error` (`UNHANDLED_HTTP_EXCEPTION`, sem `req.body`) e dispara `CRITICAL` com `alertKey` `api:http-500:{METHOD}:{NORMALIZED_ROUTE}`. `NORMALIZED_ROUTE` é `req.baseUrl` + `req.route.path` em rotas casadas; sem `req.route` (rota não casada ou erro antes do roteamento) é a constante `UNMATCHED_ROUTE` (`api:http-500:{METHOD}:UNMATCHED_ROUTE`), também no log e no resumo do alerta. O path bruto enviado pelo cliente nunca entra na `alertKey` nem na chave `obs:alert:cooldown:*` do Redis, mantendo a cardinalidade limitada.
   - `AssetReconcilerService` (injetando `@Optional() OperationalAlertService`): quando `quarantined === true`, preserva o log `[ASSET_DELETE_QUARANTINED]` e dispara `CRITICAL` com `alertKey` `worker:asset-reconciler:quarantine:{assetId}` (`event: 'ASSET_DELETE_QUARANTINED'`).
 - **Futuros domínios (ex.: `fiscal-notes`):** devem seguir o mesmo padrão de baixa cardinalidade (ex.: `worker:fiscal-notes:sefaz-ce:parser-broken`, `worker:fiscal-notes:dlq-spike`), sempre sem PII no título, resumo ou metadados.
 

@@ -2,6 +2,11 @@
 area: platform-errors
 type: architecture
 status: current
+related:
+  - ../integrations/errors.md
+  - ../platform/observability/concepts/metrics-and-alerts.md
+  - ../security/README.md
+  - ../specs/platform/http-client-error-handling/specs/requirements.md
 ---
 
 # Platform Error Handling
@@ -158,7 +163,8 @@ Responsabilidades:
 - transformar `ApplicationError` em HTTP;
 - normalizar `HttpException` legado;
 - transformar erro desconhecido em `INTERNAL_SERVER_ERROR`;
-- logar erro interno sem expor detalhes ao cliente.
+- logar erro interno sem expor detalhes ao cliente;
+- responder `4xx` de cliente lançado por middleware antes do roteamento (ex.: `body-parser`) sem tratá-lo como falha interna (ver abaixo).
 
 Sempre que um novo `code` for criado, ele deve ser registrado em:
 
@@ -169,6 +175,26 @@ const ERROR_STATUS_BY_CODE: Record<string, HttpStatus> = {
 ```
 
 Se o code for exposto ao frontend, atualize também [Error contract](../integrations/errors.md).
+
+### Erros De Cliente Antes Do Roteamento
+
+O parser de corpo roda antes de rotas e guards e pode rejeitar a request com um erro no padrão `http-errors` (objeto com `status`/`statusCode` 4xx e `expose: true`) que não é `DomainError`, `ApplicationError` nem `HttpException`. O filtro reconhece esse contrato por duck typing e responde `4xx` no formato padrão, em vez de `500`:
+
+| Situação | Status | `code` |
+| --- | ---: | --- |
+| Corpo acima do limite do parser (`100kb` padrão) | `413` | `PAYLOAD_TOO_LARGE` |
+| `Content-Type` com charset não suportado ou `Content-Encoding` desconhecido | `415` | `UNSUPPORTED_MEDIA_TYPE` |
+| Qualquer outro `4xx` exposto | `4xx` | nome do `HttpStatus` em `UPPER_SNAKE_CASE`; `BAD_REQUEST` se não houver nome |
+
+Regras:
+
+- a `message` é fixa por código (`Request body is too large.`, `Unsupported request body encoding or charset.`, `Malformed request.`) e `details` é `null`; a mensagem original do parser nunca é refletida, pois pode conter valores enviados pelo cliente;
+- esses erros não geram log `UNHANDLED_HTTP_EXCEPTION` nem alerta operacional;
+- erros com status `5xx`, sem status numérico ou com `expose !== true` continuam `500 INTERNAL_SERVER_ERROR` com log e alerta;
+- JSON malformado continua `400`, convertido pelo Nest;
+- valem para rotas existentes e inexistentes.
+
+Sem `request.route` (rota não casada ou erro antes do roteamento), o log `UNHANDLED_HTTP_EXCEPTION` e a `alertKey` de `500` usam a constante `UNMATCHED_ROUTE`, nunca o path bruto da request. Veja [Métricas e alertas](../platform/observability/concepts/metrics-and-alerts.md).
 
 ## Onde Criar Um Novo Erro
 
