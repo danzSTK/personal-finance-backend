@@ -3,9 +3,11 @@ area: auth
 type: concept
 status: current
 related:
+  - ../flows/google-login.md
   - ../flows/link-email-provider.md
   - ../flows/link-google-provider.md
   - ../decisions/no-automatic-provider-link.md
+  - ../../specs/auth/google-login-account-linking/specs/requirements.md
 ---
 
 # Auth Provider
@@ -23,7 +25,7 @@ As regras de vínculo vivem no domínio de usuário:
 - `User.hasAuthProvider`;
 - `User.getCredentialsAuthProvider`.
 
-O cadastro por credenciais não vincula automaticamente uma conta existente. Vínculos entre providers acontecem por fluxos explícitos em `/auth/providers/link/*`.
+Nenhum fluxo de entrada vincula automaticamente uma conta existente: nem o cadastro por credenciais nem o login Google. O login Google só autentica a conta que já possui o `googleId` vinculado ou cria uma conta nova; e-mail já cadastrado é recusado (`account_link_required`). Vínculos entre providers acontecem por fluxos autenticados e explícitos em `/auth/providers/link/*`, que exigem e-mail verificado.
 
 O provider `EMAIL` não cria uma identidade alternativa: seu `provider_user_id`
 deve ser igual ao e-mail principal da conta. Troca de e-mail pertence a um fluxo

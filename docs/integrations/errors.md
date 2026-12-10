@@ -72,6 +72,8 @@ Erros de DTO usam `VALIDATION_ERROR`.
 | ----------------------------------------- | -----: | ----------------------------------------------------------------------- |
 | `AUTH_PROVIDER_ALREADY_LINKED`            |  `409` | Usuário já possui provider de auth daquele tipo                         |
 | `AUTH_PROVIDER_LINKED_TO_ANOTHER_USER`    |  `409` | Identificador do provider já pertence a outro usuário                   |
+| `ACCOUNT_LINK_REQUIRED`                   |  `409` | Login Google com e-mail que já pertence a uma conta sem o Google vinculado (no callback vira redirect `account_link_required`) |
+| `GOOGLE_EMAIL_NOT_VERIFIED`               |  `403` | Login Google sem e-mail verificado em identidade ainda não vinculada (no callback vira redirect `google_email_not_verified`) |
 | `INVALID_ACCESS_TOKEN`                    |  `401` | Access token ausente, inválido ou inconsistente                         |
 | `INVALID_REFRESH_TOKEN`                   |  `401` | Refresh token ausente, inválido, expirado ou inconsistente              |
 | `POTENTIAL_SESSION_HIJACKING`             |  `401` | Refresh token aponta para sessão inexistente e o backend revoga sessões |
@@ -88,7 +90,7 @@ Erros de DTO usam `VALIDATION_ERROR`.
 | `EMAIL_VERIFICATION_COOLDOWN_ACTIVE`      |  `429` | Cooldown exponencial do reenvio de verificação ainda está ativo         |
 | `EMAIL_VERIFICATION_DAILY_LIMIT_EXCEEDED` |  `429` | Limite de 5 resends manuais na janela móvel de 24 horas foi atingido    |
 | `EMAIL_VERIFICATION_OPERATION_PENDING`    |  `429` | Outra mutação de reenvio está em andamento                              |
-| `EMAIL_VERIFICATION_REQUIRED`             |  `403` | Usuário autenticado ainda precisa confirmar e-mail                      |
+| `EMAIL_VERIFICATION_REQUIRED`             |  `403` | Usuário autenticado ainda precisa confirmar e-mail; inclui vincular provider e trocar senha |
 | `EMAIL_VERIFICATION_STATE_UNAVAILABLE`    |  `503` | Estado operacional do reenvio não pôde ser carregado                    |
 | `EMAIL_VERIFICATION_TOKEN_EXPIRED`        |  `410` | Token de confirmação de e-mail expirou                                  |
 | `EMAIL_VERIFICATION_TOKEN_INVALID`        |  `400` | Token de confirmação de e-mail inválido                                 |

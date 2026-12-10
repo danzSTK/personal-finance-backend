@@ -17,6 +17,10 @@ related:
 `POST /auth/password/change` recebe `currentPassword` e `newPassword`. O usuário
 e a sessão vêm do JWT validado; o body nunca escolhe ownership.
 
+A rota exige e-mail verificado: conta `PENDING_EMAIL_VERIFICATION` recebe
+`403 EMAIL_VERIFICATION_REQUIRED` em `POST /auth/password/change` e em
+`GET /auth/password/change/status`.
+
 Fluxo resumido:
 
 1. o guard técnico limita custo por fingerprints HMAC de IP e sessão;

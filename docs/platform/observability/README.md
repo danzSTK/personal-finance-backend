@@ -64,3 +64,8 @@ O módulo `fiscal-notes` instrumenta métricas via `IMetricsRecorder` e alertas 
   - `FISCAL_NOTE_SEFAZ_GLOBAL_RL_HIT` (`WARN`, chave `fiscal-notes:sefaz:global-rl:{uf}`) — cota global por minuto da UF atingida em cache miss.
   - `FISCAL_NOTE_UNKNOWN_QR_HOST` (`WARN`, chave `fiscal-notes:qr:unknown-host:{uf}`, com `host` em `metadata`) — URL de QR Code com host fora da allowlist (requisição externa bloqueada pelo backend).
 - **Isolamento de `/health`:** o status do Circuit Breaker e a disponibilidade da SEFAZ **nunca** entram em `/health/liveness` ou `/health/readiness`.
+
+### `auth` (Google OAuth)
+
+- **Logs (`ObservabilityLogEvents`):**
+  - `GOOGLE_OAUTH_CALLBACK_FAILED` (`warn`, sem alerta operacional) — troca do código OAuth rejeitada em `GET /auth/google/callback` ou `GET /auth/providers/link/google/callback` (`TokenError`, `AuthorizationError`, `InternalOAuthError`) ou rejeição do provedor sem erro, como consentimento negado (`ProviderRejection`). Campos: `flow` (`login` | `link`) e `errorName` (nome da classe do erro ou `ProviderRejection`). Nunca registra `code`, `state`, query string, mensagem do Google nem e-mail. O usuário é redirecionado com `error=google_oauth_failed`; a resposta não é `500` e não aciona `UNHANDLED_HTTP_EXCEPTION` nem `CRITICAL`.

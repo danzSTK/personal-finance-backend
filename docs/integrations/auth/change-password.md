@@ -19,6 +19,9 @@ deve encerrar o estado autenticado e pedir um novo login.
 - Cookie HttpOnly `accessToken`.
 - Enviar a requisição com `credentials: 'include'` ou `withCredentials: true`.
 - Não enviar `userId`, token ou identificador de sessão no body.
+- Conta `PENDING_EMAIL_VERIFICATION` recebe `403 EMAIL_VERIFICATION_REQUIRED` em
+  `GET /auth/password/change/status` e em `POST /auth/password/change`; a troca de
+  senha exige e-mail verificado.
 
 ## Consulta de disponibilidade
 

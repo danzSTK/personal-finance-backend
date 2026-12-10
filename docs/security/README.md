@@ -51,7 +51,7 @@ Todo novo uso dos decorators abaixo abre a superfície de ataque e deve ser audi
 | --- | --- | --- |
 | `@Public()` | Pula `JwtAuthGuard` e `EmailVerificationStatusGuard` | Fluxos explicitamente públicos (health checks, login, cadastro, verificação/OAuth callbacks) com validação própria de segurança e rate limit adequado. |
 | `@SkipOriginCheck()` | Pula `OriginGuard` | Apenas callbacks/rotas onde o navegador legitimamente envia origem externa (ex.: OAuth callback) e que possuam proteção própria contra CSRF (ex.: `state` stateful no Redis). |
-| `@AllowPendingEmailVerification()` | Permite acesso com e-mail ainda não verificado | Apenas rotas estritamente necessárias ao fluxo de verificação/sessão/logout do próprio usuário pendente. |
+| `@AllowPendingEmailVerification()` | Permite acesso com e-mail ainda não verificado | Aplicado por método (nunca na classe do controller) apenas às rotas estritamente necessárias ao usuário pendente: listar/revogar sessões, logout e reenvio/status da verificação de e-mail. Vincular provider (`/auth/providers/link/*`) e trocar senha (`/auth/password/change*`) exigem e-mail verificado e retornam `403 EMAIL_VERIFICATION_REQUIRED` para conta pendente. |
 | `@SkipThrottle()` | Remove rate limiting | Apenas rotas comprovadamente seguras e justificadas (ex.: probes internos controlados), nunca em endpoints de autenticação, escrita ou alto custo. |
 
 ---
@@ -61,7 +61,7 @@ Todo novo uso dos decorators abaixo abre a superfície de ataque e deve ser audi
 - **Cookies de sessão:** access token e refresh token trafegam em cookies `HttpOnly`, com `secure`, `sameSite` e `path` definidos em `AUTH_CONSTANTS`. Tokens nunca devem ser retornados no corpo de endpoints comuns de login ou logados.
 - **Rotação e revogação:** refresh tokens rotacionam a cada uso; sessões são rastreadas no Redis; logout e troca de senha invalidam tokens via blacklist/sessões e incremento de `users.credential_version`.
 - **Senhas locais:** validadas contra o limite UTF-8 de 72 bytes do bcrypt (`@IsPasswordWithinUtf8ByteLimit()`) para evitar truncamento silencioso. Consulte `docs/auth/concepts/local-password-policy.md`.
-- **OAuth linking:** fluxos de vinculação de provedor nunca fazem auto-link silencioso e utilizam `state` efêmero armazenado no Redis (`CacheKeys.auth.googleLinkState`).
+- **OAuth linking:** nenhum fluxo faz auto-link silencioso de provedor, inclusive o login Google (`GET /auth/google/callback`): ele só autentica quem já possui aquele `googleId` vinculado ou cria conta nova para e-mail Google verificado; e-mail já cadastrado é recusado com redirect `account_link_required` (sem cookies) e o vínculo só ocorre pelo fluxo autenticado `GET /auth/providers/link/google`, que usa `state` efêmero armazenado no Redis (`CacheKeys.auth.googleLinkState`). E-mail Google não verificado nunca localiza nem cria conta. Veja [login Google](../auth/flows/google-login.md) e a [spec](../specs/auth/google-login-account-linking/specs/requirements.md).
 - **Proteção CSRF (`OriginGuard`):** `OriginGuard` permite requisições sem cabeçalhos `Origin` e `Referer` por compatibilidade com clientes não-navegador/CLI. Por isso, a proteção contra CSRF em navegadores depende da combinação de `OriginGuard` + política `SameSite` dos cookies + proibição de mutações via métodos seguros (`GET`/`HEAD`/`OPTIONS`).
 
 ---

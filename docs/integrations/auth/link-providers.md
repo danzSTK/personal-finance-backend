@@ -1,5 +1,16 @@
 # 🔗 Link de providers
 
+> Os dois endpoints de início exigem e-mail verificado: conta
+> `PENDING_EMAIL_VERIFICATION` recebe `403 EMAIL_VERIFICATION_REQUIRED` em
+> `POST /auth/providers/link/email` e `GET /auth/providers/link/google`. Oculte ou
+> trate essas ações enquanto o e-mail estiver pendente e direcione ao
+> [fluxo de verificação](./email-verification.md).
+
+Este é o único caminho para vincular o Google a uma conta existente: o login
+Google (`GET /auth/google/callback`) não vincula por e-mail e recusa com
+`account_link_required` quando já existe conta com o e-mail do Google. Veja
+[OAuth Google](./oauth-google.md).
+
 ## POST /auth/providers/link/email
 
 Adiciona uma senha ao e-mail principal de uma conta já autenticada.
@@ -57,3 +68,10 @@ Callback do Google para concluir vínculo.
 - Status: `302`
   - sucesso: `<frontend>/auth/link?success=google`
   - erro: `<frontend>/auth/link?error=<code>`
+
+Códigos de erro em `?error=`: `missing_state`, `invalid_state`,
+`google_provider_conflict` e `google_oauth_failed`. O último indica que a troca do
+código OAuth falhou (código inválido, expirado ou reutilizado, consentimento
+negado, falha ao falar com o Google); nunca vira `500`. No frontend em `/auth/link`,
+exiba "não foi possível vincular o Google" e ofereça tentar novamente,
+reiniciando em `GET /auth/providers/link/google`.

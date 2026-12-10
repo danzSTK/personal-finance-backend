@@ -26,6 +26,9 @@ Vincula credenciais de e-mail e senha a um usuário já autenticado.
 O vínculo não altera o e-mail principal, status, sessões ou providers anteriores
 e não dispara verificação de e-mail.
 
+Conta `PENDING_EMAIL_VERIFICATION` não pode vincular o provider: a rota retorna
+`403 EMAIL_VERIFICATION_REQUIRED` antes de executar o fluxo.
+
 ## Erros
 
 - Provider já usado: `409 AUTH_PROVIDER_LINKED_TO_ANOTHER_USER`.

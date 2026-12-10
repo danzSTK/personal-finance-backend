@@ -3,8 +3,10 @@ area: auth
 type: reference
 status: current
 related:
+  - ../flows/google-login.md
   - ../flows/link-google-provider.md
   - ../flows/refresh-token-rotation.md
+  - ../../specs/auth/google-login-account-linking/specs/requirements.md
 ---
 
 # Erros e Redirects Auth
@@ -18,7 +20,10 @@ related:
 | Refresh token sem sessão Redis                                                  |                 `401` |
 | E-mail ou username duplicado                                                    |                 `409` |
 | Provider já vinculado ou em conflito                                            |                 `409` |
-| E-mail pendente tentando acessar recurso bloqueado                              |                 `403` |
+| E-mail pendente tentando acessar recurso bloqueado, vincular provider ou trocar senha (`EMAIL_VERIFICATION_REQUIRED`) |                 `403` |
+| Login Google com e-mail já cadastrado (`ACCOUNT_LINK_REQUIRED`; vira redirect no callback) |                 `409` |
+| Login Google sem e-mail verificado (`GOOGLE_EMAIL_NOT_VERIFIED`; vira redirect no callback) |                 `403` |
+| Falha na troca do código OAuth Google (login ou vínculo) | redirect `302` (`google_oauth_failed`), nunca `500` |
 | Token de verificação inválido                                                   |                 `400` |
 | Token de verificação expirado                                                   |                 `410` |
 | Cooldown/limite/mutação concorrente do reenvio de verificação                   | `429` + `Retry-After` |
@@ -41,6 +46,20 @@ No vínculo EMAIL, provider já existente na própria conta usa
 `AUTH_PROVIDER_ALREADY_LINKED`; conflito com outra conta ou corrida da constraint
 usa `AUTH_PROVIDER_LINKED_TO_ANOTHER_USER`.
 
+## Login Google
+
+O callback `GET /auth/google/callback` não devolve JSON de erro: recusas viram
+`302` para `${FRONTEND_URL}/auth/callback?error=<code>`, sem `Set-Cookie`.
+
+| Código de redirect          | Erro interno                | Quando                                                                                   |
+| --------------------------- | --------------------------- | ---------------------------------------------------------------------------------------- |
+| `account_link_required`     | `ACCOUNT_LINK_REQUIRED`     | `googleId` não vinculado e e-mail verificado já pertence a uma conta (qualquer status)   |
+| `google_email_not_verified` | `GOOGLE_EMAIL_NOT_VERIFIED` | `googleId` não vinculado e o perfil não traz e-mail com `verified === true`              |
+| `google_oauth_failed`       | — (falha OAuth do Passport, não de domínio) | Troca do código OAuth rejeitada (código inválido/expirado/reutilizado, consentimento negado, falha ao falar com o Google) |
+
+Erros não mapeados (ex.: indisponibilidade do banco) seguem o tratamento global.
+`google_oauth_failed` não: vira redirect, sem `500` e sem alerta `CRITICAL`.
+
 ## Link Google
 
 Redirects do callback:
@@ -52,4 +71,5 @@ Erros conhecidos:
 
 - `missing_state`;
 - `invalid_state`;
-- `google_provider_conflict`.
+- `google_provider_conflict`;
+- `google_oauth_failed` (troca do código OAuth falhou; sem `500`).
