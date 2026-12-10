@@ -58,8 +58,8 @@ determinístico e a intenção possui chave de idempotência.
 ### Parâmetros sensíveis
 
 Templates podem declarar parâmetros sensíveis (hoje, `verification_url` de
-`email-verification:v1`, que carrega o token de uso único). Com a escrita cifrada
-habilitada, a API persiste esses valores em `email_messages.template_params` como
+`email-verification:v1`, que carrega o token de uso único). A API sempre
+persiste esses valores em `email_messages.template_params` como
 envelope AES-256-GCM, e somente o worker os decifra imediatamente antes do envio.
 Ao entrar em estado terminal, a mensagem remove os parâmetros sensíveis na mesma
 escrita da transição. Falha ao decifrar encerra a intenção como

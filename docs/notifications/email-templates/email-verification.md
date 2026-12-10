@@ -64,19 +64,16 @@ para auditoria e compatibilidade.
   proteção desse valor em repouso está descrita nos itens abaixo (issue #182,
   spec
   [`email-params-encryption`](../../specs/notifications/email-params-encryption/specs/requirements.md)).
-- **Cifragem em repouso.** Com `EMAIL_TEMPLATE_PARAMS_ENCRYPTION_WRITE_ENABLED=true`,
-  a API persiste `verification_url` como envelope
+- **Cifragem em repouso.** A API sempre persiste `verification_url` como envelope
   `enc:v1:<keyId>:<iv>:<tag>:<ciphertext>` (AES-256-GCM, partes binárias em
   base64url, IV aleatório por valor). O AAD é
   `email-verification:1:verification_url`, então o envelope não pode ser movido
   para outro campo, template ou versão. Somente o worker decifra, na hora do
   envio; o valor em claro existe só em memória até a chamada ao provider.
-- **Escrita atrás de flag.** A flag tem default `false` e só é ligada depois que
-  o worker com dual-read está ativo e a chave existe nos env files de API e
-  worker. Com a flag desligada, o valor continua sendo gravado em claro, mas é
-  descartado no estado terminal (ver abaixo); por isso a flag precisa estar
-  ligada em produção antes de o link de verificação ser considerado protegido em
-  repouso.
+- **Sem flag.** A criptografia é sempre ativa e `EMAIL_TEMPLATE_PARAMS_ENCRYPTION_KEY`
+  é obrigatória em API e worker (boot falha sem chave válida). Durante a
+  sobreposição de deploy, um worker anterior à #182 pode enviar o e-mail com link
+  quebrado; o usuário recupera pedindo reenvio (risco aceito, DEC-005).
 - **Dual-read.** O worker aceita envelope cifrado e valor legado em claro enquanto
   o shim `DB-COMPAT-005` do
   [registro de compatibilidade](../../architecture/compatibility.md) estiver
@@ -94,8 +91,8 @@ para auditoria e compatibilidade.
   [Configuração](../../configuration.md). O valor de produção fica no Bitwarden
   Secrets Manager, projeto `Danfy Production`
   (`EMAIL_TEMPLATE_PARAMS_ENCRYPTION_KEY`), e nunca é documentado nem versionado.
-  O `danfy-infra` precisa injetá-lo nos env files de API e worker antes de ligar
-  a flag.
+  O `danfy-infra` precisa injetá-lo nos env files de API e worker antes do
+  deploy.
 - Erros e observabilidade podem registrar chave, versão, `keyId` e
   `emailMessageId`, mas nunca os parâmetros, o valor em claro nem o envelope.
 

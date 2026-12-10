@@ -31,7 +31,7 @@ Alternatives rejected:
 
 ## DEC-002 - Escrita Cifrada Atrás De Flag
 
-Status: accepted
+Status: superseded by DEC-005
 
 Decision:
 A API só grava envelopes com `EMAIL_TEMPLATE_PARAMS_ENCRYPTION_WRITE_ENABLED=true`,
@@ -40,6 +40,9 @@ ligada depois que o worker com dual-read estiver ativo.
 Reason:
 No deploy, API e worker sobem em momentos diferentes e a sobreposição com a versão
 anterior é tolerada; um worker antigo enviaria o envelope como link quebrado.
+
+Histórico: a flag `EMAIL_TEMPLATE_PARAMS_ENCRYPTION_WRITE_ENABLED` foi removida
+antes de qualquer ativação em produção (ver DEC-005).
 
 ## DEC-003 - AAD Ligado Ao Campo
 
@@ -56,3 +59,29 @@ Status: accepted
 Decision:
 Sem chave ou com envelope inválido, a mensagem vira `FAILED_PERMANENT`. Repetir
 não corrige chave errada; o usuário pode pedir reenvio, que gera token novo.
+
+## DEC-005 - Criptografia Sempre Ativa E Chave Obrigatória
+
+Status: accepted (supera DEC-002)
+
+Decision:
+A flag `EMAIL_TEMPLATE_PARAMS_ENCRYPTION_WRITE_ENABLED` foi removida. A API sempre
+cifra parâmetros sensíveis e `EMAIL_TEMPLATE_PARAMS_ENCRYPTION_KEY` é obrigatória
+em API e worker, validada no boot (base64 de 32 bytes). O dual-read do worker
+permanece (linhas legadas em claro ainda existem e uma API anterior pode criar
+novas durante a sobreposição de deploy).
+
+Reason:
+Decisão de produto: sem estado "desligado" para operar nem flip a coordenar. A
+chave de produção já está no Bitwarden Secrets Manager.
+
+Accepted risk:
+- Durante a sobreposição de deploy, um worker anterior à #182 pode receber uma
+  mensagem cifrada e enviar o e-mail de verificação com link quebrado; é
+  recuperável por reenvio (gera token novo).
+- Rollback para uma imagem anterior à #182 quebra mensagens cifradas ainda
+  pendentes (elas viram link quebrado até o reenvio).
+
+Operational requirement:
+A chave precisa estar nos env files de API e worker antes do deploy; sem ela os
+dois processos falham no boot.

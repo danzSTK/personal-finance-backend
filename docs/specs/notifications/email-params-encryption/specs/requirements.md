@@ -42,7 +42,8 @@ leitura ao PostgreSQL expõem tokens válidos, anulando o `token_hash` de
 - Remover parâmetros sensíveis ao entrar em estado terminal (`SENT`,
   `FAILED_PERMANENT`, `CANCELED`).
 - Limpar parâmetros sensíveis já persistidos em linhas terminais.
-- Rollout compatível (expand → migrate → contract) entre API e worker.
+- Rollout compatível (expand → migrate → contract) entre API e worker, sem flag
+  de ativação (DEC-005).
 
 ## Fora De Escopo
 
@@ -52,8 +53,7 @@ leitura ao PostgreSQL expõem tokens válidos, anulando o `token_hash` de
 
 ## Regras
 
-- RN-01: WHEN a escrita cifrada está habilitada, THE SYSTEM SHALL persistir todo
-  parâmetro sensível como envelope cifrado versionado (AES-256-GCM, com id de
+- RN-01: THE SYSTEM SHALL persistir todo parâmetro sensível como envelope cifrado versionado (AES-256-GCM, com id de
   chave), nunca o valor em claro.
 - RN-02: O worker SHALL aceitar tanto envelope cifrado quanto valor legado em claro
   (dual-read) enquanto o shim estiver ativo.
@@ -66,12 +66,12 @@ leitura ao PostgreSQL expõem tokens válidos, anulando o `token_hash` de
   sem registrar valor sensível em log e sem retry infinito.
 - RN-06: Nenhum log, erro, outbox, job BullMQ ou resposta HTTP SHALL conter o valor
   em claro nem o envelope.
-- RN-07: A chave é lida só via `ConfigService`. Com a escrita cifrada habilitada, a
-  API não sobe sem chave válida (32 bytes em base64).
+- RN-07: A chave é lida só via `ConfigService`. API e worker não sobem sem chave
+  válida (32 bytes em base64); a criptografia é sempre ativa (DEC-005).
 
 ## Critérios De Aceitação
 
-- [x] Com escrita cifrada habilitada, após criar a mensagem de verificação,
+- [x] Após criar a mensagem de verificação,
   `template_params.verification_url` no PostgreSQL não contém `token=`.
 - [x] O worker envia ao provedor o link correto a partir do envelope cifrado e a
   partir de valor legado em claro.
@@ -81,3 +81,4 @@ leitura ao PostgreSQL expõem tokens válidos, anulando o `token_hash` de
   sem envio.
 - [x] Migration remove `verification_url` de linhas terminais existentes.
 - [x] Testes de integração com PostgreSQL real comprovam os itens acima.
+- [x] API e worker falham no boot sem `EMAIL_TEMPLATE_PARAMS_ENCRYPTION_KEY` válida.

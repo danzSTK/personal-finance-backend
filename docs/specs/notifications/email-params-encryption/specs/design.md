@@ -19,10 +19,10 @@ related:
 | Domain | lista de parâmetros sensíveis por template (junto ao contrato de templates) | `email-verification` v1 → `['verification_url']` |
 | Domain | `EmailMessage` | transições terminais removem os parâmetros sensíveis (RN-03) |
 | Application | port `EmailTemplateParamsCipher` (`encrypt(plain): string`, `decrypt(envelope): string`, `isEnvelope(value): boolean`) | contrato sem `node:crypto` |
-| Application | `CreateEmailVerificationMessageUseCase` | com escrita habilitada, cifra os sensíveis antes de criar a entidade |
+| Application | `CreateEmailVerificationMessageUseCase` | sempre cifra os sensíveis antes de criar a entidade |
 | Application | `SendEmailMessageUseCase` | decifra envelopes (ou usa legado em claro) antes de `EmailTemplateContractRegistry.parse`; falha → `FAILED_PERMANENT` |
 | Infrastructure | `AesGcmEmailTemplateParamsCipher` | AES-256-GCM com `node:crypto` |
-| Config | `notifications`/mail config (padrão existente em `api/src/config/`) | chave, id da chave, flag de escrita |
+| Config | `notifications`/mail config (padrão existente em `api/src/config/`) | chave e id da chave |
 | Database | migration de dados | remove `verification_url` de linhas terminais |
 
 Nenhuma mudança de schema (coluna continua `jsonb`). Muda o formato persistido de
@@ -39,12 +39,12 @@ centralizada.
 
 | Variável | Uso | Validação |
 |---|---|---|
-| `EMAIL_TEMPLATE_PARAMS_ENCRYPTION_KEY` | chave atual, base64 de 32 bytes | obrigatória quando a escrita está habilitada; se presente, precisa decodificar para 32 bytes |
+| `EMAIL_TEMPLATE_PARAMS_ENCRYPTION_KEY` | chave atual, base64 de 32 bytes | obrigatória em API e worker; precisa decodificar para 32 bytes (validada no boot) |
 | `EMAIL_TEMPLATE_PARAMS_ENCRYPTION_KEY_ID` | id gravado no envelope | default `k1`; `[a-z0-9-]{1,16}` |
 | `EMAIL_TEMPLATE_PARAMS_ENCRYPTION_PREVIOUS_KEY` / `_PREVIOUS_KEY_ID` | só decifrar após rotação | opcionais, em par |
-| `EMAIL_TEMPLATE_PARAMS_ENCRYPTION_WRITE_ENABLED` | API grava cifrado | boolean, default `false` |
 
-API (escrita) e worker (leitura) precisam da mesma chave. O valor de produção está
+A criptografia é sempre ativa (DEC-005): não há flag de escrita. API (escrita) e
+worker (leitura) precisam da mesma chave. O valor de produção está
 no Bitwarden Secrets Manager, projeto `Danfy Production`,
 `EMAIL_TEMPLATE_PARAMS_ENCRYPTION_KEY`.
 
@@ -74,24 +74,29 @@ Seguir `migration-rollout` e `database-review`.
 
 | Release | API | Worker | Banco |
 |---|---|---|---|
-| R1 (esta entrega) | escrita cifrada desligada por padrão | dual-read + descarte terminal | migration de limpeza |
-| Flip (só env) | `..._WRITE_ENABLED=true` depois que o worker de R1 está ativo e a chave está nos dois env files | — | — |
+| R1 (esta entrega) | sempre cifra; chave obrigatória | dual-read + descarte terminal; chave obrigatória | migration de limpeza |
 | R2 (contract) | — | remover leitura em claro quando não houver mensagem não terminal com valor em claro e R1 for o mínimo de rollback | — |
 
+Não há flip: a chave precisa estar nos env files de API e worker antes do deploy
+(DEC-005).
+
 Code N (antes de R1) com banco migrado: só perde valores de linhas terminais, que
-ele não lê. Code N com envelopes: impossível enquanto a flag estiver desligada.
+ele não lê. Code N com envelopes: possível na sobreposição de deploy (API nova
+gravando enquanto worker antigo ainda consome); o worker antigo enviaria o
+envelope como link quebrado, recuperável por reenvio. Rollback para uma imagem
+anterior à #182 quebra mensagens cifradas pendentes. Riscos aceitos em DEC-005.
 
 ## Testes
 
 - Unit do cipher: ida e volta, IV diferente a cada chamada, tag/AAD adulterados
   falham, chave com tamanho errado falha, chave anterior decifra.
-- Unit dos use cases: escrita habilitada/desabilitada; envio com envelope, com
+- Unit dos use cases: create sempre cifra; envio com envelope, com
   legado e com envelope inválido (`FAILED_PERMANENT`, sem chamada ao provedor).
 - Unit da entidade: transições terminais removem sensíveis.
-- Integração PostgreSQL: após criar (flag ligada) não há `token=` no `jsonb`; após
+- Integração PostgreSQL: após criar não há `token=` no `jsonb`; após
   envio não há `verification_url`; migration limpa linhas terminais e preserva não
   terminais.
-- Config spec: validação de chave e obrigatoriedade com flag ligada.
+- Config spec e `process-config`: chave obrigatória e válida em API e worker; mensagem de erro sem eco da chave.
 
 ## Documentação
 
@@ -102,5 +107,6 @@ remoção), `docs/configuration.md` e `.env.exemple` (variáveis), `docs/databas
 
 ## Pré-Requisito De Deploy
 
-O repositório `danfy-infra` precisa injetar as novas variáveis nos env files de API
-e worker antes do flip.
+O repositório `danfy-infra` precisa injetar `EMAIL_TEMPLATE_PARAMS_ENCRYPTION_KEY`
+(e `_KEY_ID`, se diferente de `k1`) nos env files de API e worker **antes** do
+deploy; sem a chave os processos não sobem.

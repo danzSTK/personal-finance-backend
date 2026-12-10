@@ -15,11 +15,11 @@
 
 ## Comportamentos comprovados
 
-- Com a escrita cifrada habilitada, uma mensagem `PENDING` guarda
+- Uma mensagem `PENDING` criada pela API guarda
   `verification_url` como envelope `enc:v1:k1:...`; o `jsonb` não contém `token=`
   nem o token bruto, e `first_name` permanece em claro.
-- Com a escrita cifrada desabilitada, a URL continua gravada em claro (shim
-  `DB-COMPAT-005`).
+- Linhas legadas em claro (inseridas diretamente, como as criadas por uma API
+  anterior à #182) continuam legíveis pelo worker (shim `DB-COMPAT-005`).
 - O envio de uma mensagem cifrada entrega ao provider a URL correta com o token
   decifrado, termina em `SENT` e remove `verification_url` de `template_params`,
   preservando os demais parâmetros.
