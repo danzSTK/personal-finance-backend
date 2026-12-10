@@ -48,7 +48,7 @@ BULLMQ_REMOVE_ON_FAIL
 BULLMQ_DEFAULT_CONCURRENCY
 ```
 
-`BULLMQ_REDIS_HOST` é obrigatório. `BULLMQ_REDIS_PORT` usa `6379` por padrão e `BULLMQ_REDIS_PASSWORD` vazio ou ausente significa conexão sem autenticação. Nenhuma variável BullMQ usa o Redis de cache como fallback.
+`BULLMQ_REDIS_HOST` é obrigatório. `BULLMQ_REDIS_PORT` usa `6379` por padrão e `BULLMQ_REDIS_PASSWORD` é obrigatória e não vazia com `NODE_ENV=production` (falha na validação de configuração); fora de produção, vazio ou ausente significa conexão sem autenticação, o que não é aceito pelo `docker-compose.yml` do repositório. Nenhuma variável BullMQ usa o Redis de cache como fallback.
 
 ## Redis
 
@@ -58,7 +58,8 @@ BullMQ usa Redis dedicado no Docker Compose local:
 service: bullmq-redis
 container: personal-finance-bullmq-redis
 porta interna: 6379
-porta local: 6381
+porta local: 6381 (somente em 127.0.0.1, publicada apenas pelo docker-compose.dev.yml)
+senha: BULLMQ_REDIS_PASSWORD obrigatória (--requirepass); processo roda como usuário redis
 volume: bullmqredisdata
 maxmemory-policy: noeviction
 appendonly: yes

@@ -370,3 +370,6 @@ O Redis BullMQ é uma dependência dedicada com AOF e `noeviction`. Fallback sil
 
 Impact:
 API e worker falham cedo sem `BULLMQ_REDIS_HOST`. Compose repassa a mesma senha BullMQ aos três containers envolvidos. PostgreSQL permanece externo no RDS e continua configurado pelo `env_file`.
+
+Update (#181):
+`BULLMQ_REDIS_PASSWORD` passou a ser obrigatória e não vazia em `NODE_ENV=production` (Joi) e no `docker-compose.yml` (`${BULLMQ_REDIS_PASSWORD:?...}`); fora de produção segue opcional no schema. O Redis BullMQ não é publicado no compose base (somente em `127.0.0.1:6381` no `docker-compose.dev.yml`) e inicia sem `sh -c`, rodando como usuário `redis`. O texto acima registra a decisão original.

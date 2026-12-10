@@ -68,6 +68,8 @@ NGINX (host) — porta 80 → redireciona para HTTPS
 
 > Em produção, o Compose é gerenciado pelo executor em `/opt/danfy/backend/compose.production.yml`. O arquivo versionado `docker-compose.dev.yml` adiciona build local e portas de desenvolvimento e não deve participar do deploy.
 
+> **Publicação de portas e senha do BullMQ (Compose versionado):** o `docker-compose.yml` publica no host apenas a API, e somente em `127.0.0.1:3000` (acesso externo via NGINX/Cloudflare); o Redis de BullMQ não publica porta. O `docker-compose.dev.yml` publica PostgreSQL, Redis e Redis do BullMQ apenas em `127.0.0.1`. A CI falha se o Compose renderizado tiver porta publicada fora de loopback (`.github/compose/check-published-ports.sh`). `BULLMQ_REDIS_PASSWORD` é obrigatória: o Compose aborta se estiver ausente ou vazia e, com `NODE_ENV=production`, a aplicação também recusa iniciar sem ela. O Redis de BullMQ inicia sem `sh -c` para que o entrypoint da imagem rebaixe o processo ao usuário `redis`. A orquestração de produção (`compose.production.yml`, no `danfy-infra`) deve seguir as mesmas regras.
+
 ---
 
 ## Requisitos da VM
@@ -161,6 +163,7 @@ REDIS_PASSWORD=senha_forte_redis
 # Redis dedicado para BullMQ
 BULLMQ_REDIS_HOST=bullmq-redis
 BULLMQ_REDIS_PORT=6379
+# obrigatória em produção (não vazia); o Compose também a lê por interpolação
 BULLMQ_REDIS_PASSWORD=senha_forte_bullmq
 BULLMQ_REDIS_DB=0
 BULLMQ_PREFIX=personal-finance

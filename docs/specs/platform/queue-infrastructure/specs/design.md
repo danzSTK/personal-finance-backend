@@ -100,7 +100,7 @@ Exemplo recomendado para desenvolvimento local com Redis dedicado:
 ```text
 BULLMQ_REDIS_HOST=localhost
 BULLMQ_REDIS_PORT=6381
-BULLMQ_REDIS_PASSWORD=
+BULLMQ_REDIS_PASSWORD=<senha>
 BULLMQ_REDIS_DB=0
 BULLMQ_PREFIX=personal-finance
 BULLMQ_DEFAULT_ATTEMPTS=5
@@ -120,7 +120,7 @@ Validações mínimas:
 - attempts deve ser maior ou igual a 1;
 - backoff type deve aceitar apenas `fixed` ou `exponential`;
 - delays, retenção e concurrency devem ser números positivos;
-- password deve aceitar string vazia somente quando o ambiente permitir Redis sem autenticação.
+- password é obrigatória e não vazia em `NODE_ENV=production` e no Compose versionado; fora de produção o schema aceita string vazia (Redis sem autenticação). Atualizado pela #181.
 
 ## Módulo Compartilhado
 

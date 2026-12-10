@@ -79,7 +79,7 @@ API e worker compartilham a conexão e a política de jobs: a API e os handlers 
 | --------------------------- | ----------- | ------------------ | --------------------------------------- |
 | `BULLMQ_REDIS_HOST`         | Obrigatória | —                  | host do Redis dedicado às filas         |
 | `BULLMQ_REDIS_PORT`         | Default     | `6379`             | porta do Redis das filas                |
-| `BULLMQ_REDIS_PASSWORD`     | Opcional    | —                  | senha do Redis das filas                |
+| `BULLMQ_REDIS_PASSWORD`     | Condicional | —                  | senha do Redis das filas (obrigatória em produção)|
 | `BULLMQ_REDIS_DB`           | Default     | `1`                | database lógico do Redis das filas      |
 | `BULLMQ_PREFIX`             | Default     | `personal-finance` | namespace das chaves BullMQ             |
 | `BULLMQ_DEFAULT_ATTEMPTS`   | Default     | `5`                | tentativas de jobs sem política própria |
@@ -88,7 +88,9 @@ API e worker compartilham a conexão e a política de jobs: a API e os handlers 
 | `BULLMQ_REMOVE_ON_COMPLETE` | Default     | `1000`             | quantidade de jobs concluídos retidos   |
 | `BULLMQ_REMOVE_ON_FAIL`     | Default     | `5000`             | quantidade de jobs falhos retidos       |
 
-O exemplo local define `BULLMQ_REDIS_PORT=6381` porque essa é a porta publicada no host pelo `docker-compose.dev.yml`, e define explicitamente `BULLMQ_REDIS_DB=0`. Dentro da rede Compose, o serviço continua acessível em `bullmq-redis:6379`.
+`BULLMQ_REDIS_PASSWORD` é condicional. Com `NODE_ENV=production`, ela é obrigatória e não pode ser vazia: a validação do Joi falha na inicialização em vez de conectar a um Redis de filas sem autenticação. Fora de produção ela segue opcional no schema, mas o `docker-compose.yml` do repositório exige a variável definida e não vazia (`${BULLMQ_REDIS_PASSWORD:?...}`) e inicia o Redis com `--requirepass`; defina-a no `.env` da raiz, em `--env-file` ou no shell que executa o Compose, pois a interpolação do Compose não lê `API_ENV_FILE`/`WORKER_ENV_FILE`.
+
+O exemplo local define `BULLMQ_REDIS_PORT=6381` porque essa é a porta publicada em `127.0.0.1` do host pelo `docker-compose.dev.yml` (o `docker-compose.yml` base não publica o Redis do BullMQ), e define explicitamente `BULLMQ_REDIS_DB=0`. Dentro da rede Compose, o serviço continua acessível em `bullmq-redis:6379`.
 
 ### Cloudflare R2
 

@@ -51,7 +51,7 @@ cd ..
 | ------------------- | ----------------------------- | -------------------------------------------------------- |
 | PostgreSQL 16       | sim                           | container `postgres`, porta `5432`                       |
 | Redis 7             | sim                           | cache e sessões, porta `6379`                            |
-| Redis 7 para BullMQ | sim                           | filas e heartbeat, porta `6381`                          |
+| Redis 7 para BullMQ | sim                           | filas e heartbeat, porta `6381` (somente `127.0.0.1`)    |
 | Google OAuth        | configuração exigida pela API | credenciais reais para testar login Google               |
 | Cloudflare R2       | configuração exigida          | credenciais reais para testar upload e remoção de assets |
 | Brevo               | não                           | mantenha `MAIL_ENABLED=false` e `MAIL_PROVIDER=noop`     |
@@ -188,6 +188,8 @@ docker compose --env-file .env \
   -f docker-compose.dev.yml \
   ps
 ```
+
+O Compose do repositório publica portas somente em `127.0.0.1` (API `3000`; no `docker-compose.dev.yml`, também PostgreSQL `5432`, Redis `6379` e Redis do BullMQ `6381`), portanto os serviços não ficam acessíveis a outras máquinas da rede. `BULLMQ_REDIS_PASSWORD` é obrigatória e não pode ser vazia: sem ela o `docker compose` aborta com erro explícito. Defina-a no `.env` da raiz (ou em `--env-file`/shell).
 
 O arquivo `docker-compose.dev.yml` substitui o antigo fluxo implícito baseado em `docker-compose.override.yml`. A seleção explícita evita que configurações pessoais e ignoradas pelo Git alterem o comportamento documentado.
 

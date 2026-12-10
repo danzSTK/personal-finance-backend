@@ -87,14 +87,15 @@ Este job verifica o mesmo tipo de artefato usado em produção:
 
 1. valida o Compose base com o overlay exclusivo da CI;
 2. valida o merge do Compose base com `docker-compose.dev.yml`;
-3. constrói a imagem pelo `api/Dockerfile`;
-4. inicia PostgreSQL, Redis de cache e Redis dedicado do BullMQ;
-5. executa migrations pela imagem construída;
-6. inicia API e worker como processos separados;
-7. valida liveness e readiness da API;
-8. executa o health check do worker;
-9. imprime status e logs quando há falha;
-10. remove containers, redes e volumes em qualquer resultado.
+3. executa `.github/compose/check-published-ports.sh`, que renderiza o Compose (`config --format json` + `jq`) e falha se alguma porta for publicada fora de `127.0.0.1` ou se o `bullmq-redis` publicar porta no Compose base;
+4. constrói a imagem pelo `api/Dockerfile`;
+5. inicia PostgreSQL, Redis de cache e Redis dedicado do BullMQ;
+6. executa migrations pela imagem construída;
+7. inicia API e worker como processos separados;
+8. valida liveness e readiness da API;
+9. executa o health check do worker;
+10. imprime status e logs quando há falha;
+11. remove containers, redes e volumes em qualquer resultado.
 
 O projeto Compose recebe um nome único por execução e a API usa porta efêmera, evitando colisões no runner.
 
@@ -106,7 +107,7 @@ O projeto Compose recebe um nome único por execução e a API usa porta efêmer
 | SEFAZ Relay quality  | formatação, lint, tipos, build ou teste unitário em `sefaz-relay/`                |
 | Unit and E2E tests   | suite e cenário indicados pelo Jest                                               |
 | Integration tests    | Docker disponível, startup dos Testcontainers e logs da dependência               |
-| Container smoke test | merge do Compose, build da imagem, migrations, logs de API/worker e health checks |
+| Container smoke test | merge do Compose, portas fora de loopback, build da imagem, migrations, logs de API/worker e health checks |
 
 Não reexecute repetidamente uma falha determinística. Reproduza o comando local, corrija a causa e envie uma nova alteração.
 
@@ -119,6 +120,8 @@ docker compose --env-file .env \
   -f docker-compose.yml \
   -f docker-compose.dev.yml \
   config --quiet
+
+.github/compose/check-published-ports.sh .env
 ```
 
 A fixture e o overlay de container smoke pertencem à CI. Não os use como ambiente cotidiano.
