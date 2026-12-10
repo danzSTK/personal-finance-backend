@@ -1,12 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
-import { randomUUID } from 'node:crypto';
 import { AuthProviderType, UserStatus } from '@/common/models/enums';
 import { User } from '@/modules/users/domain/entities/user.entity';
 import { IUserRepository } from '@/modules/users/domain/repositories/user.respository.interface';
 import { FindUserByEmailUseCase } from '@/modules/users/application/use-cases/find-by-user-email/find-user-by-email.use-case';
 import { CreateUserUseCase } from '@/modules/users/application/use-cases/create-user/create-user.use-case';
+import { AccountLinkRequiredError, GoogleEmailNotVerifiedError } from '@/modules/auth/application/errors';
 import { type OAuthCallbackUseCaseDto } from './oauth-callback.dto';
 
 @Injectable()
@@ -20,7 +20,7 @@ export class OAuthCallbackUseCase {
   ) {}
 
   async execute(data: OAuthCallbackUseCaseDto): Promise<User> {
-    const { googleId, email, name } = data;
+    const { googleId, emails, name } = data;
 
     const existingUser = await this.userRepository.findByAuthProvider(AuthProviderType.GOOGLE, googleId);
 
@@ -28,13 +28,17 @@ export class OAuthCallbackUseCase {
       return existingUser;
     }
 
+    const email = emails.find(candidate => candidate.verified)?.value;
+
+    if (!email) {
+      throw new GoogleEmailNotVerifiedError();
+    }
+
     return this.dataSource.transaction(async manager => {
       const user = await this.findUserByEmailUseCase.execute(email, { manager });
 
       if (user) {
-        user.addAuthProvider(randomUUID(), AuthProviderType.GOOGLE, googleId, null);
-
-        return this.userRepository.save(user, { manager });
+        throw new AccountLinkRequiredError();
       }
 
       const [firstName, ...rest] = name.split(' ');

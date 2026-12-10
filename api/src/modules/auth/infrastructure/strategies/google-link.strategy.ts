@@ -11,9 +11,8 @@ import {
   AuthProviderLinkedToAnotherUserError,
 } from '@/modules/auth/application/errors';
 import { LinkGoogleProviderUseCase } from '@/modules/auth/application/use-cases/link-google-provider/link-google-provider.use-case';
+import { GoogleLinkRedirectErrorCode } from '@/modules/auth/infrastructure/constants/google-oauth-redirect.constants';
 import { UserNotFoundError } from '@/modules/users/application/errors';
-
-type GoogleLinkErrorCode = 'missing_state' | 'invalid_state' | 'google_provider_conflict';
 
 export type GoogleLinkAuthPayload =
   | {
@@ -21,7 +20,7 @@ export type GoogleLinkAuthPayload =
     }
   | {
       success: false;
-      errorCode: GoogleLinkErrorCode;
+      errorCode: GoogleLinkRedirectErrorCode;
     };
 
 type GoogleLinkRequest = Request<Record<string, never>, unknown, unknown, { state?: string | string[] }>;
@@ -52,13 +51,13 @@ export class GoogleLinkStrategy extends PassportStrategy(Strategy, 'google-link'
     const state = this.extractState(req.query.state);
 
     if (!state) {
-      return { success: false, errorCode: 'missing_state' };
+      return { success: false, errorCode: GoogleLinkRedirectErrorCode.MISSING_STATE };
     }
 
     const userId = await this.redisService.getAndDelete(CacheKeys.auth.googleLinkState(state));
 
     if (!userId) {
-      return { success: false, errorCode: 'invalid_state' };
+      return { success: false, errorCode: GoogleLinkRedirectErrorCode.INVALID_STATE };
     }
 
     try {
@@ -74,7 +73,7 @@ export class GoogleLinkStrategy extends PassportStrategy(Strategy, 'google-link'
         error instanceof AuthProviderLinkedToAnotherUserError ||
         error instanceof UserNotFoundError
       ) {
-        return { success: false, errorCode: 'google_provider_conflict' };
+        return { success: false, errorCode: GoogleLinkRedirectErrorCode.GOOGLE_PROVIDER_CONFLICT };
       }
 
       throw error;

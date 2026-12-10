@@ -1,5 +1,7 @@
+export * from './account-link-required.error';
 export * from './auth-provider-already-linked.error';
 export * from './auth-provider-linked-to-another-user.error';
+export * from './google-email-not-verified.error';
 export * from './email-verification-cooldown-active.error';
 export * from './email-verification-daily-limit-exceeded.error';
 export * from './email-verification-operation-pending.error';

@@ -29,7 +29,9 @@ import { GoogleLinkAuthGuard } from '@/modules/auth/infrastructure/guards/google
 import { GoogleLinkInitAuthGuard } from '@/modules/auth/infrastructure/guards/google-link-init-auth.guard';
 import { JwtRefreshGuard } from '@/modules/auth/infrastructure/guards/jwt-refresh.guard';
 import { LocalAuthGuard } from '@/modules/auth/infrastructure/guards/local-auth.guard';
+import { GOOGLE_OAUTH_REDIRECT_ERROR_QUERY_PARAM } from '@/modules/auth/infrastructure/constants/google-oauth-redirect.constants';
 import { GoogleLinkAuthPayload } from '@/modules/auth/infrastructure/strategies/google-link.strategy';
+import { GoogleLoginAuthPayload } from '@/modules/auth/infrastructure/strategies/google.strategy';
 import { type RefreshStrategyResponse } from '@/modules/auth/infrastructure/strategies/refresh-strategy-response.interface';
 import { PasswordChangeCostGuard } from '@/modules/auth/presentation/guards/password-change-cost.guard';
 import { EmailVerificationResendStatus } from '@/modules/auth/domain/constants/email-verification.constants';
@@ -83,7 +85,6 @@ import { PasswordChangeStatusResponseDto } from '../dto/password-change-status.r
 import { RegisterDto } from '../dto/register.dto';
 
 @ApiTags('auth')
-@AllowPendingEmailVerification()
 @Controller('auth')
 export class AuthController {
   constructor(
@@ -261,18 +262,29 @@ export class AuthController {
    * 🧠 FLUXO:
    * 1. Google redireciona aqui com código
    * 2. GoogleAuthGuard troca código por accessToken
-   * 3. GoogleStrategy valida e anexa user em req.user
-   * 4. Geramos JWT e redirecionamos para frontend
+   * 3. GoogleStrategy valida e anexa o payload (sucesso com user ou falha com errorCode) em req.user
+   * 4. Sucesso: geramos JWT e redirecionamos para frontend; falha: redirecionamos com ?error=<código> sem cookies
    */
   @Get('google/callback')
   @IsPublic()
   @UseGuards(GoogleAuthGuard)
   @ApiExcludeEndpoint()
   async googleAuthCallback(
-    @CurrentUser() user: User,
+    @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
     @CurrentSessionInfo() sessionInfo: SessionMetadata,
   ) {
+    const googleLoginAuthPayload = req.user as GoogleLoginAuthPayload;
+
+    if (!googleLoginAuthPayload.success) {
+      const errorUrl = new URL('/auth/callback', this.appConfiguration.frontendUrl);
+      errorUrl.searchParams.set(GOOGLE_OAUTH_REDIRECT_ERROR_QUERY_PARAM, googleLoginAuthPayload.errorCode);
+
+      return res.redirect(errorUrl.toString());
+    }
+
+    const { user } = googleLoginAuthPayload;
+
     const { accessToken, refreshToken } = await this.signInUseCase.execute({
       userId: user.id,
       email: user.email.value,
@@ -290,6 +302,7 @@ export class AuthController {
   }
 
   @Get('sessions')
+  @AllowPendingEmailVerification()
   @ApiCookieAuth('accessToken')
   @ApiCookieAuth('refreshToken')
   @ApiOperation({
@@ -329,6 +342,7 @@ export class AuthController {
   }
 
   @Delete('sessions/:jti')
+  @AllowPendingEmailVerification()
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiCookieAuth('accessToken')
   @ApiOperation({
@@ -625,7 +639,9 @@ export class AuthController {
     const frontendUrl = this.appConfiguration.frontendUrl;
 
     if (!googleLinkAuthPayload.success) {
-      return res.redirect(`${frontendUrl}/auth/link?error=${googleLinkAuthPayload.errorCode}`);
+      return res.redirect(
+        `${frontendUrl}/auth/link?${GOOGLE_OAUTH_REDIRECT_ERROR_QUERY_PARAM}=${googleLinkAuthPayload.errorCode}`,
+      );
     }
 
     return res.redirect(`${frontendUrl}/auth/link?success=google`);
