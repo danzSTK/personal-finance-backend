@@ -9,7 +9,7 @@ export class AuthProviderMapper {
       {
         provider: entity.provider,
         providerUserId: entity.providerUserId,
-        passwordHash: entity.passwordHash ? HashedPassword.reconstitute(entity.passwordHash) : null,
+        passwordHash: AuthProviderMapper.toDomainPasswordHash(entity.passwordHash),
         userId: entity.user_id,
         createdAt: entity.created_at,
         updatedAt: entity.updated_at,
@@ -19,14 +19,29 @@ export class AuthProviderMapper {
   }
 
   static toOrm(authProvider: AuthProvider, userId: string): Partial<AuthProviderOrmEntity> {
-    return {
+    const orm: Partial<AuthProviderOrmEntity> = {
       id: authProvider.id,
       user_id: userId,
       provider: authProvider.provider,
       providerUserId: authProvider.providerUserId,
-      passwordHash: authProvider.passwordHash?.value ?? null,
       created_at: authProvider.createdAt,
       updated_at: authProvider.updatedAt,
     };
+
+    // Hash não carregado => chave omitida: o TypeORM não inclui a coluna no UPDATE e preserva o valor persistido.
+    if (authProvider.isPasswordHashLoaded()) {
+      orm.passwordHash = authProvider.passwordHash?.value ?? null;
+    }
+
+    return orm;
+  }
+
+  // `undefined` (coluna `select: false` não carregada) deve permanecer `undefined` ("não carregado").
+  private static toDomainPasswordHash(value: string | null | undefined): HashedPassword | null | undefined {
+    if (value === undefined) {
+      return undefined;
+    }
+
+    return value ? HashedPassword.reconstitute(value) : null;
   }
 }

@@ -5,7 +5,8 @@ const emailVerificationScope = (userId: string) => `auth:email-verification:{${u
 
 export const CacheKeys = {
   users: {
-    byId: (userId: string) => `users:id:${userId}`,
+    // v2: payload sem `passwordHash`; entradas `users:id:*` do formato antigo deixam de ser lidas e expiram pelo TTL.
+    byId: (userId: string) => `users:v2:id:${userId}`,
     byEmailIndex: (email: string) => `users:email-index:${email}`,
     byUserNameIndex: (userName: string) => `users:username-index:${userName}`,
     usernameAlreadyExists: (userName: string) => `users:username-exists:${userName}`,

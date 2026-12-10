@@ -55,6 +55,31 @@ export class UserRepository implements IUserRepository {
     return userWithProviders ? UserMapper.toDomain(userWithProviders) : null;
   }
 
+  async findByIdWithCredentialsForUpdate(id: string, options: Required<IRepositoryOptions>): Promise<User | null> {
+    const repository = options.manager.getRepository(UserOrmEntity);
+    const lockedUser = await repository.findOne({
+      where: { id },
+      lock: { mode: 'pessimistic_write' },
+    });
+
+    if (!lockedUser) {
+      return null;
+    }
+
+    const userWithCredentials = await this.credentialsQuery(repository).where('user.id = :id', { id }).getOne();
+
+    return userWithCredentials ? UserMapper.toDomain(userWithCredentials) : null;
+  }
+
+  async findCredentialsByEmail(email: Email, options?: IRepositoryOptions): Promise<User | null> {
+    const repository = options?.manager ? options.manager.getRepository(UserOrmEntity) : this.userRepository;
+    const userOrm = await this.credentialsQuery(repository)
+      .where('user.email = :email', { email: email.value })
+      .getOne();
+
+    return userOrm ? UserMapper.toDomain(userOrm) : null;
+  }
+
   async findCredentialVersionById(id: string, options?: IRepositoryOptions): Promise<number | null> {
     const repository = options?.manager ? options.manager.getRepository(UserOrmEntity) : this.userRepository;
     const user = await repository.findOne({
@@ -168,6 +193,13 @@ export class UserRepository implements IUserRepository {
 
     const persisted = rows[0].last_changelog_seen_at;
     return persisted instanceof Date ? persisted : new Date(persisted);
+  }
+
+  private credentialsQuery(repository: Repository<UserOrmEntity>) {
+    return repository
+      .createQueryBuilder('user')
+      .leftJoinAndSelect('user.authProviders', 'authProvider')
+      .addSelect('authProvider.passwordHash');
   }
 
   async save(user: User, options?: IRepositoryOptions): Promise<User> {

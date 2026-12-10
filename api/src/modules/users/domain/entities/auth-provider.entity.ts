@@ -4,7 +4,11 @@ import { HashedPassword } from '../value-objects/hashed-password.value-object';
 export interface AuthProviderProps {
   provider: AuthProviderType;
   providerUserId: string;
-  passwordHash: HashedPassword | null;
+  /**
+   * `undefined` significa "hash não carregado" (leituras comuns não selecionam `password_hash`);
+   * `null` é a ausência real de hash (providers OAuth).
+   */
+  passwordHash?: HashedPassword | null;
   userId: string;
   createdAt: Date;
   updatedAt: Date;
@@ -33,7 +37,11 @@ export abstract class AuthProvider {
   }
 
   get passwordHash(): HashedPassword | null {
-    return this.props.passwordHash;
+    return this.props.passwordHash ?? null;
+  }
+
+  isPasswordHashLoaded(): boolean {
+    return this.props.passwordHash !== undefined;
   }
 
   get userId(): string {

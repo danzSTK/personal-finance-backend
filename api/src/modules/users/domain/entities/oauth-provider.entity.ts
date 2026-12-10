@@ -9,7 +9,7 @@ export class OAuthProvider extends AuthProvider {
       throw new Error('Invalid OAuth provider');
     }
 
-    if (this.props.passwordHash !== null) {
+    if (this.props.passwordHash) {
       throw new Error('Password hash should be null for OAuth providers');
     }
 

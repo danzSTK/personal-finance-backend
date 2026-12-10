@@ -38,8 +38,9 @@ export class AuthProviderOrmEntity {
     type: 'varchar',
     length: 255,
     nullable: true,
+    select: false,
   })
-  passwordHash: string | null;
+  passwordHash?: string | null;
 
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   created_at: Date;

@@ -27,7 +27,6 @@ import { CredentialsAuthProvider } from '@/modules/users/domain/entities/credent
 import { User } from '@/modules/users/domain/entities/user.entity';
 import { IUserRepository } from '@/modules/users/domain/repositories/user.respository.interface';
 import { HashedPassword } from '@/modules/users/domain/value-objects/hashed-password.value-object';
-import { FindUserByEmailUseCase } from '@/modules/users/application/use-cases/find-by-user-email/find-user-by-email.use-case';
 import { OperationalAlertService } from '@/shared/observability';
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { PassportModule } from '@nestjs/passport';
@@ -43,7 +42,7 @@ describe('Sign-in HTTP contract (e2e)', () => {
   let app: INestApplication;
   let notify: jest.Mock;
   let signInUseCase: { execute: jest.Mock };
-  let userRepository: { findByEmail: jest.Mock };
+  let userRepository: { findCredentialsByEmail: jest.Mock };
   let user: User;
 
   const withoutTimestamp = (body: unknown) => ({ ...(body as Record<string, unknown>), timestamp: undefined });
@@ -91,7 +90,7 @@ describe('Sign-in HTTP contract (e2e)', () => {
       execute: jest.fn().mockResolvedValue({ accessToken: 'access-token', refreshToken: 'refresh-token' }),
     };
     userRepository = {
-      findByEmail: jest.fn((email: Email) => Promise.resolve(email.value === existingEmail ? user : null)),
+      findCredentialsByEmail: jest.fn((email: Email) => Promise.resolve(email.value === existingEmail ? user : null)),
     };
 
     const moduleRef = await Test.createTestingModule({
@@ -100,7 +99,6 @@ describe('Sign-in HTTP contract (e2e)', () => {
       providers: [
         LocalStrategy,
         ValidateCredentialsUseCase,
-        FindUserByEmailUseCase,
         { provide: IUserRepository, useValue: userRepository },
         { provide: IHashService, useClass: BcryptHashService },
         { provide: SignInUseCase, useValue: signInUseCase },
@@ -183,7 +181,7 @@ describe('Sign-in HTTP contract (e2e)', () => {
       const response = await request(httpServer()).post('/auth/sign-in').send(body).expect(400);
 
       expect(response.body).toMatchObject({ code: 'VALIDATION_ERROR' });
-      expect(userRepository.findByEmail).not.toHaveBeenCalled();
+      expect(userRepository.findCredentialsByEmail).not.toHaveBeenCalled();
       expect(signInUseCase.execute).not.toHaveBeenCalled();
       expect(notify).not.toHaveBeenCalled();
     });

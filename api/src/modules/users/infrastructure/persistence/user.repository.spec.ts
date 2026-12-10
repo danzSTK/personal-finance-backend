@@ -1,4 +1,5 @@
 import { DEFAULT_USER_TIMEZONE } from '@/common/models/constants';
+import { Email } from '@/common/domain/value-objects/email.value-object';
 import { UserStatus } from '@/common/models/enums';
 import { UserOrmEntity } from '@/modules/users/infrastructure/persistence/user-orm-entity';
 import { UserRepository } from '@/modules/users/infrastructure/persistence/user.repository';
@@ -28,6 +29,82 @@ describe('UserRepository', () => {
         where: { id: userId },
         relations: ['authProviders'],
       });
+    });
+  });
+
+  describe('credentials queries', () => {
+    function createQueryBuilderMock(result: UserOrmEntity | null) {
+      const queryBuilder = {
+        leftJoinAndSelect: jest.fn().mockReturnThis(),
+        addSelect: jest.fn().mockReturnThis(),
+        where: jest.fn().mockReturnThis(),
+        getOne: jest.fn().mockResolvedValue(result),
+      };
+
+      return queryBuilder;
+    }
+
+    it('findCredentialsByEmail explicitly selects the password hash of the auth providers', async () => {
+      const queryBuilder = createQueryBuilderMock(createUserOrmEntity('85423f76-b2e0-4499-8b94-da58b1df6f74'));
+      const repository = {
+        createQueryBuilder: jest.fn().mockReturnValue(queryBuilder),
+      } as unknown as Repository<UserOrmEntity>;
+      const userRepository = new UserRepository(repository);
+
+      const result = await userRepository.findCredentialsByEmail(Email.reconstitute('user@example.com'));
+
+      expect(result?.email.value).toBe('user@example.com');
+      expect(queryBuilder.leftJoinAndSelect).toHaveBeenCalledWith('user.authProviders', 'authProvider');
+      expect(queryBuilder.addSelect).toHaveBeenCalledWith('authProvider.passwordHash');
+      expect(queryBuilder.where).toHaveBeenCalledWith('user.email = :email', { email: 'user@example.com' });
+    });
+
+    it('findCredentialsByEmail uses the transaction manager when provided', async () => {
+      const queryBuilder = createQueryBuilderMock(null);
+      const createQueryBuilder = jest.fn();
+      const txCreateQueryBuilder = jest.fn().mockReturnValue(queryBuilder);
+      const repository = { createQueryBuilder } as unknown as Repository<UserOrmEntity>;
+      const txRepository = { createQueryBuilder: txCreateQueryBuilder } as unknown as Repository<UserOrmEntity>;
+      const manager = { getRepository: jest.fn().mockReturnValue(txRepository) } as unknown as EntityManager;
+      const userRepository = new UserRepository(repository);
+
+      const result = await userRepository.findCredentialsByEmail(Email.reconstitute('user@example.com'), { manager });
+
+      expect(result).toBeNull();
+      expect(createQueryBuilder).not.toHaveBeenCalled();
+      expect(txCreateQueryBuilder).toHaveBeenCalledTimes(1);
+    });
+
+    it('findByIdWithCredentialsForUpdate locks the user row before loading the hash', async () => {
+      const userId = '85423f76-b2e0-4499-8b94-da58b1df6f74';
+      const queryBuilder = createQueryBuilderMock(createUserOrmEntity(userId));
+      const findOne = jest.fn().mockResolvedValue(createUserOrmEntity(userId));
+      const repository = {
+        findOne,
+        createQueryBuilder: jest.fn().mockReturnValue(queryBuilder),
+      } as unknown as Repository<UserOrmEntity>;
+      const manager = { getRepository: jest.fn().mockReturnValue(repository) } as unknown as EntityManager;
+      const userRepository = new UserRepository(repository);
+
+      const result = await userRepository.findByIdWithCredentialsForUpdate(userId, { manager });
+
+      expect(result?.id).toBe(userId);
+      expect(findOne).toHaveBeenCalledWith({ where: { id: userId }, lock: { mode: 'pessimistic_write' } });
+      expect(queryBuilder.addSelect).toHaveBeenCalledWith('authProvider.passwordHash');
+      expect(findOne.mock.invocationCallOrder[0]).toBeLessThan(queryBuilder.getOne.mock.invocationCallOrder[0]);
+    });
+
+    it('findByIdWithCredentialsForUpdate returns null without querying the hash when the user does not exist', async () => {
+      const findOne = jest.fn().mockResolvedValue(null);
+      const createQueryBuilder = jest.fn();
+      const repository = { findOne, createQueryBuilder } as unknown as Repository<UserOrmEntity>;
+      const manager = { getRepository: jest.fn().mockReturnValue(repository) } as unknown as EntityManager;
+      const userRepository = new UserRepository(repository);
+
+      const result = await userRepository.findByIdWithCredentialsForUpdate('missing', { manager });
+
+      expect(result).toBeNull();
+      expect(createQueryBuilder).not.toHaveBeenCalled();
     });
   });
 
