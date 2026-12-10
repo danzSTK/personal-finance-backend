@@ -55,6 +55,8 @@ export const ObservabilityLogEvents = {
   METRIC_RECORDED: 'METRIC_RECORDED',
 } as const;
 
+export const UNMATCHED_ROUTE = 'UNMATCHED_ROUTE';
+
 export const OperationalAlertKeys = {
   http500: (method: string, normalizedRoute: string): string => `api:http-500:${method}:${normalizedRoute}`,
   assetQuarantine: (assetId: string): string => `worker:asset-reconciler:quarantine:${assetId}`,

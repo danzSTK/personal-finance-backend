@@ -161,4 +161,54 @@ describe('Observability HTTP contract (e2e)', () => {
       }),
     );
   });
+
+  describe('client errors raised by the body parser before routing', () => {
+    const unmatchedPath = '/not-a-route/body-parser';
+
+    it.each([
+      [
+        'invalid charset',
+        (req: request.Test) => req.set('Content-Type', 'application/json; charset=foo').send('{}'),
+        415,
+        'UNSUPPORTED_MEDIA_TYPE',
+        'Unsupported request body encoding or charset.',
+      ],
+      [
+        'unknown Content-Encoding',
+        (req: request.Test) => req.set('Content-Type', 'application/json').set('Content-Encoding', 'xyz').send('{}'),
+        415,
+        'UNSUPPORTED_MEDIA_TYPE',
+        'Unsupported request body encoding or charset.',
+      ],
+      [
+        'JSON body above 100 KB',
+        (req: request.Test) =>
+          req.set('Content-Type', 'application/json').send(JSON.stringify({ blob: 'a'.repeat(120 * 1024) })),
+        413,
+        'PAYLOAD_TOO_LARGE',
+        'Request body is too large.',
+      ],
+      [
+        'malformed JSON',
+        (req: request.Test) => req.set('Content-Type', 'application/json').send('{"broken":'),
+        400,
+        'BAD_REQUEST',
+        expect.any(String) as string, // Nest converts the parser SyntaxError into BadRequestException before the filter
+      ],
+    ])('returns the platform contract without alerting for %s', async (_label, send, status, code, message) => {
+      const httpServer = app.getHttpServer() as Parameters<typeof request>[0];
+
+      const res = await send(request(httpServer).post(unmatchedPath)).expect(status);
+
+      expect(res.body).toEqual({
+        statusCode: status,
+        code,
+        message,
+        path: unmatchedPath,
+        timestamp: expect.any(String) as string,
+        details: null,
+      });
+      expect(notifySpy).not.toHaveBeenCalled();
+    });
+  });
 });

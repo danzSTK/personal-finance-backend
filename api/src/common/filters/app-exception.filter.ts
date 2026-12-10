@@ -9,6 +9,7 @@ import {
   ObservabilityLogEvents,
   OperationalAlertKeys,
   OperationalAlertSeverities,
+  UNMATCHED_ROUTE,
 } from '@/shared/observability/constants/observability.constants';
 import { getObservabilityContext } from '@/shared/observability/context/observability-context';
 import { ArgumentsHost, Catch, ExceptionFilter, HttpException, HttpStatus, Logger, Optional } from '@nestjs/common';
@@ -41,6 +42,35 @@ interface SafeSerializedError {
   code?: string | number;
   constraint?: string;
   message: string;
+}
+
+const PAYLOAD_TOO_LARGE_CODE = 'PAYLOAD_TOO_LARGE';
+const UNSUPPORTED_MEDIA_TYPE_CODE = 'UNSUPPORTED_MEDIA_TYPE';
+const DEFAULT_CLIENT_ERROR_MESSAGE = 'Malformed request.';
+const CLIENT_ERROR_MESSAGES: Readonly<Record<string, string>> = {
+  [PAYLOAD_TOO_LARGE_CODE]: 'Request body is too large.',
+  [UNSUPPORTED_MEDIA_TYPE_CODE]: 'Unsupported request body encoding or charset.',
+};
+
+interface ExposedClientHttpError {
+  status?: unknown;
+  statusCode?: unknown;
+  expose?: unknown;
+}
+
+function resolveExposedClientErrorStatus(exception: unknown): number | null {
+  if (typeof exception !== 'object' || exception === null) {
+    return null;
+  }
+
+  const { status, statusCode, expose } = exception as ExposedClientHttpError;
+  const resolved = Number.isInteger(status) ? status : Number.isInteger(statusCode) ? statusCode : undefined;
+
+  if (typeof resolved !== 'number' || resolved < 400 || resolved > 499 || expose !== true) {
+    return null;
+  }
+
+  return resolved;
 }
 
 const ERROR_STATUS_BY_CODE: Record<string, HttpStatus> = {
@@ -241,6 +271,16 @@ export class AppExceptionFilter implements ExceptionFilter {
       return this.fromHttpException(exception, request);
     }
 
+    const clientErrorStatus = resolveExposedClientErrorStatus(exception);
+    if (clientErrorStatus !== null) {
+      return this.createResponse({
+        statusCode: clientErrorStatus,
+        code: this.toErrorCode(HttpStatus[clientErrorStatus] ?? HttpStatus[HttpStatus.BAD_REQUEST]),
+        message: CLIENT_ERROR_MESSAGES[HttpStatus[clientErrorStatus]] ?? DEFAULT_CLIENT_ERROR_MESSAGE,
+        request,
+      });
+    }
+
     return this.createResponse({
       statusCode: HttpStatus.INTERNAL_SERVER_ERROR,
       code: INTERNAL_SERVER_ERROR_CODE,
@@ -320,13 +360,7 @@ export class AppExceptionFilter implements ExceptionFilter {
       return `${routeRequest.baseUrl ?? ''}${routePath}`.slice(0, 120);
     }
 
-    const rawUrl = request.originalUrl ?? request.url ?? '/';
-    const pathname = rawUrl.split('?', 1)[0] || '/';
-
-    return pathname
-      .replace(/\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?=\/|$)/gi, '/:uuid')
-      .replace(/\/\d+(?=\/|$)/g, '/:id')
-      .slice(0, 120);
+    return UNMATCHED_ROUTE;
   }
 
   private resolveRequestId(request: Request): string | undefined {

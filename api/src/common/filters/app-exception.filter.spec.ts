@@ -35,6 +35,7 @@ import {
   AttachmentFileTooLargeError,
   AttachmentDimensionsExceededError,
 } from '@/modules/transactions/application/errors';
+import createError from 'http-errors';
 import { AppExceptionFilter } from '@/common/filters/app-exception.filter';
 import {
   CurrentPasswordInvalidError,
@@ -48,6 +49,7 @@ import {
   ObservabilityLogEvents,
   OperationalAlertKeys,
   OperationalAlertSeverities,
+  UNMATCHED_ROUTE,
 } from '@/shared/observability/constants/observability.constants';
 import { PasswordByteLimitExceededError } from '@/common/domain/errors';
 import {
@@ -229,7 +231,7 @@ describe('AppExceptionFilter', () => {
         expect.objectContaining({
           event: ObservabilityLogEvents.UNHANDLED_HTTP_EXCEPTION,
           method: 'POST',
-          route: '/transactions/:uuid',
+          route: UNMATCHED_ROUTE,
           statusCode: 500,
           errorCode: 'INTERNAL_SERVER_ERROR',
           requestId: 'req-500-1',
@@ -237,15 +239,15 @@ describe('AppExceptionFilter', () => {
       );
       expect(errorSpy.mock.calls[0][0]).not.toHaveProperty('body');
       expect(notify).toHaveBeenCalledWith({
-        alertKey: OperationalAlertKeys.http500('POST', '/transactions/:uuid'),
+        alertKey: OperationalAlertKeys.http500('POST', UNMATCHED_ROUTE),
         event: ObservabilityLogEvents.UNHANDLED_HTTP_EXCEPTION,
         severity: OperationalAlertSeverities.CRITICAL,
         title: 'Erro interno inesperado na API (500)',
-        summary: 'POST /transactions/:uuid falhou com erro inesperado.',
+        summary: `POST ${UNMATCHED_ROUTE} falhou com erro inesperado.`,
         requestId: 'req-500-1',
         metadata: {
           method: 'POST',
-          route: '/transactions/:uuid',
+          route: UNMATCHED_ROUTE,
           statusCode: 500,
         },
       });
@@ -332,7 +334,7 @@ describe('AppExceptionFilter', () => {
       expect(loggedPayload).toMatchObject({
         event: ObservabilityLogEvents.UNHANDLED_HTTP_EXCEPTION,
         method: 'POST',
-        route: '/auth/signup',
+        route: UNMATCHED_ROUTE,
         statusCode: 500,
         errorCode: 'INTERNAL_SERVER_ERROR',
         requestId: 'req-db-500',
@@ -364,6 +366,95 @@ describe('AppExceptionFilter', () => {
 
       expect(response.status).toHaveBeenCalledWith(400);
       expect(notify).not.toHaveBeenCalled();
+    });
+
+    describe('client errors raised before routing (http-errors contract)', () => {
+      let errorSpy: jest.SpyInstance;
+      let notify: jest.Mock;
+      let filter: AppExceptionFilter;
+
+      beforeEach(() => {
+        errorSpy = jest.spyOn(Logger.prototype, 'error').mockImplementation();
+        notify = jest.fn();
+        filter = new AppExceptionFilter({ notify } as unknown as OperationalAlertService);
+      });
+
+      afterEach(() => {
+        errorSpy.mockRestore();
+      });
+
+      it.each([
+        [413, 'PAYLOAD_TOO_LARGE', 'Request body is too large.'],
+        [415, 'UNSUPPORTED_MEDIA_TYPE', 'Unsupported request body encoding or charset.'],
+        [400, 'BAD_REQUEST', 'Malformed request.'],
+        [429, 'TOO_MANY_REQUESTS', 'Malformed request.'],
+      ])('maps exposed %i to %s with a fixed message, no log and no alert', (status, code, message) => {
+        filter.catch(createError(status, 'sensitive raw parser detail'), host);
+
+        expect(response.status).toHaveBeenCalledWith(status);
+        expect(response.json).toHaveBeenCalledWith(
+          expect.objectContaining({ statusCode: status, code, message, details: null }),
+        );
+        expect(JSON.stringify(response.json.mock.calls[0])).not.toContain('sensitive raw parser detail');
+        expect(notify).not.toHaveBeenCalled();
+        expect(errorSpy).not.toHaveBeenCalled();
+      });
+
+      it('accepts the statusCode property when status is absent', () => {
+        filter.catch({ statusCode: 413, expose: true }, host);
+
+        expect(response.status).toHaveBeenCalledWith(413);
+        expect(notify).not.toHaveBeenCalled();
+      });
+
+      it('falls back to BAD_REQUEST when the 4xx status has no HttpStatus name', () => {
+        filter.catch({ status: 499, expose: true }, host);
+
+        expect(response.status).toHaveBeenCalledWith(499);
+        expect(response.json).toHaveBeenCalledWith(
+          expect.objectContaining({ statusCode: 499, code: 'BAD_REQUEST', message: 'Malformed request.' }),
+        );
+      });
+
+      it.each([
+        ['4xx without expose', { status: 400 }],
+        ['4xx with expose false', { status: 415, expose: false }],
+        ['5xx exposed', { status: 503, expose: true }],
+        ['non-integer status', { status: '415', expose: true }],
+        ['status below 400', { status: 302, expose: true }],
+        ['status above 499', { status: 500, expose: true }],
+      ])('keeps the 500 contract with alert for %s', (_label, exception) => {
+        filter.catch(Object.assign(new Error('boom'), exception), host);
+
+        expect(response.status).toHaveBeenCalledWith(500);
+        expect(response.json).toHaveBeenCalledWith(expect.objectContaining({ code: 'INTERNAL_SERVER_ERROR' }));
+        expect(notify).toHaveBeenCalledTimes(1);
+        expect(errorSpy).toHaveBeenCalledTimes(1);
+      });
+    });
+
+    it('uses UNMATCHED_ROUTE for log and alertKey when no route matched, ignoring the raw path', () => {
+      const errorSpy = jest.spyOn(Logger.prototype, 'error').mockImplementation();
+      const notify = jest.fn();
+      const filter = new AppExceptionFilter({ notify } as unknown as OperationalAlertService);
+      const unmatchedRequest = { method: 'POST', originalUrl: '/x1?a=1', url: '/x1?a=1' };
+      const localHost = {
+        switchToHttp: () => ({
+          getRequest: () => unmatchedRequest,
+          getResponse: () => response,
+          getNext: jest.fn(),
+        }),
+      } as unknown as ArgumentsHost;
+
+      filter.catch(new Error('boom'), localHost);
+
+      expect(errorSpy).toHaveBeenCalledWith(expect.objectContaining({ route: UNMATCHED_ROUTE }));
+      expect(notify).toHaveBeenCalledWith(
+        expect.objectContaining({ alertKey: `api:http-500:POST:${UNMATCHED_ROUTE}` }),
+      );
+      expect(JSON.stringify(notify.mock.calls[0])).not.toContain('/x1');
+
+      errorSpy.mockRestore();
     });
 
     it('propagates ApplicationError details for FiscalNoteAlreadyImportedError and TransactionAlreadyHasFiscalNoteError (409)', () => {
