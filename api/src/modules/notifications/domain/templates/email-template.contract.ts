@@ -81,6 +81,39 @@ export interface EmailTemplateReference<
   version: TVersion;
 }
 
+type SensitiveEmailTemplateParamNames = {
+  [TKey in EmailTemplateKey]: {
+    [TVersion in EmailTemplateVersionFor<TKey>]: ReadonlyArray<
+      Extract<keyof EmailTemplateParamsMap[TKey][TVersion], string>
+    >;
+  };
+};
+
+/**
+ * Parameters that carry credentials (e.g. one-time tokens) and therefore must be
+ * encrypted at rest and discarded once the message reaches a terminal state.
+ */
+export const SensitiveEmailTemplateParams = {
+  [EmailTemplateKey.WELCOME]: { 1: [] },
+  [EmailTemplateKey.EMAIL_VERIFICATION]: { 1: ['verification_url'] },
+  [EmailTemplateKey.PASSWORD_CHANGED]: { 1: [] },
+  [EmailTemplateKey.PASSWORD_CHANGE_BLOCKED]: { 1: [] },
+} as const satisfies SensitiveEmailTemplateParamNames;
+
+export const getSensitiveEmailTemplateParamNames = (
+  templateKey: string,
+  templateVersion: number,
+): ReadonlyArray<string> => {
+  const versions = (
+    SensitiveEmailTemplateParams as Readonly<Record<string, Readonly<Record<number, ReadonlyArray<string>>>>>
+  )[templateKey];
+
+  return versions?.[templateVersion] ?? [];
+};
+
+export const buildEmailTemplateParamAad = (templateKey: string, templateVersion: number, paramName: string): string =>
+  [templateKey, templateVersion, paramName].join(':');
+
 export const ActiveEmailTemplateVersion = {
   [EmailTemplateKey.WELCOME]: EmailTemplateVersion.V1,
   [EmailTemplateKey.EMAIL_VERIFICATION]: EmailTemplateVersion.V1,

@@ -1,7 +1,11 @@
 import { ProcessRoles } from '@/common/models/constants/process-role.constants';
 import fiscalNotesConfig, { fiscalNotesEnvSchema } from '@/config/fiscal-notes.config';
 import mailConfig from '@/config/mail.config';
-import notificationsConfig from '@/config/notifications.config';
+import notificationsConfig, {
+  decodeEmailTemplateParamsEncryptionKey,
+  EmailTemplateParamsEncryptionEnv,
+} from '@/config/notifications.config';
+import { EmailTemplateParamsEnvelope } from '@/modules/notifications/domain/constants/email-message.constants';
 import objectStorageConfig from '@/config/object-storage.config';
 import observabilityConfig from '@/config/observability.config';
 import queueConfig from '@/config/queue.config';
@@ -46,6 +50,56 @@ export const getEmailVerificationConfigInvariantError = (value: Record<string, u
 
   if (tokenTtlSeconds < minimumTokenTtlSeconds) {
     return `EMAIL_VERIFICATION_TOKEN_TTL_MINUTES must preserve at least ${minimumTokenTtlSeconds} seconds for cooldown and useful delivery`;
+  }
+
+  return null;
+};
+
+const isPresent = (value: unknown): boolean => typeof value === 'string' && value.length > 0;
+
+export const getEmailTemplateParamsEncryptionConfigInvariantError = (value: Record<string, unknown>): string | null => {
+  const env = EmailTemplateParamsEncryptionEnv;
+  const writeEnabled = value[env.WRITE_ENABLED] === true || value[env.WRITE_ENABLED] === 'true';
+  const hasKey = isPresent(value[env.KEY]);
+  const hasPreviousKey = isPresent(value[env.PREVIOUS_KEY]);
+  const hasPreviousKeyId = isPresent(value[env.PREVIOUS_KEY_ID]);
+  const keyId = isPresent(value[env.KEY_ID]) ? String(value[env.KEY_ID]) : EmailTemplateParamsEnvelope.DEFAULT_KEY_ID;
+
+  // Error messages never echo key material.
+  if (writeEnabled && !hasKey) {
+    return `${env.KEY} is required when ${env.WRITE_ENABLED} is true`;
+  }
+
+  if (hasKey && decodeEmailTemplateParamsEncryptionKey(String(value[env.KEY])) === null) {
+    return `${env.KEY} must be a base64-encoded 32-byte key`;
+  }
+
+  if (!EmailTemplateParamsEnvelope.KEY_ID_PATTERN.test(keyId)) {
+    return `${env.KEY_ID} must match ${EmailTemplateParamsEnvelope.KEY_ID_PATTERN.source}`;
+  }
+
+  if (hasPreviousKey !== hasPreviousKeyId) {
+    return `${env.PREVIOUS_KEY} and ${env.PREVIOUS_KEY_ID} must be configured together`;
+  }
+
+  if (hasPreviousKey) {
+    if (decodeEmailTemplateParamsEncryptionKey(String(value[env.PREVIOUS_KEY])) === null) {
+      return `${env.PREVIOUS_KEY} must be a base64-encoded 32-byte key`;
+    }
+
+    const previousKeyId = String(value[env.PREVIOUS_KEY_ID]);
+
+    if (!EmailTemplateParamsEnvelope.KEY_ID_PATTERN.test(previousKeyId)) {
+      return `${env.PREVIOUS_KEY_ID} must match ${EmailTemplateParamsEnvelope.KEY_ID_PATTERN.source}`;
+    }
+
+    if (!hasKey) {
+      return `${env.KEY} is required when ${env.PREVIOUS_KEY} is configured`;
+    }
+
+    if (previousKeyId === keyId) {
+      return `${env.PREVIOUS_KEY_ID} must differ from ${env.KEY_ID}`;
+    }
   }
 
   return null;
@@ -228,6 +282,14 @@ export const getEmailVerificationConfigInvariantError = (value: Record<string, u
           otherwise: Joi.string().uri().default('http://localhost:5173/support'),
         }),
         SUPPORT_URL_LABEL: Joi.string().trim().min(1).default('Central de ajuda'),
+        // Key material is validated by getEmailTemplateParamsEncryptionConfigInvariantError so errors never echo it.
+        [EmailTemplateParamsEncryptionEnv.WRITE_ENABLED]: Joi.boolean().truthy('true').falsy('false').default(false),
+        [EmailTemplateParamsEncryptionEnv.KEY]: Joi.string().empty('').optional(),
+        [EmailTemplateParamsEncryptionEnv.KEY_ID]: Joi.string()
+          .empty('')
+          .default(EmailTemplateParamsEnvelope.DEFAULT_KEY_ID),
+        [EmailTemplateParamsEncryptionEnv.PREVIOUS_KEY]: Joi.string().empty('').optional(),
+        [EmailTemplateParamsEncryptionEnv.PREVIOUS_KEY_ID]: Joi.string().empty('').optional(),
 
         // bullmq
         BULLMQ_REDIS_HOST: Joi.string().required(),
@@ -343,6 +405,11 @@ export const getEmailVerificationConfigInvariantError = (value: Record<string, u
         const emailVerificationInvariantError = getEmailVerificationConfigInvariantError(value);
         if (emailVerificationInvariantError) {
           return helpers.message({ custom: emailVerificationInvariantError });
+        }
+
+        const paramsEncryptionInvariantError = getEmailTemplateParamsEncryptionConfigInvariantError(value);
+        if (paramsEncryptionInvariantError) {
+          return helpers.message({ custom: paramsEncryptionInvariantError });
         }
 
         const invariantError = getWorkerConfigInvariantError(value);

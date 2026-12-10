@@ -4,13 +4,21 @@ import {
   SendEmailMessageUseCaseInput,
   SendEmailMessageUseCaseOutput,
 } from '@/modules/notifications/application/use-cases/send-email-message/send-email-message.dto';
-import { EmailMessageNotFoundError } from '@/modules/notifications/application/errors';
+import {
+  EmailMessageNotFoundError,
+  EmailTemplateParamsDecryptionError,
+} from '@/modules/notifications/application/errors';
+import { EmailTemplateParamsCipher } from '@/modules/notifications/application/ports/email-template-params-cipher.port';
 import {
   EmailMessageFailureCode,
   EmailMessageStatus,
 } from '@/modules/notifications/domain/constants/email-message.constants';
 import { EmailMessage } from '@/modules/notifications/domain/entities/email-message.entity';
 import { IEmailMessageRepository } from '@/modules/notifications/domain/repositories/email-message.repository.interface';
+import {
+  buildEmailTemplateParamAad,
+  getSensitiveEmailTemplateParamNames,
+} from '@/modules/notifications/domain/templates/email-template.contract';
 import { Injectable } from '@nestjs/common';
 import { DataSource, EntityManager } from 'typeorm';
 import { EmailTemplateContractRegistry } from '@/modules/notifications/application/templates/email-template-contract.registry';
@@ -34,6 +42,7 @@ export class SendEmailMessageUseCase {
     private readonly emailMessageRepository: IEmailMessageRepository,
     private readonly mailService: MailService,
     private readonly dataSource: DataSource,
+    private readonly paramsCipher: EmailTemplateParamsCipher,
   ) {}
 
   async execute(input: SendEmailMessageUseCaseInput): Promise<SendEmailMessageUseCaseOutput> {
@@ -62,7 +71,7 @@ export class SendEmailMessageUseCase {
       templateParams = EmailTemplateContractRegistry.parse(
         emailMessage.templateKey,
         emailMessage.templateVersion,
-        emailMessage.templateParams,
+        this.revealSensitiveParams(emailMessage),
       );
     } catch (error) {
       return await this.handleFailure(input.emailMessageId, error);
@@ -203,6 +212,27 @@ export class SendEmailMessageUseCase {
     );
   }
 
+  /**
+   * Dual-read: encrypted envelopes are decrypted, legacy plaintext values are used as stored.
+   * The returned copy lives only in memory until the provider call.
+   */
+  private revealSensitiveParams(emailMessage: EmailMessage): Record<string, unknown> {
+    const params: Record<string, unknown> = { ...emailMessage.templateParams };
+
+    for (const name of getSensitiveEmailTemplateParamNames(emailMessage.templateKey, emailMessage.templateVersion)) {
+      const value = params[name];
+
+      if (this.paramsCipher.isEnvelope(value)) {
+        params[name] = this.paramsCipher.decrypt(
+          value,
+          buildEmailTemplateParamAad(emailMessage.templateKey, emailMessage.templateVersion, name),
+        );
+      }
+    }
+
+    return params;
+  }
+
   private currentTime(fixedNow?: Date): Date {
     return fixedNow ?? new Date(Date.now());
   }
@@ -255,7 +285,7 @@ export class SendEmailMessageUseCase {
   }
 
   private toFailure(error: unknown): MailFailure {
-    if (error instanceof EmailTemplateContractError) {
+    if (error instanceof EmailTemplateContractError || error instanceof EmailTemplateParamsDecryptionError) {
       return {
         code: error.code,
         message: error.message,

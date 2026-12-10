@@ -4,7 +4,10 @@ import {
   EmailMessageType,
 } from '@/modules/notifications/domain/constants/email-message.constants';
 import { InvalidEmailMessageError } from '@/modules/notifications/domain/errors';
-import { EmailTemplateKey } from '@/modules/notifications/domain/templates/email-template.contract';
+import {
+  EmailTemplateKey,
+  getSensitiveEmailTemplateParamNames,
+} from '@/modules/notifications/domain/templates/email-template.contract';
 
 export interface EmailMessageProps {
   type: EmailMessageType;
@@ -167,6 +170,7 @@ export class EmailMessage {
     this.props.failedAt = null;
     this.props.sentAt = now;
     this.props.updatedAt = now;
+    this.discardSensitiveParams();
   }
 
   markFailed(errorCode: string, errorMessage: string, retryable: boolean, now = new Date()): void {
@@ -185,6 +189,10 @@ export class EmailMessage {
     this.props.processingAt = null;
     this.props.failedAt = now;
     this.props.updatedAt = now;
+
+    if (!retryable) {
+      this.discardSensitiveParams();
+    }
   }
 
   cancel(errorCode?: string, errorMessage?: string, now = new Date()): void {
@@ -205,6 +213,7 @@ export class EmailMessage {
       : this.props.lastErrorMessage;
     this.props.processingAt = null;
     this.props.updatedAt = now;
+    this.discardSensitiveParams();
   }
 
   static create(
@@ -230,6 +239,18 @@ export class EmailMessage {
 
   static reconstitute(props: EmailMessageProps, id: string): EmailMessage {
     return new EmailMessage(props, id);
+  }
+
+  private discardSensitiveParams(): void {
+    const sensitiveNames = getSensitiveEmailTemplateParamNames(this.props.templateKey, this.props.templateVersion);
+
+    if (sensitiveNames.length === 0) {
+      return;
+    }
+
+    this.props.templateParams = Object.fromEntries(
+      Object.entries(this.props.templateParams).filter(([name]) => !sensitiveNames.includes(name)),
+    );
   }
 
   private validate(): void {

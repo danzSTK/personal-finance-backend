@@ -1,6 +1,7 @@
 import { BudgetErrorCodes } from '@/modules/budgets/application/errors';
 import { CategoryErrorCodes } from '@/modules/categories/application/errors';
 import { FiscalNoteErrorCodes } from '@/modules/fiscal-notes/domain/constants/fiscal-notes.constants';
+import { EmailMessageFailureCode } from '@/modules/notifications/domain/constants/email-message.constants';
 import { TRANSACTION_TYPE_DOES_NOT_SUPPORT_FISCAL_NOTE_CODE } from '@/modules/transactions/domain/errors';
 import { ApplicationError, RetryAfterApplicationError } from '@/shared/application';
 import { DomainError } from '@/shared/domain';
@@ -167,6 +168,7 @@ const ERROR_STATUS_BY_CODE: Record<string, HttpStatus> = {
   EMAIL_TEMPLATE_UNKNOWN: HttpStatus.INTERNAL_SERVER_ERROR,
   EMAIL_TEMPLATE_VERSION_UNSUPPORTED: HttpStatus.INTERNAL_SERVER_ERROR,
   EMAIL_TEMPLATE_PARAMS_INVALID: HttpStatus.INTERNAL_SERVER_ERROR,
+  [EmailMessageFailureCode.TEMPLATE_PARAMS_DECRYPTION_FAILED]: HttpStatus.INTERNAL_SERVER_ERROR,
   EMAIL_MESSAGE_NOT_FOUND: HttpStatus.NOT_FOUND,
   INVALID_EMAIL_MESSAGE: HttpStatus.BAD_REQUEST,
   ACCOUNT_LINK_REQUIRED: HttpStatus.CONFLICT,

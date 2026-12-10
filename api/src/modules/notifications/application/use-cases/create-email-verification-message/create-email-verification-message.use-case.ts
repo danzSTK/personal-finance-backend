@@ -2,6 +2,7 @@ import { getPostgresConstraintName, isPostgresUniqueViolation } from '@/common/u
 import appConfig from '@/config/app.config';
 import notificationsConfig from '@/config/notifications.config';
 import { EmailVerificationUserNotFoundError } from '@/modules/notifications/application/errors';
+import { EmailTemplateParamsCipher } from '@/modules/notifications/application/ports/email-template-params-cipher.port';
 import {
   CreateEmailVerificationMessageUseCaseInput,
   CreateEmailVerificationMessageUseCaseOutput,
@@ -14,8 +15,10 @@ import { EmailMessage } from '@/modules/notifications/domain/entities/email-mess
 import { IEmailMessageRepository } from '@/modules/notifications/domain/repositories/email-message.repository.interface';
 import {
   ActiveEmailTemplateVersion,
+  buildEmailTemplateParamAad,
   EmailTemplateKey,
   EmailVerificationV1Params,
+  getSensitiveEmailTemplateParamNames,
 } from '@/modules/notifications/domain/templates/email-template.contract';
 import { EmailTemplateContractRegistry } from '@/modules/notifications/application/templates/email-template-contract.registry';
 import { IUserRepository } from '@/modules/users/domain/repositories/user.respository.interface';
@@ -34,6 +37,7 @@ export class CreateEmailVerificationMessageUseCase {
     private readonly app: ConfigType<typeof appConfig>,
     @Inject(notificationsConfig.KEY)
     private readonly notifications: ConfigType<typeof notificationsConfig>,
+    private readonly paramsCipher: EmailTemplateParamsCipher,
   ) {}
 
   async execute(
@@ -82,7 +86,7 @@ export class CreateEmailVerificationMessageUseCase {
         provider: null,
         templateKey,
         templateVersion,
-        templateParams: params,
+        templateParams: this.protectSensitiveParams(templateKey, templateVersion, params),
         idempotencyKey,
         providerMessageId: null,
         lastErrorCode: null,
@@ -129,6 +133,31 @@ export class CreateEmailVerificationMessageUseCase {
       expires_in_minutes: this.notifications.emailVerificationTokenTtlMinutes,
       support_url: this.notifications.supportUrl,
     };
+  }
+
+  private protectSensitiveParams(
+    templateKey: EmailTemplateKey,
+    templateVersion: number,
+    params: Record<string, unknown>,
+  ): Record<string, unknown> {
+    if (!this.notifications.paramsEncryption.writeEnabled) {
+      return params;
+    }
+
+    const protectedParams = { ...params };
+
+    for (const name of getSensitiveEmailTemplateParamNames(templateKey, templateVersion)) {
+      const value = protectedParams[name];
+
+      if (typeof value === 'string') {
+        protectedParams[name] = this.paramsCipher.encrypt(
+          value,
+          buildEmailTemplateParamAad(templateKey, templateVersion, name),
+        );
+      }
+    }
+
+    return protectedParams;
   }
 
   private resolveFirstName(firstName: string | null, email: string): string {

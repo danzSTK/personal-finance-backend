@@ -1,3 +1,4 @@
+import { EmailTemplateParamsCipher } from '@/modules/notifications/application/ports/email-template-params-cipher.port';
 import { EmailVerificationUserNotFoundError } from '@/modules/notifications/application/errors';
 import { CreateEmailVerificationMessageUseCase } from '@/modules/notifications/application/use-cases/create-email-verification-message/create-email-verification-message.use-case';
 import appConfig from '@/config/app.config';
@@ -68,7 +69,28 @@ describe('CreateEmailVerificationMessageUseCase', () => {
   let findByIdempotencyKey: jest.MockedFunction<IEmailMessageRepository['findByIdempotencyKey']>;
   let saveEmailMessage: jest.MockedFunction<IEmailMessageRepository['save']>;
   let findUserById: jest.MockedFunction<IUserRepository['findById']>;
+  let encryptParam: jest.MockedFunction<EmailTemplateParamsCipher['encrypt']>;
+  let paramsCipher: EmailTemplateParamsCipher;
   let useCase: CreateEmailVerificationMessageUseCase;
+
+  const buildUseCase = (writeEnabled: boolean): CreateEmailVerificationMessageUseCase =>
+    new CreateEmailVerificationMessageUseCase(
+      emailMessageRepository,
+      userRepository,
+      {
+        url: 'https://api.danfy.com',
+        nodeEnv: 'test',
+        frontendUrl: 'https://app.danfy.com',
+        csrfAllowedOrigins: 'https://app.danfy.com',
+      } as ConfigType<typeof appConfig>,
+      {
+        emailVerificationPath: '/verification-email',
+        emailVerificationTokenTtlMinutes: 15,
+        supportUrl: 'https://danfy.com/suporte',
+        paramsEncryption: { writeEnabled, keyId: 'k1' },
+      } as ConfigType<typeof notificationsConfig>,
+      paramsCipher,
+    );
 
   beforeEach(() => {
     jest.clearAllMocks();
@@ -95,21 +117,14 @@ describe('CreateEmailVerificationMessageUseCase', () => {
       save: jest.fn(),
     };
 
-    useCase = new CreateEmailVerificationMessageUseCase(
-      emailMessageRepository,
-      userRepository,
-      {
-        url: 'https://api.danfy.com',
-        nodeEnv: 'test',
-        frontendUrl: 'https://app.danfy.com',
-        csrfAllowedOrigins: 'https://app.danfy.com',
-      } as ConfigType<typeof appConfig>,
-      {
-        emailVerificationPath: '/verification-email',
-        emailVerificationTokenTtlMinutes: 15,
-        supportUrl: 'https://danfy.com/suporte',
-      } as ConfigType<typeof notificationsConfig>,
-    );
+    encryptParam = jest.fn((plaintext: string, aad: string) => `enc:v1:k1:${aad}:${plaintext.length}`);
+    paramsCipher = {
+      encrypt: encryptParam,
+      decrypt: jest.fn(),
+      isEnvelope: jest.fn(),
+    } as unknown as EmailTemplateParamsCipher;
+
+    useCase = buildUseCase(false);
   });
 
   describe('execute', () => {
@@ -137,6 +152,51 @@ describe('CreateEmailVerificationMessageUseCase', () => {
         expires_in_minutes: 15,
         support_url: 'https://danfy.com/suporte',
       });
+    });
+
+    it('persists the plaintext url and never touches the cipher while encrypted writes are disabled', async () => {
+      findByIdempotencyKey.mockResolvedValue(null);
+      findUserById.mockResolvedValue(makeUser());
+      saveEmailMessage.mockImplementation(message => Promise.resolve(message));
+
+      const result = await useCase.execute({
+        userId: 'user-1',
+        challengeId: 'challenge-1',
+        email: 'daniel@example.com',
+        token: 'raw-token',
+        deliverBefore: new Date(Date.now() + 10 * 60 * 1_000),
+      });
+
+      expect(encryptParam).not.toHaveBeenCalled();
+      expect(result.emailMessage?.templateParams.verification_url).toBe(
+        'https://app.danfy.com/verification-email?token=raw-token',
+      );
+    });
+
+    it('persists only the encrypted envelope, bound to template, version and field, when encrypted writes are enabled', async () => {
+      useCase = buildUseCase(true);
+      findByIdempotencyKey.mockResolvedValue(null);
+      findUserById.mockResolvedValue(makeUser());
+      saveEmailMessage.mockImplementation(message => Promise.resolve(message));
+
+      const result = await useCase.execute({
+        userId: 'user-1',
+        challengeId: 'challenge-1',
+        email: 'daniel@example.com',
+        token: 'raw-token',
+        deliverBefore: new Date(Date.now() + 10 * 60 * 1_000),
+      });
+
+      expect(encryptParam).toHaveBeenCalledTimes(1);
+      expect(encryptParam).toHaveBeenCalledWith(
+        'https://app.danfy.com/verification-email?token=raw-token',
+        'email-verification:1:verification_url',
+      );
+      const persisted = saveEmailMessage.mock.calls[0][0];
+      expect(persisted.templateParams.verification_url).toMatch(/^enc:v1:k1:/);
+      expect(JSON.stringify(persisted.templateParams)).not.toContain('raw-token');
+      expect(persisted.templateParams.first_name).toBe('Daniel');
+      expect(result.created).toBe(true);
     });
 
     it('returns an existing message without rebuilding the sensitive URL', async () => {
