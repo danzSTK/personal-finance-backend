@@ -22,6 +22,10 @@ import {
   SendEmailMessageJobPayload,
 } from '@/modules/notifications/infrastructure/queues/email-job.constants';
 import workerConfig from '@/config/worker.config';
+import {
+  DEPENDENCY_AVAILABILITY,
+  type IDependencyAvailability,
+} from '@/shared/resilience/dependency-availability.port';
 import type { ConfigType } from '@nestjs/config';
 
 type CountRow = { count: string };
@@ -308,8 +312,9 @@ describe('API and worker flow integration', () => {
       );
     }
 
-    const reconcilerA = new EmailMessageEnqueueReconciler(repository, producer, config);
-    const reconcilerB = new EmailMessageEnqueueReconciler(repository, producer, config);
+    const dependencies = workerContext.get<IDependencyAvailability>(DEPENDENCY_AVAILABILITY, { strict: false });
+    const reconcilerA = new EmailMessageEnqueueReconciler(repository, producer, config, dependencies);
+    const reconcilerB = new EmailMessageEnqueueReconciler(repository, producer, config, dependencies);
     await Promise.all([reconcilerA.reconcile(), reconcilerB.reconcile()]);
 
     for (const id of messageIds) {

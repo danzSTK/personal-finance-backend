@@ -12,6 +12,7 @@ import {
   OperationalAlertKeys,
   OperationalAlertSeverities,
 } from '@/shared/observability/constants/observability.constants';
+import type { IDependencyAvailability } from '@/shared/resilience/dependency-availability.port';
 import { Logger } from '@nestjs/common';
 
 describe('AssetReconcilerService', () => {
@@ -19,6 +20,8 @@ describe('AssetReconcilerService', () => {
   let mockAssetRepository: jest.Mocked<IAssetRepository>;
   let mockObjectStorage: jest.Mocked<IObjectStorage>;
   let mockConfig: WorkerConfig;
+  let isAvailable: jest.Mock;
+  let availability: IDependencyAvailability;
 
   beforeEach(() => {
     jest.useFakeTimers();
@@ -59,13 +62,16 @@ describe('AssetReconcilerService', () => {
         stalePendingUploadMs: 7200000,
       },
       shutdownTimeoutMs: 30000,
+      pollerBackoffMaxMs: 60000,
       heartbeat: {
         intervalMs: 10000,
         ttlMs: 30000,
       },
     };
 
-    service = new AssetReconcilerService(mockAssetRepository, mockObjectStorage, mockConfig);
+    isAvailable = jest.fn().mockReturnValue(true);
+    availability = { isAvailable };
+    service = new AssetReconcilerService(mockAssetRepository, mockObjectStorage, mockConfig, availability);
   });
 
   afterEach(() => {
@@ -184,9 +190,15 @@ describe('AssetReconcilerService', () => {
 
     it('dispatches CRITICAL operational alert when asset enters quarantine', async () => {
       const notify = jest.fn();
-      const serviceWithAlerts = new AssetReconcilerService(mockAssetRepository, mockObjectStorage, mockConfig, {
-        notify,
-      } as unknown as OperationalAlertService);
+      const serviceWithAlerts = new AssetReconcilerService(
+        mockAssetRepository,
+        mockObjectStorage,
+        mockConfig,
+        availability,
+        {
+          notify,
+        } as unknown as OperationalAlertService,
+      );
 
       const asset = createTestAsset(
         {
@@ -398,7 +410,52 @@ describe('AssetReconcilerService', () => {
 
       await service.reconcile();
 
-      expect(errorSpy).toHaveBeenCalledWith('Failed to execute asset reconciliation cycle', expect.any(String));
+      expect(errorSpy).toHaveBeenCalledWith({
+        event: ObservabilityLogEvents.WORKER_POLLER_FAILING,
+        poller: 'asset-reconciler',
+        consecutiveFailures: 1,
+        nextAttemptInMs: 60000,
+        errorName: 'Error',
+      });
+    });
+  });
+
+  describe('dependency gate and backoff', () => {
+    it('skips the cycle silently while PostgreSQL is unavailable', async () => {
+      const errorSpy = jest.spyOn(Logger.prototype, 'error').mockImplementation();
+      errorSpy.mockClear();
+      isAvailable.mockReturnValue(false);
+
+      await service.reconcile();
+
+      expect(isAvailable).toHaveBeenCalledWith('postgres');
+      expect(mockAssetRepository.findPendingDeletionBefore).not.toHaveBeenCalled();
+      expect(errorSpy).not.toHaveBeenCalled();
+    });
+
+    it('waits for the backoff window after a failure and logs the failure and recovery once', async () => {
+      const errorSpy = jest.spyOn(Logger.prototype, 'error').mockImplementation();
+      const logSpy = jest.spyOn(Logger.prototype, 'log').mockImplementation();
+      errorSpy.mockClear();
+      logSpy.mockClear();
+      mockAssetRepository.findPendingDeletionBefore.mockRejectedValueOnce(new Error('db down'));
+
+      await service.reconcile();
+      await service.reconcile();
+      expect(mockAssetRepository.findPendingDeletionBefore).toHaveBeenCalledTimes(1);
+
+      await jest.advanceTimersByTimeAsync(60000);
+      await service.reconcile();
+      await service.reconcile();
+
+      expect(mockAssetRepository.findPendingDeletionBefore).toHaveBeenCalledTimes(3);
+      expect(errorSpy).toHaveBeenCalledTimes(1);
+      expect(logSpy).toHaveBeenCalledTimes(1);
+      expect(logSpy).toHaveBeenCalledWith({
+        event: ObservabilityLogEvents.WORKER_POLLER_RECOVERED,
+        poller: 'asset-reconciler',
+        previousConsecutiveFailures: 1,
+      });
     });
   });
 

@@ -1,6 +1,8 @@
 import { ProcessRoles } from '@/common/models/constants/process-role.constants';
 import { bullmqRedisPasswordSchema } from '@/config/bullmq-env.schema';
+import dependencyMonitorConfig from '@/config/dependency-monitor.config';
 import fiscalNotesConfig, { fiscalNotesEnvSchema } from '@/config/fiscal-notes.config';
+import healthConfig, { healthEnvSchema } from '@/config/health.config';
 import mailConfig from '@/config/mail.config';
 import notificationsConfig, {
   decodeEmailTemplateParamsEncryptionKey,
@@ -11,6 +13,7 @@ import objectStorageConfig from '@/config/object-storage.config';
 import observabilityConfig from '@/config/observability.config';
 import queueConfig from '@/config/queue.config';
 import workerConfig from '@/config/worker.config';
+import { workerResilienceEnvSchema } from '@/config/worker-resilience-env.schema';
 import { PinoLogLevels, VALID_LOG_LEVELS } from '@/shared/observability/constants/observability.constants';
 import {
   EMAIL_VERIFICATION_MAX_COOLDOWN_SECONDS,
@@ -21,7 +24,10 @@ import { ConfigModule as NestConfigModule } from '@nestjs/config';
 import Joi from 'joi';
 import { join } from 'path';
 import appConfig from './app.config';
-import databaseConfig from './database.config';
+import databaseConfig, {
+  POSTGRES_QUERY_TIMEOUT_MARGIN_MS,
+  POSTGRES_STATEMENT_TIMEOUT_MS_BY_ROLE,
+} from './database.config';
 import googleOauthConfig from './google-oauth.config';
 import jwtConfig from './jwt.config';
 import { postgresEnvSchema } from './postgres-env.schema';
@@ -39,6 +45,29 @@ export const getWorkerConfigInvariantError = (value: Record<string, unknown>): s
 
   if (Number(value.WORKER_HEARTBEAT_INTERVAL_MS) >= Number(value.WORKER_HEARTBEAT_TTL_MS)) {
     return 'WORKER_HEARTBEAT_INTERVAL_MS must be lower than WORKER_HEARTBEAT_TTL_MS';
+  }
+
+  return null;
+};
+
+/**
+ * O cliente só deve desistir (`query_timeout`) depois que o servidor cancelaria a consulta
+ * (`statement_timeout`); caso contrário o `57014` nunca chega e o erro vira indisponibilidade.
+ * Considera os padrões por PROCESS_ROLE quando só um dos dois é informado.
+ */
+export const getPostgresTimeoutInvariantError = (value: Record<string, unknown>): string | null => {
+  const role = value.PROCESS_ROLE === ProcessRoles.WORKER ? ProcessRoles.WORKER : ProcessRoles.API;
+  const statementTimeoutMs =
+    value.POSTGRES_STATEMENT_TIMEOUT_MS === undefined
+      ? POSTGRES_STATEMENT_TIMEOUT_MS_BY_ROLE[role]
+      : Number(value.POSTGRES_STATEMENT_TIMEOUT_MS);
+  const queryTimeoutMs =
+    value.POSTGRES_QUERY_TIMEOUT_MS === undefined
+      ? statementTimeoutMs + POSTGRES_QUERY_TIMEOUT_MARGIN_MS
+      : Number(value.POSTGRES_QUERY_TIMEOUT_MS);
+
+  if (queryTimeoutMs <= statementTimeoutMs) {
+    return `POSTGRES_QUERY_TIMEOUT_MS (${queryTimeoutMs}) must be greater than POSTGRES_STATEMENT_TIMEOUT_MS (${statementTimeoutMs})`;
   }
 
   return null;
@@ -116,14 +145,18 @@ export const getEmailTemplateParamsEncryptionConfigInvariantError = (value: Reco
         notificationsConfig,
         queueConfig,
         workerConfig,
+        dependencyMonitorConfig,
         observabilityConfig,
         fiscalNotesConfig,
+        healthConfig,
       ],
       envFilePath: join(process.cwd(), '..', '.env'),
       isGlobal: true,
       validationSchema: Joi.object({
         PROCESS_ROLE: Joi.string().valid(ProcessRoles.API, ProcessRoles.WORKER).default(ProcessRoles.API),
         ...postgresEnvSchema,
+        ...workerResilienceEnvSchema,
+        ...healthEnvSchema,
         ...fiscalNotesEnvSchema,
 
         JWT_ACCESS_SECRET: Joi.when('PROCESS_ROLE', {
@@ -404,6 +437,11 @@ export const getEmailTemplateParamsEncryptionConfigInvariantError = (value: Reco
         const paramsEncryptionInvariantError = getEmailTemplateParamsEncryptionConfigInvariantError(value);
         if (paramsEncryptionInvariantError) {
           return helpers.message({ custom: paramsEncryptionInvariantError });
+        }
+
+        const postgresTimeoutInvariantError = getPostgresTimeoutInvariantError(value);
+        if (postgresTimeoutInvariantError) {
+          return helpers.message({ custom: postgresTimeoutInvariantError });
         }
 
         const invariantError = getWorkerConfigInvariantError(value);

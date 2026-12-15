@@ -1,6 +1,8 @@
 import queueConfig from '@/config/queue.config';
 import workerConfig from '@/config/worker.config';
 import { BullmqOperationalRedisService } from '@/shared/jobs/bullmq-operational-redis.service';
+import { PollerBackoff, WorkerPollerNames } from '@/shared/resilience/poller-backoff';
+import { reportPollerFailure, reportPollerSuccess } from '@/shared/resilience/poller-backoff-reporter';
 import { BeforeApplicationShutdown, Inject, Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import type { ConfigType } from '@nestjs/config';
 import { getWorkerHeartbeatKey } from '@/app/worker/operations/worker-instance';
@@ -10,6 +12,8 @@ export class WorkerHeartbeatService implements OnModuleInit, BeforeApplicationSh
   private readonly logger = new Logger(WorkerHeartbeatService.name);
   private readonly heartbeatKey: string;
   private interval: NodeJS.Timeout | null = null;
+  // Sem espera adicional: o backoff aqui só controla o log por transição (primeira falha / primeira recuperação).
+  private readonly writeState: PollerBackoff;
 
   constructor(
     private readonly redis: BullmqOperationalRedisService,
@@ -18,6 +22,7 @@ export class WorkerHeartbeatService implements OnModuleInit, BeforeApplicationSh
     private readonly config: ConfigType<typeof workerConfig>,
   ) {
     this.heartbeatKey = getWorkerHeartbeatKey(queue);
+    this.writeState = new PollerBackoff(this.config.heartbeat.intervalMs, this.config.heartbeat.intervalMs);
   }
 
   onModuleInit(): void {
@@ -40,13 +45,12 @@ export class WorkerHeartbeatService implements OnModuleInit, BeforeApplicationSh
   }
 
   private async writeHeartbeat(): Promise<void> {
+    const cycleStartedAt = Date.now();
     try {
       await this.redis.setWithTtl(this.heartbeatKey, new Date().toISOString(), this.config.heartbeat.ttlMs);
+      reportPollerSuccess(this.logger, this.writeState, WorkerPollerNames.WORKER_HEARTBEAT);
     } catch (error) {
-      this.logger.error(
-        `Failed to write worker heartbeat. key=${this.heartbeatKey}`,
-        error instanceof Error ? error.stack : String(error),
-      );
+      reportPollerFailure(this.logger, this.writeState, WorkerPollerNames.WORKER_HEARTBEAT, error, cycleStartedAt);
     }
   }
 }

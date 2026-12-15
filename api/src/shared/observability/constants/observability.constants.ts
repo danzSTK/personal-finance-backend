@@ -54,13 +54,28 @@ export const ObservabilityLogEvents = {
   OPERATIONAL_ALERT_DELIVERY_FAILED: 'OPERATIONAL_ALERT_DELIVERY_FAILED',
   OPERATIONAL_ALERT_COOLDOWN_REDIS_ERROR: 'OPERATIONAL_ALERT_COOLDOWN_REDIS_ERROR',
   METRIC_RECORDED: 'METRIC_RECORDED',
+  BOOTSTRAP_FAILED: 'BOOTSTRAP_FAILED',
+  DEPENDENCY_UNAVAILABLE: 'DEPENDENCY_UNAVAILABLE',
+  DEPENDENCY_RECOVERED: 'DEPENDENCY_RECOVERED',
+  WORKER_POLLER_FAILING: 'WORKER_POLLER_FAILING',
+  WORKER_POLLER_RECOVERED: 'WORKER_POLLER_RECOVERED',
 } as const;
+
+/** Dependências externas observadas pelo monitor do worker (fonte única do alerta de dependência). */
+export const MonitoredDependencies = {
+  POSTGRES: 'postgres',
+  REDIS_CACHE: 'redis-cache',
+  REDIS_BULLMQ: 'redis-bullmq',
+} as const;
+
+export type MonitoredDependency = (typeof MonitoredDependencies)[keyof typeof MonitoredDependencies];
 
 export const UNMATCHED_ROUTE = 'UNMATCHED_ROUTE';
 
 export const OperationalAlertKeys = {
   http500: (method: string, normalizedRoute: string): string => `api:http-500:${method}:${normalizedRoute}`,
   assetQuarantine: (assetId: string): string => `worker:asset-reconciler:quarantine:${assetId}`,
+  dependency: (dependency: MonitoredDependency): string => `worker:dependency:${dependency}`,
 } as const;
 
 export const EnvironmentLabels = {

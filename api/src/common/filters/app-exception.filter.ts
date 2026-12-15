@@ -3,6 +3,7 @@ import { CategoryErrorCodes } from '@/modules/categories/application/errors';
 import { FiscalNoteErrorCodes } from '@/modules/fiscal-notes/domain/constants/fiscal-notes.constants';
 import { EmailMessageFailureCode } from '@/modules/notifications/domain/constants/email-message.constants';
 import { TRANSACTION_TYPE_DOES_NOT_SUPPORT_FISCAL_NOTE_CODE } from '@/modules/transactions/domain/errors';
+import { isDatabaseUnavailableError } from '@/database/postgres/is-database-unavailable-error';
 import { ApplicationError, RetryAfterApplicationError } from '@/shared/application';
 import { DomainError } from '@/shared/domain';
 import { OperationalAlertService } from '@/shared/observability/alerts/operational-alert.service';
@@ -17,6 +18,10 @@ import { ArgumentsHost, Catch, ExceptionFilter, HttpException, HttpStatus, Logge
 import { Request, Response } from 'express';
 
 const INTERNAL_SERVER_ERROR_CODE = 'INTERNAL_SERVER_ERROR';
+export const DATABASE_UNAVAILABLE_CODE = 'DATABASE_UNAVAILABLE';
+export const SERVICE_UNAVAILABLE_CODE = 'SERVICE_UNAVAILABLE';
+const DATABASE_UNAVAILABLE_MESSAGE = 'Service temporarily unavailable.';
+const DATABASE_UNAVAILABLE_RETRY_AFTER_SECONDS = 5;
 const RETRY_AFTER_HEADER = 'Retry-After';
 
 type ErrorDetails = Record<string, unknown> | null;
@@ -34,7 +39,8 @@ interface HttpExceptionResponseBody {
   statusCode?: number;
   code?: string;
   message?: string | string[];
-  error?: string;
+  // Corpos de terceiros (ex.: Terminus) trazem `error` como objeto; só texto é usado.
+  error?: unknown;
   details?: ErrorDetails;
 }
 
@@ -76,6 +82,8 @@ function resolveExposedClientErrorStatus(exception: unknown): number | null {
 
 const ERROR_STATUS_BY_CODE: Record<string, HttpStatus> = {
   AVATAR_FILE_TOO_LARGE: HttpStatus.PAYLOAD_TOO_LARGE,
+  [DATABASE_UNAVAILABLE_CODE]: HttpStatus.SERVICE_UNAVAILABLE,
+  [SERVICE_UNAVAILABLE_CODE]: HttpStatus.SERVICE_UNAVAILABLE,
   AVATAR_UPLOAD_FAILED: HttpStatus.SERVICE_UNAVAILABLE,
   ACCOUNT_ALREADY_DEFAULT: HttpStatus.CONFLICT,
   ACCOUNT_ARCHIVED: HttpStatus.CONFLICT,
@@ -253,6 +261,8 @@ export class AppExceptionFilter implements ExceptionFilter {
 
     if (exception instanceof RetryAfterApplicationError) {
       response.setHeader(RETRY_AFTER_HEADER, String(exception.retryAfterSeconds));
+    } else if (errorResponse.code === DATABASE_UNAVAILABLE_CODE) {
+      response.setHeader(RETRY_AFTER_HEADER, String(DATABASE_UNAVAILABLE_RETRY_AFTER_SECONDS));
     }
 
     response.status(errorResponse.statusCode).json(errorResponse);
@@ -283,6 +293,16 @@ export class AppExceptionFilter implements ExceptionFilter {
       });
     }
 
+    // Banco indisponível: 503 sem log por requisição nem alerta (o monitor do worker é a fonte do alerta).
+    if (isDatabaseUnavailableError(exception)) {
+      return this.createResponse({
+        statusCode: HttpStatus.SERVICE_UNAVAILABLE,
+        code: DATABASE_UNAVAILABLE_CODE,
+        message: DATABASE_UNAVAILABLE_MESSAGE,
+        request,
+      });
+    }
+
     return this.createResponse({
       statusCode: HttpStatus.INTERNAL_SERVER_ERROR,
       code: INTERNAL_SERVER_ERROR_CODE,
@@ -295,12 +315,15 @@ export class AppExceptionFilter implements ExceptionFilter {
     const statusCode = exception.getStatus();
     const body = this.normalizeHttpExceptionBody(exception.getResponse());
     const validationMessages = Array.isArray(body.message) ? body.message : null;
+    const errorLabel = typeof body.error === 'string' ? body.error : undefined;
+    // Corpo de terceiros (`error` não textual, ex.: Terminus) pode carregar mensagens internas: não repassar `details`.
+    const isForeignBody = body.error !== undefined && errorLabel === undefined;
 
     return this.createResponse({
       statusCode,
-      code: body.code ?? this.toErrorCode(body.error ?? HttpStatus[statusCode] ?? 'HTTP_ERROR'),
+      code: body.code ?? this.toErrorCode(errorLabel ?? HttpStatus[statusCode] ?? 'HTTP_ERROR'),
       message: this.getHttpExceptionMessage(body, exception),
-      details: body.details ?? (validationMessages ? { messages: validationMessages } : null),
+      details: isForeignBody ? null : (body.details ?? (validationMessages ? { messages: validationMessages } : null)),
       request,
     });
   }
@@ -322,7 +345,7 @@ export class AppExceptionFilter implements ExceptionFilter {
       return 'Request validation failed.';
     }
 
-    if (body.error) {
+    if (typeof body.error === 'string' && body.error.length > 0) {
       return body.error;
     }
 

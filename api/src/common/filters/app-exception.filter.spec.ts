@@ -42,7 +42,8 @@ import {
   PasswordChangeBlockedError,
   PasswordChangeStateUnavailableError,
 } from '@/modules/auth/application/errors';
-import { ArgumentsHost, BadRequestException, Logger } from '@nestjs/common';
+import { ArgumentsHost, BadRequestException, HttpException, Logger, ServiceUnavailableException } from '@nestjs/common';
+import { QueryFailedError } from 'typeorm';
 import { MailError } from '@/shared/mail/errors';
 import { OperationalAlertService } from '@/shared/observability/alerts/operational-alert.service';
 import {
@@ -662,6 +663,139 @@ describe('AppExceptionFilter', () => {
           }),
         );
       }
+    });
+
+    describe('database availability', () => {
+      let errorSpy: jest.SpyInstance;
+      let notify: jest.Mock;
+      let filter: AppExceptionFilter;
+
+      beforeEach(() => {
+        errorSpy = jest.spyOn(Logger.prototype, 'error').mockImplementation();
+        notify = jest.fn();
+        filter = new AppExceptionFilter({ notify } as unknown as OperationalAlertService);
+      });
+
+      afterEach(() => {
+        errorSpy.mockRestore();
+      });
+
+      it.each([
+        ['a pool connection timeout', new Error('timeout exceeded when trying to connect')],
+        [
+          'a QueryFailedError wrapping a connection refusal',
+          new QueryFailedError(
+            'SELECT 1',
+            [],
+            Object.assign(new Error('connect ECONNREFUSED 10.0.0.5:5432'), { code: 'ECONNREFUSED' }),
+          ),
+        ],
+        [
+          'a cause chain ending in a terminated connection',
+          new Error('wrapper', { cause: new Error('Connection terminated unexpectedly') }),
+        ],
+      ])('answers 503 DATABASE_UNAVAILABLE without log or alert for %s', (_label, error) => {
+        filter.catch(error, host);
+
+        expect(response.status).toHaveBeenCalledWith(503);
+        expect(response.setHeader).toHaveBeenCalledWith('Retry-After', '5');
+        expect(response.json).toHaveBeenCalledWith(
+          expect.objectContaining({
+            statusCode: 503,
+            code: 'DATABASE_UNAVAILABLE',
+            message: 'Service temporarily unavailable.',
+            details: null,
+          }),
+        );
+        expect(errorSpy).not.toHaveBeenCalled();
+        expect(notify).not.toHaveBeenCalled();
+      });
+
+      it('never exposes driver details in the 503 body', () => {
+        filter.catch(
+          new QueryFailedError(
+            'SELECT 1',
+            [],
+            Object.assign(new Error('connect ECONNREFUSED 10.0.0.5:5432'), { code: 'ECONNREFUSED' }),
+          ),
+          host,
+        );
+
+        const body = JSON.stringify((response.json.mock.calls[0] as unknown[])[0]);
+        expect(body).not.toContain('10.0.0.5');
+        expect(body).not.toContain('ECONNREFUSED');
+      });
+
+      it('keeps 57014 (statement_timeout) as 500 with log and CRITICAL alert', () => {
+        const slowQuery = new QueryFailedError(
+          'SELECT pg_sleep(60)',
+          [],
+          Object.assign(new Error('canceling statement due to statement timeout'), { code: '57014' }),
+        );
+
+        filter.catch(slowQuery, host);
+
+        expect(response.status).toHaveBeenCalledWith(500);
+        expect(response.setHeader).not.toHaveBeenCalled();
+        expect(errorSpy).toHaveBeenCalledTimes(1);
+        expect(notify).toHaveBeenCalledWith(expect.objectContaining({ severity: OperationalAlertSeverities.CRITICAL }));
+      });
+
+      it('keeps ordinary query failures as 500', () => {
+        filter.catch(
+          new QueryFailedError('INSERT', [], Object.assign(new Error('duplicate key'), { code: '23505' })),
+          host,
+        );
+
+        expect(response.status).toHaveBeenCalledWith(500);
+        expect(notify).toHaveBeenCalledTimes(1);
+      });
+    });
+
+    describe('HttpException bodies with a non textual error', () => {
+      it('maps a Terminus style ServiceUnavailableException to 503 SERVICE_UNAVAILABLE without crashing or leaking details', () => {
+        const errorSpy = jest.spyOn(Logger.prototype, 'error').mockImplementation();
+        const notify = jest.fn();
+        const filter = new AppExceptionFilter({ notify } as unknown as OperationalAlertService);
+        const terminusBody = {
+          status: 'error',
+          info: {},
+          error: { postgres: { status: 'down', message: 'connect ECONNREFUSED 10.0.0.5:5432' } },
+          details: { postgres: { status: 'down', message: 'connect ECONNREFUSED 10.0.0.5:5432' } },
+        };
+
+        filter.catch(new ServiceUnavailableException(terminusBody), host);
+
+        expect(response.status).toHaveBeenCalledWith(503);
+        expect(response.json).toHaveBeenCalledWith(
+          expect.objectContaining({ statusCode: 503, code: 'SERVICE_UNAVAILABLE', details: null }),
+        );
+        expect(JSON.stringify((response.json.mock.calls[0] as unknown[])[0])).not.toContain('10.0.0.5');
+        expect(errorSpy).not.toHaveBeenCalled();
+        expect(notify).not.toHaveBeenCalled();
+        errorSpy.mockRestore();
+      });
+
+      it('uses the HTTP status code when error is an object on any status', () => {
+        const filter = new AppExceptionFilter();
+
+        filter.catch(new HttpException({ error: { nested: true }, message: 'Nope' }, 409), host);
+
+        expect(response.status).toHaveBeenCalledWith(409);
+        expect(response.json).toHaveBeenCalledWith(
+          expect.objectContaining({ statusCode: 409, code: 'CONFLICT', message: 'Nope' }),
+        );
+      });
+
+      it('keeps a textual error as the code source', () => {
+        const filter = new AppExceptionFilter();
+
+        filter.catch(new ServiceUnavailableException('Try later'), host);
+
+        expect(response.json).toHaveBeenCalledWith(
+          expect.objectContaining({ code: 'SERVICE_UNAVAILABLE', message: 'Try later' }),
+        );
+      });
     });
   });
 });

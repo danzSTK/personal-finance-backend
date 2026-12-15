@@ -64,18 +64,39 @@ describe('WorkerHeartbeatService', () => {
     expect(setWithTtl).toHaveBeenCalledTimes(1);
   });
 
-  it('keeps the worker alive when Redis temporarily rejects a heartbeat', async () => {
+  it('keeps the worker alive and logs only the first failure and the recovery of a heartbeat streak', async () => {
     const error = jest.spyOn(Logger.prototype, 'error').mockImplementation();
-    setWithTtl.mockRejectedValueOnce(new Error('redis unavailable'));
+    const log = jest.spyOn(Logger.prototype, 'log').mockImplementation();
+    setWithTtl
+      .mockRejectedValueOnce(new Error('redis unavailable'))
+      .mockRejectedValueOnce(new Error('redis unavailable'))
+      .mockRejectedValueOnce(new Error('redis unavailable'));
     const service = new WorkerHeartbeatService(redis, queue, config);
 
     expect(() => service.onModuleInit()).not.toThrow();
     await jest.advanceTimersByTimeAsync(0);
 
-    expect(error).toHaveBeenCalledWith(
-      'Failed to write worker heartbeat. key=danfy-test:worker:heartbeat:worker-1',
-      expect.stringContaining('redis unavailable'),
-    );
+    expect(error).toHaveBeenCalledTimes(1);
+    expect(error).toHaveBeenCalledWith({
+      event: 'WORKER_POLLER_FAILING',
+      poller: 'worker-heartbeat',
+      consecutiveFailures: 1,
+      nextAttemptInMs: 1_000,
+      errorName: 'Error',
+    });
+
+    await jest.advanceTimersByTimeAsync(2_000);
+    expect(setWithTtl).toHaveBeenCalledTimes(3);
+    expect(error).toHaveBeenCalledTimes(1);
+
+    await jest.advanceTimersByTimeAsync(2_000);
+    expect(setWithTtl).toHaveBeenCalledTimes(5);
+    expect(log).toHaveBeenCalledTimes(1);
+    expect(log).toHaveBeenCalledWith({
+      event: 'WORKER_POLLER_RECOVERED',
+      poller: 'worker-heartbeat',
+      previousConsecutiveFailures: 3,
+    });
     await service.beforeApplicationShutdown();
   });
 });

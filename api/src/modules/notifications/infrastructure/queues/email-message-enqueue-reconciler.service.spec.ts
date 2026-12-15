@@ -1,6 +1,7 @@
 import { WorkerConfig } from '@/config/worker.config';
 import { EmailJobQueueProducer } from '@/modules/notifications/application/queues/email-job-queue-producer.port';
 import { IEmailMessageRepository } from '@/modules/notifications/domain/repositories/email-message.repository.interface';
+import type { IDependencyAvailability } from '@/shared/resilience/dependency-availability.port';
 import { Logger } from '@nestjs/common';
 import { EmailMessageEnqueueReconciler } from './email-message-enqueue-reconciler.service';
 
@@ -11,20 +12,24 @@ describe('EmailMessageEnqueueReconciler', () => {
       batchSize: 100,
       staleAfterMs: 30_000,
     },
+    pollerBackoffMaxMs: 60_000,
   } as WorkerConfig;
 
   let findReenqueuableBefore: jest.MockedFunction<IEmailMessageRepository['findReenqueuableBefore']>;
   let enqueueEmailMessage: jest.MockedFunction<EmailJobQueueProducer['enqueueEmailMessage']>;
+  let isAvailable: jest.Mock;
   let reconciler: EmailMessageEnqueueReconciler;
 
   beforeEach(() => {
     jest.clearAllMocks();
     findReenqueuableBefore = jest.fn();
     enqueueEmailMessage = jest.fn();
+    isAvailable = jest.fn().mockReturnValue(true);
     reconciler = new EmailMessageEnqueueReconciler(
       { findReenqueuableBefore } as unknown as IEmailMessageRepository,
       { enqueueEmailMessage } as EmailJobQueueProducer,
       config,
+      { isAvailable } as IDependencyAvailability,
     );
   });
 
@@ -55,6 +60,53 @@ describe('EmailMessageEnqueueReconciler', () => {
     await expect(reconciler.reconcile()).resolves.toBeUndefined();
 
     expect(enqueueEmailMessage).not.toHaveBeenCalled();
-    expect(loggerError).toHaveBeenCalledWith('Failed to reconcile email message batch', error.stack);
+    expect(loggerError).toHaveBeenCalledWith({
+      event: 'WORKER_POLLER_FAILING',
+      poller: 'email-reconciler',
+      consecutiveFailures: 1,
+      nextAttemptInMs: 60_000,
+      errorName: 'Error',
+    });
+  });
+
+  it('skips the cycle silently while PostgreSQL is unavailable', async () => {
+    const loggerError = jest.spyOn(Logger.prototype, 'error').mockImplementation();
+    isAvailable.mockReturnValue(false);
+
+    await reconciler.reconcile();
+
+    expect(isAvailable).toHaveBeenCalledWith('postgres');
+    expect(findReenqueuableBefore).not.toHaveBeenCalled();
+    expect(loggerError).not.toHaveBeenCalled();
+  });
+
+  describe('backoff', () => {
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    it('waits before retrying after a failure and logs the failure and the recovery once', async () => {
+      jest.useFakeTimers();
+      const loggerError = jest.spyOn(Logger.prototype, 'error').mockImplementation();
+      const loggerLog = jest.spyOn(Logger.prototype, 'log').mockImplementation();
+      findReenqueuableBefore.mockRejectedValueOnce(new Error('postgres unavailable')).mockResolvedValue([]);
+
+      await reconciler.reconcile();
+      await reconciler.reconcile();
+      expect(findReenqueuableBefore).toHaveBeenCalledTimes(1);
+
+      await jest.advanceTimersByTimeAsync(60_000);
+      await reconciler.reconcile();
+      await reconciler.reconcile();
+
+      expect(findReenqueuableBefore).toHaveBeenCalledTimes(3);
+      expect(loggerError).toHaveBeenCalledTimes(1);
+      expect(loggerLog).toHaveBeenCalledTimes(1);
+      expect(loggerLog).toHaveBeenCalledWith({
+        event: 'WORKER_POLLER_RECOVERED',
+        poller: 'email-reconciler',
+        previousConsecutiveFailures: 1,
+      });
+    });
   });
 });
