@@ -2,7 +2,7 @@
 area: platform
 type: reference
 status: current
-last_reviewed: 2026-11-30
+last_reviewed: 2026-12-15
 related:
   - ./getting-started.md
   - ./deploy.md
@@ -59,6 +59,22 @@ O serviço Compose do worker e os scripts `start:worker:*` definem `PROCESS_ROLE
 | `POSTGRES_PASSWORD` | Obrigatória | —       | senha da conexão                                     |
 | `POSTGRES_DB`       | Obrigatória | —       | banco de dados da aplicação e outbox                 |
 | `POSTGRES_SSL`      | Opcional    | —       | `true` ou `false`; força ou desliga o TLS da conexão |
+
+#### Pool, timeouts e retry de boot do PostgreSQL
+
+Todas opcionais, lidas somente via `ConfigService`; os defaults (por `PROCESS_ROLE`) são aplicados em `api/src/config/database.config.ts`. `POSTGRES_QUERY_TIMEOUT_MS` deve ser **maior** que o `statement_timeout` efetivo do processo; caso contrário o boot falha. Valem para API e worker (`createPostgresOptions`); a CLI de migrations (`data-source.ts`) **não** herda estes limites. Explicação do comportamento em [Monitoramento de dependências](./platform/observability/flows/dependency-monitoring.md).
+
+| Variável                           | Regra   | Default                       | Processo | Uso                                                                                                      |
+| ---------------------------------- | ------- | ----------------------------- | -------- | -------------------------------------------------------------------------------------------------------- |
+| `POSTGRES_POOL_MAX`                | Default | `10`                          | ambos    | máximo de conexões do pool `pg`                                                                          |
+| `POSTGRES_CONNECTION_TIMEOUT_MS`   | Default | `5000`                        | ambos    | espera máxima para abrir conexão ou obter uma livre do pool                                              |
+| `POSTGRES_IDLE_TIMEOUT_MS`         | Default | `10000`                       | ambos    | tempo até fechar uma conexão ociosa                                                                      |
+| `POSTGRES_STATEMENT_TIMEOUT_MS`    | Default | API `30000` / worker `60000`  | ambos    | `statement_timeout` definido em toda sessão (por `PROCESS_ROLE`)                                         |
+| `POSTGRES_QUERY_TIMEOUT_MS`        | Default | `POSTGRES_STATEMENT_TIMEOUT_MS` + `5000` | ambos | tempo após o qual o cliente desiste da resposta; deve ser maior que o statement timeout efetivo |
+| `POSTGRES_CONNECT_RETRY_ATTEMPTS`  | Default | `10`                          | ambos    | tentativas de conexão no boot; esgotadas, registra `BOOTSTRAP_FAILED` e encerra com código `1`          |
+| `POSTGRES_CONNECT_RETRY_DELAY_MS`  | Default | `3000`                        | ambos    | intervalo entre as tentativas de conexão no boot                                                         |
+
+Toda sessão também usa `keepAlive` e `application_name` `danfy-api` ou `danfy-worker`.
 
 Sem `POSTGRES_SSL`, a aplicação e a CLI de migrations usam TLS (com `rejectUnauthorized: false`) somente quando `NODE_ENV=production`. Um valor explícito prevalece sobre esse padrão em qualquer ambiente, e valores diferentes de `true` e `false` impedem o início do processo. Em produção, o Compose fixa `POSTGRES_SSL=false` porque o PostgreSQL roda na rede interna `app-network`; consulte [`deploy.md`](./deploy.md).
 
@@ -184,6 +200,14 @@ As variáveis marcadas como condicionais abaixo são obrigatórias quando `PROCE
 
 Use secrets JWT diferentes e aleatórios. Em produção, as callbacks precisam coincidir exatamente com as URIs autorizadas no Google Cloud Console.
 
+### Readiness
+
+| Variável                       | Regra   | Default | Uso                                                                                                  |
+| ------------------------------ | ------- | ------- | ---------------------------------------------------------------------------------------------------- |
+| `HEALTH_READINESS_CACHE_TTL_MS` | Default | `5000`  | tempo de cache do resultado de `GET /health/readiness`; chamadas simultâneas compartilham a verificação |
+
+Veja [Deploy](./deploy.md#7-health-checks).
+
 ### Rate limiting
 
 | Variável                           | Regra    | Default | Uso                              |
@@ -248,6 +272,18 @@ O bootstrap rejeita configurações que violem estas relações:
 - `OUTBOX_CONCURRENCY <= OUTBOX_BATCH_SIZE`;
 - `WORKER_HEARTBEAT_INTERVAL_MS < WORKER_HEARTBEAT_TTL_MS`.
 
+### Monitor de dependências e backoff dos pollers
+
+Somente worker; todas opcionais e validadas no Joi. Veja [Monitor de dependências e backoff](./platform/workers/dependency-monitor-and-poller-backoff.md).
+
+| Variável                                | Regra   | Default | Uso                                                                                  |
+| --------------------------------------- | ------- | ------- | ------------------------------------------------------------------------------------ |
+| `DEPENDENCY_MONITOR_INTERVAL_MS`        | Default | `15000` | intervalo entre ciclos de sonda de PostgreSQL, Redis de cache e Redis do BullMQ      |
+| `DEPENDENCY_MONITOR_PROBE_TIMEOUT_MS`   | Default | `2000`  | limite de cada sonda (`SELECT 1` / `PING`)                                           |
+| `DEPENDENCY_MONITOR_FAILURE_THRESHOLD`  | Default | `3`     | falhas seguidas para a dependência ir a `DOWN` (um alerta `CRITICAL`)                |
+| `DEPENDENCY_MONITOR_RECOVERY_THRESHOLD` | Default | `2`     | sucessos seguidos para voltar a `UP` (um alerta `RESOLVED`)                          |
+| `WORKER_POLLER_BACKOFF_MAX_MS`          | Default | `60000` | teto do backoff exponencial dos pollers após falhas seguidas                         |
+
 ### E-mail transacional
 
 | Variável                                       | Regra       | Default                    | Uso                                             |
@@ -283,8 +319,8 @@ em `email_messages`.
 
 Na revisão desta referência:
 
-- o schema Joi declarou 86 variáveis;
-- as 86 variáveis aparecem em `.env.exemple`;
+- o schema Joi declarou 99 variáveis;
+- as 99 variáveis aparecem em `.env.exemple` (as novas opcionais de pool, readiness e monitor, comentadas com o default);
 - `.env.exemple` contém ainda `APP_VERSION` e `WORKER_INSTANCE_ID`, consumidas fora do schema;
 - nenhuma variável exigida pelo Joi ficou ausente;
 - os sete campos obrigatórios do Cloudflare R2 estão presentes;

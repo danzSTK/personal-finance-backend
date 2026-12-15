@@ -196,6 +196,25 @@ Regras:
 
 Sem `request.route` (rota não casada ou erro antes do roteamento), o log `UNHANDLED_HTTP_EXCEPTION` e a `alertKey` de `500` usam a constante `UNMATCHED_ROUTE`, nunca o path bruto da request. Veja [Métricas e alertas](../platform/observability/concepts/metrics-and-alerts.md).
 
+### Indisponibilidade Do PostgreSQL
+
+Erro classificado como indisponibilidade do PostgreSQL (SQLSTATE `08000`, `08001`, `08003`, `08004`, `08006`, `57P01`, `57P02`, `57P03`, `53300`; erros de rede como `ECONNREFUSED`, `ECONNRESET`, `ETIMEDOUT`, `EHOSTUNREACH`, `ENETUNREACH`, `ENOTFOUND`, `EAI_AGAIN`, `EPIPE`; mensagens de timeout de conexão, conexão encerrada e query read timeout do `pg`/`pg-pool`, inclusive embrulhados em `QueryFailedError.driverError`) é respondido pelo filtro como:
+
+| Situação | Status | `code` |
+| --- | ---: | --- |
+| Banco indisponível | `503` | `DATABASE_UNAVAILABLE` |
+| `HttpException` `ServiceUnavailableException` (ex.: Terminus) | `503` | `SERVICE_UNAVAILABLE` |
+
+Regras:
+
+- mensagem fixa `Service temporarily unavailable.`, header `Retry-After: 5` e `details: null`; nada do driver é refletido;
+- sem log `UNHANDLED_HTTP_EXCEPTION` e **sem alerta por rota**: o alerta de dependência é emitido uma única vez pelo monitor do worker (`worker:dependency:postgres`); veja [Camadas de alerta](../platform/observability/concepts/alerting-layers.md);
+- `57014` (query cancelada por `statement_timeout`) **não** é indisponibilidade: continua `500 INTERNAL_SERVER_ERROR` com log e alerta, pois indica consulta lenta;
+- `HttpException` cujo corpo traga `error` não textual nunca derruba o filtro: o `code` vem do status HTTP (`ServiceUnavailableException` → `SERVICE_UNAVAILABLE`);
+- `GET /health/readiness` devolve `503` com o corpo próprio da readiness (`object: 'health.readiness'`), descrito em [Deploy](../deploy.md).
+
+Os códigos `DATABASE_UNAVAILABLE` e `SERVICE_UNAVAILABLE` estão no [Error contract](../integrations/errors.md), com a orientação ao frontend (mensagem temporária e nova tentativa).
+
 ## Onde Criar Um Novo Erro
 
 | Situação | Classe | Pasta |

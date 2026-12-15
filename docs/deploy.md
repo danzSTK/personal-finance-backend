@@ -2,7 +2,7 @@
 area: operations
 type: runbook
 status: current
-last_reviewed: 2026-11-30
+last_reviewed: 2026-12-15
 related:
   - ./platform/ci-cd/README.md
   - ./platform/workers/README.md
@@ -334,7 +334,7 @@ Nunca armazene a chave privada no Git. Acompanhe a validade do certificado e pla
 
 ## 7. Health Checks
 
-A API expõe dois endpoints de verificação de saúde, **sem autenticação** e excluídos do rate limiting:
+A API expõe dois endpoints de verificação de saúde, **sem autenticação** e excluídos do rate limiting. Ambos continuam públicos de propósito: o CD valida a readiness pela URL pública e o heartbeat externo os chama a cada minuto (o custo é limitado pelo cache da readiness).
 
 ### `GET /health/liveness`
 
@@ -354,30 +354,42 @@ Resposta esperada (`200 OK`):
 
 Verifica se a aplicação está **pronta para receber tráfego**. Checa ativamente:
 
-- Conectividade com o **PostgreSQL** (ping com timeout de 300ms)
+- Conectividade com o **PostgreSQL** (`SELECT 1`, limite de 1 s)
+- Conectividade com o **Redis** (`PING`, limite de 1 s)
 - Uso de **memória heap** da API (limite: 300 MB)
-- Conectividade com o **Redis**
 
 ```bash
 curl https://seu-dominio.com/health/readiness
 ```
 
-Resposta esperada (`200 OK`) quando tudo está saudável:
+Corpo e status (sempre o mesmo formato, sem mensagens de erro, endereços, portas ou credenciais):
 
 ```json
 {
+  "object": "health.readiness",
   "status": "ok",
-  "info": {
-    "postgres": { "status": "up" },
-    "memory_heap": { "status": "up" },
-    "redis": { "status": "up" }
+  "checks": {
+    "postgres": "up",
+    "redis": "up",
+    "memory_heap": "up"
   }
 }
 ```
 
-Se qualquer dependência falhar, o endpoint retorna `503 Service Unavailable` com detalhes do componente que falhou.
+| Situação | Status HTTP | `status` | `checks` |
+| --- | ---: | --- | --- |
+| Todas as verificações passam | `200` | `ok` | todos `up` |
+| Qualquer verificação falha | `503` | `error` | o componente que falhou fica `down`; os demais mantêm o resultado |
 
-> Use o **liveness** para configurar o health check do NGINX ou de um monitor de uptime. Use o **readiness** para diagnosticar problemas de conectividade entre os serviços.
+Semântica:
+
+- O `503` é estável e usa o mesmo corpo do `200`; indisponibilidade da readiness não gera log `UNHANDLED_HTTP_EXCEPTION` nem alerta.
+- O resultado fica em **cache de 5 s** (`HEALTH_READINESS_CACHE_TTL_MS`) e chamadas simultâneas sem cache válido compartilham a mesma verificação; 100 chamadas em 1 s geram no máximo uma verificação real.
+- A rota continua **pública** porque o CD valida a readiness externamente; o heartbeat externo da VM a consulta a cada minuto via `127.0.0.1`. Veja [Inventário de ferramentas](./platform/observability/reference/tooling.md).
+- O liveness não muda.
+- Outras rotas que dependem do PostgreSQL respondem `503 DATABASE_UNAVAILABLE` (com `Retry-After: 5`) quando o banco está indisponível; o [alerta de dependência](./platform/observability/flows/dependency-monitoring.md) vem do worker.
+
+> Use o **liveness** para configurar o health check do NGINX ou de um monitor de uptime. Use o **readiness** para validar o deploy e diagnosticar conectividade entre os serviços; para identificar a causa de uma falha, consulte os logs e o [runbook de dependência fora](./platform/observability/flows/runbook-dependency-down.md).
 
 ### Worker
 

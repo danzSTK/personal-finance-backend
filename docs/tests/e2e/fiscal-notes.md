@@ -25,7 +25,7 @@
 ## Composição
 
 - Componentes reais: aplicação NestJS com `FiscalNotesController`, `TransactionFiscalNoteController`, `TransactionsController`, `HealthController`, `ValidationPipe` global (`createValidationException`), `AppExceptionFilter` e Supertest.
-- Componentes mockados: todos os use cases de `fiscal-notes` e `transactions`, `HealthCheckService`, indicadores de health (`TypeOrmHealthIndicator`, `MemoryHealthIndicator`, `RedisHealthIndicator`) e `TestSessionGuard` como `APP_GUARD` sintético.
+- Componentes mockados: todos os use cases de `fiscal-notes` e `transactions`, `HealthCheckService`, `ReadinessService` e `TestSessionGuard` como `APP_GUARD` sintético.
 
 ## Dependências de execução
 

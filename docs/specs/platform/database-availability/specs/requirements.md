@@ -62,6 +62,8 @@ heartbeat externo (fora deste repositório).
 - Stack de métricas (postgres_exporter, VictoriaMetrics, vmalert): adiada.
 - Circuit breaker genérico no banco e `@nestjs/resilience` (exige Nest 12).
 - Restringir a readiness à rede interna: o CD valida a readiness pública.
+- Classificar falhas do Redis na API: continuam `500` com alerta por rota (com
+  cooldown por rota). Só a indisponibilidade do PostgreSQL vira `503` silencioso.
 - Backups do PostgreSQL (#151).
 
 ## Regras
@@ -74,6 +76,9 @@ heartbeat externo (fora deste repositório).
   (padrão 30000 na API e 60000 no worker) e o cliente desiste da resposta após
   `POSTGRES_QUERY_TIMEOUT_MS` (padrão: statement + 5000).
 - RB-03: `keepAlive` ligado; `application_name` = `danfy-api` ou `danfy-worker`.
+- RB-03a: O boot falha se o `POSTGRES_QUERY_TIMEOUT_MS` efetivo não for maior que
+  o `POSTGRES_STATEMENT_TIMEOUT_MS` efetivo; senão consulta lenta viraria `503`
+  silencioso em vez de `500` com alerta (RA-03).
 - RB-04: O boot tenta conectar `POSTGRES_CONNECT_RETRY_ATTEMPTS` vezes (padrão 10)
   com intervalo `POSTGRES_CONNECT_RETRY_DELAY_MS` (padrão 3000).
 - RB-05: Falha no boot da API ou do worker registra `BOOTSTRAP_FAILED` (sem
@@ -88,11 +93,15 @@ heartbeat externo (fora deste repositório).
 - RA-02: Classificação: códigos SQLSTATE `08000`, `08001`, `08003`, `08004`,
   `08006`, `57P01`, `57P02`, `57P03`, `53300`; erros de rede `ECONNREFUSED`,
   `ECONNRESET`, `ETIMEDOUT`, `EHOSTUNREACH`, `ENETUNREACH`, `ENOTFOUND`,
-  `EAI_AGAIN`, `EPIPE`; mensagens do `pg`/`pg-pool` de timeout de conexão,
-  conexão encerrada e query read timeout. Também quando o erro vem embrulhado em
-  `QueryFailedError` (`driverError`).
+  `EAI_AGAIN`, `EPIPE`; mensagens do `pg`/`pg-pool` de timeout de conexão
+  (`timeout exceeded when trying to connect`, `timeout expired`), conexão
+  encerrada (prefixo `Connection terminated`), cliente não consultável e
+  `Query read timeout`. Também quando o erro vem embrulhado em `QueryFailedError`
+  (`driverError`), em `cause` ou em `AggregateError.errors` (conexão dual-stack).
 - RA-03: `57014` (query cancelada por `statement_timeout`) **não** é
   indisponibilidade: continua `500` com alerta, porque indica consulta lenta.
+- RA-04: A linha de log de requisição do `pino-http` para respostas `503` sai em
+  `warn`; os demais `5xx` continuam em `error`.
 
 ### Worker: Monitor De Dependências
 
@@ -114,11 +123,14 @@ heartbeat externo (fora deste repositório).
 
 - RP-01: Pollers que dependem do PostgreSQL (outbox, reconciliador de e-mails,
   reconciliador de assets) pulam o ciclo sem log enquanto o monitor indica
-  `postgres` DOWN.
+  `postgres` em DOWN ou RECUPERANDO (só voltam depois que a dependência é
+  declarada UP).
 - RP-02: Falhas seguidas de um poller aplicam backoff exponencial a partir do
-  intervalo normal até `WORKER_POLLER_BACKOFF_MAX_MS` (padrão 60000); um log
-  `WORKER_POLLER_FAILING` na primeira falha da sequência e um
-  `WORKER_POLLER_RECOVERED` no primeiro sucesso depois dela.
+  intervalo normal até `WORKER_POLLER_BACKOFF_MAX_MS` (padrão 60000), contado a
+  partir do início do ciclo que falhou; `WORKER_POLLER_FAILING` na primeira falha
+  da sequência e a cada 10 falhas seguidas (com `errorName` e `errorCode`
+  SQLSTATE/errno, nunca mensagem), e um `WORKER_POLLER_RECOVERED` no primeiro
+  sucesso depois dela.
 - RP-03: Idempotência, `SKIP LOCKED`, leases e deduplicação do outbox não mudam:
   nenhum evento perdido ou duplicado.
 

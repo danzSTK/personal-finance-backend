@@ -2,7 +2,7 @@
 area: security
 type: reference
 status: current
-last_reviewed: 2026-11-24
+last_reviewed: 2026-12-15
 related:
   - ../architecture.md
   - ../architecture/module-boundaries.md
@@ -135,4 +135,5 @@ Todo novo uso dos decorators abaixo abre a superfície de ataque e deve ser audi
   - cada processo recebe apenas os secrets mínimos necessários (validados no boot via schema de configuração);
   - variáveis de ambiente são lidas via `ConfigService` / módulos de `api/src/config/`, nunca via `process.env` espalhado pelo código de domínio/aplicação.
 - **Containers e Dependências:** containers executam como usuário não-root; toda alteração em `package.json`, `package-lock.json`, Dockerfiles, `.github/workflows/` ou `.trivyignore` exige revisão de necessidade, permissões mínimas (`permissions:`) e justificativa de exceções de scanner.
+- **Health checks públicos:** `GET /health/liveness` e `GET /health/readiness` são `@IsPublic()` e `@SkipThrottle()` **por decisão** (DEC-004 de `database-availability`): o CD valida a readiness pela URL pública e o heartbeat externo a consulta a cada minuto, então restringi-la à rede interna ou limitá-la por taxa quebraria a operação. A exposição é contida por três controles: resultado em cache curto (`HEALTH_READINESS_CACHE_TTL_MS`, padrão 5 s) com verificação única compartilhada, o que limita o custo a uma verificação real por janela; corpo mínimo (`object`, `status` `ok|error` e `checks` `up|down` para `postgres`, `redis` e `memory_heap`); e **nenhum detalhe interno** (mensagens de driver, hosts, portas, credenciais ou stack). Não adicione indicadores, campos ou integrações externas a esses endpoints sem revisão de segurança.
 - **Docker Compose versionado:** publica portas apenas em `127.0.0.1` (API; PostgreSQL, Redis e Redis do BullMQ só em `docker-compose.dev.yml`); o Redis do BullMQ não é publicado no Compose base, `BULLMQ_REDIS_PASSWORD` é obrigatória (o Compose aborta se ausente ou vazia; o Joi exige em `NODE_ENV=production`) e o Redis do BullMQ roda sem `sh -c`, como usuário `redis`. A CI valida as portas via `.github/compose/check-published-ports.sh`.

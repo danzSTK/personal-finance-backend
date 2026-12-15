@@ -53,6 +53,18 @@ Status: accepted
 Query cancelada por `statement_timeout` indica consulta lenta ou bug, não queda do
 banco; merece alerta por rota.
 
+## DEC-007 - Classificador Agnóstico À Origem
+
+Status: accepted
+
+`timeout exceeded when trying to connect` também ocorre com o pool da API
+saturado, e `ECONNRESET` pode vir de um cliente que abortou. Nesses casos a API
+responde `503` sem alerta enquanto o monitor do worker mostra o PostgreSQL
+saudável; o sinal restante é a readiness `503`, que o heartbeat externo detecta.
+Aceito porque saturação do pool e queda do banco pedem a mesma resposta ao
+cliente (tentar de novo), e um alerta por rota nesses casos voltaria a inundar o
+canal.
+
 ## DEC-006 - Stack De Métricas Adiada
 
 Status: accepted

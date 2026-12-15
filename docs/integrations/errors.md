@@ -71,6 +71,10 @@ Erros de DTO usam `VALIDATION_ERROR`.
 | `PAYLOAD_TOO_LARGE`            |  `413` | Corpo da request acima do limite do parser, rejeitado antes do roteamento |
 | `UNSUPPORTED_MEDIA_TYPE`       |  `415` | Charset do `Content-Type` ou `Content-Encoding` não suportado, rejeitado antes do roteamento |
 | `BAD_REQUEST`                  |  `400` | Request malformada rejeitada antes do roteamento; também fallback de `4xx` sem código específico |
+| `DATABASE_UNAVAILABLE`         |  `503` | PostgreSQL indisponível (conexão recusada, timeout de conexão, conexão encerrada); mensagem fixa `Service temporarily unavailable.`, header `Retry-After: 5`, `details: null` |
+| `SERVICE_UNAVAILABLE`          |  `503` | `ServiceUnavailableException` (ex.: `GET /health/readiness` com dependência fora devolve o corpo próprio da readiness, não este envelope) |
+
+`DATABASE_UNAVAILABLE` é transitório: o frontend deve exibir uma mensagem de indisponibilidade temporária (sem detalhes técnicos) e permitir **tentar novamente** (por ação do usuário ou retry com espera de ao menos `Retry-After` segundos). Não trate como erro de validação nem descarte o formulário preenchido. Erro de query lenta (`statement_timeout`) não usa este código e continua `500 INTERNAL_SERVER_ERROR`.
 
 Erros `413`, `415` e `400` gerados antes do roteamento usam mensagem fixa (`Request body is too large.`, `Unsupported request body encoding or charset.`, `Malformed request.`) e `details: null`, valem para rotas existentes e inexistentes e não são falhas internas. Outros `4xx` expostos pelo parser usam o nome do `HttpStatus` em `UPPER_SNAKE_CASE` como `code`. Trate como erro de cliente: não reenvie a mesma request sem alterá-la.
 

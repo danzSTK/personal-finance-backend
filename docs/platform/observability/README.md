@@ -2,10 +2,14 @@
 area: platform
 type: index
 status: current
-last_reviewed: 2026-11-26
+last_reviewed: 2026-12-15
 related:
   - ./concepts/logging-and-correlation.md
   - ./concepts/metrics-and-alerts.md
+  - ./concepts/alerting-layers.md
+  - ./flows/dependency-monitoring.md
+  - ./flows/runbook-dependency-down.md
+  - ./reference/tooling.md
   - ../README.md
   - ../workers/README.md
   - ../../configuration.md
@@ -27,16 +31,77 @@ A arquitetura adota o **Nível 1** de observabilidade: entrega logs estruturados
 - **Separação de `notifications`:** alertas operacionais de infraestrutura/SRE destinados ao mantenedor via Telegram ficam isolados em `ObservabilityModule` e **nunca** devem ser misturados ao módulo `notifications` (e-mails transacionais de produto via Brevo para usuários finais).
 - **Isolamento de `/health`:** integrações externas não críticas (como Telegram Bot API e futuras APIs fiscais) **jamais** entram nos checks de `/health/liveness` ou `/health/readiness`.
 
+## Camadas de Alerta (Quem Alerta o Quê)
+
+| Camada | Falha | Quem alerta | Resultado |
+| --- | --- | --- | --- |
+| Erro de aplicação | `500` inesperado numa rota da API | `AppExceptionFilter` | `CRITICAL` por rota (`api:http-500:{METHOD}:{NORMALIZED_ROUTE}`), com cooldown |
+| Dependência fora | PostgreSQL, Redis de cache ou Redis do BullMQ indisponíveis após o boot | `DependencyHealthMonitor` (worker) | um `CRITICAL` na queda e um `RESOLVED` na volta (`worker:dependency:{postgres\|redis-cache\|redis-bullmq}`); com PostgreSQL fora a API responde `503 DATABASE_UNAVAILABLE` sem alertar; limitação atual: falhas de Redis na API continuam `500` com alerta por rota |
+| Processo ou VM morta | API, worker, cron, VM, DNS, Cloudflare, TLS ou nginx fora | heartbeat externo (cron na VM) → Healthchecks.io | silêncio dos pings vira alerta no e-mail e no Telegram |
+
+Detalhes em [Camadas de alerta](./concepts/alerting-layers.md); inventário de todas as ferramentas em [Tooling](./reference/tooling.md).
+
+```mermaid
+flowchart TB
+  subgraph VM["VM de produção"]
+    PG[(PostgreSQL)]
+    RC[(Redis cache)]
+    RB[(Redis BullMQ)]
+    subgraph W["Worker"]
+      MON["DependencyHealthMonitor\n(sonda a cada 15 s, histerese)"]
+      POL["Pollers: outbox, reconciliadores\n(pulam ciclo se postgres DOWN ou RECUPERANDO + backoff)"]
+    end
+    subgraph A["API"]
+      POOL["Pool pg com timeouts\n(5 s conexão, 30 s statement)"]
+      FIL["AppExceptionFilter\n→ 503 DATABASE_UNAVAILABLE, sem alerta"]
+      RDY["/health/readiness\n(cache 5 s, corpo mínimo)"]
+    end
+    CRON["cron 1 min (danfy-infra)"]
+  end
+  MON -->|SELECT 1 / PING| PG & RC & RB
+  POL --> PG
+  POOL --> PG
+  MON -->|CRITICAL na queda / RESOLVED na volta| TG[Telegram: grupo Danfy · Produção]
+  CRON -->|readiness 127.0.0.1 + worker healthy| RDY
+  CRON -->|ping se ok| HC[Healthchecks.io]
+  HC -->|silêncio = alerta| TG
+```
+
+A máquina de estados do monitor (`UP → SUSPEITO → DOWN → RECUPERANDO → UP`, limiares 3/2, sonda a cada 15 s com limite de 2 s) está em [Monitoramento de dependências](./flows/dependency-monitoring.md).
+
+## Eventos de Log e Chaves de Alerta de Disponibilidade
+
+| Elemento | Quando | Observação |
+| --- | --- | --- |
+| `BOOTSTRAP_FAILED` | falha de boot da API ou do worker | sem segredos; seguido de `process.exit(1)` |
+| `DEPENDENCY_UNAVAILABLE` | transição de uma dependência para `DOWN` | `{ dependency, consecutiveFailures }`; um por queda |
+| `DEPENDENCY_RECOVERED` | transição para `UP` | `{ dependency, consecutiveSuccesses }`; um por recuperação |
+| `WORKER_POLLER_FAILING` | primeira falha de uma sequência num poller e a cada 10ª falha seguida da mesma sequência | `{ errorName, errorCode }` (somente SQLSTATE/errno, sem mensagem do driver) |
+| `WORKER_POLLER_RECOVERED` | primeiro sucesso após a sequência | uma vez |
+| `worker:dependency:{postgres\|redis-cache\|redis-bullmq}` | `alertKey` do alerta de dependência | `CRITICAL` na queda, `RESOLVED` na volta |
+
+Constantes em `api/src/shared/observability/constants/observability.constants.ts` (`ObservabilityLogEvents`, `MonitoredDependencies`, `OperationalAlertKeys.dependency`).
+
 ## Mapa do Contexto
 
 ### Conceitos
 
 - [Logging Estruturado, Correlação e Zero-PII](./concepts/logging-and-correlation.md) — Engine unificada `nestjs-pino`/`pino`, JSON em produção vs `pino-pretty` em dev, contrato de `X-Request-Id`, `AsyncLocalStorage` em jobs BullMQ, redaction global, `sanitizeUrl` e supressão de ruído em `/health/*`.
 - [Métricas Leves e Alertas Operacionais](./concepts/metrics-and-alerts.md) — Porta `IMetricsRecorder` (`StructuredLogMetricsRecorder`), `OperationalAlertService`, Telegram Bot API, cooldown distribuído em Redis com fallback em memória, fluxo `RESOLVED`, isolamento `fire-and-forget`, taxonomia de `alertKey` (rota não casada usa `UNMATCHED_ROUTE`; erros `4xx` do parser de corpo não alertam) e proteção de `/health`.
+- [Camadas de Alerta](./concepts/alerting-layers.md) — Quem alerta o quê: erro de aplicação, dependência fora e processo/VM morta; regras de fronteira entre as camadas.
+
+### Fluxos
+
+- [Monitoramento de Dependências](./flows/dependency-monitoring.md) — Boot com retry, `503 DATABASE_UNAVAILABLE`, `DependencyHealthMonitor`, máquina de estados 3/2, logs e alertas por transição.
+- [Runbook "Alerta: dependência fora"](./flows/runbook-dependency-down.md) — Significado do alerta, primeiros checks na VM e como é a recuperação.
+
+### Referência
+
+- [Inventário de Ferramentas](./reference/tooling.md) — Toda ferramenta interna e externa de observabilidade e operação (Pino, Telegram, Vector, VictoriaLogs, heartbeat, Healthchecks.io, Bitwarden, CI/CD) e as avaliadas e não adotadas.
 
 ### Referências Relacionadas
 
-- [Configuração por variáveis de ambiente](../../configuration.md) — Parâmetros `LOG_LEVEL`, `TELEGRAM_*` e `ALERT_COOLDOWN_*`.
+- [Configuração por variáveis de ambiente](../../configuration.md) — Parâmetros `LOG_LEVEL`, `TELEGRAM_*`, `ALERT_COOLDOWN_*`, `POSTGRES_*` de pool/boot, `DEPENDENCY_MONITOR_*` e `HEALTH_READINESS_CACHE_TTL_MS`.
 - [Baseline de segurança](../../security/README.md) — Higiene de segredos e proibição de exposição de dados sensíveis em logs e payloads.
 - [Workers e processamento assíncrono](../workers/README.md) — Contexto de execução de jobs BullMQ e operações do Worker.
 - [Notificações transacionais](../../notifications/README.md) — Domínio de comunicação com usuários finais (separado de alertas operacionais).
@@ -50,6 +115,7 @@ Consulte esta pasta quando a tarefa envolver:
 - Instrumentação de contadores/durações via `IMetricsRecorder` (`METRICS_RECORDER`).
 - Criação ou ajuste de alertas operacionais via `OperationalAlertService` (`alertKey`, severidades e cooldown).
 - Configuração de observabilidade e alertas via Telegram por ambiente.
+- Indisponibilidade de PostgreSQL/Redis, readiness, heartbeat externo e inventário de ferramentas.
 
 ## Métricas e Alertas Registrados por Domínio
 

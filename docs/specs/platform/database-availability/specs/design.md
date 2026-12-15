@@ -22,7 +22,7 @@ flowchart TB
     RB[(Redis BullMQ)]
     subgraph W["Worker"]
       MON["DependencyHealthMonitor\n(sonda a cada 15 s, histerese)"]
-      POL["Pollers: outbox, reconciliadores\n(pulam ciclo se postgres DOWN + backoff)"]
+      POL["Pollers: outbox, reconciliadores\n(pulam ciclo se postgres DOWN/RECUPERANDO + backoff)"]
     end
     subgraph A["API"]
       POOL["Pool pg com timeouts\n(5 s conexão, 30 s statement)"]
@@ -108,7 +108,9 @@ stateDiagram-v2
 - Logs `ObservabilityLogEvents.DEPENDENCY_UNAVAILABLE` (`warn`/`error`) e
   `DEPENDENCY_RECOVERED` (`info`) com `{ dependency, consecutiveFailures }`, sem
   mensagem bruta do driver.
-- Porta de leitura `isAvailable(dependency): boolean` para os pollers.
+- Porta de leitura `isAvailable(dependency): boolean` para os pollers
+  (`DEPENDENCY_AVAILABILITY` em `api/src/shared/resilience/`): `true` em UP e
+  SUSPEITO, `false` em DOWN e RECUPERANDO.
 - Constantes em `api/src/shared/observability/constants/observability.constants.ts`
   (`MonitoredDependencies`, `OperationalAlertKeys.dependency`).
 
