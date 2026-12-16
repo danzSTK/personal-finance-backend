@@ -1,3 +1,4 @@
+import { AggregateAmountOutOfRangeError } from '@/shared/application';
 import { Budget } from '@/modules/budgets/domain/entities/budget.entity';
 import { InvalidBudgetError } from '@/modules/budgets/domain/errors';
 import { BudgetMapper } from '@/modules/budgets/infrastructure/mappers/budget.mapper';
@@ -79,7 +80,7 @@ describe('BudgetMapper', () => {
         updated_at: updatedAt,
       });
 
-      expect(() => BudgetMapper.toDomain(unsafeOrm)).toThrow('exceeded safe integer range');
+      expect(() => BudgetMapper.toDomain(unsafeOrm)).toThrow(AggregateAmountOutOfRangeError);
 
       const emptyOrm = Object.assign(new BudgetOrmEntity(), {
         ...unsafeOrm,

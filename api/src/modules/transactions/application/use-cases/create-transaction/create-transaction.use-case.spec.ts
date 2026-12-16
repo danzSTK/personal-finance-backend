@@ -2,6 +2,8 @@
 import { TransactionStatus, TransactionType } from '@/common/models/enums';
 import { toDateOnly } from '@/common/utils/date-only';
 import { AccountBalanceLockPort } from '@/modules/accounts/application/ports/account-balance-lock.port';
+import { AccountAmountLimitExceededError } from '@/modules/transactions/application/errors';
+import { AccountVolumeLimitService } from '@/modules/transactions/application/services/account-volume-limit.service';
 import { TransactionReferenceValidator } from '@/modules/transactions/application/services/transaction-reference-validator.service';
 import { CreateTransactionUseCase } from '@/modules/transactions/application/use-cases/create-transaction/create-transaction.use-case';
 import { ITransactionRepository } from '@/modules/transactions/domain/repositories/transaction.repository.interface';
@@ -21,6 +23,7 @@ describe('CreateTransactionUseCase', () => {
   let transactionRepository: jest.Mocked<ITransactionRepository>;
   let accountBalanceLockPort: jest.Mocked<AccountBalanceLockPort>;
   let referenceValidator: jest.Mocked<TransactionReferenceValidator>;
+  let accountVolumeLimitService: jest.Mocked<AccountVolumeLimitService>;
 
   beforeEach(() => {
     jest.clearAllMocks();
@@ -49,11 +52,16 @@ describe('CreateTransactionUseCase', () => {
       }),
     } as unknown as jest.Mocked<TransactionReferenceValidator>;
 
+    accountVolumeLimitService = {
+      assertWithinLimit: jest.fn().mockResolvedValue(undefined),
+    } as unknown as jest.Mocked<AccountVolumeLimitService>;
+
     useCase = new CreateTransactionUseCase(
       dataSource,
       transactionRepository,
       accountBalanceLockPort,
       referenceValidator,
+      accountVolumeLimitService,
     );
   });
 
@@ -164,5 +172,78 @@ describe('CreateTransactionUseCase', () => {
       { manager: externalManager },
     );
     expect(transactionRepository.save).toHaveBeenCalledWith(result, { manager: externalManager });
+  });
+
+  it('checks the account volume after locking and validating, before saving', async () => {
+    const callOrder: string[] = [];
+    accountBalanceLockPort.lockAccountsForBalanceMutation.mockImplementation(() => {
+      callOrder.push('lock');
+      return Promise.resolve();
+    });
+    accountVolumeLimitService.assertWithinLimit.mockImplementation(() => {
+      callOrder.push('volume');
+      return Promise.resolve();
+    });
+    transactionRepository.save.mockImplementation(tx => {
+      callOrder.push('save');
+      return Promise.resolve(tx);
+    });
+
+    const result = await useCase.execute({
+      userId,
+      accountId,
+      categoryId,
+      type: TransactionType.INCOME,
+      status: TransactionStatus.PENDING,
+      amountCents: 2500,
+      date: transactionDate,
+    });
+
+    expect(callOrder).toEqual(['lock', 'volume', 'save']);
+    expect(accountVolumeLimitService.assertWithinLimit).toHaveBeenCalledWith({ userId, next: result }, { manager });
+  });
+
+  it('rejects with AccountAmountLimitExceededError and does not save when the account volume would overflow', async () => {
+    accountVolumeLimitService.assertWithinLimit.mockRejectedValue(new AccountAmountLimitExceededError());
+
+    await expect(
+      useCase.execute({
+        userId,
+        accountId,
+        destinationAccountId,
+        categoryId,
+        type: TransactionType.TRANSFER,
+        status: TransactionStatus.EFFECTIVE,
+        amountCents: 100_000_000_000,
+        date: transactionDate,
+      }),
+    ).rejects.toThrow(AccountAmountLimitExceededError);
+
+    expect(transactionRepository.save).not.toHaveBeenCalled();
+  });
+
+  it('propagates the volume rejection when running inside an external manager (fiscal-note import)', async () => {
+    const externalManager = { external: true } as unknown as EntityManager;
+    accountVolumeLimitService.assertWithinLimit.mockRejectedValue(new AccountAmountLimitExceededError());
+
+    await expect(
+      useCase.execute(
+        {
+          userId,
+          accountId,
+          categoryId,
+          type: TransactionType.EXPENSE,
+          status: TransactionStatus.EFFECTIVE,
+          amountCents: 3141,
+          date: transactionDate,
+        },
+        { manager: externalManager },
+      ),
+    ).rejects.toThrow(AccountAmountLimitExceededError);
+
+    expect(accountVolumeLimitService.assertWithinLimit).toHaveBeenCalledWith(expect.objectContaining({ userId }), {
+      manager: externalManager,
+    });
+    expect(transactionRepository.save).not.toHaveBeenCalled();
   });
 });

@@ -1,4 +1,5 @@
 import { IRepositoryOptions } from '@/common/models/interfaces/repository-options.interface';
+import { toSafeCents } from '@/common/utils/safe-cents.util';
 import { TRANSACTION_LIST_SORT_DATE_ASC, TransactionListSort } from '@/common/models/constants';
 import { TransactionStatus, TransactionType } from '@/common/models/enums';
 import {
@@ -207,13 +208,13 @@ export class TransactionRepository implements ITransactionRepository {
         effectiveStatus: TransactionStatus.EFFECTIVE,
       })
       .getRawOne<TransactionSummaryRaw>();
-    const pendingCents = this.toSafeCents(raw?.pendingCents ?? '0');
-    const effectiveCents = this.toSafeCents(raw?.effectiveCents ?? '0');
+    const pendingCents = toSafeCents(raw?.pendingCents ?? '0');
+    const effectiveCents = toSafeCents(raw?.effectiveCents ?? '0');
 
     return {
       pendingCents,
       effectiveCents,
-      totalCents: this.toSafeCents(String(BigInt(pendingCents) + BigInt(effectiveCents))),
+      totalCents: toSafeCents(String(BigInt(pendingCents) + BigInt(effectiveCents))),
     };
   }
 
@@ -247,10 +248,8 @@ export class TransactionRepository implements ITransactionRepository {
       .getRawOne<TransactionGroupedSummaryRaw>();
     const income = this.toTypeSummary(raw?.incomePendingCents ?? '0', raw?.incomeEffectiveCents ?? '0');
     const expense = this.toTypeSummary(raw?.expensePendingCents ?? '0', raw?.expenseEffectiveCents ?? '0');
-    const pendingDeltaCents = this.toSafeCents(String(BigInt(income.pendingCents) - BigInt(expense.pendingCents)));
-    const effectiveDeltaCents = this.toSafeCents(
-      String(BigInt(income.effectiveCents) - BigInt(expense.effectiveCents)),
-    );
+    const pendingDeltaCents = toSafeCents(String(BigInt(income.pendingCents) - BigInt(expense.pendingCents)));
+    const effectiveDeltaCents = toSafeCents(String(BigInt(income.effectiveCents) - BigInt(expense.effectiveCents)));
 
     return {
       income,
@@ -258,33 +257,23 @@ export class TransactionRepository implements ITransactionRepository {
       balance: {
         pendingDeltaCents,
         effectiveDeltaCents,
-        expectedBalanceCents: this.toSafeCents(String(BigInt(effectiveDeltaCents) + BigInt(pendingDeltaCents))),
+        expectedBalanceCents: toSafeCents(String(BigInt(effectiveDeltaCents) + BigInt(pendingDeltaCents))),
       },
     };
   }
 
   private toTypeSummary(pendingValue: string, effectiveValue: string): TransactionTypeSummary {
-    const pendingCents = this.toSafeCents(pendingValue);
-    const effectiveCents = this.toSafeCents(effectiveValue);
+    const pendingCents = toSafeCents(pendingValue);
+    const effectiveCents = toSafeCents(effectiveValue);
 
     return {
       pendingCents,
       effectiveCents,
-      totalCents: this.toSafeCents(String(BigInt(pendingCents) + BigInt(effectiveCents))),
+      totalCents: toSafeCents(String(BigInt(pendingCents) + BigInt(effectiveCents))),
     };
   }
 
   private getSortDirection(sort: TransactionListSort): 'ASC' | 'DESC' {
     return sort === TRANSACTION_LIST_SORT_DATE_ASC ? 'ASC' : 'DESC';
-  }
-
-  private toSafeCents(value: string): number {
-    const cents = Number(value);
-
-    if (!Number.isSafeInteger(cents)) {
-      throw new Error('Transaction summary exceeded safe integer range.');
-    }
-
-    return cents;
   }
 }

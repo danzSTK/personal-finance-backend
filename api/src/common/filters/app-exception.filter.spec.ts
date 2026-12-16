@@ -29,6 +29,7 @@ import {
   InvalidAttachmentPositionError,
 } from '@/modules/transactions/domain/errors';
 import {
+  AccountAmountLimitExceededError,
   BalanceAdjustmentNoDifferenceError,
   TransactionAttachmentNotFoundError,
   UnsupportedAttachmentFileError,
@@ -72,6 +73,7 @@ import {
   FiscalNoteUnsupportedUfError,
   InvalidFiscalNoteError,
 } from '@/modules/fiscal-notes/domain/errors';
+import { AggregateAmountOutOfRangeError } from '@/shared/application';
 import { DomainError } from '@/shared/domain';
 
 describe('AppExceptionFilter', () => {
@@ -203,6 +205,24 @@ describe('AppExceptionFilter', () => {
           details: null,
         }),
       );
+    });
+
+    it.each([
+      ['ACCOUNT_AMOUNT_LIMIT_EXCEEDED', () => new AccountAmountLimitExceededError()],
+      ['AGGREGATE_AMOUNT_OUT_OF_RANGE', () => new AggregateAmountOutOfRangeError()],
+    ])('maps %s to 422 with null details and never raises a CRITICAL alert', (code, buildError) => {
+      const errorSpy = jest.spyOn(Logger.prototype, 'error').mockImplementation();
+      const notify = jest.fn();
+      const filter = new AppExceptionFilter({ notify } as unknown as OperationalAlertService);
+
+      filter.catch(buildError(), host);
+
+      expect(response.status).toHaveBeenCalledWith(422);
+      expect(response.json).toHaveBeenCalledWith(expect.objectContaining({ statusCode: 422, code, details: null }));
+      expect(notify).not.toHaveBeenCalled();
+      expect(errorSpy).not.toHaveBeenCalled();
+
+      errorSpy.mockRestore();
     });
 
     it('logs UNHANDLED_HTTP_EXCEPTION without req.body and triggers CRITICAL alert for 500 errors', () => {

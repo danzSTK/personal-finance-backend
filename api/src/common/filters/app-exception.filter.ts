@@ -2,9 +2,10 @@ import { BudgetErrorCodes } from '@/modules/budgets/application/errors';
 import { CategoryErrorCodes } from '@/modules/categories/application/errors';
 import { FiscalNoteErrorCodes } from '@/modules/fiscal-notes/domain/constants/fiscal-notes.constants';
 import { EmailMessageFailureCode } from '@/modules/notifications/domain/constants/email-message.constants';
+import { ACCOUNT_AMOUNT_LIMIT_EXCEEDED_CODE } from '@/modules/transactions/application/errors';
 import { TRANSACTION_TYPE_DOES_NOT_SUPPORT_FISCAL_NOTE_CODE } from '@/modules/transactions/domain/errors';
 import { isDatabaseUnavailableError } from '@/database/postgres/is-database-unavailable-error';
-import { ApplicationError, RetryAfterApplicationError } from '@/shared/application';
+import { AGGREGATE_AMOUNT_OUT_OF_RANGE_CODE, ApplicationError, RetryAfterApplicationError } from '@/shared/application';
 import { DomainError } from '@/shared/domain';
 import { OperationalAlertService } from '@/shared/observability/alerts/operational-alert.service';
 import {
@@ -135,6 +136,8 @@ const ERROR_STATUS_BY_CODE: Record<string, HttpStatus> = {
   ATTACHMENT_DIMENSIONS_EXCEEDED: HttpStatus.UNPROCESSABLE_ENTITY,
   INVALID_TRANSACTION: HttpStatus.BAD_REQUEST,
   BALANCE_ADJUSTMENT_NO_DIFFERENCE: HttpStatus.CONFLICT,
+  [ACCOUNT_AMOUNT_LIMIT_EXCEEDED_CODE]: HttpStatus.UNPROCESSABLE_ENTITY,
+  [AGGREGATE_AMOUNT_OUT_OF_RANGE_CODE]: HttpStatus.UNPROCESSABLE_ENTITY,
   TRANSACTION_ACCOUNT_UNAVAILABLE: HttpStatus.CONFLICT,
   TRANSACTION_ALREADY_EFFECTIVE: HttpStatus.CONFLICT,
   TRANSACTION_CANNOT_DELETE_TRANSFER: HttpStatus.CONFLICT,

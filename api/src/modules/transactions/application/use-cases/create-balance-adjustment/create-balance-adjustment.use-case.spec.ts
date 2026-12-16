@@ -8,10 +8,12 @@ import { toDateOnly } from '@/common/utils/date-only';
 import { AccountBalanceLockPort } from '@/modules/accounts/application/ports/account-balance-lock.port';
 import { AccountBalanceQueryPort } from '@/modules/accounts/application/ports/account-balance-query.port';
 import {
+  AccountAmountLimitExceededError,
   BalanceAdjustmentNoDifferenceError,
   TransactionAccountUnavailableError,
   TransactionCategoryUnavailableError,
 } from '@/modules/transactions/application/errors';
+import { AccountVolumeLimitService } from '@/modules/transactions/application/services/account-volume-limit.service';
 import { TransactionReferenceValidator } from '@/modules/transactions/application/services/transaction-reference-validator.service';
 import { CreateBalanceAdjustmentUseCase } from '@/modules/transactions/application/use-cases/create-balance-adjustment/create-balance-adjustment.use-case';
 import { InvalidTransactionError } from '@/modules/transactions/domain/errors';
@@ -31,6 +33,7 @@ describe('CreateBalanceAdjustmentUseCase', () => {
   let accountBalanceQueryPort: jest.Mocked<AccountBalanceQueryPort>;
   let accountBalanceLockPort: jest.Mocked<AccountBalanceLockPort>;
   let referenceValidator: jest.Mocked<TransactionReferenceValidator>;
+  let accountVolumeLimitService: jest.Mocked<AccountVolumeLimitService>;
 
   beforeEach(() => {
     manager = {} as unknown as jest.Mocked<EntityManager>;
@@ -62,12 +65,17 @@ describe('CreateBalanceAdjustmentUseCase', () => {
       }),
     } as unknown as jest.Mocked<TransactionReferenceValidator>;
 
+    accountVolumeLimitService = {
+      assertWithinLimit: jest.fn().mockResolvedValue(undefined),
+    } as unknown as jest.Mocked<AccountVolumeLimitService>;
+
     useCase = new CreateBalanceAdjustmentUseCase(
       dataSource,
       transactionRepository,
       accountBalanceQueryPort,
       accountBalanceLockPort,
       referenceValidator,
+      accountVolumeLimitService,
     );
   });
 
@@ -281,6 +289,27 @@ describe('CreateBalanceAdjustmentUseCase', () => {
       }),
     ).rejects.toThrow(TransactionCategoryUnavailableError);
 
+    expect(transactionRepository.save).not.toHaveBeenCalled();
+  });
+
+  it('checks the account volume with the adjustment delta and does not save when it would overflow', async () => {
+    accountVolumeLimitService.assertWithinLimit.mockRejectedValue(new AccountAmountLimitExceededError());
+
+    await expect(
+      useCase.execute({ userId, accountId, targetBalanceCents: 100_000, date: adjustmentDate }),
+    ).rejects.toThrow(AccountAmountLimitExceededError);
+
+    expect(accountVolumeLimitService.assertWithinLimit).toHaveBeenCalledWith(
+      {
+        userId,
+        next: expect.objectContaining({
+          type: TransactionType.ADJUSTMENT,
+          accountId,
+          amountCents: 2000,
+        }) as unknown,
+      },
+      { manager },
+    );
     expect(transactionRepository.save).not.toHaveBeenCalled();
   });
 });

@@ -13,6 +13,8 @@ import type { ObservabilityConfig } from '@/config/observability.config';
 import { CreateFiscalNotesTables1789000000000 } from '@/database/migrations/1789000000000-CreateFiscalNotesTables';
 import { RedisService } from '@/database/redis/redis.service';
 import { AccountBalanceLockAdapter } from '@/modules/accounts/infrastructure/adapters/account-balance-lock.adapter';
+import { AccountBalanceQueryAdapter } from '@/modules/accounts/infrastructure/adapters/account-balance-query.adapter';
+import { AccountBalanceRepository } from '@/modules/accounts/infrastructure/persistence/account-balance.repository';
 import { AccountOrmEntity } from '@/modules/accounts/infrastructure/persistence/account.entity';
 import { AccountRepository } from '@/modules/accounts/infrastructure/persistence/account.repository';
 import { AssetOrmEntity } from '@/modules/assets/infrastructure/persistence/asset-orm.entity';
@@ -64,6 +66,7 @@ import { SefazPiParser } from '@/modules/fiscal-notes/infrastructure/providers/s
 import { SefazPiProvider } from '@/modules/fiscal-notes/infrastructure/providers/sefaz-pi/sefaz-pi.provider';
 import { RedisFiscalNoteRateLimiter } from '@/modules/fiscal-notes/infrastructure/rate-limit/redis-fiscal-note-rate-limiter';
 import { TransactionFiscalNoteAdapter } from '@/modules/transactions/application/services/transaction-fiscal-note.adapter';
+import { AccountVolumeLimitService } from '@/modules/transactions/application/services/account-volume-limit.service';
 import { TransactionReferenceValidator } from '@/modules/transactions/application/services/transaction-reference-validator.service';
 import { CreateTransactionUseCase } from '@/modules/transactions/application/use-cases/create-transaction/create-transaction.use-case';
 import { DeleteTransactionUseCase } from '@/modules/transactions/application/use-cases/delete-transaction/delete-transaction.use-case';
@@ -178,6 +181,7 @@ describe('Fiscal notes PostgreSQL + Redis + HTTP stub integration', () => {
   let accountRepository: AccountRepository;
   let categoryRepository: CategoryRepository;
   let accountBalanceLockPort: AccountBalanceLockAdapter;
+  let accountVolumeLimitService: AccountVolumeLimitService;
   let transactionReferenceValidator: TransactionReferenceValidator;
   let transactionFiscalNotePort: TransactionFiscalNoteAdapter;
   let fiscalNoteLifecyclePort: FiscalNoteTransactionLifecycleAdapter;
@@ -329,6 +333,7 @@ describe('Fiscal notes PostgreSQL + Redis + HTTP stub integration', () => {
       transactionRepository,
       accountBalanceLockPort,
       transactionReferenceValidator,
+      accountVolumeLimitService,
     );
     const getTransactionUseCase = new GetTransactionUseCase(
       transactionRepository,
@@ -348,6 +353,7 @@ describe('Fiscal notes PostgreSQL + Redis + HTTP stub integration', () => {
       accountBalanceLockPort,
       transactionReferenceValidator,
       fiscalNoteLifecyclePort,
+      accountVolumeLimitService,
     );
     const deleteTransactionUseCase = new DeleteTransactionUseCase(
       dataSource!,
@@ -448,11 +454,15 @@ describe('Fiscal notes PostgreSQL + Redis + HTTP stub integration', () => {
     categoryRepository = new CategoryRepository(dataSource.getRepository(CategoryOrmEntity));
     accountBalanceLockPort = new AccountBalanceLockAdapter(accountRepository);
     transactionReferenceValidator = new TransactionReferenceValidator(accountRepository, categoryRepository);
+    accountVolumeLimitService = new AccountVolumeLimitService(
+      new AccountBalanceQueryAdapter(new AccountBalanceRepository(dataSource)),
+    );
     const createTransactionUseCase = new CreateTransactionUseCase(
       dataSource,
       transactionRepository,
       accountBalanceLockPort,
       transactionReferenceValidator,
+      accountVolumeLimitService,
     );
     transactionFiscalNotePort = new TransactionFiscalNoteAdapter(transactionRepository, createTransactionUseCase);
     fiscalNoteLifecyclePort = new FiscalNoteTransactionLifecycleAdapter(fiscalNoteRepository);

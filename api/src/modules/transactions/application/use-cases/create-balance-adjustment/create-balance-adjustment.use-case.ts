@@ -9,6 +9,7 @@ import {
   BalanceAdjustmentNoDifferenceError,
   TransactionAccountUnavailableError,
 } from '@/modules/transactions/application/errors';
+import { AccountVolumeLimitService } from '@/modules/transactions/application/services/account-volume-limit.service';
 import { TransactionReferenceValidator } from '@/modules/transactions/application/services/transaction-reference-validator.service';
 import {
   CreateBalanceAdjustmentUseCaseInput,
@@ -30,6 +31,7 @@ export class CreateBalanceAdjustmentUseCase {
     private readonly accountBalanceQueryPort: AccountBalanceQueryPort,
     private readonly accountBalanceLockPort: AccountBalanceLockPort,
     private readonly transactionReferenceValidator: TransactionReferenceValidator,
+    private readonly accountVolumeLimitService: AccountVolumeLimitService,
   ) {}
 
   async execute(data: CreateBalanceAdjustmentUseCaseInput): Promise<CreateBalanceAdjustmentUseCaseOutput> {
@@ -96,6 +98,8 @@ export class CreateBalanceAdjustmentUseCase {
         description,
         direction,
       });
+
+      await this.accountVolumeLimitService.assertWithinLimit({ userId: data.userId, next: transaction }, options);
 
       return this.transactionRepository.save(transaction, options);
     });

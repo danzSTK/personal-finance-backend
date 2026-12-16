@@ -6,7 +6,7 @@ import {
   ValidateMoveParentForBudgetsResult,
 } from '@/modules/budgets/application/ports';
 import { BudgetOrmEntity } from '@/modules/budgets/infrastructure/persistence/model/budget-orm.entity';
-import { toSafeCents } from '@/modules/budgets/infrastructure/utils/safe-cents.util';
+import { toSafeCents } from '@/common/utils/safe-cents.util';
 import { Injectable } from '@nestjs/common';
 
 interface CountRow {

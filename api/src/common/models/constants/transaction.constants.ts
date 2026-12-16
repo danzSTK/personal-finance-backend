@@ -8,7 +8,10 @@ export const TRANSACTION_LIST_SORT_DATE_ASC = 'date:asc';
 export const TRANSACTION_LIST_DEFAULT_SORT = TRANSACTION_LIST_SORT_DATE_DESC;
 export const TRANSACTION_LIST_SORT_VALUES = [TRANSACTION_LIST_SORT_DATE_DESC, TRANSACTION_LIST_SORT_DATE_ASC] as const;
 export const TRANSACTION_DESCRIPTION_MAX_LENGTH = 500;
-export const TRANSACTION_AMOUNT_CENTS_MAX = Number.MAX_SAFE_INTEGER;
+/** Teto por lançamento (R$ 1 bilhão em centavos). Regra de negócio: pode ser revista sem migration; o `CHECK` do banco só garante inteiro positivo seguro. */
+export const TRANSACTION_AMOUNT_CENTS_MAX = 100_000_000_000;
+/** Teto do volume por conta: `saldo inicial + soma dos lançamentos não excluídos` nunca ultrapassa o maior inteiro seguro. */
+export const ACCOUNT_VOLUME_CENTS_MAX = Number.MAX_SAFE_INTEGER;
 export const TRANSACTION_TARGET_BALANCE_CENTS_MIN = Number.MIN_SAFE_INTEGER;
 export const TRANSACTION_TARGET_BALANCE_CENTS_MAX = Number.MAX_SAFE_INTEGER;
 export const TRANSACTION_BALANCE_ADJUSTMENT_DEFAULT_DESCRIPTION = 'Reajuste de saldo';

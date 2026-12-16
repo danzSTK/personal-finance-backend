@@ -1,4 +1,8 @@
-import { ACCOUNT_NAME_MAX_LENGTH, ACCOUNT_NAME_MIN_LENGTH } from '@/common/models/constants';
+import {
+  ACCOUNT_INITIAL_BALANCE_CENTS_MAX,
+  ACCOUNT_NAME_MAX_LENGTH,
+  ACCOUNT_NAME_MIN_LENGTH,
+} from '@/common/models/constants';
 import { AccountType } from '@/common/models/enums';
 import {
   AccountArchivedMutationError,
@@ -175,8 +179,14 @@ export class Account extends AggregateRoot {
   }
 
   static create(props: AccountProps, id: string): Account {
-    if (!Number.isSafeInteger(props.initialBalanceCents) || props.initialBalanceCents < 0) {
-      throw new InvalidAccountError('Initial balance cents must be a non-negative safe integer.');
+    if (
+      !Number.isSafeInteger(props.initialBalanceCents) ||
+      props.initialBalanceCents < 0 ||
+      props.initialBalanceCents > ACCOUNT_INITIAL_BALANCE_CENTS_MAX
+    ) {
+      throw new InvalidAccountError(
+        `Initial balance cents must be a non-negative safe integer up to ${ACCOUNT_INITIAL_BALANCE_CENTS_MAX}.`,
+      );
     }
 
     if (props.templateId.trim() === '') {

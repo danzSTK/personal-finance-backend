@@ -1,6 +1,6 @@
 import { Budget } from '@/modules/budgets/domain/entities/budget.entity';
 import { BudgetOrmEntity } from '@/modules/budgets/infrastructure/persistence/model/budget-orm.entity';
-import { toSafeCents } from '@/modules/budgets/infrastructure/utils/safe-cents.util';
+import { toSafeCents } from '@/common/utils/safe-cents.util';
 
 export class BudgetMapper {
   static toDomain(entity: BudgetOrmEntity): Budget {

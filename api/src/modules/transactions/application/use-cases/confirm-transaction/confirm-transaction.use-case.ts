@@ -2,6 +2,10 @@ import { TransactionType } from '@/common/models/enums';
 import { AccountBalanceLockPort } from '@/modules/accounts/application/ports/account-balance-lock.port';
 import { FiscalNoteTransactionLifecyclePort } from '@/modules/fiscal-notes/application/ports';
 import { TransactionAlreadyEffectiveError, TransactionNotFoundError } from '@/modules/transactions/application/errors';
+import {
+  AccountVolumeLimitService,
+  toVolumeSnapshot,
+} from '@/modules/transactions/application/services/account-volume-limit.service';
 import { TransactionReferenceValidator } from '@/modules/transactions/application/services/transaction-reference-validator.service';
 import {
   ConfirmTransactionUseCaseInput,
@@ -28,6 +32,7 @@ export class ConfirmTransactionUseCase {
     private readonly accountBalanceLockPort: AccountBalanceLockPort,
     private readonly transactionReferenceValidator: TransactionReferenceValidator,
     private readonly fiscalNoteLifecyclePort: FiscalNoteTransactionLifecyclePort,
+    private readonly accountVolumeLimitService: AccountVolumeLimitService,
   ) {}
 
   async execute(input: ConfirmTransactionUseCaseInput): Promise<ConfirmTransactionUseCaseOutput> {
@@ -101,10 +106,18 @@ export class ConfirmTransactionUseCase {
         options,
       );
 
+      const previousVolume = toVolumeSnapshot(transaction);
+
       transaction.confirm({
         ...patch,
         categoryId: references.category.id,
       });
+
+      // Confirmar não altera o volume; o patch opcional (valor, conta, tipo) pode alterar.
+      await this.accountVolumeLimitService.assertWithinLimit(
+        { userId: input.userId, next: transaction, previous: previousVolume },
+        options,
+      );
 
       const saved = await this.transactionRepository.save(transaction, options);
       saved.setHasFiscalNote(hasActiveFiscalNote);

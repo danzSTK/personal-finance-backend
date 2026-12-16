@@ -164,7 +164,8 @@ export class Transaction {
       updatedAt: new Date(),
     };
 
-    Transaction.validate(nextProps);
+    // Linha legada acima do teto continua editável nos demais campos: o valor só é revalidado quando muda.
+    Transaction.validate(nextProps, patch.amountCents !== undefined && patch.amountCents !== this.props.amountCents);
 
     applyIfDefined(patch.accountId, value => (this.props.accountId = value));
     this.props.destinationAccountId = nextDestinationAccountId;
@@ -182,11 +183,13 @@ export class Transaction {
       throw new TransactionInvalidStateTransitionError('Only pending transactions can be confirmed.');
     }
 
+    const previousAmountCents = this.props.amountCents;
+
     this.applyPatch(patch);
     this.props.status = TransactionStatus.EFFECTIVE;
     this.props.effectiveAt = new Date();
     this.props.updatedAt = new Date();
-    Transaction.validate(this.props);
+    Transaction.validate(this.props, this.props.amountCents !== previousAmountCents);
   }
 
   delete(): void {
@@ -226,8 +229,11 @@ export class Transaction {
     );
   }
 
-  private static validate(props: TransactionProps): void {
-    Transaction.validateAmount(props.amountCents);
+  private static validate(props: TransactionProps, shouldValidateAmount = true): void {
+    if (shouldValidateAmount) {
+      Transaction.validateAmount(props.amountCents);
+    }
+
     Transaction.validateDate(props.date, 'date');
     Transaction.validateEffectiveAt(props);
     Transaction.validateDestinationAccount(props);

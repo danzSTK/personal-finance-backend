@@ -1,8 +1,11 @@
 import { IRepositoryOptions } from '@/common/models/interfaces/repository-options.interface';
+import { toSafeCents } from '@/common/utils/safe-cents.util';
 import {
   AccountBalanceSummary,
   AccountSummary,
+  AccountVolume,
   GetAccountBalanceSummariesInput,
+  GetAccountVolumesInput,
   GetAccountSummaryInput,
   IAccountBalanceRepository,
 } from '@/modules/accounts/domain/repositories/account-balance.repository.interface';
@@ -18,6 +21,11 @@ interface AccountBalanceRow {
 interface AccountSummaryRow {
   current_cents: string;
   projected_cents: string | null;
+}
+
+interface AccountVolumeRow {
+  account_id: string;
+  volume_cents: string;
 }
 
 @Injectable()
@@ -137,8 +145,8 @@ export class AccountBalanceRepository implements IAccountBalanceRepository {
 
     return rows.map(row => ({
       accountId: row.account_id,
-      currentCents: this.toSafeCents(row.current_cents),
-      projectedCents: row.projected_cents === null ? undefined : this.toSafeCents(row.projected_cents),
+      currentCents: toSafeCents(row.current_cents, 'current_cents'),
+      projectedCents: row.projected_cents === null ? undefined : toSafeCents(row.projected_cents, 'projected_cents'),
       projectedUntil: input.projectedUntil,
     }));
   }
@@ -250,19 +258,55 @@ export class AccountBalanceRepository implements IAccountBalanceRepository {
     const row = rows[0];
 
     return {
-      currentCents: this.toSafeCents(row?.current_cents ?? '0'),
-      projectedCents: row?.projected_cents == null ? undefined : this.toSafeCents(row.projected_cents),
+      currentCents: toSafeCents(row?.current_cents ?? '0', 'current_cents'),
+      projectedCents: row?.projected_cents == null ? undefined : toSafeCents(row.projected_cents, 'projected_cents'),
       projectedUntil: input.projectedUntil,
     };
   }
 
-  private toSafeCents(value: string): number {
-    const cents = Number(value);
-
-    if (!Number.isSafeInteger(cents)) {
-      throw new Error('Account balance exceeded safe integer range.');
+  async getVolumes(input: GetAccountVolumesInput, options?: IRepositoryOptions): Promise<AccountVolume[]> {
+    if (input.accountIds.length === 0) {
+      return [];
     }
 
-    return cents;
+    const executor = options?.manager ?? this.dataSource;
+
+    // `numeric` evita overflow de bigint e imprecisão de float; mesmos predicados e pernas do cálculo de saldo.
+    const rows = await executor.query<AccountVolumeRow[]>(
+      `
+        SELECT
+          account."id" AS "account_id",
+          (
+            account."initial_balance_cents"::numeric
+            + COALESCE((
+              SELECT SUM(movement."amount_cents"::numeric)
+              FROM (
+                SELECT tx."amount_cents"
+                FROM "transactions" tx
+                WHERE tx."user_id" = $1
+                  AND tx."account_id" = account."id"
+                  AND tx."deleted_at" IS NULL
+                  AND ($3::uuid IS NULL OR tx."id" <> $3::uuid)
+
+                UNION ALL
+
+                SELECT tx."amount_cents"
+                FROM "transactions" tx
+                WHERE tx."user_id" = $1
+                  AND tx."destination_account_id" = account."id"
+                  AND tx."type" = 'TRANSFER'
+                  AND tx."deleted_at" IS NULL
+                  AND ($3::uuid IS NULL OR tx."id" <> $3::uuid)
+              ) movement
+            ), 0)
+          )::text AS "volume_cents"
+        FROM "accounts" account
+        WHERE account."user_id" = $1
+          AND account."id" = ANY($2::uuid[])
+      `,
+      [input.userId, input.accountIds, input.excludeTransactionId ?? null],
+    );
+
+    return rows.map(row => ({ accountId: row.account_id, volumeCents: BigInt(row.volume_cents) }));
   }
 }

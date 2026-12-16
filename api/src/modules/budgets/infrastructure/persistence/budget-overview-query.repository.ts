@@ -9,7 +9,7 @@ import {
   ListCategoryMonthlyConsumptionInput,
   OperationalCashSnapshot,
 } from '@/modules/budgets/domain/repositories/budget-overview-query.repository.interface';
-import { toSafeCents } from '@/modules/budgets/infrastructure/utils/safe-cents.util';
+import { toSafeCents } from '@/common/utils/safe-cents.util';
 import { Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
