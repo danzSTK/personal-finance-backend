@@ -1,3 +1,4 @@
+import { AuthThrottle } from '@/common/decorators/auth-throttle-profile.decorator';
 import { AllowPendingEmailVerification } from '@/common/decorators/allow-pending-email-verification.decorator';
 import { CurrentSessionInfo } from '@/common/decorators/current-session-info.decorator';
 import { CurrentUser } from '@/common/decorators/current-user.decorator';
@@ -109,13 +110,7 @@ export class AuthController {
     private readonly appConfiguration: ConfigType<typeof appConfig>,
   ) {}
 
-  @Throttle({
-    default: {
-      ttl: AUTH_CONSTANTS.throttles.signup.ttl,
-      limit: AUTH_CONSTANTS.throttles.signup.limit,
-      blockDuration: AUTH_CONSTANTS.throttles.signup.blockDuration,
-    },
-  })
+  @AuthThrottle('signup')
   @Post('sign-up')
   @IsPublic()
   @ApiOperation({
@@ -171,13 +166,7 @@ export class AuthController {
     return UserProfileResponseDto.fromEntity(user);
   }
 
-  @Throttle({
-    default: {
-      ttl: AUTH_CONSTANTS.throttles.signin.ttl,
-      limit: AUTH_CONSTANTS.throttles.signin.limit,
-      blockDuration: AUTH_CONSTANTS.throttles.signin.blockDuration,
-    },
-  })
+  @AuthThrottle('signin')
   @Post('sign-in')
   @HttpCode(HttpStatus.OK)
   @IsPublic()
@@ -233,13 +222,7 @@ export class AuthController {
     return UserProfileResponseDto.fromEntity(user);
   }
 
-  @Throttle({
-    default: {
-      ttl: AUTH_CONSTANTS.throttles.signin.ttl,
-      limit: AUTH_CONSTANTS.throttles.signin.limit,
-      blockDuration: AUTH_CONSTANTS.throttles.signin.blockDuration,
-    },
-  })
+  @AuthThrottle('signin')
   @Get('google')
   @IsPublic()
   @UseGuards(GoogleAuthGuard)

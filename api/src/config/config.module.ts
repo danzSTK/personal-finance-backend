@@ -13,6 +13,7 @@ import objectStorageConfig from '@/config/object-storage.config';
 import observabilityConfig from '@/config/observability.config';
 import queueConfig from '@/config/queue.config';
 import workerConfig from '@/config/worker.config';
+import { throttleEnvSchema } from '@/config/throttle-env.schema';
 import { workerResilienceEnvSchema } from '@/config/worker-resilience-env.schema';
 import { PinoLogLevels, VALID_LOG_LEVELS } from '@/shared/observability/constants/observability.constants';
 import {
@@ -156,6 +157,7 @@ export const getEmailTemplateParamsEncryptionConfigInvariantError = (value: Reco
         PROCESS_ROLE: Joi.string().valid(ProcessRoles.API, ProcessRoles.WORKER).default(ProcessRoles.API),
         ...postgresEnvSchema,
         ...workerResilienceEnvSchema,
+        ...throttleEnvSchema,
         ...healthEnvSchema,
         ...fiscalNotesEnvSchema,
 
@@ -346,17 +348,6 @@ export const getEmailTemplateParamsEncryptionConfigInvariantError = (value: Reco
         ASSET_RECONCILER_STALE_PENDING_MS: Joi.number().integer().min(1000).default(7200000),
         WORKER_HEARTBEAT_INTERVAL_MS: Joi.number().integer().min(1000).default(10000),
         WORKER_HEARTBEAT_TTL_MS: Joi.number().integer().min(2000).default(30000),
-
-        // throttle
-        THROTTLE_DEFAULT_TTL: Joi.number().default(60000),
-        THROTTLE_DEFAULT_LIMIT: Joi.number().default(20),
-
-        THROTTLE_AUTH_SIGNIN_TTL: Joi.number().optional(),
-        THROTTLE_AUTH_SIGNIN_LIMIT: Joi.number().optional(),
-        THROTTLE_AUTH_SIGNIN_BLOCKED_TTL: Joi.number().optional(),
-        THROTTLE_AUTH_SIGNUP_TTL: Joi.number().optional(),
-        THROTTLE_AUTH_SIGNUP_LIMIT: Joi.number().optional(),
-        THROTTLE_AUTH_SIGNUP_BLOCKED_TTL: Joi.number().optional(),
 
         // storage r2
         R2_ENDPOINT: Joi.string().required(),
