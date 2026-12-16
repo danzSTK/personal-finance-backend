@@ -40,6 +40,10 @@ Transactions deletadas não afetam saldo atual nem projeções.
 
 Snapshots de saldo podem virar uma otimização futura se o sistema escalar. Na V0, o saldo é derivado e não armazenado.
 
+## Limite De Volume
+
+O volume da account (`initialBalanceCents` + soma de `amount_cents` de todas as transactions não deletadas em que ela participa, de qualquer status e type) não pode passar de `Number.MAX_SAFE_INTEGER`. Isso garante que saldo atual, saldo projetado e somas por período cabem em inteiro seguro. A regra é aplicada na escrita (ver [Amount and volume limits](../../transactions/decisions/amount-and-volume-limits.md)); `initialBalanceCents` de account nova é limitado a `100_000_000_000`.
+
 ## Saldo Negativo
 
 Saldo negativo ainda é uma questão aberta de produto. Veja [Open questions](../reference/open-questions.md).

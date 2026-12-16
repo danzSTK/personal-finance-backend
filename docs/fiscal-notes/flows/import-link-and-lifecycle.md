@@ -19,7 +19,7 @@ Este documento descreve a persistência de `FiscalNote` na etapa de confirmaçã
 
 ### Pré-condições
 - Usuário autenticado, conta (`accountId`) ativa e pertencente ao usuário, categoria (`categoryId`) ativa, pertencente ao usuário e compatível com `EXPENSE`.
-- Valor efetivo (`amountCents` override ou `parsed.payableAmountCents`) deve ser inteiro positivo dentro de `TRANSACTION_AMOUNT_CENTS_MAX` (se a nota tiver `payableAmountCents === 0` sem override positivo, falha com `400 INVALID_TRANSACTION` antes de abrir transação no banco).
+- Valor efetivo (`amountCents` override ou `parsed.payableAmountCents`) deve ser inteiro positivo dentro de `TRANSACTION_AMOUNT_CENTS_MAX` (`100_000_000_000`, R$ 1 bilhão; se a nota tiver `payableAmountCents === 0` sem override positivo, falha com `400 INVALID_TRANSACTION` antes de abrir transação no banco). A criação delega a `CreateTransactionUseCase` e, se o volume da account passar de `Number.MAX_SAFE_INTEGER`, a importação inteira falha com `422 ACCOUNT_AMOUNT_LIMIT_EXCEEDED` sem persistir nota nem transação.
 
 ### Passo a Passo Observável
 1. Resolve os dados da nota via `FiscalNoteQueryService.resolve(input, userId)` (cache ou SEFAZ; nunca confia em itens/totais enviados no corpo HTTP).

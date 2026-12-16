@@ -28,6 +28,7 @@ Todas as suítes `api/test/*.integration-spec.ts` executam pelo comando agregado
 | [worker-dependency-monitor](./worker-dependency-monitor.md)                   |     1      |      1      |      1       |     1     |      não       |
 | [account-templates-postgres](./account-templates-postgres.md)                 |     1      |     não     |     não      |    não    |      não       |
 | [budgets-postgres](./budgets-postgres.md)                                     |     1      |     não     |     não      |    não    |      não       |
+| [transactions-account-amount-limits-postgres](./transactions-account-amount-limits-postgres.md) |     1      |     não     |     não      |    não    |      não       |
 | [categories-subcategories-postgres-redis](./categories-subcategories-postgres-redis.md) |     1      |      1      |     não      |    não    |      não       |
 | [users-password-hash-cache-postgres-redis](./users-password-hash-cache-postgres-redis.md) |     1      |      1      |     não      |    não    |      não       |
 | [v0-3-migrations-postgres](./v0-3-migrations-postgres.md)                     |     1      |     não     |     não      |    não    |      não       |

@@ -35,7 +35,8 @@ Status não é alterado por esta rota.
 4. Use case calcula o próximo estado lógico da transaction.
 5. Use case valida account/category conforme o próximo estado, resolvendo category técnica para `TRANSFER`/`ADJUSTMENT`.
 6. Entidade aplica o patch e protege invariantes.
-7. Repository salva e retorna a transaction atualizada.
+7. Serviço de volume garante `initial + soma dos lançamentos <= Number.MAX_SAFE_INTEGER` nas accounts cujo volume aumenta (conta nova ou valor maior que o persistido), na mesma transação e depois do lock.
+8. Repository salva e retorna a transaction atualizada.
 
 ## Regras
 
@@ -44,6 +45,7 @@ Status não é alterado por esta rota.
 - Ao mudar para `TRANSFER`, a request precisa manter ou informar destino válido.
 - Ao mudar para `ADJUSTMENT`, a request precisa manter ou informar `direction` e `description`.
 - Ao mudar para `TRANSFER` ou `ADJUSTMENT`, o backend troca a category para a técnica correspondente.
+- `amountCents <= 100_000_000_000`; edições que não aumentam o volume de nenhuma account (descrição, redução de valor) nunca falham por `ACCOUNT_AMOUNT_LIMIT_EXCEEDED`.
 
 ## Erros
 
@@ -54,4 +56,5 @@ Principais codes:
 - `INVALID_TRANSACTION`;
 - `TRANSACTION_ACCOUNT_UNAVAILABLE`;
 - `TRANSACTION_CATEGORY_UNAVAILABLE`;
-- `TRANSACTION_CATEGORY_INCOMPATIBLE`.
+- `TRANSACTION_CATEGORY_INCOMPATIBLE`;
+- `ACCOUNT_AMOUNT_LIMIT_EXCEEDED`.

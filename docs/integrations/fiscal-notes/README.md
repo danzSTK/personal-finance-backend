@@ -407,6 +407,7 @@ Todos os erros seguem o contrato global documentado em [Error Contract](../error
 | `TRANSACTION_TYPE_DOES_NOT_SUPPORT_FISCAL_NOTE` | `409` | `details: null` | Tentativa de vincular nota a transação não-`EXPENSE` ou de mudar o `type` de uma transação com nota ativa. |
 | `TRANSACTION_ACCOUNT_UNAVAILABLE` | `409` | `details: null` | Account informada no `import` não existe, está arquivada ou indisponível. |
 | `TRANSACTION_CATEGORY_UNAVAILABLE` | `409` | `details: null` | Categoria informada no `import` não existe, está arquivada ou indisponível. |
+| `ACCOUNT_AMOUNT_LIMIT_EXCEEDED` | `422` | `details: null` | `import` levaria o total movimentado da account acima de `9007199254740991` centavos; nada é criado. |
 | `FISCAL_NOTE_UNSUPPORTED_UF` | `422` | `details: null` | UF da chave de acesso não é suportada (apenas `22` PI e `23` CE). |
 | `FISCAL_NOTE_HOMOLOGATION_NOT_ALLOWED` | `422` | `details: null` | Nota emitida em ambiente de homologação (`ambiente = 2`). |
 | `FISCAL_NOTE_CANCELLED_OR_DENIED` | `422` | `details: null` | Nota cancelada ou denegada na SEFAZ. |

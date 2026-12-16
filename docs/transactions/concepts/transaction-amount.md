@@ -6,6 +6,7 @@ related:
   - ./transaction.md
   - ./transaction-type.md
   - ../decisions/transaction-amount-is-positive.md
+  - ../decisions/amount-and-volume-limits.md
 ---
 
 # Transaction Amount
@@ -23,6 +24,13 @@ O objetivo do amount é registrar quanto dinheiro está envolvido no lançamento
 Ele não deve carregar sozinho a direção financeira.
 
 A direção deve vir do type da transaction e, quando necessário, de campos próprios da modelagem.
+
+## Limites
+
+- `amountCents` é inteiro seguro com `1 <= amountCents <= 100_000_000_000` (R$ 1 bilhão), em DTO e domínio.
+- O volume de cada account (`initialBalanceCents` + soma dos `amountCents` não deletados) não pode ultrapassar `Number.MAX_SAFE_INTEGER`; escritas que o ultrapassariam falham com `422 ACCOUNT_AMOUNT_LIMIT_EXCEEDED`.
+
+Detalhes em [Amount and volume limits](../decisions/amount-and-volume-limits.md).
 
 ## Regra Principal
 

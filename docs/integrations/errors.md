@@ -72,6 +72,7 @@ Erros de DTO usam `VALIDATION_ERROR`.
 | `UNSUPPORTED_MEDIA_TYPE`       |  `415` | Charset do `Content-Type` ou `Content-Encoding` não suportado, rejeitado antes do roteamento |
 | `BAD_REQUEST`                  |  `400` | Request malformada rejeitada antes do roteamento; também fallback de `4xx` sem código específico |
 | `DATABASE_UNAVAILABLE`         |  `503` | PostgreSQL indisponível (conexão recusada, timeout de conexão, conexão encerrada); mensagem fixa `Service temporarily unavailable.`, header `Retry-After: 5`, `details: null` |
+| `AGGREGATE_AMOUNT_OUT_OF_RANGE` |  `422` | Soma agregada (resumo de contas, resumo da listagem de transações, visão/limites de orçamentos) fora da faixa de inteiro seguro; `details: null`. Não é falha interna: não há retry útil, o usuário precisa reduzir/remover lançamentos |
 | `SERVICE_UNAVAILABLE`          |  `503` | `ServiceUnavailableException` (ex.: `GET /health/readiness` com dependência fora devolve o corpo próprio da readiness, não este envelope) |
 
 `DATABASE_UNAVAILABLE` é transitório: o frontend deve exibir uma mensagem de indisponibilidade temporária (sem detalhes técnicos) e permitir **tentar novamente** (por ação do usuário ou retry com espera de ao menos `Retry-After` segundos). Não trate como erro de validação nem descarte o formulário preenchido. Erro de query lenta (`statement_timeout`) não usa este código e continua `500 INTERNAL_SERVER_ERROR`.
@@ -138,7 +139,7 @@ Erros `413`, `415` e `400` gerados antes do roteamento usam mensagem fixa (`Requ
 | `ACCOUNT_NOT_FOUND`                  |  `404` | Account não existe ou não pertence ao usuário           |
 | `ACCOUNT_TEMPLATE_NOT_FOUND`         |  `404` | Template não existe, está inativo ou não é selecionável pelo usuário |
 | `ACCOUNT_UPDATE_EMPTY`               |  `409` | PATCH não trouxe nenhum campo editável                  |
-| `INVALID_ACCOUNT`                    |  `400` | Campo estrutural/visual da account é inválido           |
+| `INVALID_ACCOUNT`                    |  `400` | Campo estrutural/visual da account é inválido, incluindo `initialBalanceCents` fora de `0..100000000000` |
 | `INVALID_ACCOUNT_TEMPLATE`           |  `400` | Estado ou metadata de template viola o domínio          |
 | `INVALID_ACCOUNT_NAME`               |  `400` | Nome da account é inválido                              |
 
@@ -178,6 +179,7 @@ Erros `413`, `415` e `400` gerados antes do roteamento usam mensagem fixa (`Requ
 
 | Code                                   | Status | Quando                                                           |
 | -------------------------------------- | -----: | ---------------------------------------------------------------- |
+| `ACCOUNT_AMOUNT_LIMIT_EXCEEDED`        |  `422` | A escrita levaria `saldo inicial + soma dos lançamentos` da account (origem ou destino) acima de `Number.MAX_SAFE_INTEGER`; nada é persistido, `details: null` |
 | `BALANCE_ADJUSTMENT_NO_DIFFERENCE`     |  `409` | Saldo atual da account já corresponde ao `targetBalanceCents`    |
 | `INVALID_TRANSACTION`                  |  `400` | Campos violam invariantes do domínio de transactions             |
 | `TRANSACTION_ACCOUNT_UNAVAILABLE`      |  `409` | Account não existe, está arquivada ou não pode ser usada         |

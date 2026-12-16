@@ -35,7 +35,7 @@ POST /accounts
 | --------------------- | ----------------------------------- | --------------------------: | -------------------------------------------------------------------------------- |
 | `name`                | `string`                            |                         sim | Nome exibido ao usuário; mínimo 3 e máximo 255 caracteres                        |
 | `type`                | `BANK \| CREDIT_CARD \| INVESTMENT` |                         sim | Tipo da account criada pelo usuário                                              |
-| `initialBalanceCents` | `number`                            |                         não | Saldo inicial em centavos; default `0` quando omitido; não aceita valor negativo |
+| `initialBalanceCents` | `number`                            |                         não | Saldo inicial em centavos; default `0` quando omitido; inteiro entre `0` e `100000000000` (R$ 1 bilhão); fora disso `400 VALIDATION_ERROR` |
 | `template`            | objeto discriminado                 |         não | Identidade institucional ou customizada descrita abaixo; quando omitido, cria template `CUSTOM` privado vazio; não aceita `null` |
 | `includeInTotal`      | `boolean`                           |         não | Default `true`; define se entra em totais agregados                              |
 | `isDefault`           | `boolean`                           |         não | Quando `true`, torna esta account a default                                      |

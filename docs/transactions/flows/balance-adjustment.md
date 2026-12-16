@@ -45,7 +45,8 @@ O domínio suporta dois modos de entrada, ambos produzindo uma transaction `ADJU
 4. Caso contrário:
    - `delta > 0` define `direction = INCREASE` e `amountCents = delta`;
    - `delta < 0` define `direction = DECREASE` e `amountCents = |delta|`;
-   - valida que `amountCents <= TRANSACTION_AMOUNT_CENTS_MAX`.
+   - valida que `amountCents <= TRANSACTION_AMOUNT_CENTS_MAX` (`100_000_000_000`);
+   - valida que o volume da account com o ajuste não passa de `Number.MAX_SAFE_INTEGER`.
 5. Cria e persiste a transaction com `type = ADJUSTMENT`, `status = EFFECTIVE`, `effectiveAt = now` (UTC), `destinationAccountId = null`, `categoryId` técnico e `description` normalizada (ou fallback `"Reajuste de saldo"`).
 6. Retorna `201 Created` com a transaction criada (`TransactionResponseDto`).
 
@@ -71,6 +72,7 @@ O domínio suporta dois modos de entrada, ambos produzindo uma transaction `ADJU
 - `TRANSACTION_CATEGORY_UNAVAILABLE` (`400`): categoria técnica `ADJUSTMENT` do usuário ausente ou arquivada.
 - `TRANSACTION_ACCOUNT_UNAVAILABLE` (`409`): account inexistente, de outro usuário ou arquivada.
 - `BALANCE_ADJUSTMENT_NO_DIFFERENCE` (`409`): o saldo atual da account já é igual a `targetBalanceCents`.
+- `ACCOUNT_AMOUNT_LIMIT_EXCEEDED` (`422`): o ajuste levaria o volume da account (`initial + soma dos lançamentos`) acima de `Number.MAX_SAFE_INTEGER`.
 
 ---
 

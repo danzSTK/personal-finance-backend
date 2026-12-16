@@ -315,6 +315,7 @@ Avaliados pelo backend em ordem estrita de precedência com aritmética inteira 
 | `400` | `VALIDATION_ERROR` | Query `yearMonth` fora do formato `YYYY-MM` ou ano `0000` (ou query param não permitido). |
 | `401` | `UNAUTHORIZED` | Sessão ausente, expirada ou inválida. |
 | `403` | `EMAIL_VERIFICATION_REQUIRED` | Usuário autenticado ainda não confirmou o e-mail. |
+| `422` | `AGGREGATE_AMOUNT_OUT_OF_RANGE` | Soma agregada de consumo/saldos fora da faixa de inteiro seguro (`details: null`). |
 
 ## cURL
 

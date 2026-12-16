@@ -249,6 +249,17 @@ api/src/common/dto/platform-error.response.dto.ts
 
 Use esse DTO nas respostas `400`, `401`, `404`, `409` e `500` quando o endpoint puder retornar erro padronizado.
 
+## Limites De Valor Monetário
+
+Dois `ApplicationError` protegem a faixa de inteiro seguro em centavos e respondem `422` com `details: null` (sem log de erro nem alerta `CRITICAL`):
+
+| Código | Origem | Quando |
+| --- | --- | --- |
+| `ACCOUNT_AMOUNT_LIMIT_EXCEEDED` | `AccountVolumeLimitService` (`transactions`) | A escrita levaria `initial_balance_cents + SUM(amount_cents)` da account acima de `Number.MAX_SAFE_INTEGER`. Lançada dentro da transação, depois do lock da account e antes de persistir. |
+| `AGGREGATE_AMOUNT_OUT_OF_RANGE` | `toSafeCents` (`common/utils/safe-cents.util.ts`) | Soma agregada entre contas fora da faixa segura (accounts, listagem de transações, budgets). Dado vazio/não inteiro do banco continua `Error` genérico (`500`). |
+
+Spec e decisões: [amount-limits](../specs/transactions/amount-limits/specs/design.md).
+
 ## Códigos de `fiscal-notes` e Vínculo com `transactions`
 
 O catálogo completo de erros e contratos HTTP de NFC-e está em [HTTP and Error Contracts](../fiscal-notes/reference/http-and-error-contracts.md):

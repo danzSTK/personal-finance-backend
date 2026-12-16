@@ -70,6 +70,8 @@ Quando `type` não é enviado, a listagem retorna somente transactions `INCOME` 
 }
 ```
 
+Quando a soma agregada do `summary` ultrapassa a faixa de inteiro seguro, a rota responde `422 AGGREGATE_AMOUNT_OUT_OF_RANGE` (nunca `500`).
+
 ## Response Com `type`
 
 Quando `type` é enviado, o summary retorna o modelo simples para o tipo filtrado.
