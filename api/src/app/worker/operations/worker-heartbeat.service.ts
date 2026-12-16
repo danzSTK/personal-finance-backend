@@ -12,6 +12,7 @@ export class WorkerHeartbeatService implements OnModuleInit, BeforeApplicationSh
   private readonly logger = new Logger(WorkerHeartbeatService.name);
   private readonly heartbeatKey: string;
   private interval: NodeJS.Timeout | null = null;
+  private isStopped = false;
   // Sem espera adicional: o backoff aqui só controla o log por transição (primeira falha / primeira recuperação).
   private readonly writeState: PollerBackoff;
 
@@ -32,6 +33,7 @@ export class WorkerHeartbeatService implements OnModuleInit, BeforeApplicationSh
   }
 
   async beforeApplicationShutdown(): Promise<void> {
+    this.isStopped = true;
     if (this.interval) {
       clearInterval(this.interval);
       this.interval = null;
@@ -45,11 +47,21 @@ export class WorkerHeartbeatService implements OnModuleInit, BeforeApplicationSh
   }
 
   private async writeHeartbeat(): Promise<void> {
+    if (this.isStopped) {
+      return;
+    }
+
     const cycleStartedAt = Date.now();
     try {
       await this.redis.setWithTtl(this.heartbeatKey, new Date().toISOString(), this.config.heartbeat.ttlMs);
+      if (this.isStopped) {
+        return;
+      }
       reportPollerSuccess(this.logger, this.writeState, WorkerPollerNames.WORKER_HEARTBEAT);
     } catch (error) {
+      if (this.isStopped) {
+        return;
+      }
       reportPollerFailure(this.logger, this.writeState, WorkerPollerNames.WORKER_HEARTBEAT, error, cycleStartedAt);
     }
   }

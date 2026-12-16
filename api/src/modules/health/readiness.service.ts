@@ -73,6 +73,7 @@ export class ReadinessService {
     let timer: NodeJS.Timeout | undefined;
     const timeout = new Promise<false>(resolve => {
       timer = setTimeout(() => resolve(false), READINESS_PROBE_TIMEOUT_MS);
+      timer.unref();
     });
 
     try {

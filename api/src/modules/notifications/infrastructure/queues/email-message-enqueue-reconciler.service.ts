@@ -59,6 +59,9 @@ export class EmailMessageEnqueueReconciler implements OnModuleInit, BeforeApplic
       const messages = await this.repository.findReenqueuableBefore(cutoff, this.config.emailReconciliation.batchSize);
 
       for (const message of messages) {
+        if (this.isDraining) {
+          break;
+        }
         try {
           await this.producer.enqueueEmailMessage(message.id);
         } catch (error) {

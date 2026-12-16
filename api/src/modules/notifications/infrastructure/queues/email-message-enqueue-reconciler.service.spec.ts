@@ -69,6 +69,19 @@ describe('EmailMessageEnqueueReconciler', () => {
     });
   });
 
+  it('stops processing remaining messages in the batch when draining starts', async () => {
+    findReenqueuableBefore.mockResolvedValue([{ id: 'email-1' }, { id: 'email-2' }]);
+    enqueueEmailMessage.mockImplementationOnce(() => {
+      reconciler.beforeApplicationShutdown();
+      return Promise.resolve();
+    });
+
+    await reconciler.reconcile();
+
+    expect(enqueueEmailMessage).toHaveBeenCalledTimes(1);
+    expect(enqueueEmailMessage).toHaveBeenCalledWith('email-1');
+  });
+
   it('skips the cycle silently while PostgreSQL is unavailable', async () => {
     const loggerError = jest.spyOn(Logger.prototype, 'error').mockImplementation();
     isAvailable.mockReturnValue(false);

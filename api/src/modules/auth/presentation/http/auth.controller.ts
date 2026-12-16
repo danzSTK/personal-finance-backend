@@ -28,6 +28,7 @@ import { SignUpUseCase } from '@/modules/auth/application/use-cases/sign-up/sign
 import { GoogleAuthGuard } from '@/modules/auth/infrastructure/guards/google-auth.guard';
 import { GoogleLinkAuthGuard } from '@/modules/auth/infrastructure/guards/google-link-auth.guard';
 import { GoogleLinkInitAuthGuard } from '@/modules/auth/infrastructure/guards/google-link-init-auth.guard';
+import { GoogleLoginInitAuthGuard } from '@/modules/auth/infrastructure/guards/google-login-init-auth.guard';
 import { JwtRefreshGuard } from '@/modules/auth/infrastructure/guards/jwt-refresh.guard';
 import { LocalAuthGuard } from '@/modules/auth/infrastructure/guards/local-auth.guard';
 import { GOOGLE_OAUTH_REDIRECT_ERROR_QUERY_PARAM } from '@/modules/auth/infrastructure/constants/google-oauth-redirect.constants';
@@ -225,7 +226,7 @@ export class AuthController {
   @AuthThrottle('signin')
   @Get('google')
   @IsPublic()
-  @UseGuards(GoogleAuthGuard)
+  @UseGuards(GoogleLoginInitAuthGuard)
   @ApiOperation({
     summary: 'Iniciar login com Google',
     description: 'Redireciona o usuário para a tela de consentimento do Google OAuth.',

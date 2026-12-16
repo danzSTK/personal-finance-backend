@@ -620,6 +620,16 @@ describe('Google OAuth state, PKCE and callback failures with the real guards an
       expect(response.headers['set-cookie']).toBeUndefined();
       expectNoUnhandledException();
     });
+
+    it('does not start a new Google authorization from a callback without code or error', async () => {
+      const response = await http().get(LOGIN_CALLBACK).expect(302);
+
+      expect(response.headers.location).toBe(LOGIN_ERROR_URL);
+      expect(response.headers['set-cookie']).toBeUndefined();
+      expect(redisData.size).toBe(0);
+      expect(signInUseCase.execute).not.toHaveBeenCalled();
+      expectNoUnhandledException();
+    });
   });
 
   describe('GET /auth/providers/link/google', () => {

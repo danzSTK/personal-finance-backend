@@ -99,4 +99,25 @@ describe('WorkerHeartbeatService', () => {
     });
     await service.beforeApplicationShutdown();
   });
+
+  it('ignores in-flight heartbeat failures settled after shutdown starts', async () => {
+    const error = jest.spyOn(Logger.prototype, 'error').mockImplementation();
+    let rejectWrite!: (reason?: unknown) => void;
+    setWithTtl.mockImplementationOnce(
+      () =>
+        new Promise((_resolve, reject) => {
+          rejectWrite = reject;
+        }),
+    );
+    const service = new WorkerHeartbeatService(redis, queue, config);
+
+    service.onModuleInit();
+    await service.beforeApplicationShutdown();
+
+    rejectWrite(new Error('Connection is closed.'));
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(error).not.toHaveBeenCalled();
+  });
 });

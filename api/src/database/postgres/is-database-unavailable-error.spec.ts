@@ -93,6 +93,31 @@ describe('isDatabaseUnavailableError', () => {
       expect(isDatabaseUnavailableError(error)).toBe(false);
     });
 
+    it('keeps fetch()/undici network errors out', () => {
+      const error = new TypeError('fetch failed', { cause: withCode('ENOTFOUND') });
+
+      expect(isDatabaseUnavailableError(error)).toBe(false);
+    });
+
+    it('keeps AWS SDK / R2 network errors out', () => {
+      const error = Object.assign(new Error('getaddrinfo ENOTFOUND'), {
+        code: 'ENOTFOUND',
+        $metadata: { attempts: 3 },
+      });
+
+      expect(isDatabaseUnavailableError(error)).toBe(false);
+    });
+
+    it('keeps ioredis socket errors out', () => {
+      const error = Object.assign(new Error('connect ECONNREFUSED'), {
+        code: 'ECONNREFUSED',
+        stack:
+          'Error: connect ECONNREFUSED\n    at Socket.<anonymous> (.../node_modules/ioredis/built/Redis.js:123:45)',
+      });
+
+      expect(isDatabaseUnavailableError(error)).toBe(false);
+    });
+
     it.each([
       ['a generic error', new Error('boom')],
       ['a message that only mentions a known one', new Error('unexpected: Query read timeout')],

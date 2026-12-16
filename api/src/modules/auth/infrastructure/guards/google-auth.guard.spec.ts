@@ -7,7 +7,10 @@ import {
 import { GoogleAuthGuard } from '@/modules/auth/infrastructure/guards/google-auth.guard';
 import { GoogleLoginAuthPayload } from '@/modules/auth/infrastructure/strategies/google.strategy';
 import { GoogleOAuthStateFailureReasons } from '@/modules/auth/infrastructure/constants/google-oauth-state.constants';
-import { GOOGLE_OAUTH_PROVIDER_REJECTION } from '@/modules/auth/infrastructure/guards/google-oauth-callback-failure';
+import {
+  GOOGLE_OAUTH_MISSING_AUTHORIZATION_RESPONSE,
+  GOOGLE_OAUTH_PROVIDER_REJECTION,
+} from '@/modules/auth/infrastructure/guards/google-oauth-callback-failure';
 import { ObservabilityLogEvents } from '@/shared/observability/constants/observability.constants';
 
 describe('GoogleAuthGuard', () => {
@@ -89,5 +92,28 @@ describe('GoogleAuthGuard', () => {
         });
       },
     );
+  });
+
+  describe('canActivate', () => {
+    it('rejects a callback without code or error without starting a new Google authorization', () => {
+      const request: { query: Record<string, string>; user?: unknown } = { query: {} };
+      const executionContext = { switchToHttp: () => ({ getRequest: () => request }) } as unknown as ExecutionContext;
+      const superCanActivateSpy = jest.spyOn(
+        Object.getPrototypeOf(GoogleAuthGuard.prototype) as { canActivate: (ctx: ExecutionContext) => unknown },
+        'canActivate',
+      );
+
+      expect(guard.canActivate(executionContext)).toBe(true);
+
+      expect(superCanActivateSpy).not.toHaveBeenCalled();
+      expect(request.user).toEqual({ success: false, errorCode: GoogleLoginRedirectErrorCode.GOOGLE_OAUTH_FAILED });
+      expect(warnSpy).toHaveBeenCalledWith({
+        event: ObservabilityLogEvents.GOOGLE_OAUTH_CALLBACK_FAILED,
+        flow: GoogleOAuthFlows.LOGIN,
+        errorName: GOOGLE_OAUTH_MISSING_AUTHORIZATION_RESPONSE,
+      });
+
+      superCanActivateSpy.mockRestore();
+    });
   });
 });
