@@ -151,6 +151,8 @@ jobs:
       BULLMQ_REDIS_HOST: "localhost"
       MAIL_ENABLED: "false"
       MAIL_PROVIDER: "noop"
+      # Chave ficticia (32 bytes em base64) usada apenas na CI; nunca reutilize em outros ambientes.
+      EMAIL_TEMPLATE_PARAMS_ENCRYPTION_KEY: "Y2ktZW1haWwtdGVtcGxhdGUtcGFyYW1zLWtleS0zMmI="
       R2_ENDPOINT: "http://localhost:9000"
       R2_ACCOUNT_ID: "ci-account-id"
       R2_ACCESS_KEY_ID: "ci-access-key-id"
