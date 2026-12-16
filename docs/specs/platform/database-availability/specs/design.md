@@ -124,7 +124,7 @@ flowchart LR
   B -- não --> S
   B -- sim --> R[executa o ciclo]
   R -- sucesso --> Z["atraso volta ao normal\n(log WORKER_POLLER_RECOVERED se vinha falhando)"]
-  R -- erro --> X["atraso dobra até 60 s\n(log WORKER_POLLER_FAILING só na 1ª falha)"]
+  R -- erro --> X["atraso dobra até 60 s\n(log WORKER_POLLER_FAILING na 1ª falha e STILL_FAILING a cada 10 falhas)"]
 ```
 
 - Utilitário compartilhado `PollerBackoff` (estado puro: falhas seguidas, próxima

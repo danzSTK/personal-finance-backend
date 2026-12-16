@@ -53,6 +53,7 @@ Valores iniciais:
 | `budget.summary.past`          | Resumo de fechamento histórico quando `periodType = "PAST"` em `GET /budgets`.       |
 | `budget.summary.future`        | Resumo de planejamento futuro quando `periodType = "FUTURE"` em `GET /budgets`.      |
 | `budget.copy_result`           | Relatório detalhado da cópia idempotente entre meses em `POST /budgets/copy`.        |
+| `health.readiness`             | Estado mínimo (`up`/`down`) das dependências críticas em `GET /health/readiness` (`200` ou `503`). |
 
 ## Regra Para Consumers
 

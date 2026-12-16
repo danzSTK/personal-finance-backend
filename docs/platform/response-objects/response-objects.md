@@ -46,6 +46,7 @@ Use identifiers estáveis separados por módulo/shape:
 - `fiscal_note.import` (`RESPONSE_OBJECT_TYPES.FISCAL_NOTE_IMPORT`)
 - `fiscal_note.item` (`RESPONSE_OBJECT_TYPES.FISCAL_NOTE_ITEM`)
 - `user.changelog_seen` (`RESPONSE_OBJECT_TYPES.USER_CHANGELOG_SEEN`) — `MarkChangelogSeenResponseDto` (`POST /users/me/changelog-seen`)
+- `health.readiness` (`RESPONSE_OBJECT_TYPES.HEALTH_READINESS`) — `ReadinessResponseDto` (`GET /health/readiness`)
 
 O identifier descreve o shape, não uma classe TypeScript interna.
 
