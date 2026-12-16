@@ -196,11 +196,11 @@ export class TransactionRepository implements ITransactionRepository {
   ): Promise<TransactionTypeSummary> {
     const raw = await this.applyListFilters(repository.createQueryBuilder('transaction'), input)
       .select(
-        `COALESCE(SUM(CASE WHEN transaction.status = :pendingStatus THEN transaction.amount_cents ELSE 0 END), 0)::bigint`,
+        `COALESCE(SUM(CASE WHEN transaction.status = :pendingStatus THEN transaction.amount_cents ELSE 0 END), 0)::text`,
         'pendingCents',
       )
       .addSelect(
-        `COALESCE(SUM(CASE WHEN transaction.status = :effectiveStatus THEN transaction.amount_cents ELSE 0 END), 0)::bigint`,
+        `COALESCE(SUM(CASE WHEN transaction.status = :effectiveStatus THEN transaction.amount_cents ELSE 0 END), 0)::text`,
         'effectiveCents',
       )
       .setParameters({
@@ -224,19 +224,19 @@ export class TransactionRepository implements ITransactionRepository {
   ): Promise<TransactionGroupedSummary> {
     const raw = await this.applyListFilters(repository.createQueryBuilder('transaction'), input)
       .select(
-        `COALESCE(SUM(CASE WHEN transaction.type = :incomeType AND transaction.status = :pendingStatus THEN transaction.amount_cents ELSE 0 END), 0)::bigint`,
+        `COALESCE(SUM(CASE WHEN transaction.type = :incomeType AND transaction.status = :pendingStatus THEN transaction.amount_cents ELSE 0 END), 0)::text`,
         'incomePendingCents',
       )
       .addSelect(
-        `COALESCE(SUM(CASE WHEN transaction.type = :incomeType AND transaction.status = :effectiveStatus THEN transaction.amount_cents ELSE 0 END), 0)::bigint`,
+        `COALESCE(SUM(CASE WHEN transaction.type = :incomeType AND transaction.status = :effectiveStatus THEN transaction.amount_cents ELSE 0 END), 0)::text`,
         'incomeEffectiveCents',
       )
       .addSelect(
-        `COALESCE(SUM(CASE WHEN transaction.type = :expenseType AND transaction.status = :pendingStatus THEN transaction.amount_cents ELSE 0 END), 0)::bigint`,
+        `COALESCE(SUM(CASE WHEN transaction.type = :expenseType AND transaction.status = :pendingStatus THEN transaction.amount_cents ELSE 0 END), 0)::text`,
         'expensePendingCents',
       )
       .addSelect(
-        `COALESCE(SUM(CASE WHEN transaction.type = :expenseType AND transaction.status = :effectiveStatus THEN transaction.amount_cents ELSE 0 END), 0)::bigint`,
+        `COALESCE(SUM(CASE WHEN transaction.type = :expenseType AND transaction.status = :effectiveStatus THEN transaction.amount_cents ELSE 0 END), 0)::text`,
         'expenseEffectiveCents',
       )
       .setParameters({

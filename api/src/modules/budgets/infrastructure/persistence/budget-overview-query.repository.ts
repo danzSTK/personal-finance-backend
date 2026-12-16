@@ -135,8 +135,8 @@ export class BudgetOverviewQueryRepository implements IBudgetOverviewQueryReposi
         SELECT
           tx."category_id" AS "category_id",
           c."parent_id" AS "parent_id",
-          COALESCE(SUM(CASE WHEN tx."status" = 'EFFECTIVE' THEN tx."amount_cents" ELSE 0 END), 0)::bigint AS "spent_effective_cents",
-          COALESCE(SUM(CASE WHEN tx."status" = 'PENDING' THEN tx."amount_cents" ELSE 0 END), 0)::bigint AS "committed_pending_cents",
+          COALESCE(SUM(CASE WHEN tx."status" = 'EFFECTIVE' THEN tx."amount_cents" ELSE 0 END), 0)::text AS "spent_effective_cents",
+          COALESCE(SUM(CASE WHEN tx."status" = 'PENDING' THEN tx."amount_cents" ELSE 0 END), 0)::text AS "committed_pending_cents",
           COUNT(*)::int AS "transaction_count"
         FROM "transactions" tx
         INNER JOIN "categories" c
@@ -206,7 +206,7 @@ export class BudgetOverviewQueryRepository implements IBudgetOverviewQueryReposi
                   THEN -tx."amount_cents"
                 ELSE 0
               END
-            )::bigint AS "current_delta_cents"
+            ) AS "current_delta_cents"
           FROM "transactions" tx
           INNER JOIN target_accounts account ON account."id" = tx."account_id"
           WHERE tx."user_id" = $1
@@ -218,7 +218,7 @@ export class BudgetOverviewQueryRepository implements IBudgetOverviewQueryReposi
 
           SELECT
             tx."destination_account_id" AS "account_id",
-            SUM(tx."amount_cents")::bigint AS "current_delta_cents"
+            SUM(tx."amount_cents") AS "current_delta_cents"
           FROM "transactions" tx
           INNER JOIN target_accounts account ON account."id" = tx."destination_account_id"
           WHERE tx."user_id" = $1
@@ -231,7 +231,7 @@ export class BudgetOverviewQueryRepository implements IBudgetOverviewQueryReposi
         aggregated_deltas AS (
           SELECT
             "account_id",
-            SUM("current_delta_cents")::bigint AS "current_delta_cents"
+            SUM("current_delta_cents") AS "current_delta_cents"
           FROM movement_deltas
           GROUP BY "account_id"
         ),
@@ -241,22 +241,22 @@ export class BudgetOverviewQueryRepository implements IBudgetOverviewQueryReposi
               SUM(
                 CASE
                   WHEN account."account_type" IN ('BANK', 'CASH')
-                    THEN account."initial_balance_cents" + COALESCE(delta."current_delta_cents", 0)
+                    THEN account."initial_balance_cents"::numeric + COALESCE(delta."current_delta_cents", 0)
                   ELSE 0
                 END
               ),
               0
-            )::bigint AS "operational_balance_cents",
+            )::text AS "operational_balance_cents",
             COALESCE(
               SUM(
                 CASE
                   WHEN account."account_type" = 'INVESTMENT'
-                    THEN account."initial_balance_cents" + COALESCE(delta."current_delta_cents", 0)
+                    THEN account."initial_balance_cents"::numeric + COALESCE(delta."current_delta_cents", 0)
                   ELSE 0
                 END
               ),
               0
-            )::bigint AS "reserve_balance_cents"
+            )::text AS "reserve_balance_cents"
           FROM target_accounts account
           LEFT JOIN aggregated_deltas delta ON delta."account_id" = account."id"
         ),
@@ -265,11 +265,11 @@ export class BudgetOverviewQueryRepository implements IBudgetOverviewQueryReposi
             COALESCE(
               SUM(CASE WHEN tx."type" = 'EXPENSE' THEN tx."amount_cents" ELSE 0 END),
               0
-            )::bigint AS "pending_expenses_cents",
+            )::text AS "pending_expenses_cents",
             COALESCE(
               SUM(CASE WHEN tx."type" = 'INCOME' THEN tx."amount_cents" ELSE 0 END),
               0
-            )::bigint AS "pending_income_cents"
+            )::text AS "pending_income_cents"
           FROM "transactions" tx
           INNER JOIN target_accounts account ON account."id" = tx."account_id"
           WHERE tx."user_id" = $1
@@ -324,11 +324,11 @@ export class BudgetOverviewQueryRepository implements IBudgetOverviewQueryReposi
           COALESCE(
             SUM(CASE WHEN tx."type" = 'EXPENSE' THEN tx."amount_cents" ELSE 0 END),
             0
-          )::bigint AS "pending_expenses_cents",
+          )::text AS "pending_expenses_cents",
           COALESCE(
             SUM(CASE WHEN tx."type" = 'INCOME' THEN tx."amount_cents" ELSE 0 END),
             0
-          )::bigint AS "pending_income_cents"
+          )::text AS "pending_income_cents"
         FROM "transactions" tx
         INNER JOIN "accounts" account ON account."id" = tx."account_id"
         WHERE tx."user_id" = $1

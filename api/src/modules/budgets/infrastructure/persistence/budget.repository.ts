@@ -84,7 +84,7 @@ export class BudgetRepository implements IBudgetRepository {
   ): Promise<number> {
     const queryBuilder = this.getRepository(options)
       .createQueryBuilder('budget')
-      .select('COALESCE(SUM(budget.limit_cents), 0)::bigint', 'totalCents')
+      .select('COALESCE(SUM(budget.limit_cents), 0)::text', 'totalCents')
       .innerJoin('budget.category', 'category', 'category.user_id = budget.user_id')
       .where('budget.user_id = :userId', { userId })
       .andWhere('budget.year_month = :yearMonth', { yearMonth })

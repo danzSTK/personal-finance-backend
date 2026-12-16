@@ -14,6 +14,10 @@ import { AccountBalanceQueryAdapter } from '@/modules/accounts/infrastructure/ad
 import { AccountBalanceRepository } from '@/modules/accounts/infrastructure/persistence/account-balance.repository';
 import { AccountOrmEntity } from '@/modules/accounts/infrastructure/persistence/account.entity';
 import { AccountRepository } from '@/modules/accounts/infrastructure/persistence/account.repository';
+import { BudgetCategoryLifecycleAdapter } from '@/modules/budgets/infrastructure/adapters/budget-category-lifecycle.adapter';
+import { BudgetOverviewQueryRepository } from '@/modules/budgets/infrastructure/persistence/budget-overview-query.repository';
+import { BudgetRepository } from '@/modules/budgets/infrastructure/persistence/budget.repository';
+import { BudgetOrmEntity } from '@/modules/budgets/infrastructure/persistence/model/budget-orm.entity';
 import { CategoryRepository } from '@/modules/categories/infrastructure/persistence/category.repository';
 import { CategoryOrmEntity } from '@/modules/categories/infrastructure/persistence/model/category.entity';
 import { FiscalNoteTransactionLifecyclePort } from '@/modules/fiscal-notes/application/ports';
@@ -44,6 +48,7 @@ interface AmountRow {
 
 describe('Transactions account amount limits PostgreSQL 16 integration', () => {
   const MAX_SAFE = BigInt(Number.MAX_SAFE_INTEGER);
+  const HALF_OVER_BIGINT = 5_000_000_000_000_000_000n; // 2x = 10^19 > 2^63 - 1 (9223372036854775807)
   const date = toDateOnly('2026-12-03');
 
   let postgres: StartedPostgreSqlContainer | undefined;
@@ -51,6 +56,9 @@ describe('Transactions account amount limits PostgreSQL 16 integration', () => {
 
   let accountBalanceRepository: AccountBalanceRepository;
   let transactionRepository: TransactionRepository;
+  let budgetOverviewQueryRepository: BudgetOverviewQueryRepository;
+  let budgetRepository: BudgetRepository;
+  let budgetCategoryLifecycleAdapter: BudgetCategoryLifecycleAdapter;
   let createTransactionUseCase: CreateTransactionUseCase;
   let updateTransactionUseCase: UpdateTransactionUseCase;
   let confirmTransactionUseCase: ConfirmTransactionUseCase;
@@ -81,6 +89,9 @@ describe('Transactions account amount limits PostgreSQL 16 integration', () => {
       dataSource.getRepository(TransactionAttachmentOrmEntity),
     );
     accountBalanceRepository = new AccountBalanceRepository(dataSource);
+    budgetOverviewQueryRepository = new BudgetOverviewQueryRepository(dataSource);
+    budgetRepository = new BudgetRepository(dataSource.getRepository(BudgetOrmEntity));
+    budgetCategoryLifecycleAdapter = new BudgetCategoryLifecycleAdapter();
     const accountBalanceQueryAdapter = new AccountBalanceQueryAdapter(accountBalanceRepository);
     const accountBalanceLockAdapter = new AccountBalanceLockAdapter(accountRepository);
     const referenceValidator = new TransactionReferenceValidator(accountRepository, categoryRepository);
@@ -527,6 +538,213 @@ describe('Transactions account amount limits PostgreSQL 16 integration', () => {
         }),
       ).rejects.toBeInstanceOf(AggregateAmountOutOfRangeError);
     });
+
+    it('avoids PostgreSQL 22003 bigint overflow and raises AggregateAmountOutOfRangeError when sums exceed 2^63 - 1', async () => {
+      const userId = await createUserFixture();
+      const accountA = await createAccountFixture(userId, HALF_OVER_BIGINT);
+      const accountB = await createAccountFixture(userId, HALF_OVER_BIGINT);
+      const { expenseCategoryId, incomeCategoryId } = await createCategoriesFixture(userId);
+
+      // 2 accounts with 5e18 initial_balance_cents each => 1e19 > 2^63 - 1 (9223372036854775807)
+      await expect(accountBalanceRepository.getUserSummary({ userId })).rejects.toBeInstanceOf(
+        AggregateAmountOutOfRangeError,
+      );
+      await expect(accountBalanceRepository.getUserSummary({ userId, projectedUntil: date })).rejects.toBeInstanceOf(
+        AggregateAmountOutOfRangeError,
+      );
+      await expect(
+        budgetOverviewQueryRepository.getOperationalCashSnapshot(userId, '2026-12-31'),
+      ).rejects.toBeInstanceOf(AggregateAmountOutOfRangeError);
+
+      // Single account balance + movement > 2^63 - 1, and transaction list summaries > 2^63 - 1
+      await insertTransaction({
+        userId,
+        accountId: accountA,
+        categoryId: incomeCategoryId,
+        type: TransactionType.INCOME,
+        status: TransactionStatus.EFFECTIVE,
+        amount: HALF_OVER_BIGINT,
+      });
+      await insertTransaction({
+        userId,
+        accountId: accountB,
+        categoryId: incomeCategoryId,
+        type: TransactionType.INCOME,
+        status: TransactionStatus.EFFECTIVE,
+        amount: HALF_OVER_BIGINT,
+      });
+
+      await expect(accountBalanceRepository.getSummaries({ userId, accountIds: [accountA] })).rejects.toBeInstanceOf(
+        AggregateAmountOutOfRangeError,
+      );
+      await expect(
+        accountBalanceRepository.getSummaries({ userId, accountIds: [accountA], projectedUntil: date }),
+      ).rejects.toBeInstanceOf(AggregateAmountOutOfRangeError);
+      await expect(
+        transactionRepository.list({
+          userId,
+          page: 1,
+          limit: 20,
+          sort: 'date:desc',
+          type: TransactionType.INCOME,
+        }),
+      ).rejects.toBeInstanceOf(AggregateAmountOutOfRangeError);
+      await expect(
+        transactionRepository.list({
+          userId,
+          page: 1,
+          limit: 20,
+          sort: 'date:desc',
+        }),
+      ).rejects.toBeInstanceOf(AggregateAmountOutOfRangeError);
+
+      // Budget monthly consumption and future pending snapshot > 2^63 - 1
+      for (let index = 0; index < 2; index += 1) {
+        await insertTransaction({
+          userId,
+          accountId: accountA,
+          categoryId: expenseCategoryId,
+          type: TransactionType.EXPENSE,
+          status: TransactionStatus.EFFECTIVE,
+          amount: HALF_OVER_BIGINT,
+        });
+        await insertTransaction({
+          userId,
+          accountId: accountA,
+          categoryId: expenseCategoryId,
+          type: TransactionType.EXPENSE,
+          status: TransactionStatus.PENDING,
+          amount: HALF_OVER_BIGINT,
+        });
+      }
+
+      await expect(
+        budgetOverviewQueryRepository.listCategoryMonthlyConsumption({
+          userId,
+          monthStart: '2026-12-01',
+          monthEnd: '2026-12-31',
+          budgetedCategoryIds: [expenseCategoryId],
+          budgetedRootCategoryIds: [expenseCategoryId],
+        }),
+      ).rejects.toBeInstanceOf(AggregateAmountOutOfRangeError);
+      await expect(
+        budgetOverviewQueryRepository.getFuturePendingSnapshot({
+          userId,
+          monthStart: '2026-12-01',
+          monthEnd: '2026-12-31',
+        }),
+      ).rejects.toBeInstanceOf(AggregateAmountOutOfRangeError);
+
+      // Budget children sum and Case B (root without parent budget, children sum = 1e19 > 2^63 - 1)
+      const targetRootId = await insertCategory(userId, 'raiz-sem-orcamento', CategoryType.EXPENSE, false);
+      const rootChildOneId = await insertCategory(userId, 'raiz-filho-um', CategoryType.EXPENSE, false, targetRootId);
+      const rootChildTwoId = await insertCategory(userId, 'raiz-filho-dois', CategoryType.EXPENSE, false, targetRootId);
+      const movedCategoryId = await insertCategory(userId, 'movida', CategoryType.EXPENSE, false);
+
+      await insertBudget(userId, rootChildOneId, '2026-12', HALF_OVER_BIGINT);
+      await insertBudget(userId, rootChildTwoId, '2026-12', HALF_OVER_BIGINT);
+      await insertBudget(userId, movedCategoryId, '2026-12', HALF_OVER_BIGINT);
+
+      await expect(
+        budgetRepository.sumChildrenLimitsByParentAndMonth(userId, targetRootId, '2026-12'),
+      ).rejects.toBeInstanceOf(AggregateAmountOutOfRangeError);
+
+      await expect(
+        budgetCategoryLifecycleAdapter.validateAndMoveBudgetsForMerge(
+          {
+            userId,
+            sourceCategoryId: movedCategoryId,
+            targetCategoryId: targetRootId,
+            targetParentId: null,
+          },
+          { manager: dataSource!.manager },
+        ),
+      ).rejects.toBeInstanceOf(AggregateAmountOutOfRangeError);
+
+      // Case A & validateMoveParentForBudgets: parent limit 6e18 >= existing child 5e18,
+      // but adding moved category (5e18) projects 1e19 > 2^63 - 1
+      const parentCategoryId = await insertCategory(userId, 'pai', CategoryType.EXPENSE, false);
+      const childOneId = await insertCategory(userId, 'filho-um', CategoryType.EXPENSE, false, parentCategoryId);
+      const targetSiblingId = await insertCategory(userId, 'irmao-alvo', CategoryType.EXPENSE, false, parentCategoryId);
+
+      await insertBudget(userId, parentCategoryId, '2026-12', 6_000_000_000_000_000_000n);
+      await insertBudget(userId, childOneId, '2026-12', HALF_OVER_BIGINT);
+
+      await expect(
+        budgetCategoryLifecycleAdapter.validateAndMoveBudgetsForMerge(
+          {
+            userId,
+            sourceCategoryId: movedCategoryId,
+            targetCategoryId: targetSiblingId,
+            targetParentId: parentCategoryId,
+          },
+          { manager: dataSource!.manager },
+        ),
+      ).rejects.toBeInstanceOf(AggregateAmountOutOfRangeError);
+
+      await expect(
+        budgetCategoryLifecycleAdapter.validateMoveParentForBudgets(
+          {
+            userId,
+            categoryId: movedCategoryId,
+            newParentId: parentCategoryId,
+          },
+          { manager: dataSource!.manager },
+        ),
+      ).rejects.toBeInstanceOf(AggregateAmountOutOfRangeError);
+    });
+
+    it('returns exact scale-0 integer cents from numeric aggregations in the safe range', async () => {
+      const userId = await createUserFixture();
+      const accountId = await createAccountFixture(userId, 1500);
+      const { expenseCategoryId, incomeCategoryId } = await createCategoriesFixture(userId);
+      await insertTransaction({
+        userId,
+        accountId,
+        categoryId: incomeCategoryId,
+        type: TransactionType.INCOME,
+        status: TransactionStatus.EFFECTIVE,
+        amount: 2500n,
+      });
+      await insertTransaction({
+        userId,
+        accountId,
+        categoryId: expenseCategoryId,
+        type: TransactionType.EXPENSE,
+        status: TransactionStatus.PENDING,
+        amount: 400n,
+      });
+
+      const summaries = await accountBalanceRepository.getSummaries({
+        userId,
+        accountIds: [accountId],
+        projectedUntil: date,
+      });
+      expect(summaries).toEqual([{ accountId, currentCents: 4000, projectedCents: 3600, projectedUntil: date }]);
+
+      const userSummary = await accountBalanceRepository.getUserSummary({ userId, projectedUntil: date });
+      expect(userSummary).toEqual({ currentCents: 4000, projectedCents: 3600, projectedUntil: date });
+
+      const listOutput = await transactionRepository.list({
+        userId,
+        page: 1,
+        limit: 20,
+        sort: 'date:desc',
+      });
+      expect(listOutput.summary).toEqual({
+        income: { pendingCents: 0, effectiveCents: 2500, totalCents: 2500 },
+        expense: { pendingCents: 400, effectiveCents: 0, totalCents: 400 },
+        balance: { pendingDeltaCents: -400, effectiveDeltaCents: 2500, expectedBalanceCents: 2100 },
+      });
+
+      const cashSnapshot = await budgetOverviewQueryRepository.getOperationalCashSnapshot(userId, '2026-12-31');
+      expect(cashSnapshot).toEqual({
+        operationalBalanceCents: 4000,
+        reserveBalanceCents: 0,
+        pendingExpensesCents: 400,
+        pendingIncomeCents: 0,
+      });
+    });
   });
 
   async function createUserFixture(): Promise<string> {
@@ -538,7 +756,7 @@ describe('Transactions account amount limits PostgreSQL 16 integration', () => {
     return userId;
   }
 
-  async function createAccountFixture(userId: string, initialBalanceCents: number): Promise<string> {
+  async function createAccountFixture(userId: string, initialBalanceCents: number | bigint): Promise<string> {
     const templateId = randomUUID();
     const accountId = randomUUID();
     await dataSource!.query(
@@ -568,14 +786,35 @@ describe('Transactions account amount limits PostgreSQL 16 integration', () => {
     return { expenseCategoryId, incomeCategoryId, transferCategoryId };
   }
 
-  async function insertCategory(userId: string, name: string, type: CategoryType, isSystem: boolean): Promise<string> {
+  async function insertCategory(
+    userId: string,
+    name: string,
+    type: CategoryType,
+    isSystem: boolean,
+    parentId: string | null = null,
+  ): Promise<string> {
     const categoryId = randomUUID();
     await dataSource!.query(
-      `INSERT INTO "categories" ("id", "user_id", "name", "display_name", "type", "is_system", "is_archived")
-       VALUES ($1, $2, $3, $4, $5, $6, false)`,
-      [categoryId, userId, name, name, type, isSystem],
+      `INSERT INTO "categories" ("id", "user_id", "name", "display_name", "type", "is_system", "is_archived", "parent_id")
+       VALUES ($1, $2, $3, $4, $5, $6, false, $7)`,
+      [categoryId, userId, name, name, type, isSystem, parentId],
     );
     return categoryId;
+  }
+
+  async function insertBudget(
+    userId: string,
+    categoryId: string,
+    yearMonth: string,
+    limitCents: bigint,
+  ): Promise<string> {
+    const budgetId = randomUUID();
+    await dataSource!.query(
+      `INSERT INTO "budgets" ("id", "user_id", "category_id", "year_month", "limit_cents")
+       VALUES ($1, $2, $3, $4, $5)`,
+      [budgetId, userId, categoryId, yearMonth, limitCents.toString()],
+    );
+    return budgetId;
   }
 
   /** Insere direto no banco: o `CHECK` só exige `amount_cents > 0`, então é possível simular volume legado acima do teto. */

@@ -70,7 +70,7 @@ export class AccountBalanceRepository implements IAccountBalanceRepository {
                   THEN -tx."amount_cents"
                 ELSE 0
               END
-            )::bigint AS "current_delta_cents",
+            ) AS "current_delta_cents",
             SUM(
               CASE
                 WHEN $3::date IS NULL OR tx."date" > $3::date
@@ -87,7 +87,7 @@ export class AccountBalanceRepository implements IAccountBalanceRepository {
                   THEN -tx."amount_cents"
                 ELSE 0
               END
-            )::bigint AS "projected_delta_cents"
+            ) AS "projected_delta_cents"
           FROM "transactions" tx
           INNER JOIN target_accounts account ON account."id" = tx."account_id"
           WHERE tx."user_id" = $1
@@ -104,7 +104,7 @@ export class AccountBalanceRepository implements IAccountBalanceRepository {
                   THEN tx."amount_cents"
                 ELSE 0
               END
-            )::bigint AS "current_delta_cents",
+            ) AS "current_delta_cents",
             SUM(
               CASE
                 WHEN $3::date IS NULL OR tx."date" > $3::date
@@ -113,7 +113,7 @@ export class AccountBalanceRepository implements IAccountBalanceRepository {
                   THEN tx."amount_cents"
                 ELSE 0
               END
-            )::bigint AS "projected_delta_cents"
+            ) AS "projected_delta_cents"
           FROM "transactions" tx
           INNER JOIN target_accounts account ON account."id" = tx."destination_account_id"
           WHERE tx."user_id" = $1
@@ -125,17 +125,17 @@ export class AccountBalanceRepository implements IAccountBalanceRepository {
         aggregated_deltas AS (
           SELECT
             "account_id",
-            SUM("current_delta_cents")::bigint AS "current_delta_cents",
-            SUM("projected_delta_cents")::bigint AS "projected_delta_cents"
+            SUM("current_delta_cents") AS "current_delta_cents",
+            SUM("projected_delta_cents") AS "projected_delta_cents"
           FROM movement_deltas
           GROUP BY "account_id"
         )
         SELECT
           account."id" AS "account_id",
-          (account."initial_balance_cents" + COALESCE(delta."current_delta_cents", 0))::bigint AS "current_cents",
+          (account."initial_balance_cents"::numeric + COALESCE(delta."current_delta_cents", 0))::text AS "current_cents",
           CASE
             WHEN $3::date IS NULL THEN NULL
-            ELSE (account."initial_balance_cents" + COALESCE(delta."projected_delta_cents", 0))::bigint
+            ELSE (account."initial_balance_cents"::numeric + COALESCE(delta."projected_delta_cents", 0))::text
           END AS "projected_cents"
         FROM target_accounts account
         LEFT JOIN aggregated_deltas delta ON delta."account_id" = account."id"
@@ -184,7 +184,7 @@ export class AccountBalanceRepository implements IAccountBalanceRepository {
                   THEN -tx."amount_cents"
                 ELSE 0
               END
-            )::bigint AS "current_delta_cents",
+            ) AS "current_delta_cents",
             SUM(
               CASE
                 WHEN $4::date IS NULL OR tx."date" > $4::date
@@ -201,7 +201,7 @@ export class AccountBalanceRepository implements IAccountBalanceRepository {
                   THEN -tx."amount_cents"
                 ELSE 0
               END
-            )::bigint AS "projected_delta_cents"
+            ) AS "projected_delta_cents"
           FROM "transactions" tx
           INNER JOIN target_accounts account ON account."id" = tx."account_id"
           WHERE tx."user_id" = $1
@@ -218,7 +218,7 @@ export class AccountBalanceRepository implements IAccountBalanceRepository {
                   THEN tx."amount_cents"
                 ELSE 0
               END
-            )::bigint AS "current_delta_cents",
+            ) AS "current_delta_cents",
             SUM(
               CASE
                 WHEN $4::date IS NULL OR tx."date" > $4::date
@@ -227,7 +227,7 @@ export class AccountBalanceRepository implements IAccountBalanceRepository {
                   THEN tx."amount_cents"
                 ELSE 0
               END
-            )::bigint AS "projected_delta_cents"
+            ) AS "projected_delta_cents"
           FROM "transactions" tx
           INNER JOIN target_accounts account ON account."id" = tx."destination_account_id"
           WHERE tx."user_id" = $1
@@ -239,16 +239,16 @@ export class AccountBalanceRepository implements IAccountBalanceRepository {
         aggregated_deltas AS (
           SELECT
             "account_id",
-            SUM("current_delta_cents")::bigint AS "current_delta_cents",
-            SUM("projected_delta_cents")::bigint AS "projected_delta_cents"
+            SUM("current_delta_cents") AS "current_delta_cents",
+            SUM("projected_delta_cents") AS "projected_delta_cents"
           FROM movement_deltas
           GROUP BY "account_id"
         )
         SELECT
-          COALESCE(SUM(account."initial_balance_cents" + COALESCE(delta."current_delta_cents", 0)), 0)::bigint AS "current_cents",
+          COALESCE(SUM(account."initial_balance_cents"::numeric + COALESCE(delta."current_delta_cents", 0)), 0)::text AS "current_cents",
           CASE
             WHEN $4::date IS NULL THEN NULL
-            ELSE COALESCE(SUM(account."initial_balance_cents" + COALESCE(delta."projected_delta_cents", 0)), 0)::bigint
+            ELSE COALESCE(SUM(account."initial_balance_cents"::numeric + COALESCE(delta."projected_delta_cents", 0)), 0)::text
           END AS "projected_cents"
         FROM target_accounts account
         LEFT JOIN aggregated_deltas delta ON delta."account_id" = account."id"
