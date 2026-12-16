@@ -8,6 +8,7 @@ import { ReadinessService } from './readiness.service';
 describe('ReadinessService', () => {
   let query: jest.Mock;
   let ping: jest.Mock;
+  let memoryUsageSpy: jest.SpyInstance<NodeJS.MemoryUsage, []>;
   let service: ReadinessService;
 
   const createService = (cacheTtlMs = 5_000): ReadinessService =>
@@ -22,6 +23,9 @@ describe('ReadinessService', () => {
     jest.setSystemTime(new Date('2026-12-15T12:00:00.000Z'));
     query = jest.fn().mockResolvedValue([{ '?column?': 1 }]);
     ping = jest.fn().mockResolvedValue('PONG');
+    memoryUsageSpy = jest.spyOn(process, 'memoryUsage').mockReturnValue({
+      heapUsed: READINESS_HEAP_LIMIT_BYTES - 1,
+    } as NodeJS.MemoryUsage);
     service = createService();
   });
 
@@ -121,7 +125,7 @@ describe('ReadinessService', () => {
   });
 
   it('reports memory_heap down above the heap limit', async () => {
-    jest.spyOn(process, 'memoryUsage').mockReturnValue({
+    memoryUsageSpy.mockReturnValueOnce({
       heapUsed: READINESS_HEAP_LIMIT_BYTES + 1,
     } as NodeJS.MemoryUsage);
 
