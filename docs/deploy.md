@@ -281,16 +281,32 @@ O NGINX deve ser configurado para:
 
 ### Headers obrigatórios
 
-A aplicação utiliza um módulo de **session tracking** que captura metadados das requisições (IP real do cliente, User-Agent, geolocalização). Para que isso funcione corretamente atrás do proxy, o NGINX **deve** repassar os seguintes headers para a API:
+A aplicação usa o IP do cliente em dois lugares: como **chave do rate limit** (`AuthThrottlerGuard`, incluindo login e cadastro) e no **session tracking** (IP e geolocalização da sessão). Em produção ela roda com `app.set('trust proxy', 1)`: o Express confia em **exatamente um** proxy e `request.ip` passa a ser a **última** entrada de `X-Forwarded-For`, isto é, o endereço que o proxy imediatamente à frente da API viu como origem da conexão.
+
+Consequência: o NGINX que fala com a API precisa garantir que a última entrada de `X-Forwarded-For` seja o IP real do cliente. Ele deve **sobrescrever** o header, nunca repassar o que recebeu.
 
 ```nginx
 proxy_set_header Host              $host;
 proxy_set_header X-Real-IP         $remote_addr;
-proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+proxy_set_header X-Forwarded-For   $remote_addr;
 proxy_set_header X-Forwarded-Proto $scheme;
 ```
 
-> Sem esses headers, a aplicação receberá o IP interno do container (`127.0.0.1`) em vez do IP real do cliente, o que quebrará o rastreamento de sessão e a geolocalização.
+Isso só entrega o IP do cliente se `$remote_addr` **for** o IP do cliente:
+
+- **NGINX na borda (sem CDN ou outro proxy à frente):** `$remote_addr` já é o cliente e o snippet acima basta.
+- **CDN ou outro proxy à frente do NGINX (ex.: Cloudflare):** `$remote_addr` é o IP do proxy de borda. Sem correção, todos os clientes que passam pelo mesmo ponto de presença compartilham o mesmo bucket de rate limit, e a sessão registra o IP e a geolocalização da borda. Restaure o IP original com o módulo `real_ip` **antes** do `proxy_set_header`, confiando somente nas faixas oficiais publicadas pelo provedor e no header em que ele envia o IP do cliente:
+
+```nginx
+# Um set_real_ip_from por faixa oficial do CDN (IPv4 e IPv6). Nunca use 0.0.0.0/0.
+set_real_ip_from <faixa-oficial-do-cdn>;
+real_ip_header   <header-do-cdn-com-o-ip-do-cliente>;   # ex.: CF-Connecting-IP na Cloudflare
+real_ip_recursive off;
+```
+
+Com `real_ip`, `$remote_addr` passa a ser o cliente e o `proxy_set_header X-Forwarded-For $remote_addr;` acima entrega o valor correto para a API. `$proxy_add_x_forwarded_for` também funcionaria nesse caso, porque anexa `$remote_addr` por último, mas o header recebido do cliente continuaria sendo repassado; prefira sobrescrever.
+
+> **Atenção:** `X-Forwarded-For $proxy_add_x_forwarded_for` **sem** `real_ip` não resolve o problema atrás de um CDN: a última entrada é o IP da borda, não o do cliente. E sem nenhum dos headers a API enxerga o IP do proxy/gateway da rede do container (por exemplo, o gateway da bridge do Docker, na faixa `172.x`), e não o do cliente. Nos dois casos o rate limit deixa de isolar clientes e o rastreamento de sessão e a geolocalização perdem sentido. Se a topologia ganhar ou perder um proxy, `trust proxy` e a configuração de `real_ip` precisam ser revisados juntos. A produção segue este desenho no repositório privado de infraestrutura (`danfy-infra`).
 
 Crie o arquivo de configuração do site (exemplo com nome do domínio):
 

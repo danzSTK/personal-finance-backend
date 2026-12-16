@@ -19,7 +19,7 @@ O fluxo de pré-visualização (`POST /fiscal-notes/preview`) resolve os dados e
 ## Gatilho e Pré-condições
 
 - **Gatilho:** Requisição HTTP autenticada em `POST /fiscal-notes/preview` (ou `import` / `link` antes da abertura de transação no banco).
-- **Pré-condições:** Usuário autenticado com e-mail verificado (`OriginGuard` -> `JwtAuthGuard` -> `EmailVerificationStatusGuard`), dentro do limite HTTP de `10 req / 60s` (`ThrottlerGuard` por rota).
+- **Pré-condições:** Usuário autenticado com e-mail verificado (`OriginGuard` -> `JwtAuthGuard` -> `EmailVerificationStatusGuard`), dentro do limite HTTP de `10 req / 60s` (`AuthThrottlerGuard` por rota).
 
 ## Passo a Passo Observável
 

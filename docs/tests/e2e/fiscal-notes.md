@@ -5,7 +5,7 @@
 - Arquivo: `api/test/fiscal-notes.e2e-spec.ts`
 - Categoria: E2E HTTP isolado.
 - Objetivo: validar o contrato HTTP de `FiscalNotesController`, `TransactionFiscalNoteController` e `TransactionsController`, guarda de autenticação (`TestSessionGuard`), validação de DTOs de corpo/query/parâmetros, status codes, `object` discriminators (`fiscal_note.list`, `fiscal_note.summary`, `fiscal_note.summary_totals`, `fiscal_note.preview`, `fiscal_note.import`, `fiscal_note.item`), `details` estruturados em `409`, header `Retry-After` em `429`/`503`, `hasFiscalNote` em `TransactionResponseDto` e isolamento de `/health/liveness`.
-- Fora de escopo: PostgreSQL real, Redis real, chamadas externas à SEFAZ-CE/SEFAZ-PI e ao SEFAZ BR Relay (o parsing, o relay e a rejeição de UF não suportada com métrica `fiscal_notes.unsupported_uf.total` são cobertos por testes unitários), `OriginGuard`/`EmailVerificationStatusGuard`/`ThrottlerGuard` reais e validação criptográfica de JWT.
+- Fora de escopo: PostgreSQL real, Redis real, chamadas externas à SEFAZ-CE/SEFAZ-PI e ao SEFAZ BR Relay (o parsing, o relay e a rejeição de UF não suportada com métrica `fiscal_notes.unsupported_uf.total` são cobertos por testes unitários), `OriginGuard`/`EmailVerificationStatusGuard`/`AuthThrottlerGuard` reais e validação criptográfica de JWT.
 
 ## Comportamentos comprovados
 

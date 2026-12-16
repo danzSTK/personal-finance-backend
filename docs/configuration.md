@@ -210,16 +210,18 @@ Veja [Deploy](./deploy.md#7-health-checks).
 
 ### Rate limiting
 
-| Variável                           | Regra    | Default | Uso                              |
-| ---------------------------------- | -------- | ------- | -------------------------------- |
-| `THROTTLE_DEFAULT_TTL`             | Default  | `60000` | janela global, em milissegundos  |
-| `THROTTLE_DEFAULT_LIMIT`           | Default  | `20`    | limite global por janela         |
-| `THROTTLE_AUTH_SIGNIN_TTL`         | Opcional | —       | janela especializada do login    |
-| `THROTTLE_AUTH_SIGNIN_LIMIT`       | Opcional | —       | tentativas de login por janela   |
-| `THROTTLE_AUTH_SIGNIN_BLOCKED_TTL` | Opcional | —       | bloqueio após exceder o login    |
-| `THROTTLE_AUTH_SIGNUP_TTL`         | Opcional | —       | janela especializada do cadastro |
-| `THROTTLE_AUTH_SIGNUP_LIMIT`       | Opcional | —       | cadastros permitidos por janela  |
-| `THROTTLE_AUTH_SIGNUP_BLOCKED_TTL` | Opcional | —       | bloqueio após exceder o cadastro |
+| Variável                           | Regra    | Default   | Uso                                                              |
+| ---------------------------------- | -------- | --------- | ---------------------------------------------------------------- |
+| `THROTTLE_DEFAULT_TTL`             | Default  | `60000`   | janela global, em milissegundos                                  |
+| `THROTTLE_DEFAULT_LIMIT`           | Default  | `20`      | limite global por janela                                         |
+| `THROTTLE_AUTH_SIGNIN_TTL`         | Opcional | `60000`   | janela do login, em milissegundos                                |
+| `THROTTLE_AUTH_SIGNIN_LIMIT`       | Opcional | `5`       | tentativas de login por janela                                   |
+| `THROTTLE_AUTH_SIGNIN_BLOCKED_TTL` | Opcional | `600000`  | bloqueio após exceder o login, em milissegundos                  |
+| `THROTTLE_AUTH_SIGNUP_TTL`         | Opcional | `600000`  | janela do cadastro, em milissegundos                             |
+| `THROTTLE_AUTH_SIGNUP_LIMIT`       | Opcional | `10`      | cadastros permitidos por janela                                  |
+| `THROTTLE_AUTH_SIGNUP_BLOCKED_TTL` | Opcional | `1800000` | bloqueio após exceder o cadastro, em milissegundos               |
+
+As variáveis `THROTTLE_AUTH_*` são efetivas: `AuthThrottlerGuard` aplica o perfil `signin` em `POST /auth/sign-in` e `GET /auth/google` e o perfil `signup` em `POST /auth/sign-up`. Cada uma é validada pelo Joi como inteiro positivo (valor presente e inválido, como `0`, `-1`, `1.5` ou texto, impede o boot); quando omitida, vale o default de `AUTH_CONSTANTS.throttles` (`api/src/common/models/constants/auth.constants.ts`), que é a única fonte dos padrões. Os limites das demais rotas (`refresh`, verificação de e-mail etc.) continuam fixos no código. O limite é contado por IP (`request.ip`); veja a dependência da topologia de proxy em [Deploy](./deploy.md#headers-obrigatórios).
 
 ### Fiscal Notes (NFC-e SEFAZ-CE, SEFAZ-PI e Relay BR)
 

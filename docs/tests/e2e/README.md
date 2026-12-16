@@ -20,6 +20,7 @@ dependem de Docker ou serviços persistentes. Elas executam no job
 | [budgets](./budgets.md)                                     | contrato HTTP de `budgets` (`GET`/`POST`/`PATCH`/`DELETE /budgets`, `POST /budgets/copy`) e `timezone` em `GET /users/me` | nenhuma |
 | [sign-up-first-name](./sign-up-first-name.md)               | contrato HTTP de `POST /auth/sign-up` para a allowlist de `firstName` (`400 VALIDATION_ERROR`) | nenhuma |
 | [route-input-limits](./route-input-limits.md)       | limites de borda: `:id` UUID em `accounts`/`categories`, `page` máximo e `sortOrder` máximo (`400` sem alerta operacional) | nenhuma |
+| [auth-throttle](./auth-throttle.md)                         | `THROTTLE_AUTH_SIGNIN_*` / `THROTTLE_AUTH_SIGNUP_*` efetivos em `POST /auth/sign-in` e `POST /auth/sign-up` (`429` no limite configurado e no default) | nenhuma |
 
 Se um E2E passar a exigir PostgreSQL, Redis ou outro serviço real, reclassifique o
 cenário como integração ou atualize previamente a arquitetura e a pipeline.

@@ -6,7 +6,7 @@ Referencia do `security-review` baseada em `docs/security/README.md` e `api/src/
 
 ## 1. Cadeia Global de Guards e Auditoria de Bypasses
 
-Ordem global em `ApiModule`: `OriginGuard` -> `JwtAuthGuard` -> `EmailVerificationStatusGuard` -> `ThrottlerGuard`.
+Ordem global em `ApiModule`: `OriginGuard` -> `JwtAuthGuard` -> `EmailVerificationStatusGuard` -> `AuthThrottlerGuard` (extende `ThrottlerGuard`).
 
 - [ ] **`@Public()`:** o endpoint realmente precisa ser publico? Se for autenticacao/verificacao/callback, possui rate limit rigoroso, prevencao de enumeracao de contas/e-mails e validacao forte de token/state?
 - [ ] **`@SkipOriginCheck()`:** so e aceitavel quando o navegador precisa chegar de origem externa (ex.: OAuth callback) **e** existe protecao anti-CSRF equivalente (`state` stateful no Redis com uso unico e TTL curto). Nunca aceitar em endpoints de mutacao comum.

@@ -6,7 +6,7 @@ Referencia do `security-review` para protecao contra DoS (OWASP API4), configura
 
 ## 1. Abuso de Recursos e Rate Limiting (OWASP API4)
 
-- [ ] **Throttling em endpoints sensiveis:** endpoints de autenticacao, cadastro, recuperacao/alteracao de senha, verificacao/reenvio de e-mail e uploads mantem limites de taxa apropriados (`ThrottlerGuard` + `@Throttle()` / `PasswordChangeCostGuard` / scripts Lua atomicos quando aplicavel).
+- [ ] **Throttling em endpoints sensiveis:** endpoints de autenticacao, cadastro, recuperacao/alteracao de senha, verificacao/reenvio de e-mail e uploads mantem limites de taxa apropriados (`AuthThrottlerGuard` + `@Throttle()` / `PasswordChangeCostGuard` / scripts Lua atomicos quando aplicavel).
 - [ ] **Limite de bcrypt (72 bytes UTF-8):** toda entrada de senha local usa `@IsPasswordWithinUtf8ByteLimit()` (ou verificacao equivalente via `password-byte-length.util.ts`) para evitar truncamento silencioso do bcrypt e custo excessivo de CPU.
 - [ ] **Paginacao e consultas limitadas:** endpoints de listagem, busca, exportacao e comandos de reconciliacao impoem limite maximo (`maxLimit` / `batchSize`) para impedir exaustao de memoria ou CPU.
 - [ ] **Regex e parsing:** evitar expressoes regulares sujeitas a backtracking catastrofico (ReDoS) em validadores de entrada do usuario.

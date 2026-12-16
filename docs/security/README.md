@@ -44,7 +44,7 @@ Em `api/src/app/api/api.module.ts`, quatro `APP_GUARD`s são executados globalme
 1. **`OriginGuard`**: bloqueia requisições mutáveis (`POST`, `PUT`, `PATCH`, `DELETE`) provenientes de origens fora de `CSRF_ALLOWED_ORIGINS`.
 2. **`JwtAuthGuard`**: exige access token válido em cookie `HttpOnly` e popula o usuário autenticado.
 3. **`EmailVerificationStatusGuard`**: bloqueia usuários em estado `PENDING_EMAIL_VERIFICATION` em rotas protegidas.
-4. **`ThrottlerGuard`**: aplica rate limiting distribuído com storage Redis (`ThrottlerStorageRedisService`).
+4. **`AuthThrottlerGuard`** (extensão de `ThrottlerGuard`): aplica rate limiting distribuído com storage Redis (`ThrottlerStorageRedisService`). Nas rotas marcadas com `@AuthThrottle('signin' | 'signup')` (`POST /auth/sign-up`, `POST /auth/sign-in` e `GET /auth/google`), limite, janela e bloqueio vêm de `THROTTLE_AUTH_*` em milissegundos, com os valores de `AUTH_CONSTANTS.throttles` como default.
 
 ### Decorators de bypass (exigem revisão rigorosa)
 
@@ -98,9 +98,11 @@ Todo novo uso dos decorators abaixo abre a superfície de ataque e deve ser audi
 
 ## 6. Proteção Contra Abuso de Recursos
 
-- **Rate limiting distribuído:** `ThrottlerGuard` usa Redis; fluxos críticos de credenciais (login, cadastro, reenvio de e-mail, alteração de senha) devem manter limites dedicados (ex.: `@Throttle()`, `PasswordChangeCostGuard`, scripts Lua atômicos).
+- **Rate limiting distribuído:** `AuthThrottlerGuard` usa Redis; fluxos críticos de credenciais (login, cadastro, reenvio de e-mail, alteração de senha) devem manter limites dedicados (ex.: `@Throttle()`, `PasswordChangeCostGuard`, scripts Lua atômicos).
+- **Topologia de proxy e IP do cliente:** o rate limit usa `request.ip` como chave, e o rastreamento de sessão (IP e geolocalização) usa o mesmo IP. Em produção `trust proxy = 1`: a API confia em um único proxy e usa a **última** entrada de `X-Forwarded-For`. O proxy imediatamente à frente da API deve sobrescrever o header com o IP real do cliente e, havendo CDN ou outro proxy antes dele, restaurá-lo com `real_ip` a partir das faixas oficiais; do contrário clientes distintos dividem o mesmo bucket e as sessões registram o IP da borda. Alterar a topologia exige revisar `trust proxy` junto. Veja [Headers obrigatórios](../deploy.md#headers-obrigatórios).
 - **Paginação e consultas:** endpoints de listagem e comandos de lote precisam impor limite máximo por página/batch e evitar varreduras ilimitadas.
 - **Custo criptográfico e de mídia:** respeitar limites de tamanho de senha (UTF-8 bytes) e limites de tamanho/dimensão no processamento de arquivos com `sharp`.
+- **Limites monetários e agregados:** cada lançamento e o saldo inicial de conta são limitados a R$ 1 bilhão (`100000000000` centavos); o volume de cada conta (saldo inicial + soma dos lançamentos não excluídos) nunca passa de `Number.MAX_SAFE_INTEGER` e a escrita que o ultrapassaria responde `422 ACCOUNT_AMOUNT_LIMIT_EXCEEDED` sem persistir. Somas entre contas que ainda estourem a faixa segura respondem `422 AGGREGATE_AMOUNT_OUT_OF_RANGE`, nunca `500` com alerta. Veja [amount-limits](../specs/transactions/amount-limits/specs/requirements.md).
 - **Erros do parser de corpo e alertas sem autenticação:** requisições rejeitadas pelo parser antes do roteamento (corpo acima de `100kb`, charset ou `Content-Encoding` não suportado) respondem `413`/`415`/`400` com código estável e mensagem fixa, sem log `UNHANDLED_HTTP_EXCEPTION` nem alerta operacional. A `alertKey` de `500` nunca deriva do path enviado pelo cliente (rota não casada usa `UNMATCHED_ROUTE`), impedindo que requisições anônimas multipliquem chaves de cooldown no Redis ou disparem alertas `CRITICAL`. Veja [erros de cliente antes do roteamento](../errors/README.md#erros-de-cliente-antes-do-roteamento).
 
 ---
