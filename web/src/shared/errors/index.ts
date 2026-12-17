@@ -14,9 +14,17 @@ export {
   isApiErrorCode,
   isApiNetworkError,
   isKnownApiErrorCode,
+  isPlatformServiceUnavailableError,
   parseApiFieldErrors,
   parsePlatformError,
   parseRetryAfterSeconds,
 } from './parseApiError'
+export {
+  DEFAULT_SERVICE_UNAVAILABLE_RETRY_DELAY_MS,
+  MAX_AUTO_RETRY_AFTER_SECONDS,
+  getApiQueryRetryDelay,
+  isServiceUnavailableRetryError,
+  shouldRetryApiQuery,
+} from './queryRetry'
 export { resolveApiError } from './resolveApiError'
 export { showApiErrorToast } from './showApiErrorToast'
