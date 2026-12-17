@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { AUTH_CONSTANTS } from '@/common/models/constants';
 import { type ActiveSession, type SessionMetadata } from '@/common/models/interfaces';
 import { CacheKeys } from '@/common/utils/cache-keys.factory';
 import { RedisService } from '@/database/redis/redis.service';
@@ -8,6 +9,7 @@ import {
   type RotateSessionInput,
 } from '@/modules/auth/domain/repositories/session.repository.interface';
 import { CONSUME_REFRESH_SESSION_SCRIPT } from '@/modules/auth/infrastructure/cache/scripts/consume-refresh-session.script';
+import { CREATE_REFRESH_SESSION_SCRIPT } from '@/modules/auth/infrastructure/cache/scripts/create-refresh-session.script';
 import { REVOKE_REFRESH_SESSION_SCRIPT } from '@/modules/auth/infrastructure/cache/scripts/revoke-refresh-session.script';
 
 const REFRESH_ROTATION_MODE = {
@@ -31,18 +33,23 @@ export class RedisSessionRepository implements ISessionRepository {
     metadata: SessionMetadata,
     ttlSeconds: number,
   ): Promise<void> {
-    const sessionKey = CacheKeys.auth.userSessions(userId);
-
-    const results = await this.redis
+    await this.redis
       .getClient()
-      .multi()
-      .setex(CacheKeys.auth.refreshToken(userId, jti), ttlSeconds, this.serializeSession(metadata, familyId))
-      .sadd(sessionKey, jti)
-      .expire(sessionKey, ttlSeconds)
-      .setex(CacheKeys.auth.refreshTokenFamily(userId, familyId), ttlSeconds, jti)
-      .exec();
-
-    this.assertTransactionSucceeded(results);
+      .eval(
+        CREATE_REFRESH_SESSION_SCRIPT,
+        4,
+        CacheKeys.auth.refreshToken(userId, jti),
+        CacheKeys.auth.userSessionsV2(userId),
+        CacheKeys.auth.refreshTokenFamily(userId, familyId),
+        CacheKeys.auth.userSessions(userId),
+        jti,
+        this.resolveLoginAtScore(metadata.loginAt),
+        ttlSeconds,
+        this.serializeSession(metadata, familyId),
+        AUTH_CONSTANTS.sessions.maxActivePerUser,
+        CacheKeys.auth.refreshTokenPrefix(userId),
+        CacheKeys.auth.refreshTokenFamilyPrefix(userId),
+      );
   }
 
   async rotateSession(input: RotateSessionInput): Promise<SessionConsumptionResult> {
@@ -52,16 +59,18 @@ export class RedisSessionRepository implements ISessionRepository {
       .getClient()
       .eval(
         CONSUME_REFRESH_SESSION_SCRIPT,
-        4,
+        5,
         CacheKeys.auth.refreshToken(userId, previousJti),
-        CacheKeys.auth.userSessions(userId),
+        CacheKeys.auth.userSessionsV2(userId),
         CacheKeys.auth.refreshTokenFamily(userId, familyId),
         CacheKeys.auth.refreshToken(userId, newJti),
+        CacheKeys.auth.userSessions(userId),
         previousJti,
         newJti,
         ttlSeconds,
         this.serializeSession(metadata, familyId),
         legacyToken ? REFRESH_ROTATION_MODE.LEGACY : REFRESH_ROTATION_MODE.FAMILY,
+        this.resolveLoginAtScore(metadata.loginAt),
       );
 
     switch (rawResult) {
@@ -78,29 +87,40 @@ export class RedisSessionRepository implements ISessionRepository {
 
   async revokeSession(userId: string, jti: string): Promise<void> {
     const rtKey = CacheKeys.auth.refreshToken(userId, jti);
-    const sessionKey = CacheKeys.auth.userSessions(userId);
-    const stored = this.parseSession(await this.redis.getClient().get(rtKey));
+    const sessionsV2Key = CacheKeys.auth.userSessionsV2(userId);
+    const legacySessionsKey = CacheKeys.auth.userSessions(userId);
+    const client = this.redis.getClient();
+    const stored = this.parseSession(await client.get(rtKey));
 
     if (!stored?.familyId) {
-      await Promise.all([this.redis.del(rtKey), this.redis.srem(sessionKey, jti)]);
+      await Promise.all([
+        this.redis.del(rtKey),
+        client.zrem(sessionsV2Key, jti),
+        this.redis.srem(legacySessionsKey, jti),
+      ]);
       return;
     }
 
-    await this.redis
-      .getClient()
-      .eval(
-        REVOKE_REFRESH_SESSION_SCRIPT,
-        3,
-        rtKey,
-        sessionKey,
-        CacheKeys.auth.refreshTokenFamily(userId, stored.familyId),
-        jti,
-      );
+    await client.eval(
+      REVOKE_REFRESH_SESSION_SCRIPT,
+      4,
+      rtKey,
+      sessionsV2Key,
+      CacheKeys.auth.refreshTokenFamily(userId, stored.familyId),
+      legacySessionsKey,
+      jti,
+    );
   }
 
   async revokeAllSessions(userId: string): Promise<void> {
-    const sessionKey = CacheKeys.auth.userSessions(userId);
-    const jtis = await this.redis.smembers(sessionKey);
+    const sessionsV2Key = CacheKeys.auth.userSessionsV2(userId);
+    const legacySessionsKey = CacheKeys.auth.userSessions(userId);
+    const client = this.redis.getClient();
+    const [v2Jtis, legacyJtis] = await Promise.all([
+      client.zrange(sessionsV2Key, 0, -1),
+      this.redis.smembers(legacySessionsKey),
+    ]);
+    const jtis = Array.from(new Set([...v2Jtis, ...legacyJtis]));
 
     if (jtis.length === 0) {
       return;
@@ -114,39 +134,67 @@ export class RedisSessionRepository implements ISessionRepository {
       return familyId ? [CacheKeys.auth.refreshTokenFamily(userId, familyId)] : [];
     });
 
-    await this.redis.getClient().del(...rtKeys, ...familyKeys, sessionKey);
+    await client.del(...rtKeys, ...familyKeys, sessionsV2Key, legacySessionsKey);
   }
 
   async getActiveSessions(userId: string, currentSessionJti: string): Promise<ActiveSession[]> {
-    const sessionKey = CacheKeys.auth.userSessions(userId);
-    const jtis = await this.redis.smembers(sessionKey);
+    const sessionsV2Key = CacheKeys.auth.userSessionsV2(userId);
+    const legacySessionsKey = CacheKeys.auth.userSessions(userId);
+    const client = this.redis.getClient();
+    const [v2Jtis, legacyJtis] = await Promise.all([
+      client.zrange(sessionsV2Key, 0, -1),
+      this.redis.smembers(legacySessionsKey),
+    ]);
+
+    const v2Set = new Set(v2Jtis);
+    const legacySet = new Set(legacyJtis);
+    const jtis = Array.from(new Set([...v2Jtis, ...legacyJtis]));
 
     if (jtis.length === 0) return [];
 
     const rtKeys = jtis.map(jti => CacheKeys.auth.refreshToken(userId, jti));
     const sessionsData = await this.redis.mget(...rtKeys);
 
-    const staleJtis: string[] = [];
+    const staleV2Jtis: string[] = [];
+    const staleLegacyJtis: string[] = [];
 
     const sessions = sessionsData
       .map((data, index) => {
+        const jti = jtis[index];
         const stored = this.parseSession(data);
 
         if (!stored) {
-          staleJtis.push(jtis[index]);
+          if (v2Set.has(jti)) {
+            staleV2Jtis.push(jti);
+          }
+
+          if (legacySet.has(jti)) {
+            staleLegacyJtis.push(jti);
+          }
+
           return null;
         }
 
         return {
-          jti: jtis[index],
-          isCurrent: jtis[index] === currentSessionJti,
+          jti,
+          isCurrent: jti === currentSessionJti,
           ...stored.metadata,
         };
       })
       .filter((session): session is ActiveSession => session !== null);
 
-    if (staleJtis.length > 0) {
-      await this.redis.srem(sessionKey, ...staleJtis);
+    const cleanupTasks: Promise<unknown>[] = [];
+
+    if (staleV2Jtis.length > 0) {
+      cleanupTasks.push(client.zrem(sessionsV2Key, ...staleV2Jtis));
+    }
+
+    if (staleLegacyJtis.length > 0) {
+      cleanupTasks.push(this.redis.srem(legacySessionsKey, ...staleLegacyJtis));
+    }
+
+    if (cleanupTasks.length > 0) {
+      await Promise.all(cleanupTasks);
     }
 
     return sessions;
@@ -169,6 +217,12 @@ export class RedisSessionRepository implements ISessionRepository {
     return result > 0;
   }
 
+  private resolveLoginAtScore(loginAt: string): number {
+    const parsed = Date.parse(loginAt);
+
+    return Number.isFinite(parsed) ? parsed : Date.now();
+  }
+
   private serializeSession(metadata: SessionMetadata, familyId: string): string {
     const stored: StoredSession = { ...metadata, familyId };
 
@@ -187,14 +241,6 @@ export class RedisSessionRepository implements ISessionRepository {
       return { metadata, familyId: familyId ?? null };
     } catch {
       return null;
-    }
-  }
-
-  private assertTransactionSucceeded(results: [Error | null, unknown][] | null): void {
-    const failure = results?.find(([error]) => error !== null);
-
-    if (!results || failure) {
-      throw failure?.[0] ?? new Error('Redis transaction was discarded.');
     }
   }
 }

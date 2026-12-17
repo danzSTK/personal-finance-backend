@@ -42,6 +42,7 @@ import { GoogleLinkInitAuthGuard } from './infrastructure/guards/google-link-ini
 // Presentation
 import { AuthController } from './presentation/http/auth.controller';
 import { PasswordChangeCostGuard } from './presentation/guards/password-change-cost.guard';
+import { JWT_SIGNING_ALGORITHM } from './domain/constants/jwt-token-type.constants';
 
 @Module({
   imports: [
@@ -51,12 +52,13 @@ import { PasswordChangeCostGuard } from './presentation/guards/password-change-c
       useFactory: (jwtConfiguration: ConfigType<typeof jwtConfig>) => ({
         secret: jwtConfiguration.accessSecret,
         signOptions: {
+          algorithm: JWT_SIGNING_ALGORITHM,
           expiresIn: jwtConfiguration.accessExpiresIn,
           issuer: jwtConfiguration.issuer,
         } as JwtSignOptions,
         verifyOptions: {
           issuer: jwtConfiguration.issuer,
-          algorithms: ['HS256'],
+          algorithms: [JWT_SIGNING_ALGORITHM],
         },
       }),
     }),

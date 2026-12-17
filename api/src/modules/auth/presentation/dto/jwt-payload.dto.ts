@@ -1,7 +1,15 @@
 import { UserStatus } from '@/common/models/enums/user-status.enum';
+import { JwtTokenType } from '@/modules/auth/domain/constants/jwt-token-type.constants';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class JwtPayloadDto {
+  @ApiPropertyOptional({
+    description: 'Tipo do token JWT emitido pela API (access ou refresh)',
+    enum: Object.values(JwtTokenType),
+    example: JwtTokenType.ACCESS,
+  })
+  typ?: JwtTokenType;
+
   @ApiProperty({
     description: 'Identificador único do token (JWT ID)',
     example: '550e8400-e29b-41d4-a716-446655440000',

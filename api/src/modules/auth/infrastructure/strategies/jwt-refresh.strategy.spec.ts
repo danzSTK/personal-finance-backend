@@ -1,4 +1,5 @@
 import { UserStatus } from '@/common/models/enums';
+import { JwtTokenType } from '@/modules/auth/domain/constants/jwt-token-type.constants';
 import { JwtRefreshStrategy } from '@/modules/auth/infrastructure/strategies/jwt-refresh.strategy';
 import { JwtPayloadDto } from '@/modules/auth/presentation/dto/jwt-payload.dto';
 import { IUserRepository } from '@/modules/users/domain/repositories/user.respository.interface';
@@ -10,6 +11,7 @@ describe('JwtRefreshStrategy', () => {
   const jti = randomUUID();
   const familyId = randomUUID();
   const payload: JwtPayloadDto = {
+    typ: JwtTokenType.REFRESH,
     sub: userId,
     jti,
     fid: familyId,
@@ -37,13 +39,30 @@ describe('JwtRefreshStrategy', () => {
   });
 
   describe('validate', () => {
-    it('returns the rotation context for a current token', async () => {
+    it('returns the rotation context for a current refresh token', async () => {
       await expect(strategy.validate(payload)).resolves.toEqual({
         id: userId,
         oldRefreshTokenJti: jti,
         familyId,
       });
     });
+
+    it('accepts a legacy refresh token without typ during DB-COMPAT-008 window', async () => {
+      await expect(strategy.validate({ ...payload, typ: undefined })).resolves.toEqual({
+        id: userId,
+        oldRefreshTokenJti: jti,
+        familyId,
+      });
+    });
+
+    it.each([JwtTokenType.ACCESS, 'id', ''])(
+      'rejects a token with invalid typ (%s) even when signature and claims are valid',
+      async typ => {
+        await expect(strategy.validate({ ...payload, typ: typ as JwtPayloadDto['typ'] })).rejects.toBeInstanceOf(
+          UnauthorizedException,
+        );
+      },
+    );
 
     it('reports a token issued before families as legacy', async () => {
       await expect(strategy.validate({ ...payload, fid: undefined })).resolves.toEqual({

@@ -25,30 +25,30 @@ Mudanças somente em Markdown não iniciam a execução automática. Uma execuç
 
 Os caminhos observados incluem a API, o micro-serviço `sefaz-relay/`, os arquivos Compose, `.env.exemple`, `.github/dependabot.yml` e todos os workflows. Se um novo arquivo passar a influenciar build, teste ou execução, ele também deve entrar nesses filtros.
 
-Pull requests criadas pelo Dependabot seguem a mesma pipeline. Isso cobre atualizações npm em `api/`, imagens no Dockerfile ou Compose e qualquer Action usada em `.github/workflows/*.yml`. A rotina de triagem está em [Atualizações de dependências](./dependency-updates.md).
+Pull requests criadas pelo Dependabot seguem a mesma pipeline. Isso cobre atualizações npm em `api/` e `sefaz-relay/`, imagens no Dockerfile ou Compose e qualquer Action usada em `.github/workflows/*.yml`. A rotina de triagem está em [Atualizações de dependências](./dependency-updates.md).
 
 ## Fluxo
 
 ```text
 pull request | push | execução manual
                     |
-       +------------+------------+------------------+----------------+
-       |            |            |                  |                |
-    Quality   SEFAZ Relay    Unit + E2E       Integration     Container smoke
-              quality
+   +----------------+----------------+------------------+------------------+------------------+
+   |                |                |                  |                  |                  |
+Quality       SEFAZ Relay       Unit + E2E         Integration      Container smoke    Workflow security
+              quality                                                                  (zizmor)
 ```
 
-Os cinco jobs são independentes. Uma falha não esconde o resultado das outras categorias.
+Os seis jobs são independentes. Uma falha não esconde o resultado das outras categorias.
 
 ## 1. Quality
 
 O job usa Node.js 24, instala dependências com `npm ci` e executa:
 
 ```text
-format:check -> lint:check -> typecheck -> build
+format:check -> email-templates:validate -> lint:check -> typecheck -> build
 ```
 
-Resultado esperado: código formatado, sem erros de lint ou tipos e compilável pelo NestJS.
+Resultado esperado: código formatado, templates de e-mail válidos, sem erros de lint ou tipos e compilável pelo NestJS.
 
 ## 1b. SEFAZ Relay quality
 
@@ -99,15 +99,22 @@ Este job verifica o mesmo tipo de artefato usado em produção:
 
 O projeto Compose recebe um nome único por execução e a API usa porta efêmera, evitando colisões no runner.
 
+## 5. Workflow security
+
+Job `workflow-security` (`Workflow security`), com `permissions: { contents: read }`. Executa análise estática de segurança com `zizmorcore/zizmor-action` (fixada por SHA completo, `online-audits: false`, `strict-collection: true`, `advanced-security: false`, `annotations: true`) sobre `.github/workflows/*.yml` e `.github/dependabot.yml`.
+
+Resultado esperado: nenhuma violação de supply chain ou hardening — como actions referenciadas por tag móvel em vez de commit SHA (`unpinned-uses`), `actions/checkout` sem `persist-credentials: false` (`artipacked`), risco de `cache-poisoning` em workflows de release, template injection, excesso de permissões ou cooldown insuficiente no Dependabot.
+
 ## Como interpretar falhas
 
-| Job                  | Investigue primeiro                                                               |
-| -------------------- | --------------------------------------------------------------------------------- |
-| Quality              | formatação, regra ESLint, erro TypeScript ou compilação                           |
-| SEFAZ Relay quality  | formatação, lint, tipos, build ou teste unitário em `sefaz-relay/`                |
-| Unit and E2E tests   | suite e cenário indicados pelo Jest                                               |
-| Integration tests    | Docker disponível, startup dos Testcontainers e logs da dependência               |
+| Job                  | Investigue primeiro                                                                                       |
+| -------------------- | --------------------------------------------------------------------------------------------------------- |
+| Quality              | formatação, templates de e-mail, regra ESLint, erro TypeScript ou compilação                              |
+| SEFAZ Relay quality  | formatação, lint, tipos, build ou teste unitário em `sefaz-relay/`                                        |
+| Unit and E2E tests   | suite e cenário indicados pelo Jest                                                                       |
+| Integration tests    | Docker disponível, startup dos Testcontainers e logs da dependência                                       |
 | Container smoke test | merge do Compose, portas fora de loopback, build da imagem, migrations, logs de API/worker e health checks |
+| Workflow security    | violações do `zizmor` em `.github/workflows/*.yml` ou `.github/dependabot.yml` (SHA, `persist-credentials`, cache, cooldown) |
 
 Não reexecute repetidamente uma falha determinística. Reproduza o comando local, corrija a causa e envie uma nova alteração.
 
@@ -129,6 +136,9 @@ A fixture e o overlay de container smoke pertencem à CI. Não os use como ambie
 ## Segurança
 
 - a CI possui somente permissão de leitura no repositório;
+- todas as actions em `.github/workflows/*.yml` são fixadas por commit SHA completo de 40 caracteres (com comentário de versão);
+- todos os steps `actions/checkout` definem `persist-credentials: false`;
+- o job `Workflow security` (`zizmor`) falha a CI em regressões de supply chain nos workflows e em `.github/dependabot.yml`;
 - os jobs não recebem secrets de produção;
 - integrações externas usam valores fictícios ou providers inativos;
 - publicação e deploy ficam em workflows separados;
@@ -145,7 +155,7 @@ Atualize a CI quando:
 - uma suíte E2E ou de integração mudar dependências, provisionamento ou comando;
 - novas variáveis obrigatórias forem adicionadas;
 - novos arquivos passarem a influenciar build ou deploy;
-- scripts ou dependências de `sefaz-relay/package.json` mudarem.
+- scripts ou dependências de `sefaz-relay/package.json` mudarem;
 - um novo manifest monitorado pelo Dependabot for adicionado.
 
 Ao alterar o fluxo:
@@ -153,7 +163,8 @@ Ao alterar o fluxo:
 1. atualize a spec de backend CI;
 2. preserve os jobs independentes quando não houver dependência real;
 3. mantenha `npm ci` e o lockfile como fonte das dependências;
-4. use valores fictícios para configuração e nunca adicione secrets;
-5. mantenha diagnóstico em falha e cleanup com `always()`;
-6. valide YAML, expressões e comandos antes do merge;
-7. atualize este documento se o comportamento operacional mudar.
+4. fixe 100% das actions por SHA completo de 40 caracteres e defina `persist-credentials: false` em todo `actions/checkout`;
+5. use valores fictícios para configuração e nunca adicione secrets;
+6. mantenha diagnóstico em falha e cleanup com `always()`;
+7. valide YAML, expressões, comandos e auditoria `zizmor` antes do merge;
+8. atualize este documento se o comportamento operacional mudar.

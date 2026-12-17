@@ -2,7 +2,7 @@
 area: platform
 type: index
 status: current
-last_reviewed: 2026-12-15
+last_reviewed: 2026-12-17
 related:
   - ./concepts/logging-and-correlation.md
   - ./concepts/metrics-and-alerts.md
@@ -136,8 +136,13 @@ O módulo `fiscal-notes` instrumenta métricas via `IMetricsRecorder` e alertas 
   - `FISCAL_NOTE_UNKNOWN_QR_HOST` (`WARN`, chave `fiscal-notes:qr:unknown-host:{uf}`, com `host` em `metadata`) — URL de QR Code com host fora da allowlist (requisição externa bloqueada pelo backend).
 - **Isolamento de `/health`:** o status do Circuit Breaker e a disponibilidade da SEFAZ **nunca** entram em `/health/liveness` ou `/health/readiness`.
 
-### `auth` (Google OAuth)
+### `auth` (Borda JWT, Sessões e Google OAuth)
 
+- **Métricas (`ObservabilityMetricNames`):**
+  - `auth_jwt_rejected_total` (`ObservabilityMetricNames.AUTH_JWT_REJECTED_TOTAL`, labels: `reason`, `tokenKind`: `'access'`) — contador incrementado no `JwtAuthGuard` a cada rejeição JWT na borda HTTP. **Nunca sofre rate limit** (mantém contagem exata mesmo durante floods).
 - **Logs (`ObservabilityLogEvents`):**
+  - `AUTH_JWT_REJECTED` (`ObservabilityLogEvents.AUTH_JWT_REJECTED`, nível `warn`, sem alerta operacional) — emitido no `JwtAuthGuard` **somente** para categorias anômalas (`malformed_token`, `invalid_signature`, `invalid_token_type`, `missing_required_claim`), protegido por rate limiter em memória (`JwtRejectionLogRateLimiter`: máximo de `10` logs a cada `60s` por `reason`, emitindo `suppressedCount` no primeiro log após supressões). Campos exclusivos: `{ event, reason, tokenKind, suppressedCount? }`. **Regra Zero-PII:** nunca registra token, cookie, `jti`, `userId`, e-mail, IP ou cabeçalho `Authorization`.
   - `GOOGLE_OAUTH_CALLBACK_FAILED` (`warn`, sem alerta operacional) — troca do código OAuth rejeitada em `GET /auth/google/callback` ou `GET /auth/providers/link/google/callback` (`TokenError`, `AuthorizationError`, `InternalOAuthError`) rejeição do provedor sem erro, como consentimento negado (`ProviderRejection`), rejeição do `state`/cookie de navegador/sessão antes da troca do código (`MissingState`, `InvalidState`, `BrowserMismatch`, `SessionMismatch`) ou callback de vínculo sem `code` nem `error` (`MissingAuthorizationResponse`). Campos: `flow` (`login` | `link`) e `errorName` (nome da classe do erro, `ProviderRejection` ou o motivo do `state`). Nunca registra `code`, `state`, query string, mensagem do Google nem e-mail. O usuário é redirecionado com `error=google_oauth_failed`; a resposta não é `500` e não aciona `UNHANDLED_HTTP_EXCEPTION` nem `CRITICAL`.
   - `REFRESH_TOKEN_REPLAY_DETECTED` (`warn`, sem alerta operacional) — refresh token já rotado apresentado novamente em `POST /auth/refresh`; todas as sessões de refresh do usuário são revogadas e `credential_version` é incrementada. Campos: `userId`. Nunca registra token, `jti` nem cookie.
+- **Valores exatos de `reason` (`JwtAuthRejectionReason` em `api/src/shared/auth/jwt-auth-rejection.ts`):** `missing_token`, `token_expired`, `token_not_active`, `malformed_token`, `invalid_signature`, `invalid_token_type`, `missing_required_claim`, `token_revoked`, `credential_version_mismatch`, `user_not_found`, `user_blocked`, `unknown`.
+- **Triagem operacional:** diferenciar volume esperado (`token_expired`, `missing_token`) de picos anômalos em `invalid_signature`, `invalid_token_type`, `malformed_token` ou `token_revoked` / `credential_version_mismatch` (ver tabela detalhada e guia de investigação em [Métricas Leves e Alertas Operacionais](./concepts/metrics-and-alerts.md#telemetria-de-borda-jwt-auth_jwt_rejected_total-e-auth_jwt_rejected)).

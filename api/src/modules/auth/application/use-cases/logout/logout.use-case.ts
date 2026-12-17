@@ -2,6 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { type ConfigType } from '@nestjs/config';
 import jwtConfig from '@/config/jwt.config';
+import { JWT_SIGNING_ALGORITHM, JwtTokenType } from '@/modules/auth/domain/constants/jwt-token-type.constants';
 import { ISessionRepository } from '@/modules/auth/domain/repositories/session.repository.interface';
 import { type JwtPayloadDto } from '@/modules/auth/presentation/dto/jwt-payload.dto';
 import { type LogoutUseCaseDto } from './logout.dto';
@@ -30,9 +31,15 @@ export class LogoutUseCase {
     try {
       rtPayload = this.jwtService.verify<JwtPayloadDto>(refreshToken, {
         secret: this.jwtConfiguration.refreshSecret,
+        issuer: this.jwtConfiguration.issuer,
+        algorithms: [JWT_SIGNING_ALGORITHM],
         ignoreExpiration: true,
       });
     } catch {
+      throw new InvalidRefreshTokenError('Refresh token invalid or expired or not found.');
+    }
+
+    if (rtPayload.typ !== undefined && rtPayload.typ !== JwtTokenType.REFRESH) {
       throw new InvalidRefreshTokenError('Refresh token invalid or expired or not found.');
     }
 

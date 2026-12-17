@@ -2,7 +2,7 @@
 area: operations
 type: runbook
 status: current
-last_reviewed: 2026-12-15
+last_reviewed: 2026-12-17
 related:
   - ./platform/ci-cd/README.md
   - ./platform/workers/README.md
@@ -146,7 +146,7 @@ O executor mantém os arquivos Compose, o estado da versão atual e anterior e o
 
 ## 3. Configurar variáveis de ambiente
 
-Os env files são mantidos pelo executor fora do checkout da aplicação. Use `.env.exemple` como referência de valores seguros e consulte a [matriz de configuração por processo](./configuration.md) para separar variáveis compartilhadas, somente API e somente worker. As mais críticas são:
+Os env files são mantidos pelo executor fora do checkout da aplicação. Use `.env.exemple` como referência estrutural (atenção: em `NODE_ENV=production`, placeholders como `replace_with_*` do `.env.exemple` são rejeitados no boot) e consulte a [matriz de configuração por processo](./configuration.md) para separar variáveis compartilhadas, somente API e somente worker. As mais críticas são:
 
 ```env
 # PostgreSQL
@@ -178,7 +178,7 @@ WORKER_SHUTDOWN_TIMEOUT_MS=30000
 WORKER_HEARTBEAT_INTERVAL_MS=10000
 WORKER_HEARTBEAT_TTL_MS=30000
 
-# JWT e Autenticação (gere strings longas e aleatórias: openssl rand -hex 32)
+# JWT e Autenticação (3 segredos distintos entre si, >= 43 caracteres em produção; ex.: openssl rand -base64 48)
 JWT_ACCESS_SECRET=...
 JWT_REFRESH_SECRET=...
 PASSWORD_CHANGE_RATE_LIMIT_HMAC_SECRET=...
@@ -224,11 +224,15 @@ PORT=3000
 
 > ⚠️ **Nunca** comite o arquivo `.env` no repositório. Ele está listado no `.gitignore`.
 
-Dica para gerar segredos seguros:
+Requisitos de boot dos segredos de autenticação em `NODE_ENV=production` (`PROCESS_ROLE=api`):
+
+- Gere **3 segredos distintos dois a dois** (`JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET` e `PASSWORD_CHANGE_RATE_LIMIT_HMAC_SECRET`), cada um com **no mínimo 43 caracteres** (após `trim`):
 
 ```bash
 openssl rand -base64 48
 ```
+
+- Valores de placeholder do `.env.exemple` (prefixos `replace_with_`, `example_`, `container-smoke-`, `ci-` ou o segredo padrão de testes) **falham o boot** em `NODE_ENV=production` (sem ecoar o valor nos logs).
 
 ### SEFAZ BR Relay (consulta de NFC-e)
 
@@ -268,6 +272,13 @@ sudo -n /usr/local/sbin/danfy-backend-deploy status
 ```
 
 API e worker usam a mesma imagem, mas commands e `PROCESS_ROLE` distintos. Somente a API publica porta. JWT, OAuth e CSRF pertencem à API; mail e Brevo pertencem ao worker; ambos ainda precisam das configurações compartilhadas de PostgreSQL, Redis, BullMQ, storage e URLs usadas pelas intenções.
+
+> **⚠️ Imagem de produção sem `npm` — pré-requisito no `danfy-infra`:** a imagem de runtime endurecida (`api/Dockerfile`, issue `#179`) remove `npm`, `npx`, `corepack` e `yarn` e mantém `/app/dist` e `/app/node_modules` somente leitura para o usuário `app`. Dentro do container, migrations e verificação de saúde do worker devem invocar `node` diretamente:
+>
+> - **Migrations:** `node node_modules/typeorm/cli.js migration:run -d dist/database/data-source.js`
+> - **Healthcheck do worker:** `node dist/worker-health.js` (com `PROCESS_ROLE=worker` no ambiente do serviço)
+>
+> **Ordem obrigatória de rollout:** antes de publicar uma release com a imagem sem `npm`, atualize `danfy-backend-deploy` e `compose.production.yml` no repositório `danfy-infra` para usar esses comandos `node` diretos e execute `provision-backend-host` na VM. Esses comandos já funcionam nas imagens `v0.4.x`, preservando deploy sem downtime e rollback seguro.
 
 ---
 
@@ -409,13 +420,13 @@ Semântica:
 
 ### Worker
 
-O worker não abre endpoint HTTP. O Compose executa dentro do container:
+O worker não abre endpoint HTTP. O Compose executa dentro do container (com `PROCESS_ROLE=worker` já definido no serviço):
 
 ```bash
-npm run health:worker
+node dist/worker-health.js
 ```
 
-O comando verifica PostgreSQL, os dois Redis e o heartbeat da instância, retornando código diferente de zero em falha. O runbook com consultas e alertas está em [Worker operations](./platform/workers/README.md).
+O comando verifica PostgreSQL, os dois Redis e o heartbeat da instância, retornando código diferente de zero em falha (a imagem de produção não inclui `npm`). O runbook com consultas e alertas está em [Worker operations](./platform/workers/README.md).
 
 ## 8. Rollout E Rollback
 

@@ -2,11 +2,15 @@
 area: architecture
 type: compatibility-register
 status: current
+last_reviewed: 2026-12-17
 related:
   - ../database/schema.md
   - ../database/migration-rollout.md
   - ../platform/ci-cd/README.md
   - ../specs/notifications/email-params-encryption/specs/design.md
+  - ../specs/auth/session-limit/specs/design.md
+  - ../specs/auth/jwt-secrets-and-token-type/specs/design.md
+  - ../specs/platform/runtime-image-hardening/specs/design.md
 ---
 
 # Compatibilidade De Migrations
@@ -66,6 +70,9 @@ release em que ele foi introduzido.
 | `DB-COMPAT-004` | `users.timezone` (`DEFAULT 'America/Sao_Paulo'`) + `CHK_users_timezone_format` `NOT VALID` e fallback de cache Redis `users:id:*` | issue `#159` (PR #161) | Validação posterior (`VALIDATE CONSTRAINT`) em migration/transação separada + remoção de fallback após saída de code N de `previous.env` | `EXPAND_ACTIVE` |
 | `DB-COMPAT-005` | dual-read de `email_messages.template_params` sensível (envelope `enc:v1:` ou valor legado em claro); a API sempre grava cifrado (sem flag, DEC-005) | issue `#182` (R1 da spec `email-params-encryption`) | Remover a leitura em claro em R2 quando não houver mensagem não terminal com valor em claro e R1 for o mínimo de rollback (gate SQL na seção do contrato) | `EXPAND_ACTIVE` |
 | `DB-COMPAT-006` | leitura tolerante de `email_messages.template_params.first_name` no envio: valor fora da allowlist vira `cliente` em vez de `FAILED_PERMANENT` | issue `#180` | Remover `parseForDelivery` quando não houver `email_messages` não terminal criada antes do release da #180 e o release da #180 for o mínimo de rollback (gate SQL na seção do contrato) | `EXPAND_ACTIVE` |
+| `DB-COMPAT-007` | coexistência do índice `ZSET` versionado `auth:sessions:v2:{userId}` (ordenado por `loginAt`) com o `SET` legado `auth:sessions:{userId}`, com dual-read e dual-cleanup | issue `#172` | Remover leitura/limpeza do `SET` legado após expiração das chaves `auth:sessions:*` (`>= 7` dias de `JWT_REFRESH_EXPIRES_IN`, contagem `0` no Redis) e saída de code N de `previous.env` | `EXPAND_ACTIVE` |
+| `DB-COMPAT-008` | transição da claim `typ` (`'access'` \| `'refresh'`) em JWTs com `HS256` explícito: tokens sem `typ` (`undefined`) seguem aceitos na janela de transição; `typ` presente incompatível retorna `401` | issue `#175` | Tornar `typ` obrigatório em todos os verificadores após pelo menos `14` dias do deploy em produção e saída de code N de `previous.env` | `EXPAND_ACTIVE` |
+| `DEPLOY-COMPAT-001` | imagem de runtime endurecida sem `npm`/`npx`/`corepack`/`yarn` e rollout coordenado em 2 passos no `danfy-infra` (`node` direto para migrations e worker health) | issue `#179` | Pré-requisito obrigatório antes do release para `main`/produção: atualizar `danfy-backend-deploy` e `compose.production.yml` no `danfy-infra` e aplicar `provision-backend-host`; encerrar após release estável em produção | `EXPAND_ACTIVE` |
 
 ### DB-COMPAT-001 - Default legado de `email_verification_challenges.origin` (`RETIRED` na `v0.3.0`)
 
@@ -256,6 +263,77 @@ Se a contagem for maior que 0, executar a limpeza (`UPDATE "email_messages" SET 
 2. O release da `#180` é a versão mínima de rollback (code N sai de `previous.env`).
 
 **Limpeza exata do contract.** Remover `parseForDelivery` e `normalizeStoredFirstName` do registry, voltar `SendEmailMessageUseCase` a `parse`, remover os testes de leitura tolerante, atualizar `docs/notifications/email-templates/template-model.md` e marcar este registro como `RETIRED` com a versão de remoção. Ausência de evidência mantém o contrato ativo.
+
+### DB-COMPAT-007 - Limite de sessões ativas em `ZSET` versionado (`EXPAND_ACTIVE`)
+
+**Contexto.** A issue `#172` (spec [`session-limit`](../specs/auth/session-limit/specs/design.md)) introduz o teto de `10` sessões ativas por usuário (`AUTH_CONSTANTS.sessions.maxActivePerUser = 10`) com descarte atômico das sessões mais antigas. Antes da `#172`, cada usuário tinha o índice de sessões armazenado em `auth:sessions:{userId}` como Redis `SET` (não ordenado). Alterar o tipo dessa chave in-place causaria erro `WRONGTYPE` durante o deploy ou em caso de rollback para code N.
+
+**Expand (issue `#172`, sem migration de banco).**
+- Novo índice `ZSET` versionado `auth:sessions:v2:{userId}` (membros = `jti`, score = timestamp de `loginAt` em ms, TTL renovado para `JWT_REFRESH_EXPIRES_IN`).
+- `CREATE_REFRESH_SESSION_SCRIPT` grava no `ZSET` `v2`, poda órfãos, contabiliza sessões vivas no `SET` legado `auth:sessions:{userId}` e descarta atomicamente o excedente (priorizando sessões legadas mais antigas), removendo em conjunto `auth:rt:*` e `auth:rt-family:*` (condicionalmente).
+- `CONSUME_REFRESH_SESSION_SCRIPT` e `REVOKE_REFRESH_SESSION_SCRIPT` operam sobre `auth:sessions:v2:{userId}` e executam `SREM` em `auth:sessions:{userId}` em paralelo (dual-cleanup); sessões legadas rotacionadas migram naturalmente para `v2`.
+- `getActiveSessions` e `revokeAllSessions` executam dual-read e dual-cleanup em `auth:sessions:v2:{userId}` e `auth:sessions:{userId}` sem nunca alterar o tipo Redis da chave legada.
+
+| Combinação | Compatível? | Motivo/ordem |
+| --- | --- | --- |
+| code N antes do deploy | sim | baseline (`SET auth:sessions:{userId}`) |
+| code N+1 lendo/consumindo/revogando sessões criadas por code N | sim | dual-read e dual-cleanup sobre `auth:sessions:{userId}`; rotação migra a sessão para `v2` |
+| code N após rollback (com sessões gravadas por code N+1) | sim | `auth:sessions:{userId}` permanece `SET` (sem `WRONGTYPE`); `auth:rt:*` e `auth:rt-family:*` mantêm formato idêntico |
+| code N+1 em operação normal | sim | teto atômico de 10 sessões em `auth:sessions:v2:{userId}` |
+
+**Gate objetivo de remoção (R2 — contract).** Remover o shim somente quando **ambas** as condições forem comprovadas:
+1. Decorridos pelo menos `7` dias (`JWT_REFRESH_EXPIRES_IN`) após o deploy estável em produção e confirmação no Redis de cache que não existem chaves legadas ativas (`SCAN 0 MATCH "auth:sessions:*" COUNT 1000` sem chaves fora de `auth:sessions:v2:*`).
+2. Code N anterior à `#172` saiu da janela de rollback (`previous.env`).
+
+**Limpeza exata do contract.** Remover `CacheKeys.auth.userSessions` (chave legada `auth:sessions:{userId}`), remover o 4º/5º `KEY` legado e os ramos de dual-read/dual-cleanup em `create-refresh-session.script.ts`, `consume-refresh-session.script.ts`, `revoke-refresh-session.script.ts` e `RedisSessionRepository`, remover os testes específicos de compatibilidade com o `SET` legado, atualizar `docs/auth/reference/redis-keys.md` e marcar este registro como `RETIRED`. Ausência de evidência mantém o contrato ativo.
+
+### DB-COMPAT-008 - Transição da claim `typ` em JWTs com `HS256` explícito (`EXPAND_ACTIVE`)
+
+**Contexto.** A issue `#175` (spec [`jwt-secrets-and-token-type`](../specs/auth/jwt-secrets-and-token-type/specs/design.md)) adiciona a claim explícita `typ` (`'access'` | `'refresh'`) nos payloads JWT emitidos por `GenerateTokenUseCase` e fixa explicitamente o algoritmo `HS256` na assinatura e na verificação. Tokens emitidos por code N antes do deploy não possuem a claim `typ`; exigir `typ` imediatamente na mesma release invalidaria sessões válidas em produção e impediria rollback sem logout em massa.
+
+**Expand (issue `#175`, sem migration de banco).**
+- `GenerateTokenUseCase` passa a emitir `typ: 'access'` no access token e `typ: 'refresh'` no refresh token, ambos assinados explicitamente com `algorithm: 'HS256'` e `issuer`.
+- `JwtStrategy`, `JwtRefreshStrategy`, `RefreshTokenValidationService` e `LogoutUseCase` restringem explicitamente a verificação a `algorithms: ['HS256']` e validam `payload.typ`:
+  - qualquer `typ` presente e incompatível (ex.: `'refresh'` usado como access token, `'access'` usado como refresh token, ou valor desconhecido) é rejeitado imediatamente com `401`;
+  - durante a janela de transição, tokens legados sem `typ` (`payload.typ === undefined`) continuam sendo aceitos.
+
+| Combinação | Compatível? | Motivo/ordem |
+| --- | --- | --- |
+| code N validando token emitido por code N+1 (com `typ`) | sim | code N ignora claims extras no payload JWT; rollback sem logout em massa |
+| code N+1 validando token emitido por code N (sem `typ`) | sim | `payload.typ === undefined` é aceito durante a janela de transição |
+| code N+1 recebendo token com `typ` presente e incompatível | rejeitado (`401`) | `payload.typ !== undefined && payload.typ !== expected` bloqueia confusão de token |
+| code N+1 recebendo token novo (com `typ` compatível) | sim | estado alvo |
+
+**Gate objetivo de remoção (R2 — contract).** Tornar `typ` obrigatório somente quando **ambas** as condições forem comprovadas:
+1. Decorridos **pelo menos `14` dias** após o deploy em produção (cobrindo com margem o TTL máximo de refresh tokens legados emitidos antes do deploy).
+2. Code N anterior à `#175` saiu da janela de rollback (`previous.env`).
+
+**Limpeza exata do contract.** Alterar `JwtPayloadDto.typ` para obrigatório, remover a tolerância `payload.typ !== undefined` em `JwtStrategy`, `JwtRefreshStrategy`, `RefreshTokenValidationService` e `LogoutUseCase` (passando a exigir `payload.typ === JwtTokenType.ACCESS` / `JwtTokenType.REFRESH`), ajustar os testes unitários/E2E de token sem `typ` para esperar `401` (`INVALID_TOKEN_TYPE` / `InvalidRefreshTokenError`), atualizar `docs/security/README.md` e marcar este registro como `RETIRED`. Ausência de evidência mantém o contrato ativo.
+
+### DEPLOY-COMPAT-001 - Imagem de runtime endurecida sem `npm` e rollout em 2 passos no `danfy-infra` (`EXPAND_ACTIVE`)
+
+**Contexto.** A issue `#179` (spec [`runtime-image-hardening`](../specs/platform/runtime-image-hardening/specs/design.md)) endurece `api/Dockerfile` em 3 estágios e remove `npm`, `npx`, `corepack` e `yarn` do estágio final de produção (mantendo `/app/dist` e `/app/node_modules` somente leitura para `USER app` e eliminando `.trivyignore`). No host de produção provisionado pelo repositório `danfy-infra`, o script `danfy-backend-deploy` e o `compose.production.yml` executavam `npm run migration:run:prod` e `npm run health:worker` dentro dos containers — comandos que falhariam assim que a imagem endurecida fosse ativada.
+
+**Pré-requisito obrigatório de rollout em 2 passos (antes do próximo release para `main`/produção).**
+- **Passo 1 (`danzSTK/danfy-infra`, obrigatório antes do release):** atualizar `danfy-backend-deploy` e `compose.production.yml` para invocar o runtime `node` diretamente e aplicar `provision-backend-host` na VM de produção:
+  - migrations: `node node_modules/typeorm/cli.js migration:run -d dist/database/data-source.js`
+  - healthcheck do worker: `node dist/worker-health.js`
+- **Passo 2 (`personal-finance-backend`):** publicar o release com a imagem endurecida sem `npm` (e sem `.trivyignore`) para `main`/produção.
+
+Ambos os comandos `node` são **100% compatíveis** tanto com a imagem atual (`v0.4.x`, code N) quanto com a imagem endurecida sem `npm` (code N+1), preservando deploy zero-downtime e rollback imediato para `v0.4.x` sem reverter infraestrutura.
+
+| Combinação | Compatível? | Motivo/ordem |
+| --- | --- | --- |
+| `danfy-infra` antigo (`npm run ...`) + code N (`v0.4.x`) | sim | baseline anterior |
+| `danfy-infra` antigo (`npm run ...`) + code N+1 (sem `npm`) | **não** | container de produção não possui binário `npm`; Passo 1 é pré-requisito bloqueante |
+| `danfy-infra` atualizado (`node ...`) + code N (`v0.4.x`) | sim | `v0.4.x` já possui `node`, `dist/worker-health.js` e `node_modules/typeorm/cli.js`; rollback 100% preservado |
+| `danfy-infra` atualizado (`node ...`) + code N+1 (sem `npm`) | sim | estado alvo endurecido |
+
+**Gate objetivo de encerramento.** Confirmar:
+1. PR no `danfy-infra` mergeada e `provision-backend-host` executado na VM de produção;
+2. Release contendo a `#179` promovido para `main`/produção com migrations e healthcheck do worker executando via `node` com sucesso.
+
+Após comprovação dos dois itens, marcar este registro como `RETIRED` com a versão de release. Ausência de evidência mantém o pré-requisito ativo.
 
 ## Registro De Novos Contratos
 

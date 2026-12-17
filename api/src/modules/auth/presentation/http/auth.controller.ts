@@ -6,9 +6,14 @@ import { IsPublic } from '@/common/decorators/is-public.decorator';
 import { RefreshToken } from '@/common/decorators/refresh-token.decorator';
 import { PlatformErrorResponseDto } from '@/common/dto/platform-error.response.dto';
 import { UserProfileResponseDto } from '@/common/dto/user-profile.response.dto';
-import { AUTH_CONSTANTS } from '@/common/models/constants';
 import { type SessionMetadata } from '@/common/models/interfaces';
 import { type AuthRequest } from '@/common/models/interfaces/auth-request.interface';
+import {
+  clearAccessTokenCookie,
+  clearRefreshTokenCookie,
+  setAccessTokenCookie,
+  setRefreshTokenCookie,
+} from '@/common/utils/auth-cookies.util';
 import { resolveTrustedClientIp } from '@/common/utils/client-ip.util';
 import appConfig from '@/config/app.config';
 import jwtConfig from '@/config/jwt.config';
@@ -67,7 +72,7 @@ import {
 } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { type Request, type Response } from 'express';
-import ms, { StringValue } from 'ms';
+import { type StringValue } from 'ms';
 import { ChangeUserPasswordDto } from '../dto/change-user-password.dto';
 import { ChangeUserPasswordResponseDto } from '../dto/change-user-password.response.dto';
 import { ConfirmEmailVerificationDto } from '../dto/confirm-email-verification.dto';
@@ -655,11 +660,7 @@ export class AuthController {
     @Req() request: AuthRequest,
     @Res({ passthrough: true }) response: Response,
   ): Promise<ChangeUserPasswordResponseDto> {
-    const sessionId = request.authToken?.jti;
-
-    if (!sessionId) {
-      throw new UnauthorizedException('Authenticated token context is unavailable');
-    }
+    const sessionId = request.authToken!.jti;
 
     const userAgentHeader = request.headers['user-agent'];
     const userAgent = typeof userAgentHeader === 'string' ? userAgentHeader : null;
@@ -720,32 +721,18 @@ export class AuthController {
   }
 
   private setRefreshTokenCookie(res: Response, refreshToken: string) {
-    res.cookie(AUTH_CONSTANTS.cookies.refreshTokenKey, refreshToken, {
-      httpOnly: true,
-      secure: AUTH_CONSTANTS.cookies.secure,
-      sameSite: AUTH_CONSTANTS.cookies.sameSite,
-      path: AUTH_CONSTANTS.cookies.refreshTokenPath,
-      maxAge: ms(this.jwtConfiguration.refreshExpiresIn as StringValue),
-    });
+    setRefreshTokenCookie(res, refreshToken, this.jwtConfiguration.refreshExpiresIn as StringValue);
   }
 
   private clearRefreshTokenCookie(res: Response) {
-    res.clearCookie(AUTH_CONSTANTS.cookies.refreshTokenKey, {
-      path: AUTH_CONSTANTS.cookies.refreshTokenPath,
-    });
+    clearRefreshTokenCookie(res);
   }
 
   private setAccessTokenCookie(res: Response, accessToken: string) {
-    res.cookie(AUTH_CONSTANTS.cookies.accessTokenKey, accessToken, {
-      httpOnly: true,
-      secure: AUTH_CONSTANTS.cookies.secure,
-      sameSite: AUTH_CONSTANTS.cookies.sameSite,
-      path: AUTH_CONSTANTS.cookies.accessTokenPath,
-      maxAge: ms(this.jwtConfiguration.accessExpiresIn as StringValue),
-    });
+    setAccessTokenCookie(res, accessToken, this.jwtConfiguration.accessExpiresIn as StringValue);
   }
 
   private clearAccessTokenCookie(res: Response) {
-    res.clearCookie(AUTH_CONSTANTS.cookies.accessTokenKey, { path: AUTH_CONSTANTS.cookies.accessTokenPath });
+    clearAccessTokenCookie(res);
   }
 }

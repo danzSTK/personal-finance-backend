@@ -1,4 +1,5 @@
 import { ProcessRoles } from '@/common/models/constants/process-role.constants';
+import { getAuthSecretsConfigInvariantError } from '@/config/auth-secrets-env.schema';
 import { bullmqRedisPasswordSchema } from '@/config/bullmq-env.schema';
 import dependencyMonitorConfig from '@/config/dependency-monitor.config';
 import fiscalNotesConfig, { fiscalNotesEnvSchema } from '@/config/fiscal-notes.config';
@@ -129,6 +130,8 @@ export const getEmailTemplateParamsEncryptionConfigInvariantError = (value: Reco
 
   return null;
 };
+
+export const swaggerEnabledEnvSchema = Joi.boolean().truthy('true').falsy('false').optional();
 
 @Module({
   imports: [
@@ -414,12 +417,18 @@ export const getEmailTemplateParamsEncryptionConfigInvariantError = (value: Reco
         ALERT_COOLDOWN_CRITICAL_SECONDS: Joi.number().integer().min(60).max(86400).default(900),
         ALERT_COOLDOWN_WARN_SECONDS: Joi.number().integer().min(60).max(86400).default(1800),
         PORT: Joi.number().default(3000),
+        SWAGGER_ENABLED: swaggerEnabledEnvSchema,
         APP_URL: Joi.when('PROCESS_ROLE', {
           is: ProcessRoles.API,
           then: Joi.string().uri().required(),
           otherwise: Joi.string().uri().optional(),
         }),
       }).custom((value: Record<string, unknown>, helpers) => {
+        const authSecretsInvariantError = getAuthSecretsConfigInvariantError(value);
+        if (authSecretsInvariantError) {
+          return helpers.message({ custom: authSecretsInvariantError });
+        }
+
         const emailVerificationInvariantError = getEmailVerificationConfigInvariantError(value);
         if (emailVerificationInvariantError) {
           return helpers.message({ custom: emailVerificationInvariantError });

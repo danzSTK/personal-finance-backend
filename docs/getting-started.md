@@ -2,7 +2,7 @@
 area: platform
 type: guide
 status: current
-last_reviewed: 2026-07-23
+last_reviewed: 2026-12-17
 related:
   - ./configuration.md
   - ./commands.md
@@ -19,7 +19,7 @@ Este é o caminho recomendado para preparar o Danfy Backend a partir de um clone
 | Software       | Versão         | Uso                                       |
 | -------------- | -------------- | ----------------------------------------- |
 | Git            | atual          | clonar e versionar o repositório          |
-| Node.js        | 22             | executar API, worker, migrations e testes |
+| Node.js        | 24             | executar API, worker, migrations e testes |
 | npm            | 10 ou superior | instalar dependências e executar scripts  |
 | Docker Engine  | 24 ou superior | executar as dependências locais           |
 | Docker Compose | plugin v2      | compor PostgreSQL e Redis                 |
@@ -239,6 +239,8 @@ Abra a documentação da API em:
 http://localhost:3000/docs
 ```
 
+O Swagger (`/docs`, `/docs-json` e `/docs-yaml`) é montado por padrão apenas com `NODE_ENV=development`. Em `production` e `test` ele fica desabilitado por padrão, podendo ser controlado explicitamente por `SWAGGER_ENABLED` (veja [`configuration.md`](./configuration.md)).
+
 Para validar o worker a partir de um terceiro terminal:
 
 ```bash
@@ -250,7 +252,7 @@ O comando deve terminar com exit code `0`. Uma falha informa qual dependência o
 
 ## Alternativa: aplicação inteira em containers
 
-Esse modo usa a imagem de produção construída localmente e não possui hot reload:
+Esse modo usa a imagem de produção construída localmente (sem hot reload e sem `npm`/`npx` no container final; comandos dentro dos containers usam `node` diretamente):
 
 ```bash
 docker compose --env-file .env \
@@ -266,12 +268,17 @@ docker compose --env-file .env \
 docker compose --env-file .env \
   -f docker-compose.yml \
   -f docker-compose.dev.yml \
-  run --rm --no-deps api npm run migration:run:prod
+  run --rm --no-deps api node node_modules/typeorm/cli.js migration:run -d dist/database/data-source.js
 
 docker compose --env-file .env \
   -f docker-compose.yml \
   -f docker-compose.dev.yml \
   up -d --no-build api worker
+
+docker compose --env-file .env \
+  -f docker-compose.yml \
+  -f docker-compose.dev.yml \
+  exec worker node dist/worker-health.js
 ```
 
 ## Encerrar o ambiente

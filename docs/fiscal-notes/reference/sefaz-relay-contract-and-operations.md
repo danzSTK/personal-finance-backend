@@ -157,12 +157,12 @@ Release vX.Y.Z
   └── deploy-sefaz-relay (em paralelo ao build)       ├─> deploy-production (VPS)
         valida tag e secrets/vars                     │   (needs: publish-manifest + deploy-sefaz-relay)
         npm ci, typecheck, npm test em sefaz-relay    │
-        vercel pull/build/deploy --prebuilt --prod ───┘
+        npx --no-install vercel pull/build/deploy ────┘
         GET <SEFAZ_RELAY_PRODUCTION_URL>/api/v1/health (retry)
 ```
 
 - O job `deploy-sefaz-relay` usa o Environment `production` e `concurrency` própria (`production-sefaz-relay-deploy`, sem cancelar execuções em andamento). Regras de proteção do Environment (aprovação) valem também para ele.
-- A Vercel CLI é fixada em versão (`vercel@68.0.0`); atualize-a deliberadamente.
+- A Vercel CLI é fixada em `devDependencies` de `sefaz-relay/package.json` (`vercel@68.0.0`) com integridade verificada em `sefaz-relay/package-lock.json`, instalada via `npm ci` (em step sem segredos de deploy e com cache desabilitado via `package-manager-cache: false`) e executada por `npx --no-install vercel` — sem `npm install --global`. Atualizações são acompanhadas via Dependabot (`/sefaz-relay`).
 - **Ordem segura:** se o deploy ou o health do relay falhar, `deploy-production` **não executa** e a VPS permanece na versão anterior. Como o contrato `v1` é aditivo, relay novo + API antiga e relay novo + API nova são compatíveis (inclusive durante rollback da API).
 - O CI (`sefaz-relay-quality` em `backend-ci.yml`) valida formatação, lint, tipos, build e testes unitários em PRs/pushes que toquem `sefaz-relay/**`.
 

@@ -2,7 +2,7 @@
 area: platform
 type: concept
 status: current
-last_reviewed: 2026-12-15
+last_reviewed: 2026-12-17
 related:
   - ../README.md
   - ./alerting-layers.md
@@ -121,6 +121,44 @@ Use chaves hierárquicas estáveis e de **baixa cardinalidade** (`<processRole>:
   - `AssetReconcilerService` (injetando `@Optional() OperationalAlertService`): quando `quarantined === true`, preserva o log `[ASSET_DELETE_QUARANTINED]` e dispara `CRITICAL` com `alertKey` `worker:asset-reconciler:quarantine:{assetId}` (`event: 'ASSET_DELETE_QUARANTINED'`).
   - `DependencyHealthMonitor` (somente worker): na transição para `DOWN` dispara `CRITICAL` e na volta para `UP` dispara `RESOLVED`, ambos com `alertKey` `worker:dependency:{postgres|redis-cache|redis-bullmq}` (`OperationalAlertKeys.dependency(dep)`), sem PII nem mensagem do driver. A API **não** alerta por indisponibilidade do PostgreSQL: `503 DATABASE_UNAVAILABLE` não gera `UNHANDLED_HTTP_EXCEPTION` nem alerta. Limitação atual: falhas de Redis na API (ioredis `MaxRetriesPerRequestError`, `Connection is closed.`) não são classificadas e seguem como `500` com `UNHANDLED_HTTP_EXCEPTION` e `CRITICAL` por rota. Veja [Camadas de alerta](./alerting-layers.md).
 - **Futuros domínios (ex.: `fiscal-notes`):** devem seguir o mesmo padrão de baixa cardinalidade (ex.: `worker:fiscal-notes:sefaz-ce:parser-broken`, `worker:fiscal-notes:dlq-spike`), sempre sem PII no título, resumo ou metadados.
+
+## Telemetria de Borda JWT (`auth_jwt_rejected_total` e `AUTH_JWT_REJECTED`)
+
+O `JwtAuthGuard` (`api/src/shared/guards/jwt-auth.guard.ts`) instrumenta todas as rejeições de autenticação JWT na borda HTTP sem alterar o contrato externo (`401 UNAUTHORIZED`) e sem disparar alertas operacionais (`4xx` esperados não acionam Telegram).
+
+- **Métrica:** `auth_jwt_rejected_total` (`ObservabilityMetricNames.AUTH_JWT_REJECTED_TOTAL`), com labels de baixa cardinalidade `{ reason, tokenKind: 'access' }`. O contador **nunca sofre rate limit**, garantindo contagem fiel mesmo em surtos de requisições inválidas.
+- **Evento de log:** `AUTH_JWT_REJECTED` (`ObservabilityLogEvents.AUTH_JWT_REJECTED`), nível `warn`, emitido **apenas** quando `isAnomalousJwtRejection(reason)` é verdadeiro.
+- **Rate limit em memória para logs (`JwtRejectionLogRateLimiter`):** janela fixa de `60s` (`60_000 ms`) com limite de `10` logs por categoria `reason` (`DEFAULT_JWT_REJECTION_LOG_MAX_PER_WINDOW = 10`, `DEFAULT_JWT_REJECTION_LOG_WINDOW_MS = 60_000`). A cardinalidade do mapa é constante ($O(1)$, restrita às categorias anômalas). Quando uma nova janela se inicia após supressões, o log de retomada inclui `suppressedCount` com a quantidade omitida na janela anterior.
+- **Regra estrita Zero-PII:** o payload de `AUTH_JWT_REJECTED` contém exclusivamente `{ event, reason, tokenKind, suppressedCount? }` e a métrica contém exclusivamente `{ reason, tokenKind }`. **Nunca** são registrados token, cookie, `jti`, `userId`, e-mail, endereço IP ou cabeçalho `Authorization`.
+
+### Taxonomia de `reason` (`JwtAuthRejectionReason`)
+
+Definida em `api/src/shared/auth/jwt-auth-rejection.ts`:
+
+| `reason` | Limpa cookies? | Emite `AUTH_JWT_REJECTED`? | Significado |
+| --- | :---: | :---: | --- |
+| `missing_token` | não | não | Cookie `accessToken` ausente ou vazio |
+| `token_expired` | não | não | Access token expirado (`TokenExpiredError`); preserva `refreshToken` para renovação |
+| `token_not_active` | não | não | Claim `nbf` no futuro (`NotBeforeError`) |
+| `malformed_token` | **sim** | **sim** | Estrutura JWT inválida ou corrompida |
+| `invalid_signature` | **sim** | **sim** | Assinatura, algoritmo (fora de `HS256`) ou `issuer` inválido |
+| `invalid_token_type` | **sim** | **sim** | Claim `typ` presente e diferente de `'access'` (ex.: refresh token no cookie de access) |
+| `missing_required_claim` | **sim** | **sim** | Payload sem `jti` ou `sub` obrigatório |
+| `token_revoked` | **sim** | não | Access token na blacklist (logout ou revogação) |
+| `credential_version_mismatch` | **sim** | não | `credentialVersion` do token diverge da versão atual do usuário |
+| `user_not_found` | **sim** | não | Usuário do `sub` não existe mais |
+| `user_blocked` | **sim** | não | Conta bloqueada (`UserStatus.BLOCKED`) |
+| `unknown` | não | não | Fallback não classificado |
+
+> Falhas de infraestrutura durante `JwtStrategy.validate` (ex.: `503 DATABASE_UNAVAILABLE`) não são convertidas em `401`, não limpam cookies e não incrementam `auth_jwt_rejected_total`.
+
+### Orientação Operacional de Investigação
+
+- **Linha de base normal (`token_expired`, `missing_token`):** ocorrências esperadas em sessões ociosas ou chamadas anônimas antes de `POST /auth/refresh`; investigar apenas se acompanhadas de queda no sucesso de refresh.
+- **Picos em `invalid_signature`:** verificar rotação ou divergência de `JWT_ACCESS_SECRET` / `APP_URL` entre deploy e env files, ou possível tentativa de forja / downgrade de algoritmo.
+- **Picos em `invalid_token_type`:** investigar bug de cliente/proxy enviando refresh token no cookie de access token ou tentativa de confusão entre tipos de token.
+- **Picos em `malformed_token` ou `missing_required_claim`:** investigar corrupção de cookie no frontend/proxy, truncamento de header ou varredura automatizada na borda HTTP (observar `suppressedCount` para dimensionar floods).
+- **Picos em `token_revoked` ou `credential_version_mismatch`:** correlacionar com trocas de senha recentes, revogações em massa ou eventos `REFRESH_TOKEN_REPLAY_DETECTED` (indicando possível reutilização/roubo de refresh token).
 
 ## Isolamento Total do `/health`
 

@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/unbound-method */
 import { UserStatus } from '@/common/models/enums';
 import { GenerateTokenUseCase } from '@/modules/auth/application/use-cases/generate-token/generate-token.use-case';
+import { JwtTokenType } from '@/modules/auth/domain/constants/jwt-token-type.constants';
 import { SessionConsumptionResult } from '@/modules/auth/domain/constants/session-consumption.constants';
 import { ISessionRepository } from '@/modules/auth/domain/repositories/session.repository.interface';
 import { JwtPayloadDto } from '@/modules/auth/presentation/dto/jwt-payload.dto';
@@ -28,6 +29,8 @@ describe('GenerateTokenUseCase', () => {
   let useCase: GenerateTokenUseCase;
 
   const signedPayloads = (): JwtPayloadDto[] => sign.mock.calls.map(([payload]) => payload as JwtPayloadDto);
+  const signedOptions = (): Array<Record<string, unknown>> =>
+    sign.mock.calls.map(([, options]) => options as Record<string, unknown>);
 
   beforeEach(() => {
     jest.clearAllMocks();
@@ -46,18 +49,36 @@ describe('GenerateTokenUseCase', () => {
   });
 
   describe('execute', () => {
-    it('embeds credentialVersion in both tokens and starts a new family for the refresh session', async () => {
+    it('embeds typ, credentialVersion, HS256 and issuer in both tokens and starts a new family for the refresh session', async () => {
       await expect(useCase.execute(input)).resolves.toEqual({
         accessToken: 'access-token',
         refreshToken: 'refresh-token',
       });
 
       const [accessPayload, refreshPayload] = signedPayloads();
+      const [accessOptions, refreshOptions] = signedOptions();
 
+      expect(accessPayload.typ).toBe(JwtTokenType.ACCESS);
+      expect(refreshPayload.typ).toBe(JwtTokenType.REFRESH);
       expect(accessPayload.credentialVersion).toBe(4);
       expect(refreshPayload.credentialVersion).toBe(4);
       expect(accessPayload.fid).toBeUndefined();
       expect(refreshPayload.fid).toEqual(expect.any(String));
+      expect(accessOptions).toEqual(
+        expect.objectContaining({
+          algorithm: 'HS256',
+          issuer: 'https://api.example.com',
+          expiresIn: '15m',
+        }),
+      );
+      expect(refreshOptions).toEqual(
+        expect.objectContaining({
+          secret: 'b'.repeat(32),
+          algorithm: 'HS256',
+          issuer: 'https://api.example.com',
+          expiresIn: '7d',
+        }),
+      );
       expect(sessionRepository.createSession).toHaveBeenCalledTimes(1);
       expect(sessionRepository.createSession).toHaveBeenCalledWith(
         input.userId,
@@ -80,8 +101,10 @@ describe('GenerateTokenUseCase', () => {
         },
       );
 
-      const refreshPayload = signedPayloads()[1];
+      const [accessPayload, refreshPayload] = signedPayloads();
 
+      expect(accessPayload.typ).toBe(JwtTokenType.ACCESS);
+      expect(refreshPayload.typ).toBe(JwtTokenType.REFRESH);
       expect(refreshPayload.fid).toBe('family-1');
       expect(refreshPayload.jti).not.toBe('old-jti');
       expect(sessionRepository.rotateSession).toHaveBeenCalledWith({
