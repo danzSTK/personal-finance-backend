@@ -48,6 +48,7 @@ export type ObservabilityMetricType = (typeof ObservabilityMetricTypes)[keyof ty
 export const ObservabilityLogEvents = {
   UNHANDLED_HTTP_EXCEPTION: 'UNHANDLED_HTTP_EXCEPTION',
   ASSET_DELETE_QUARANTINED: 'ASSET_DELETE_QUARANTINED',
+  AUTH_JWT_REJECTED: 'AUTH_JWT_REJECTED',
   REFRESH_TOKEN_REPLAY_DETECTED: 'REFRESH_TOKEN_REPLAY_DETECTED',
   GOOGLE_OAUTH_CALLBACK_FAILED: 'GOOGLE_OAUTH_CALLBACK_FAILED',
   OPERATIONAL_ALERT_SUPPRESSED: 'OPERATIONAL_ALERT_SUPPRESSED',
@@ -60,6 +61,12 @@ export const ObservabilityLogEvents = {
   WORKER_POLLER_FAILING: 'WORKER_POLLER_FAILING',
   WORKER_POLLER_RECOVERED: 'WORKER_POLLER_RECOVERED',
 } as const;
+
+export const ObservabilityMetricNames = {
+  AUTH_JWT_REJECTED_TOTAL: 'auth_jwt_rejected_total',
+} as const;
+
+export type ObservabilityMetricName = (typeof ObservabilityMetricNames)[keyof typeof ObservabilityMetricNames];
 
 /** Dependências externas observadas pelo monitor do worker (fonte única do alerta de dependência). */
 export const MonitoredDependencies = {

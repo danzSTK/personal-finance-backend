@@ -1,4 +1,5 @@
 import { ProcessRoles } from '@/common/models/constants/process-role.constants';
+import { getAuthSecretsConfigInvariantError } from '@/config/auth-secrets-env.schema';
 import { bullmqRedisPasswordSchema } from '@/config/bullmq-env.schema';
 import dependencyMonitorConfig from '@/config/dependency-monitor.config';
 import fiscalNotesConfig, { fiscalNotesEnvSchema } from '@/config/fiscal-notes.config';
@@ -420,6 +421,11 @@ export const getEmailTemplateParamsEncryptionConfigInvariantError = (value: Reco
           otherwise: Joi.string().uri().optional(),
         }),
       }).custom((value: Record<string, unknown>, helpers) => {
+        const authSecretsInvariantError = getAuthSecretsConfigInvariantError(value);
+        if (authSecretsInvariantError) {
+          return helpers.message({ custom: authSecretsInvariantError });
+        }
+
         const emailVerificationInvariantError = getEmailVerificationConfigInvariantError(value);
         if (emailVerificationInvariantError) {
           return helpers.message({ custom: emailVerificationInvariantError });
