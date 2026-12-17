@@ -40,4 +40,7 @@ export const AUTH_CONSTANTS = {
       blockDuration: 1800000,
     },
   },
+  sessions: {
+    maxActivePerUser: 10,
+  },
 } as const;

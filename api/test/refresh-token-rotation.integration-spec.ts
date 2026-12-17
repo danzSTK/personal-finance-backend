@@ -144,7 +144,7 @@ describe('Refresh token rotation real flow integration', () => {
     expect(secondJti).not.toBe(firstJti);
     await expect(sessionRepository.sessionExists(userId, firstJti)).resolves.toBe(false);
     await expect(sessionRepository.sessionExists(userId, secondJti)).resolves.toBe(true);
-    await expect(redisClient.smembers(CacheKeys.auth.userSessions(userId))).resolves.toEqual([secondJti]);
+    await expect(redisClient.zrange(CacheKeys.auth.userSessionsV2(userId), 0, -1)).resolves.toEqual([secondJti]);
     await expect(credentialVersionOf(userId)).resolves.toBe(1);
     await expect(authenticateAccess(second.accessToken)).resolves.toMatchObject({ id: userId });
 
@@ -167,6 +167,7 @@ describe('Refresh token rotation real flow integration', () => {
 
     await expect(refresh(first.refreshToken)).rejects.toBeInstanceOf(PotentialSessionHijackingError);
 
+    await expect(redisClient.zrange(CacheKeys.auth.userSessionsV2(userId), 0, -1)).resolves.toEqual([]);
     await expect(redisClient.smembers(CacheKeys.auth.userSessions(userId))).resolves.toEqual([]);
     await expect(credentialVersionOf(userId)).resolves.toBe(2);
     await expect(authenticateAccess(first.accessToken)).rejects.toBeInstanceOf(UnauthorizedException);
@@ -208,7 +209,7 @@ describe('Refresh token rotation real flow integration', () => {
 
     await expect(refresh(first.refreshToken)).rejects.toBeInstanceOf(PotentialSessionHijackingError);
 
-    await expect(redisClient.smembers(CacheKeys.auth.userSessions(userId))).resolves.toEqual([]);
+    await expect(redisClient.zrange(CacheKeys.auth.userSessionsV2(userId), 0, -1)).resolves.toEqual([]);
     await expect(familyKeys(userId)).resolves.toEqual([]);
     await expect(credentialVersionOf(userId)).resolves.toBe(2);
     await expect(authenticateAccess(third.accessToken)).rejects.toBeInstanceOf(UnauthorizedException);
@@ -235,7 +236,7 @@ describe('Refresh token rotation real flow integration', () => {
     );
     await expect(redisClient.keys(CacheKeys.auth.refreshToken(userId, '*'))).resolves.toHaveLength(2);
     await expect(redisClient.keys('auth:rt-rotated:*')).resolves.toEqual([]);
-    await expect(redisClient.smembers(CacheKeys.auth.userSessions(userId))).resolves.toHaveLength(2);
+    await expect(redisClient.zrange(CacheKeys.auth.userSessionsV2(userId), 0, -1)).resolves.toHaveLength(2);
     await expect(redisClient.get(CacheKeys.auth.refreshTokenFamily(userId, familyId(desktop)))).resolves.toBe(
       refreshJti(desktop),
     );
@@ -252,7 +253,10 @@ describe('Refresh token rotation real flow integration', () => {
 
     expect(familyId(rotated)).toEqual(expect.any(String));
     await expect(sessionRepository.sessionExists(userId, legacyJti)).resolves.toBe(false);
-    await expect(redisClient.smembers(CacheKeys.auth.userSessions(userId))).resolves.toEqual([refreshJti(rotated)]);
+    await expect(redisClient.zrange(CacheKeys.auth.userSessionsV2(userId), 0, -1)).resolves.toEqual([
+      refreshJti(rotated),
+    ]);
+    await expect(redisClient.smembers(CacheKeys.auth.userSessions(userId))).resolves.toEqual([]);
     await expect(redisClient.get(CacheKeys.auth.refreshTokenFamily(userId, familyId(rotated)))).resolves.toBe(
       refreshJti(rotated),
     );
@@ -317,7 +321,9 @@ describe('Refresh token rotation real flow integration', () => {
     await expect(redisClient.exists(CacheKeys.auth.refreshTokenFamily(userId, familyId(loggedOut)))).resolves.toBe(0);
     await expect(refresh(loggedOut.refreshToken)).rejects.toBeInstanceOf(InvalidRefreshTokenError);
 
-    await expect(redisClient.smembers(CacheKeys.auth.userSessions(userId))).resolves.toEqual([refreshJti(remaining)]);
+    await expect(redisClient.zrange(CacheKeys.auth.userSessionsV2(userId), 0, -1)).resolves.toEqual([
+      refreshJti(remaining),
+    ]);
     await expect(credentialVersionOf(userId)).resolves.toBe(1);
     await expect(authenticateAccess(remaining.accessToken)).resolves.toMatchObject({ id: userId });
     await expect(refresh(remaining.refreshToken)).resolves.toBeDefined();

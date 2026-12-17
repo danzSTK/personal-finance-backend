@@ -16,9 +16,13 @@ export const CacheKeys = {
     blackList: (jti: string) => `auth:blacklist:${jti}`,
 
     refreshToken: (userId: string, jti: string) => `auth:rt:${userId}:${jti}`,
+    refreshTokenPrefix: (userId: string) => `auth:rt:${userId}:`,
     refreshTokenFamily: (userId: string, familyId: string) => `auth:rt-family:${userId}:${familyId}`,
+    refreshTokenFamilyPrefix: (userId: string) => `auth:rt-family:${userId}:`,
 
+    // Legado (SET) mantido para compatibilidade N/N+1 (DB-COMPAT-007); não alterar o tipo Redis desta chave.
     userSessions: (userId: string) => `auth:sessions:${userId}`,
+    userSessionsV2: (userId: string) => `auth:sessions:v2:${userId}`,
     googleOAuthState: (flow: string, state: string) => `auth:google-oauth-state:${flow}:${state}`,
     emailVerification: {
       manualResends: (userId: string): string => `${emailVerificationScope(userId)}:manual-resends`,
