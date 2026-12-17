@@ -1,8 +1,13 @@
 export const API_ERROR_CODES = {
   validation: 'VALIDATION_ERROR',
+  badRequest: 'BAD_REQUEST',
   unauthorized: 'UNAUTHORIZED',
   tooManyRequests: 'TOO_MANY_REQUESTS',
   internalServer: 'INTERNAL_SERVER_ERROR',
+  databaseUnavailable: 'DATABASE_UNAVAILABLE',
+  serviceUnavailable: 'SERVICE_UNAVAILABLE',
+  payloadTooLarge: 'PAYLOAD_TOO_LARGE',
+  unsupportedMediaType: 'UNSUPPORTED_MEDIA_TYPE',
 
   authProviderAlreadyLinked: 'AUTH_PROVIDER_ALREADY_LINKED',
   authProviderLinkedToAnotherUser: 'AUTH_PROVIDER_LINKED_TO_ANOTHER_USER',
@@ -33,7 +38,6 @@ export const API_ERROR_CODES = {
   avatarFileTooLarge: 'AVATAR_FILE_TOO_LARGE',
   avatarUploadFailed: 'AVATAR_UPLOAD_FAILED',
   invalidAvatarImage: 'INVALID_AVATAR_IMAGE',
-  payloadTooLarge: 'PAYLOAD_TOO_LARGE',
   unsupportedAvatarFile: 'UNSUPPORTED_AVATAR_FILE',
   userEmailAlreadyExists: 'USER_EMAIL_ALREADY_EXISTS',
   usernameAlreadyExists: 'USERNAME_ALREADY_EXISTS',

@@ -220,4 +220,21 @@ describe('fiscalNoteListUrl.utils', () => {
     expect(formatCnpjMask('035394620002')).toBe('03.539.462/0002')
     expect(formatCnpjMask('03539462000250')).toBe('03.539.462/0002-50')
   })
+
+  it('aceita page=10000 e descarta page=10001 (limite do backend)', () => {
+    expect(
+      parseFiscalNoteListUrlState(new URLSearchParams('page=10000')).page
+    ).toBe(10000)
+    expect(
+      parseFiscalNoteListUrlState(new URLSearchParams('page=10001')).page
+    ).toBe(FISCAL_NOTE_LIST_DEFAULT_PAGE)
+
+    const state = parseFiscalNoteListUrlState(new URLSearchParams('page=3'))
+    expect(
+      buildFiscalNoteListSearchParams(state, { page: 10001 }).get('page')
+    ).toBe('3')
+    expect(
+      buildFiscalNoteListSearchParams(state, { page: 10000 }).get('page')
+    ).toBe('10000')
+  })
 })

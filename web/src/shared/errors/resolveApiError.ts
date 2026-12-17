@@ -18,7 +18,17 @@ const codeCopy: Partial<Record<ApiErrorCode, Copy>> = {
     description: 'Corrija os campos destacados para continuar.',
     recovery: 'correct-fields',
   },
+  [API_ERROR_CODES.badRequest]: requestRejected(),
   [API_ERROR_CODES.internalServer]: serviceUnavailable(),
+  [API_ERROR_CODES.databaseUnavailable]: temporaryServiceUnavailable(),
+  [API_ERROR_CODES.serviceUnavailable]: temporaryServiceUnavailable(),
+  [API_ERROR_CODES.payloadTooLarge]: {
+    title: 'Conteúdo grande demais',
+    description:
+      'Os dados enviados passam do limite permitido. Reduza o conteúdo e tente novamente.',
+    recovery: 'correct-fields',
+  },
+  [API_ERROR_CODES.unsupportedMediaType]: requestRejected(),
   [API_ERROR_CODES.unauthorized]: sessionEnded(),
   [API_ERROR_CODES.tooManyRequests]: {
     title: 'Muitas tentativas em pouco tempo',
@@ -27,7 +37,7 @@ const codeCopy: Partial<Record<ApiErrorCode, Copy>> = {
   },
   [API_ERROR_CODES.invalidAccessToken]: sessionEnded(),
   [API_ERROR_CODES.invalidRefreshToken]: sessionEnded(),
-  [API_ERROR_CODES.potentialSessionHijacking]: sessionEnded(),
+  [API_ERROR_CODES.potentialSessionHijacking]: sessionEndedBySecurity(),
   [API_ERROR_CODES.authProviderAlreadyLinked]: {
     title: 'Método de acesso já vinculado',
     description: 'Este método já está disponível na sua conta.',
@@ -143,7 +153,6 @@ const codeCopy: Partial<Record<ApiErrorCode, Copy>> = {
     recovery: 'correct-fields',
   },
   [API_ERROR_CODES.avatarFileTooLarge]: avatarTooLarge(),
-  [API_ERROR_CODES.payloadTooLarge]: avatarTooLarge(),
   [API_ERROR_CODES.avatarUploadFailed]: {
     title: 'Serviço indisponível no momento',
     description:
@@ -745,7 +754,8 @@ export const resolveApiError = (
     context,
     isNetworkError,
     retryAfterSeconds,
-    details
+    details,
+    fieldErrors.length > 0
   )
 
   return {
@@ -993,14 +1003,38 @@ const resolveBudgetDetailsCopy = (
 const formatRetrySeconds = (seconds: number): string =>
   `${seconds} ${seconds === 1 ? 'segundo' : 'segundos'}`
 
+const READ_CONTEXTS: ReadonlySet<ApiErrorContext> = new Set<ApiErrorContext>([
+  'auth.sessions.list',
+  'accounts.list',
+  'accounts.templates',
+  'accounts.summary',
+  'categories.list',
+  'categories.metadata',
+  'transactions.list',
+  'transactions.detail',
+  'transactions.attachments.list',
+  'fiscal-notes.list',
+  'fiscal-notes.get',
+  'budgets.overview',
+])
+
 const resolveCopy = (
   code: string | null,
   statusCode: number | null,
   context: ApiErrorContext,
   isNetworkError: boolean,
   retryAfterSeconds: number | null,
-  details: Record<string, unknown> | null
+  details: Record<string, unknown> | null,
+  hasFieldErrors: boolean
 ): Copy => {
+  if (
+    code === API_ERROR_CODES.validation &&
+    !hasFieldErrors &&
+    READ_CONTEXTS.has(context)
+  ) {
+    return contextFallbacks[context]
+  }
+
   if (
     context === 'auth.sign-in' &&
     (code === API_ERROR_CODES.unauthorized || statusCode === 401)
@@ -1126,11 +1160,24 @@ const resolveStatusFallback = (
     }
   }
 
+  if (statusCode === 503) {
+    return temporaryServiceUnavailable()
+  }
+
   if (statusCode !== null && statusCode >= 500) {
     return serviceUnavailable()
   }
 
   return contextFallbacks[context]
+}
+
+function temporaryServiceUnavailable(): Copy {
+  return {
+    title: 'Serviço temporariamente indisponível',
+    description:
+      'Aguarde alguns instantes e tente novamente. Seus dados continuam nesta tela.',
+    recovery: 'retry',
+  }
 }
 
 function serviceUnavailable(): Copy {
@@ -1147,6 +1194,22 @@ function sessionEnded(): Copy {
     title: 'Sua sessão terminou',
     description: 'Entre novamente para continuar com segurança.',
     recovery: 'sign-in',
+  }
+}
+
+function sessionEndedBySecurity(): Copy {
+  return {
+    title: 'Sua sessão foi encerrada por segurança',
+    description: 'Entre novamente para continuar.',
+    recovery: 'sign-in',
+  }
+}
+
+function requestRejected(): Copy {
+  return {
+    title: 'Não foi possível enviar estes dados',
+    description: 'Atualize a página e tente novamente.',
+    recovery: 'retry',
   }
 }
 

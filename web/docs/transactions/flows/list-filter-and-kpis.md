@@ -30,7 +30,7 @@ Descreve o funcionamento da tela principal `/transactions`, incluindo sincroniza
 | --- | --- | --- |
 | `period` | `YYYY-MM` (omitido se mês atual) | Define `dateFrom`/`dateTo` padrão do mês |
 | `view` | `ALL \| EXPENSE \| INCOME \| TRANSFER \| ADJUSTMENT` (omitido se `ALL`) | Controla `type` enviado à API e formato dos KPIs |
-| `page` / `limit` | `page: 1`, `limit: 10 \| 20 \| 50 \| 100` (padrão `20`) | Qualquer alteração de período, visão, filtro, limite ou busca reseta `page` para `1` |
+| `page` / `limit` | `page: 1` (inteiro `1..10000`; acima de `API_MAX_PAGE = 10000` ou inválido volta à página `1`, e um patch com `page` acima do limite mantém a página atual), `limit: 10 \| 20 \| 50 \| 100` (padrão `20`) | Qualquer alteração de período, visão, filtro, limite ou busca reseta `page` para `1` |
 | `q` | Texto livre (debounce `300ms`) | Filtragem de substring por descrição **no cliente** sobre a página atual (não enviado ao backend) |
 | `accountId` / `categoryId` | UUID opcional | Selecionável via `CategoryCombobox` pesquisável com indentação hierárquica (Categoria Pai + Subcategorias). `categoryId` é limpo automaticamente quando `view === 'TRANSFER'` ou `'ADJUSTMENT'` |
 | `includeSubcategories` | `false` *(omitido quando `true` ou sem `categoryId`)* | Exposto no `TransactionFiltersSheet` como controle **`Incluir subcategorias`** (padrão `true`) **exclusivamente** quando `categoryId` corresponde a uma **Categoria Pai** (`parentId === null`). Persistido na URL e enviado em `GET /transactions` apenas como `includeSubcategories=false`. Ocultado e normalizado para `true` ao selecionar `"Todas as categorias"`, uma **Subcategoria** (`parentId !== null`), ao limpar filtros ou ao alternar para `TRANSFER`/`ADJUSTMENT` |

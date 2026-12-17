@@ -3,6 +3,7 @@ import {
   API_ERROR_CODES,
   getApiErrorStatus,
   isApiErrorCode,
+  shouldRetryApiQuery,
 } from '@/shared/errors'
 import {
   FISCAL_NOTE_DETAIL_STALE_TIME_MS,
@@ -42,7 +43,7 @@ export const useFiscalNotesList = (
     queryFn: () => listFiscalNotes(params),
     placeholderData: keepPreviousData,
     staleTime: FISCAL_NOTE_LIST_STALE_TIME_MS,
-    retry: (failureCount) => failureCount < 2,
+    retry: (failureCount, error) => shouldRetryApiQuery(failureCount, error, 2),
   })
 
 /**
@@ -73,7 +74,7 @@ export const useFiscalNoteById = (
         return false
       }
 
-      return failureCount < 2
+      return shouldRetryApiQuery(failureCount, error, 2)
     },
   })
 }
@@ -106,7 +107,7 @@ export const useTransactionFiscalNote = (
         return false
       }
 
-      return failureCount < 2
+      return shouldRetryApiQuery(failureCount, error, 2)
     },
   })
 }

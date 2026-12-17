@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { api } from '@/features/auth/api/auth.api'
+import { shouldRetryApiQuery } from '@/shared/errors'
 import {
   CATEGORY_API_ENDPOINTS,
   CATEGORY_DEFAULT_LIMIT,
@@ -64,7 +65,7 @@ export const useCategories = (
       return data
     },
     staleTime: 30 * 1000,
-    retry: (failureCount) => failureCount < 2,
+    retry: (failureCount, error) => shouldRetryApiQuery(failureCount, error, 2),
   })
 
 export const useCategory = (
@@ -102,7 +103,7 @@ export const useCategoryMetadata = () =>
       return data
     },
     staleTime: 10 * 60 * 1000,
-    retry: (failureCount) => failureCount < 2,
+    retry: (failureCount, error) => shouldRetryApiQuery(failureCount, error, 2),
   })
 
 export const categoryMergeTargetParams = ({

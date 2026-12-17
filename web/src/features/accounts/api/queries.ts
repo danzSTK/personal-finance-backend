@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { api } from '@/features/auth/api/auth.api'
+import { shouldRetryApiQuery } from '@/shared/errors'
 import {
   ACCOUNT_API_ENDPOINTS,
   ACCOUNT_QUERY_KEYS,
@@ -24,7 +25,7 @@ export const useAccountTemplates = ({ enabled = true } = {}) =>
     },
     enabled,
     staleTime: 5 * 60 * 1000,
-    retry: (failureCount) => failureCount < 2,
+    retry: (failureCount, error) => shouldRetryApiQuery(failureCount, error, 2),
   })
 
 export const useAccounts = ({
@@ -44,7 +45,7 @@ export const useAccounts = ({
       return data
     },
     staleTime: 30 * 1000,
-    retry: (failureCount) => failureCount < 2,
+    retry: (failureCount, error) => shouldRetryApiQuery(failureCount, error, 2),
   })
 
 export const useAccountSummary = ({
@@ -73,5 +74,5 @@ export const useAccountSummary = ({
       return data
     },
     staleTime: 30 * 1000,
-    retry: (failureCount) => failureCount < 2,
+    retry: (failureCount, error) => shouldRetryApiQuery(failureCount, error, 2),
   })

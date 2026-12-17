@@ -1,3 +1,4 @@
+import { API_MAX_PAGE } from '@/shared/config/pagination'
 import { compareDateOnly, isValidDateOnly } from '@/shared/utils/dateOnly'
 import {
   FISCAL_NOTE_LIST_DEFAULT_LIMIT,
@@ -90,9 +91,7 @@ export const parseFiscalNoteListUrlState = (
     minAmountCents,
     maxAmountCents,
     sort: parseSortParam(searchParams.get('sort')),
-    page:
-      parsePositiveInteger(searchParams.get('page')) ??
-      FISCAL_NOTE_LIST_DEFAULT_PAGE,
+    page: parsePageParam(searchParams.get('page')),
     limit: parseLimitParam(searchParams.get('limit')),
   }
 }
@@ -158,7 +157,8 @@ export const buildFiscalNoteListSearchParams = (
     hasPatchKey(patch, 'page') &&
     typeof patch.page === 'number' &&
     Number.isSafeInteger(patch.page) &&
-    patch.page >= 1
+    patch.page >= 1 &&
+    patch.page <= API_MAX_PAGE
       ? patch.page
       : state.page
 
@@ -274,6 +274,13 @@ const parseNonNegativeAmount = (
 const parsePositiveInteger = (value: string | null | undefined): number | null => {
   const parsed = parseNonNegativeInteger(value)
   return parsed !== null && parsed >= 1 ? parsed : null
+}
+
+const parsePageParam = (value: string | null | undefined): number => {
+  const parsed = parsePositiveInteger(value)
+  return parsed !== null && parsed <= API_MAX_PAGE
+    ? parsed
+    : FISCAL_NOTE_LIST_DEFAULT_PAGE
 }
 
 const parseLimitParam = (value: string | null | undefined): number => {

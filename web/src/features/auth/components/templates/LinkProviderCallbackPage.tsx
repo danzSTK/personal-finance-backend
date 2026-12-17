@@ -31,7 +31,7 @@ export function LinkProviderCallbackPage() {
         description: 'O vínculo foi concluído com sucesso.',
       })
 
-      navigate(AUTH_ROUTES.settings, { replace: true })
+      navigate(AUTH_ROUTES.settingsSecurity, { replace: true })
       return
     }
 
@@ -57,11 +57,11 @@ export function LinkProviderCallbackPage() {
         description,
       })
 
-      navigate(AUTH_ROUTES.settings, { replace: true })
+      navigate(AUTH_ROUTES.settingsSecurity, { replace: true })
       return
     }
 
-    navigate(AUTH_ROUTES.settings, { replace: true })
+    navigate(AUTH_ROUTES.settingsSecurity, { replace: true })
   }, [navigate, searchParams])
 
   return (

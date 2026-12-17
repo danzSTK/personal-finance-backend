@@ -343,6 +343,39 @@ describe('BudgetFormSheet', () => {
     })
   })
 
+  it('apaga o limite até esvaziar no modo de edição sem voltar ao valor salvo', async () => {
+    const user = userEvent.setup()
+    const foodItem = makeBudgetItem()
+
+    render(
+      <BudgetFormSheet
+        state={{ mode: 'edit', item: foodItem }}
+        yearMonth="2026-12"
+        overviewItems={[foodItem]}
+        onOpenChange={vi.fn()}
+      />
+    )
+
+    const limitInput = screen.getByLabelText(/limite mensal/i)
+    await user.click(limitInput)
+    await user.keyboard('{Backspace>12/}')
+
+    expect(limitInput).toHaveValue('')
+
+    await user.click(screen.getByRole('button', { name: /salvar alteração/i }))
+
+    expect(
+      await screen.findByText('Informe um limite maior que R$ 0,00.')
+    ).toBeInTheDocument()
+    expect(mutationState.update).not.toHaveBeenCalled()
+
+    await user.click(limitInput)
+
+    await user.keyboard('2500')
+
+    expect(limitInput).toHaveDisplayValue(/^R\$\s25,00$/)
+  })
+
   it('renders ApiErrorAlert for 409 BUDGET_PARENT_LIMIT_EXCEEDED conflicts', () => {
     mutationState.createError = {
       isAxiosError: true,
@@ -374,5 +407,83 @@ describe('BudgetFormSheet', () => {
     const alert = screen.getByRole('alert')
     expect(alert).toBeInTheDocument()
     expect(alert.textContent).toContain('600,00')
+  })
+
+  it('preserves form open and typed limit with safe copy on 503 DATABASE_UNAVAILABLE', async () => {
+    const user = userEvent.setup()
+    const onOpenChange = vi.fn()
+    const sheetState = { mode: 'create' as const }
+    const overviewItems = [makeBudgetItem()]
+    const serviceUnavailableError = {
+      isAxiosError: true,
+      response: {
+        status: 503,
+        headers: {
+          'retry-after': '5',
+        },
+        data: {
+          statusCode: 503,
+          code: API_ERROR_CODES.databaseUnavailable,
+          message:
+            'Service temporarily unavailable. PostgreSQL connection refused.',
+          path: '/budgets',
+          timestamp: '2026-12-16T12:00:00.000Z',
+          details: null,
+        },
+      },
+    }
+
+    mutationState.create.mockImplementation((_payload, options) => {
+      mutationState.createError = serviceUnavailableError
+      options?.onError?.(serviceUnavailableError)
+    })
+
+    const { rerender } = render(
+      <BudgetFormSheet
+        state={sheetState}
+        yearMonth="2026-12"
+        overviewItems={overviewItems}
+        onOpenChange={onOpenChange}
+      />
+    )
+
+    await user.click(
+      screen.getByRole('combobox', { name: /categoria do orçamento/i })
+    )
+    await user.click(screen.getByText('Transporte'))
+
+    const limitInput = screen.getByLabelText(/limite mensal/i)
+    await user.click(limitInput)
+    await user.keyboard('50000')
+
+    expect(limitInput).toHaveDisplayValue(/^R\$\s500,00$/)
+
+    await user.click(screen.getByRole('button', { name: /criar orçamento/i }))
+
+    await waitFor(() => {
+      expect(mutationState.create).toHaveBeenCalledTimes(1)
+    })
+
+    rerender(
+      <BudgetFormSheet
+        state={sheetState}
+        yearMonth="2026-12"
+        overviewItems={overviewItems}
+        onOpenChange={onOpenChange}
+      />
+    )
+
+    expect(onOpenChange).not.toHaveBeenCalledWith(false)
+    expect(screen.getByLabelText(/limite mensal/i)).toHaveDisplayValue(
+      /^R\$\s500,00$/
+    )
+
+    const alert = screen.getByRole('alert')
+    expect(alert).toBeInTheDocument()
+    expect(alert.textContent).toContain('Serviço temporariamente indisponível')
+    expect(alert.textContent).not.toContain('503')
+    expect(alert.textContent).not.toContain('DATABASE_UNAVAILABLE')
+    expect(alert.textContent).not.toContain('PostgreSQL')
+    expect(alert.textContent).not.toContain('Service temporarily unavailable')
   })
 })

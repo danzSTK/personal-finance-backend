@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { formatCurrencyFromCents } from '@/shared/utils/formatters'
 import { API_ERROR_CODES } from './apiErrorCodes'
-import { isKnownApiErrorCode } from './parseApiError'
+import {
+  isKnownApiErrorCode,
+  isPlatformServiceUnavailableError,
+} from './parseApiError'
 import { resolveApiError } from './resolveApiError'
 
 const makeApiError = (
@@ -947,4 +950,224 @@ describe('resolveApiError em budgets e ciclo de vida categories <-> budgets', ()
       expect(error.description).not.toContain('Raw English')
     }
   )
+})
+
+describe('resolveApiError em erros globais de plataforma e sessão', () => {
+  it('resolve PAYLOAD_TOO_LARGE com copy genérica, sem falar de foto', () => {
+    const error = resolveApiError(
+      makeApiError(API_ERROR_CODES.payloadTooLarge, 413),
+      'transactions.create'
+    )
+
+    expect(error.title).toBe('Conteúdo grande demais')
+    expect(error.description).toBe(
+      'Os dados enviados passam do limite permitido. Reduza o conteúdo e tente novamente.'
+    )
+    expect(error.description).not.toContain('foto')
+  })
+
+  it('mantém a copy de foto para AVATAR_FILE_TOO_LARGE', () => {
+    const error = resolveApiError(
+      makeApiError(API_ERROR_CODES.avatarFileTooLarge, 413),
+      'user.avatar.update'
+    )
+
+    expect(error.title).toBe('Imagem muito grande')
+    expect(error.description).toBe(
+      'Escolha uma foto de até 5 MB para continuar.'
+    )
+  })
+
+  it('resolve UNSUPPORTED_MEDIA_TYPE sem expor detalhes técnicos', () => {
+    const error = resolveApiError(
+      makeApiError(API_ERROR_CODES.unsupportedMediaType, 415),
+      'accounts.create'
+    )
+
+    expect(error.title).toBe('Não foi possível enviar estes dados')
+    expect(error.description).toBe('Atualize a página e tente novamente.')
+    expect(error.recovery).toBe('retry')
+  })
+
+  it('resolve POTENTIAL_SESSION_HIJACKING com copy de segurança e recovery sign-in', () => {
+    const error = resolveApiError(
+      makeApiError(API_ERROR_CODES.potentialSessionHijacking, 401),
+      'generic'
+    )
+
+    expect(error.title).toBe('Sua sessão foi encerrada por segurança')
+    expect(error.description).toBe('Entre novamente para continuar.')
+    expect(error.recovery).toBe('sign-in')
+  })
+
+  it('mantém INVALID_REFRESH_TOKEN na copy padrão de sessão encerrada', () => {
+    const error = resolveApiError(
+      makeApiError(API_ERROR_CODES.invalidRefreshToken, 401),
+      'generic'
+    )
+
+    expect(error.title).toBe('Sua sessão terminou')
+    expect(error.recovery).toBe('sign-in')
+  })
+
+  it('não pede correção de campos em VALIDATION_ERROR sem fields de listagem', () => {
+    const error = resolveApiError(
+      makeApiError(API_ERROR_CODES.validation, 400),
+      'transactions.list'
+    )
+
+    expect(error.fieldErrors).toEqual([])
+    expect(error.title).toBe('Não foi possível carregar as transações')
+    expect(error.recovery).toBe('retry')
+  })
+
+  it('mantém a copy de campos em VALIDATION_ERROR sem fields de formulário', () => {
+    const error = resolveApiError(
+      makeApiError(API_ERROR_CODES.validation, 400),
+      'transactions.create'
+    )
+
+    expect(error.recovery).toBe('correct-fields')
+  })
+
+  it('resolve DATABASE_UNAVAILABLE (503) com Retry-After e copy segura sem detalhes técnicos', () => {
+    expect(isKnownApiErrorCode(API_ERROR_CODES.databaseUnavailable)).toBe(true)
+
+    const error = resolveApiError(
+      {
+        isAxiosError: true,
+        response: {
+          status: 503,
+          headers: { 'retry-after': '5' },
+          data: {
+            statusCode: 503,
+            code: API_ERROR_CODES.databaseUnavailable,
+            message: 'Service temporarily unavailable. PostgreSQL connection refused.',
+            path: '/budgets',
+            timestamp: '2026-12-16T12:00:00.000Z',
+            details: null,
+          },
+        },
+      },
+      'budgets.overview'
+    )
+
+    expect(error.code).toBe(API_ERROR_CODES.databaseUnavailable)
+    expect(error.statusCode).toBe(503)
+    expect(error.title).toBe('Serviço temporariamente indisponível')
+    expect(error.description).toBe(
+      'Aguarde alguns instantes e tente novamente. Seus dados continuam nesta tela.'
+    )
+    expect(error.recovery).toBe('retry')
+    expect(error.retryAfterSeconds).toBe(5)
+
+    const renderedCopy = `${error.title} ${error.description}`
+    expect(renderedCopy).not.toContain('503')
+    expect(renderedCopy).not.toContain('DATABASE_UNAVAILABLE')
+    expect(renderedCopy).not.toContain('PostgreSQL')
+    expect(renderedCopy.toLowerCase()).not.toContain('banco')
+    expect(renderedCopy).not.toContain('Service temporarily unavailable')
+  })
+
+  it('resolve SERVICE_UNAVAILABLE (503) e fallback de status 503 desconhecido', () => {
+    expect(isKnownApiErrorCode(API_ERROR_CODES.serviceUnavailable)).toBe(true)
+
+    const serviceUnavailableError = resolveApiError(
+      makeApiError(API_ERROR_CODES.serviceUnavailable, 503),
+      'accounts.list'
+    )
+    const unknownCode503Error = resolveApiError(
+      makeApiError('UNKNOWN_503_CODE', 503),
+      'accounts.list'
+    )
+    const raw503Error = resolveApiError(
+      { isAxiosError: true, response: { status: 503, data: null } },
+      'accounts.list'
+    )
+
+    for (const error of [
+      serviceUnavailableError,
+      unknownCode503Error,
+      raw503Error,
+    ]) {
+      expect(error.statusCode).toBe(503)
+      expect(error.title).toBe('Serviço temporariamente indisponível')
+      expect(error.description).toBe(
+        'Aguarde alguns instantes e tente novamente. Seus dados continuam nesta tela.'
+      )
+      expect(error.recovery).toBe('retry')
+    }
+  })
+
+  it('mantém 500 INTERNAL_SERVER_ERROR com a copy original inalterada', () => {
+    const error = resolveApiError(
+      makeApiError(API_ERROR_CODES.internalServer, 500),
+      'budgets.create'
+    )
+
+    expect(error.code).toBe(API_ERROR_CODES.internalServer)
+    expect(error.statusCode).toBe(500)
+    expect(error.title).toBe('Serviço indisponível no momento')
+    expect(error.description).toBe(
+      'Não foi possível concluir esta ação agora. Seus dados continuam nesta tela.'
+    )
+    expect(error.recovery).toBe('retry')
+  })
+
+  it('classifica corretamente indisponibilidade de plataforma em isPlatformServiceUnavailableError', () => {
+    expect(
+      isPlatformServiceUnavailableError(
+        makeApiError(API_ERROR_CODES.databaseUnavailable, 503)
+      )
+    ).toBe(true)
+    expect(
+      isPlatformServiceUnavailableError(
+        makeApiError(API_ERROR_CODES.serviceUnavailable, 503)
+      )
+    ).toBe(true)
+    expect(
+      isPlatformServiceUnavailableError({
+        isAxiosError: true,
+        response: { status: 503, data: null },
+      })
+    ).toBe(true)
+
+    expect(
+      isPlatformServiceUnavailableError(
+        makeApiError(API_ERROR_CODES.sefazTemporarilyUnavailable, 503)
+      )
+    ).toBe(false)
+    expect(
+      isPlatformServiceUnavailableError(
+        makeApiError(API_ERROR_CODES.avatarUploadFailed, 503)
+      )
+    ).toBe(false)
+    expect(
+      isPlatformServiceUnavailableError(
+        makeApiError(API_ERROR_CODES.emailVerificationStateUnavailable, 503)
+      )
+    ).toBe(false)
+    expect(
+      isPlatformServiceUnavailableError(
+        makeApiError(API_ERROR_CODES.passwordChangeStateUnavailable, 503)
+      )
+    ).toBe(false)
+
+    expect(
+      isPlatformServiceUnavailableError(
+        makeApiError(API_ERROR_CODES.internalServer, 500)
+      )
+    ).toBe(false)
+    expect(
+      isPlatformServiceUnavailableError(
+        makeApiError(API_ERROR_CODES.unauthorized, 401)
+      )
+    ).toBe(false)
+    expect(
+      isPlatformServiceUnavailableError({
+        isAxiosError: true,
+        message: 'Network Error',
+      })
+    ).toBe(false)
+  })
 })

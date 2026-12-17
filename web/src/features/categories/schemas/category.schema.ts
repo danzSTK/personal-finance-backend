@@ -32,7 +32,8 @@ export const categoryFormSchema = z.object({
       invalid_type_error: 'Informe um número válido.',
     })
     .int('Use um número inteiro.')
-    .min(0, 'Use zero ou um número maior.'),
+    .min(0, 'Use zero ou um número maior.')
+    .max(2147483647, 'Use um número de até 2.147.483.647.'),
 })
 
 export type CategoryFormValues = z.infer<typeof categoryFormSchema>

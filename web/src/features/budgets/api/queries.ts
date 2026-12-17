@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { api } from '@/features/auth/api/auth.api'
+import { shouldRetryApiQuery } from '@/shared/errors'
 import {
   BUDGET_API_ENDPOINTS,
   BUDGET_QUERY_KEYS,
@@ -30,5 +31,5 @@ export const useBudgetsOverview = (
     enabled: options?.enabled ?? true,
     queryFn: () => fetchBudgetsOverview(yearMonth),
     staleTime: 30 * 1000,
-    retry: (failureCount) => failureCount < 2,
+    retry: (failureCount, error) => shouldRetryApiQuery(failureCount, error, 2),
   })

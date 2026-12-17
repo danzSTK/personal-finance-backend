@@ -51,7 +51,7 @@ Consumidores externos devem importar exclusivamente de `@/features/categories`:
   - `CategoryDeleteDialogs`: `useCategories` (lazy com `enabled: isMergeOpen` para listar candidatas de merge), `useDeleteCategory`, `useDeleteCategoryWithMerge`.
 - **URL state (`useSearchParams`):** `type` (`INCOME`; omitido para `EXPENSE`) e intenção transitória `create` (`EXPENSE | INCOME`, removida com `replace: true` após abrir o sheet).
 - **Local UI state:** `archiveView`, `page`, `limit`, `isSearchOpen`, `searchDraft`, `search`, `expandedIds` (`Set<string>`), `sheetState` (`CategorySheetState`), `deleteState` (`CategoryDeleteState`) em `CategoriesPage`; `targetCategoryId` em `CategoryDeleteDialogs`.
-- **Formulário e schema:** `categoryFormSchema` (`src/features/categories/schemas/category.schema.ts`) validando `parentId` (UUID opcional / `null`), `displayName` (2–120), `description` (até 255, vazio → `null`), `color` (até 20, `null` quando herdado), `icon` (até 100, `null` quando herdado), `includeInReports` (boolean) e `sortOrder` (inteiro `>= 0`).
+- **Formulário e schema:** `categoryFormSchema` (`src/features/categories/schemas/category.schema.ts`) validando `parentId` (UUID opcional / `null`), `displayName` (2–120), `description` (até 255, vazio → `null`), `color` (até 20, `null` quando herdado), `icon` (até 100, `null` quando herdado), `includeInReports` (boolean) e `sortOrder` (inteiro `0..2147483647`, limite do backend).
 
 ## Dependências (`shared` e Cross-Feature)
 

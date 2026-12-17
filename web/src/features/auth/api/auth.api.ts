@@ -1,8 +1,11 @@
 import axios, { AxiosError, InternalAxiosRequestConfig } from 'axios'
-import { API_ERROR_CODES } from '@/shared/errors'
+import { API_ERROR_CODES, getApiErrorCode } from '@/shared/errors'
 import { useAuthStore } from '../stores/auth.store'
+import { authTabChannel } from '../utils/authTabSync'
+import { createSessionRefreshCoordinator } from './sessionRefreshCoordinator'
 import {
   AUTH_API_ENDPOINTS,
+  AUTH_SESSION_END_REASONS,
   AUTH_WINDOW_MESSAGES,
   DEFAULT_API_BASE_URL,
 } from '../constants/auth.constants'
@@ -20,25 +23,6 @@ export const api = axios.create({
     'X-Requested-With': 'XMLHttpRequest',
   },
 })
-
-let isRefreshing = false
-let failedQueue: Array<{
-  resolve: () => void
-  reject: (reason: Error) => void
-}> = []
-
-const processQueue = (error: Error | null) => {
-  failedQueue.forEach((promise) => {
-    if (error) {
-      promise.reject(error)
-      return
-    }
-
-    promise.resolve()
-  })
-
-  failedQueue = []
-}
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null
@@ -58,65 +42,95 @@ const dispatchEmailVerificationRequired = () => {
   )
 }
 
+const refreshHeaders = {
+  'Content-Type': 'application/json',
+  'X-Requested-With': 'XMLHttpRequest',
+}
+
+const sessionRefreshCoordinator = createSessionRefreshCoordinator({
+  locks:
+    typeof navigator !== 'undefined' && navigator.locks
+      ? navigator.locks
+      : null,
+  channel: authTabChannel,
+  // Sem timeout no cliente: abortar um refresh que o servidor já rotacionou
+  // deixaria o navegador com o token antigo e o próximo refresh seria replay.
+  performRefresh: async () => {
+    await axios.post(
+      `${apiBaseUrl}${AUTH_API_ENDPOINTS.refresh}`,
+      {},
+      { withCredentials: true, headers: refreshHeaders }
+    )
+  },
+})
+
+// Single-flight por aba; a exclusão entre abas fica com o coordenador.
+let inFlightRefresh: Promise<void> | null = null
+
+const refreshSessionOnce = (sentAtGeneration: number): Promise<void> => {
+  inFlightRefresh ??= sessionRefreshCoordinator
+    .refreshSession(sentAtGeneration)
+    .finally(() => {
+      inFlightRefresh = null
+    })
+
+  return inFlightRefresh
+}
+
+const readSentGeneration = (config: InternalAxiosRequestConfig): number =>
+  '_authGeneration' in config && typeof config._authGeneration === 'number'
+    ? config._authGeneration
+    : sessionRefreshCoordinator.getGeneration()
+
+const wasRetried = (config: InternalAxiosRequestConfig): boolean =>
+  '_retry' in config && config._retry === true
+
+api.interceptors.request.use((config) =>
+  Object.assign(config, {
+    _authGeneration: sessionRefreshCoordinator.getGeneration(),
+  })
+)
+
 api.interceptors.response.use(
   (response) => response,
   async (error: AxiosError) => {
-    const originalRequest = error.config as
-      | (InternalAxiosRequestConfig & { _retry?: boolean })
-      | undefined
+    const originalRequest = error.config
 
     if (isEmailVerificationRequiredError(error)) {
       dispatchEmailVerificationRequired()
       return Promise.reject(error)
     }
 
-    if (!originalRequest || error.response?.status !== 401 || originalRequest._retry) {
+    if (
+      !originalRequest ||
+      error.response?.status !== 401 ||
+      wasRetried(originalRequest)
+    ) {
       return Promise.reject(error)
     }
-
-    if (originalRequest.url?.includes(AUTH_API_ENDPOINTS.refresh)) {
-      useAuthStore.getState().logout()
-      return Promise.reject(error)
-    }
-
-    if (isRefreshing) {
-      return new Promise<void>((resolve, reject) => {
-        failedQueue.push({ resolve, reject })
-      })
-        .then(() => api(originalRequest))
-        .catch((refreshError) => Promise.reject(refreshError))
-    }
-
-    originalRequest._retry = true
-    isRefreshing = true
 
     try {
-      await axios.post(
-        `${apiBaseUrl}${AUTH_API_ENDPOINTS.refresh}`,
-        {},
-        {
-          withCredentials: true,
-          headers: {
-            'Content-Type': 'application/json',
-            'X-Requested-With': 'XMLHttpRequest',
-          },
-        }
-      )
-
-      processQueue(null)
-
-      return api(originalRequest)
+      await refreshSessionOnce(readSentGeneration(originalRequest))
     } catch (refreshError) {
-      const queueError =
-        refreshError instanceof Error
-          ? refreshError
-          : new Error('Erro ao renovar token de acesso')
+      // Só um 401 do refresh prova que a sessão acabou; falhas transitórias
+      // (rede, 5xx, 429) mantêm a sessão e não derrubam as outras abas.
+      if (
+        axios.isAxiosError(refreshError) &&
+        refreshError.response?.status === 401
+      ) {
+        useAuthStore
+          .getState()
+          .logout(
+            getApiErrorCode(refreshError) ===
+              API_ERROR_CODES.potentialSessionHijacking
+              ? AUTH_SESSION_END_REASONS.security
+              : undefined
+          )
+      }
 
-      processQueue(queueError)
-      useAuthStore.getState().logout()
       return Promise.reject(refreshError)
-    } finally {
-      isRefreshing = false
     }
+
+    return api(Object.assign(originalRequest, { _retry: true }))
   }
 )

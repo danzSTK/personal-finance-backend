@@ -30,4 +30,6 @@ export type {
   OAuthState,
   OAuthCallbackParams,
   LinkProviderCallbackParams,
+  SignInNotice,
+  AuthSessionEndReason,
 } from './oauth.types';

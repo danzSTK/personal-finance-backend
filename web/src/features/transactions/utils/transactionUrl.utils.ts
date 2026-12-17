@@ -7,6 +7,7 @@ import {
 } from '../constants/transaction.constants'
 import type { TransactionView } from '../types/transaction-ui.types'
 import type { TransactionStatus } from '../types/transaction.types'
+import { API_MAX_PAGE } from '@/shared/config/pagination'
 import {
   getCurrentYearMonth,
   getMonthEndDateOnly,
@@ -133,7 +134,7 @@ export const parseTransactionUrlState = (
   return {
     view,
     period,
-    page: parsePositiveInteger(searchParams.get('page')) ?? TRANSACTION_DEFAULT_PAGE,
+    page: parsePage(searchParams.get('page')) ?? TRANSACTION_DEFAULT_PAGE,
     limit: parseLimit(searchParams.get('limit')),
     search: searchParams.get('q')?.trim() ?? '',
     filters: {
@@ -186,7 +187,9 @@ export const buildTransactionSearchParams = (
     ? patch.status
     : state.filters.status
   const nextPage =
-    hasPatchKey(patch, 'page') && typeof patch.page === 'number'
+    hasPatchKey(patch, 'page') &&
+    typeof patch.page === 'number' &&
+    patch.page <= API_MAX_PAGE
       ? patch.page
       : state.page
   const nextLimit =
@@ -261,6 +264,12 @@ const parsePositiveInteger = (value: string | null): number | null => {
 
   const parsed = Number(value)
   return parsed > 0 ? parsed : null
+}
+
+const parsePage = (value: string | null): number | null => {
+  const parsed = parsePositiveInteger(value)
+
+  return parsed !== null && parsed <= API_MAX_PAGE ? parsed : null
 }
 
 const parsePeriod = (value: string | null): YearMonth | null => {

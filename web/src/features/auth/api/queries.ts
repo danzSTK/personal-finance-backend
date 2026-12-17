@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
+import { shouldRetryApiQuery } from '@/shared/errors'
 import { api } from './auth.api'
 import type { User, Session, UsernameAvailabilityResponse } from '../types'
 import { useAuthStore } from '../stores/auth.store'
@@ -28,7 +29,7 @@ export const useUser = () => {
     queryFn: fetchCurrentUser,
     enabled: isAuthenticated,
     staleTime: 5 * 60 * 1000,
-    retry: 1,
+    retry: (failureCount, error) => shouldRetryApiQuery(failureCount, error, 1),
   })
 }
 

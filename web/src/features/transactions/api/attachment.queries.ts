@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { api } from '@/features/auth/api/auth.api'
+import { shouldRetryApiQuery } from '@/shared/errors'
 import {
   TRANSACTION_API_ENDPOINTS,
   TRANSACTION_QUERY_KEYS,
@@ -29,5 +30,5 @@ export const useTransactionAttachments = (
       return data
     },
     staleTime: 240 * 1000,
-    retry: (failureCount) => failureCount < 2,
+    retry: (failureCount, error) => shouldRetryApiQuery(failureCount, error, 2),
   })

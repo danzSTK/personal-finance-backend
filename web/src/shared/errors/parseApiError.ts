@@ -1,5 +1,9 @@
 import { isAxiosError } from 'axios'
-import { API_ERROR_CODE_VALUES, type ApiErrorCode } from './apiErrorCodes'
+import {
+  API_ERROR_CODES,
+  API_ERROR_CODE_VALUES,
+  type ApiErrorCode,
+} from './apiErrorCodes'
 import type { ApiFieldError, PlatformErrorResponse } from './apiError.types'
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -120,5 +124,30 @@ export const parseRetryAfterSeconds = (error: unknown): number | null => {
 
   return parsePositiveInteger(
     parsePlatformError(error)?.details?.retryAfterSeconds
+  )
+}
+
+const PLATFORM_SUBSYSTEM_UNAVAILABLE_CODES: ReadonlySet<string> = new Set([
+  API_ERROR_CODES.sefazTemporarilyUnavailable,
+  API_ERROR_CODES.avatarUploadFailed,
+  API_ERROR_CODES.emailVerificationStateUnavailable,
+  API_ERROR_CODES.passwordChangeStateUnavailable,
+])
+
+export const isPlatformServiceUnavailableError = (error: unknown): boolean => {
+  const code = getApiErrorCode(error)
+
+  if (
+    code === API_ERROR_CODES.databaseUnavailable ||
+    code === API_ERROR_CODES.serviceUnavailable
+  ) {
+    return true
+  }
+
+  const statusCode = getApiErrorStatus(error)
+
+  return (
+    statusCode === 503 &&
+    (code === null || !PLATFORM_SUBSYSTEM_UNAVAILABLE_CODES.has(code))
   )
 }
