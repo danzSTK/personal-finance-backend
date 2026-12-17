@@ -2,11 +2,14 @@
 area: platform
 type: operations
 status: current
+last_reviewed: 2026-12-17
 related:
-  - ../specs/platform/release-automation/specs/design.md
-  - ../specs/platform/container-publication/specs/design.md
-  - ../specs/platform/production-deploy/specs/design.md
-  - ../deploy.md
+  - ../../specs/platform/release-automation/specs/design.md
+  - ../../specs/platform/container-publication/specs/design.md
+  - ../../specs/platform/production-deploy/specs/design.md
+  - ../../specs/platform/runtime-image-hardening/specs/design.md
+  - ../../architecture/compatibility.md
+  - ../../deploy.md
   - ../../fiscal-notes/reference/sefaz-relay-contract-and-operations.md
   - ../../fiscal-notes/decisions/sefaz-br-relay-architecture.md
 ---
@@ -64,12 +67,14 @@ A autenticação usa uma GitHub App de curta duração. Isso permite que o event
 
 Uma GitHub Release publicada e que não seja prerelease inicia o Backend CD. A tag é validada antes do build.
 
+A imagem de runtime endurecida (`api/Dockerfile`, `#179`) usa três estágios (`builder`, `prod-deps`, `production`), fixa imagens base por digest multi-arquitetura (`@sha256:...`), mantém `/app/dist` e `/app/node_modules` somente leitura para o usuário não privilegiado `app` e remove `npm`, `npx`, `corepack` e `yarn` do estágio final.
+
 Duas variantes são construídas em runners nativos:
 
 - `linux/amd64`;
 - `linux/arm64`.
 
-Cada variante é enviada ao GHCR inicialmente apenas por digest e analisada pelo Trivy. Vulnerabilidades corrigíveis `HIGH` ou `CRITICAL` em pacotes do sistema ou bibliotecas reprovam o job.
+Cada variante é enviada ao GHCR inicialmente apenas por digest e analisada pelo Trivy **sem `.trivyignore`** (removido junto com o `npm` global da imagem final). Vulnerabilidades corrigíveis `HIGH` ou `CRITICAL` em pacotes do sistema ou bibliotecas reprovam o job.
 
 As tags oficiais só são criadas quando as duas arquiteturas passam. Isso impede que uma variante não analisada seja exposta como release válida.
 
@@ -139,6 +144,11 @@ No host, o executor é responsável por:
 7. aplicar sua política interna de rollback em falha.
 
 Deploys são serializados. Uma nova release espera a implantação em andamento terminar; ela não cancela uma migration ou ativação já iniciada.
+
+> **⚠️ Pré-requisito obrigatório de rollout (`DEPLOY-COMPAT-001`, `#179`):** como a imagem endurecida remove `npm`, `npx`, `corepack` e `yarn`, o rollout segue ordem obrigatória em **dois passos** registrada em [`DEPLOY-COMPAT-001`](../../architecture/compatibility.md):
+>
+> 1. **`danfy-infra` primeiro (obrigatório antes de cortar a release do backend):** migrar `danfy-backend-deploy` e `compose.production.yml` para invocar `node` diretamente — migrations via `node node_modules/typeorm/cli.js migration:run -d dist/database/data-source.js` e healthcheck do worker via `node dist/worker-health.js` — e executar `provision-backend-host` na VM de produção.
+> 2. **Release no `personal-finance-backend`:** publicar a release com a imagem sem `npm`. Os comandos `node` diretos já são compatíveis com as imagens `v0.4.x`, preservando deploy zero-downtime e rollback seguro.
 
 ## 6. Readiness e rollback
 

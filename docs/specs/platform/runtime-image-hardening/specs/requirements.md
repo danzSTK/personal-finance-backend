@@ -38,7 +38,7 @@ Aprovada pelo responsável pelo produto em 2026-12-17. Cobre a issue `#179`.
 - Substituir invocações de `npm` em `docker-compose.yml` e `.github/workflows/backend-ci.yml` (`container-smoke`) por `node` direto (`node node_modules/typeorm/cli.js migration:run -d dist/database/data-source.js` e `node dist/worker-health.js`).
 - Fixar imagens base por digest `@sha256:...` (manifest list multi-arch) em `api/Dockerfile`, `docker-compose.yml`, `docker-compose.dev.yml` e `.github/compose/backend-ci.override.yml`.
 - Remover `.trivyignore` (e referência em `backend-cd.yml`) validando com Trivy que não há vulnerabilidades `HIGH`/`CRITICAL` corrigíveis.
-- Documentar o pré-requisito obrigatório de coordenação com `danfy-infra` antes do próximo release em produção (`DB-COMPAT-009` / `docs/deploy.md` / `docs/platform/ci-cd/continuous-delivery.md`).
+- Documentar o pré-requisito obrigatório de coordenação com `danfy-infra` antes do próximo release em produção (`DEPLOY-COMPAT-001` / `docs/deploy.md` / `docs/platform/ci-cd/continuous-delivery.md`).
 
 ## Fora De Escopo
 

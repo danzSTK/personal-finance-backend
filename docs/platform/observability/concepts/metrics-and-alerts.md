@@ -155,7 +155,7 @@ Definida em `api/src/shared/auth/jwt-auth-rejection.ts`:
 ### Orientação Operacional de Investigação
 
 - **Linha de base normal (`token_expired`, `missing_token`):** ocorrências esperadas em sessões ociosas ou chamadas anônimas antes de `POST /auth/refresh`; investigar apenas se acompanhadas de queda no sucesso de refresh.
-- **Picos em `invalid_signature`:** verificar rotação ou divergência de `JWT_ACCESS_SECRET` / `JWT_ISSUER` entre deploy e env files, ou possível tentativa de forja / downgrade de algoritmo.
+- **Picos em `invalid_signature`:** verificar rotação ou divergência de `JWT_ACCESS_SECRET` / `APP_URL` entre deploy e env files, ou possível tentativa de forja / downgrade de algoritmo.
 - **Picos em `invalid_token_type`:** investigar bug de cliente/proxy enviando refresh token no cookie de access token ou tentativa de confusão entre tipos de token.
 - **Picos em `malformed_token` ou `missing_required_claim`:** investigar corrupção de cookie no frontend/proxy, truncamento de header ou varredura automatizada na borda HTTP (observar `suppressedCount` para dimensionar floods).
 - **Picos em `token_revoked` ou `credential_version_mismatch`:** correlacionar com trocas de senha recentes, revogações em massa ou eventos `REFRESH_TOKEN_REPLAY_DETECTED` (indicando possível reutilização/roubo de refresh token).

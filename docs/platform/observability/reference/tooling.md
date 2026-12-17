@@ -2,7 +2,7 @@
 area: platform
 type: reference
 status: current
-last_reviewed: 2026-12-15
+last_reviewed: 2026-12-17
 related:
   - ../README.md
   - ../concepts/alerting-layers.md
@@ -38,7 +38,7 @@ Regras deste documento:
 | `IMetricsRecorder` (`StructuredLogMetricsRecorder`) | contadores e durações de baixa cardinalidade, emitidos como log `METRIC_RECORDED` | API e worker | backend | sem custo | não alerta; consulta por log | — | ativo (métricas baseadas em log) |
 | `GET /health/liveness` | processo da API está vivo; sem dependências externas | API (público via nginx) | backend | sem custo | consumido pelo check público do Healthchecks.io | — | ativo |
 | `GET /health/readiness` | `postgres`, `redis` e `memory_heap`; `200`/`503` com corpo mínimo e cache de 5 s | API (público via nginx e `127.0.0.1`) | backend | sem custo | consumido pelo CD e pelo heartbeat externo; não alerta por si | — | ativo |
-| Healthcheck do worker (`npm run health:worker`, `HEALTHCHECK` do Docker) | valida PostgreSQL, os dois Redis e o heartbeat da instância | container do worker | backend | sem custo | `unhealthy` no Docker; consumido pelo heartbeat externo | — | ativo |
+| Healthcheck do worker (`node dist/worker-health.js`, `HEALTHCHECK` do Docker; no host local, `npm run health:worker`) | valida PostgreSQL, os dois Redis e o heartbeat da instância | container do worker | backend | sem custo | `unhealthy` no Docker; consumido pelo heartbeat externo | — | ativo |
 | `DependencyHealthMonitor` | sonda PostgreSQL, Redis de cache e Redis do BullMQ a cada 15 s com histerese 3/2 | **somente worker** | backend | sem custo | `CRITICAL` na queda e `RESOLVED` na volta, `alertKey` `worker:dependency:{postgres\|redis-cache\|redis-bullmq}` | — | ativo |
 
 ## Ferramentas Externas (VM, SaaS e CI)

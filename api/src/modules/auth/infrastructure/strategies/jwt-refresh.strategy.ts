@@ -4,7 +4,7 @@ import { Strategy } from 'passport-jwt';
 import { type ConfigType } from '@nestjs/config';
 import jwtConfig from '@/config/jwt.config';
 import { type AuthRequest } from '@/common/models/interfaces/auth-request.interface';
-import { JwtTokenType } from '@/modules/auth/domain/constants/jwt-token-type.constants';
+import { JWT_SIGNING_ALGORITHM, JwtTokenType } from '@/modules/auth/domain/constants/jwt-token-type.constants';
 import { type JwtPayloadDto } from '@/modules/auth/presentation/dto/jwt-payload.dto';
 import { type RefreshStrategyResponse } from './refresh-strategy-response.interface';
 import { IUserRepository } from '@/modules/users/domain/repositories/user.respository.interface';
@@ -29,7 +29,7 @@ export class JwtRefreshStrategy extends PassportStrategy(Strategy, 'jwt-refresh'
       ignoreExpiration: false,
       secretOrKey: jwtConfiguration.refreshSecret,
       issuer: jwtConfiguration.issuer,
-      algorithms: ['HS256'],
+      algorithms: [JWT_SIGNING_ALGORITHM],
     });
   }
 

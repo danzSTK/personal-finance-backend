@@ -146,7 +146,7 @@ O executor mantém os arquivos Compose, o estado da versão atual e anterior e o
 
 ## 3. Configurar variáveis de ambiente
 
-Os env files são mantidos pelo executor fora do checkout da aplicação. Use `.env.exemple` como referência de valores seguros e consulte a [matriz de configuração por processo](./configuration.md) para separar variáveis compartilhadas, somente API e somente worker. As mais críticas são:
+Os env files são mantidos pelo executor fora do checkout da aplicação. Use `.env.exemple` como referência estrutural (atenção: em `NODE_ENV=production`, placeholders como `replace_with_*` do `.env.exemple` são rejeitados no boot) e consulte a [matriz de configuração por processo](./configuration.md) para separar variáveis compartilhadas, somente API e somente worker. As mais críticas são:
 
 ```env
 # PostgreSQL
@@ -178,7 +178,7 @@ WORKER_SHUTDOWN_TIMEOUT_MS=30000
 WORKER_HEARTBEAT_INTERVAL_MS=10000
 WORKER_HEARTBEAT_TTL_MS=30000
 
-# JWT e Autenticação (gere strings longas e aleatórias: openssl rand -hex 32)
+# JWT e Autenticação (3 segredos distintos entre si, >= 43 caracteres em produção; ex.: openssl rand -base64 48)
 JWT_ACCESS_SECRET=...
 JWT_REFRESH_SECRET=...
 PASSWORD_CHANGE_RATE_LIMIT_HMAC_SECRET=...
@@ -224,11 +224,15 @@ PORT=3000
 
 > ⚠️ **Nunca** comite o arquivo `.env` no repositório. Ele está listado no `.gitignore`.
 
-Dica para gerar segredos seguros:
+Requisitos de boot dos segredos de autenticação em `NODE_ENV=production` (`PROCESS_ROLE=api`):
+
+- Gere **3 segredos distintos dois a dois** (`JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET` e `PASSWORD_CHANGE_RATE_LIMIT_HMAC_SECRET`), cada um com **no mínimo 43 caracteres** (após `trim`):
 
 ```bash
 openssl rand -base64 48
 ```
+
+- Valores de placeholder do `.env.exemple` (prefixos `replace_with_`, `example_`, `container-smoke-`, `ci-` ou o segredo padrão de testes) **falham o boot** em `NODE_ENV=production` (sem ecoar o valor nos logs).
 
 ### SEFAZ BR Relay (consulta de NFC-e)
 

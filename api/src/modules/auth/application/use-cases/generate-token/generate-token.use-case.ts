@@ -4,7 +4,7 @@ import { type ConfigType } from '@nestjs/config';
 import ms, { StringValue } from 'ms';
 import { randomUUID } from 'node:crypto';
 import jwtConfig from '@/config/jwt.config';
-import { JwtTokenType } from '@/modules/auth/domain/constants/jwt-token-type.constants';
+import { JWT_SIGNING_ALGORITHM, JwtTokenType } from '@/modules/auth/domain/constants/jwt-token-type.constants';
 import { ISessionRepository } from '@/modules/auth/domain/repositories/session.repository.interface';
 import { SessionConsumptionResult } from '@/modules/auth/domain/constants/session-consumption.constants';
 import {
@@ -92,14 +92,14 @@ export class GenerateTokenUseCase {
     };
 
     const accessToken = this.jwtService.sign(accessTokenPayload, {
-      algorithm: 'HS256',
+      algorithm: JWT_SIGNING_ALGORITHM,
       issuer: this.jwtConfiguration.issuer,
       expiresIn: this.jwtConfiguration.accessExpiresIn,
     } as JwtSignOptions);
 
     const refreshToken = this.jwtService.sign(refreshTokenPayload, {
       secret: this.jwtConfiguration.refreshSecret,
-      algorithm: 'HS256',
+      algorithm: JWT_SIGNING_ALGORITHM,
       issuer: this.jwtConfiguration.issuer,
       expiresIn: `${this.jwtConfiguration.refreshExpiresIn}`,
     } as JwtSignOptions);

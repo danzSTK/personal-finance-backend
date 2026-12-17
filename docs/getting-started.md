@@ -19,7 +19,7 @@ Este é o caminho recomendado para preparar o Danfy Backend a partir de um clone
 | Software       | Versão         | Uso                                       |
 | -------------- | -------------- | ----------------------------------------- |
 | Git            | atual          | clonar e versionar o repositório          |
-| Node.js        | 22             | executar API, worker, migrations e testes |
+| Node.js        | 24             | executar API, worker, migrations e testes |
 | npm            | 10 ou superior | instalar dependências e executar scripts  |
 | Docker Engine  | 24 ou superior | executar as dependências locais           |
 | Docker Compose | plugin v2      | compor PostgreSQL e Redis                 |

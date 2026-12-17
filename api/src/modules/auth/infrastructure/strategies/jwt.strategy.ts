@@ -1,7 +1,7 @@
 import { UserStatus } from '@/common/models/enums/user-status.enum';
 import { AuthRequest } from '@/common/models/interfaces/auth-request.interface';
 import jwtConfig from '@/config/jwt.config';
-import { JwtTokenType } from '@/modules/auth/domain/constants/jwt-token-type.constants';
+import { JWT_SIGNING_ALGORITHM, JwtTokenType } from '@/modules/auth/domain/constants/jwt-token-type.constants';
 import { ISessionRepository } from '@/modules/auth/domain/repositories/session.repository.interface';
 import { type JwtPayloadDto } from '@/modules/auth/presentation/dto/jwt-payload.dto';
 import { FindUserByIdUseCase } from '@/modules/users/application/use-cases/find-user-by-id/find-user-by-id.use-case';
@@ -35,7 +35,7 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
       ignoreExpiration: false,
       secretOrKey: jwtConfiguration.accessSecret,
       issuer: jwtConfiguration.issuer,
-      algorithms: ['HS256'],
+      algorithms: [JWT_SIGNING_ALGORITHM],
       passReqToCallback: true,
     });
   }

@@ -2,7 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { type ConfigType } from '@nestjs/config';
 import jwtConfig from '@/config/jwt.config';
-import { JwtTokenType } from '@/modules/auth/domain/constants/jwt-token-type.constants';
+import { JWT_SIGNING_ALGORITHM, JwtTokenType } from '@/modules/auth/domain/constants/jwt-token-type.constants';
 import { ISessionRepository } from '@/modules/auth/domain/repositories/session.repository.interface';
 import { type JwtPayloadDto } from '@/modules/auth/presentation/dto/jwt-payload.dto';
 import { type LogoutUseCaseDto } from './logout.dto';
@@ -32,7 +32,7 @@ export class LogoutUseCase {
       rtPayload = this.jwtService.verify<JwtPayloadDto>(refreshToken, {
         secret: this.jwtConfiguration.refreshSecret,
         issuer: this.jwtConfiguration.issuer,
-        algorithms: ['HS256'],
+        algorithms: [JWT_SIGNING_ALGORITHM],
         ignoreExpiration: true,
       });
     } catch {

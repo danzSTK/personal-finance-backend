@@ -2,9 +2,10 @@
 area: platform
 type: operations
 status: current
+last_reviewed: 2026-12-17
 related:
-  - ../specs/platform/dependency-updates/specs/requirements.md
-  - ../specs/platform/dependency-updates/specs/design.md
+  - ../../specs/platform/dependency-updates/specs/requirements.md
+  - ../../specs/platform/dependency-updates/specs/design.md
   - ./continuous-integration.md
 ---
 
@@ -115,7 +116,7 @@ validar testes + integração + container smoke
 Quando não existir estado intermediário instalável, substitua as PRs automáticas isoladas por uma única PR manual baseada em `develop`. A mudança deve:
 
 - preferir uma linha Active LTS a uma linha Current para o runtime de produção;
-- atualizar os dois estágios do Dockerfile, a Backend CI, `.nvmrc` e o engine npm;
+- atualizar os três estágios do Dockerfile (`builder`, `prod-deps`, `production`), a Backend CI, `.nvmrc` e o engine npm;
 - regenerar o lockfile com a nova major ativa;
 - revisar breaking changes e proveniência das dependências resolvidas;
 - preservar e testar os adapters que encapsulam bibliotecas externas;
