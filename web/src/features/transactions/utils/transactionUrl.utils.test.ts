@@ -196,3 +196,25 @@ describe('transactionUrl.utils (includeSubcategories)', () => {
     expect(switchedToAdjustment.get('includeSubcategories')).toBeNull()
   })
 })
+
+describe('transactionUrl.utils (limite de página do backend)', () => {
+  it('aceita page=10000 e cai no padrão para page=10001', () => {
+    expect(
+      parseTransactionUrlState(new URLSearchParams('page=10000')).page
+    ).toBe(10000)
+    expect(
+      parseTransactionUrlState(new URLSearchParams('page=10001')).page
+    ).toBe(1)
+  })
+
+  it('ignora patch de página acima do limite mantendo a página atual', () => {
+    const state = parseTransactionUrlState(new URLSearchParams('page=3'))
+
+    expect(
+      buildTransactionSearchParams(state, { page: 10000 }).get('page')
+    ).toBe('10000')
+    expect(
+      buildTransactionSearchParams(state, { page: 10001 }).get('page')
+    ).toBe('3')
+  })
+})

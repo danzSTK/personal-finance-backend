@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useState } from 'react'
 import {
   Routes,
   Route,
@@ -9,6 +9,11 @@ import {
 } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { APP_BRAND } from '@/shared/config/brand'
+import {
+  isPlatformServiceUnavailableError,
+  parseRetryAfterSeconds,
+} from '@/shared/errors'
+import { ServiceUnavailableScreen } from '@/shared/components/organisms/ServiceUnavailableScreen'
 import {
   AUTH_QUERY_KEYS,
   AUTH_ROUTES,
@@ -68,12 +73,14 @@ const resolveDocumentPageTitle = (pathname: string) =>
     matchPath({ path, end: true }, pathname)
   )?.title ?? 'Entrar'
 
-function useRouteDocumentTitle() {
+function useRouteDocumentTitle(isServiceUnavailable: boolean) {
   const { pathname } = useLocation()
 
   useLayoutEffect(() => {
-    document.title = formatDocumentTitle(resolveDocumentPageTitle(pathname))
-  }, [pathname])
+    document.title = isServiceUnavailable
+      ? formatDocumentTitle('Serviço indisponível')
+      : formatDocumentTitle(resolveDocumentPageTitle(pathname))
+  }, [isServiceUnavailable, pathname])
 }
 
 function PrivateRoute({
@@ -177,36 +184,68 @@ export function AppRoutes() {
   const setAuth = useAuthStore((state) => state.setAuth)
   const clearAuth = useAuthStore((state) => state.clearAuth)
   const [isBootstrappingAuth, setIsBootstrappingAuth] = useState(true)
-  useRouteDocumentTitle()
+  const [bootUnavailable, setBootUnavailable] = useState<{
+    retryAfterSeconds: number | null
+    attempt: number
+  } | null>(null)
+  const [isRetryingBoot, setIsRetryingBoot] = useState(false)
 
-  useEffect(() => {
-    const bootstrapAuth = async () => {
+  useRouteDocumentTitle(bootUnavailable !== null)
+
+  const runBootstrapAuth = useCallback(
+    async (isManualRetry = false) => {
+      if (isManualRetry) {
+        setIsRetryingBoot(true)
+      }
+
       try {
         const user = await fetchCurrentUser()
+        setBootUnavailable(null)
         setAuth(user)
         queryClient.setQueryData(AUTH_QUERY_KEYS.user, user)
-      } catch {
-        clearAuth()
+      } catch (error) {
+        if (isPlatformServiceUnavailableError(error)) {
+          setBootUnavailable((prev) => ({
+            retryAfterSeconds: parseRetryAfterSeconds(error),
+            attempt: (prev?.attempt ?? 0) + 1,
+          }))
+        } else {
+          setBootUnavailable(null)
+          clearAuth()
+        }
       } finally {
         setIsBootstrappingAuth(false)
+        setIsRetryingBoot(false)
       }
-    }
+    },
+    [clearAuth, queryClient, setAuth]
+  )
 
-    void bootstrapAuth()
-  }, [clearAuth, queryClient, setAuth])
+  useEffect(() => {
+    void runBootstrapAuth(false)
+  }, [runBootstrapAuth])
 
   useEffect(() => {
     const handleEmailVerificationRequired = () => {
       const syncPendingUser = async () => {
         try {
           const user = await fetchCurrentUser()
+          setBootUnavailable(null)
           setAuth(user)
           queryClient.setQueryData(AUTH_QUERY_KEYS.user, user)
 
           if (isPendingEmailVerification(user)) {
             navigate(AUTH_ROUTES.emailVerificationPending, { replace: true })
           }
-        } catch {
+        } catch (error) {
+          if (isPlatformServiceUnavailableError(error)) {
+            setBootUnavailable((prev) => ({
+              retryAfterSeconds: parseRetryAfterSeconds(error),
+              attempt: (prev?.attempt ?? 0) + 1,
+            }))
+            return
+          }
+
           clearAuth()
           navigate(AUTH_ROUTES.signInAlias, { replace: true })
         }
@@ -227,6 +266,17 @@ export function AppRoutes() {
       )
     }
   }, [clearAuth, navigate, queryClient, setAuth])
+
+  if (bootUnavailable !== null) {
+    return (
+      <ServiceUnavailableScreen
+        retryAfterSeconds={bootUnavailable.retryAfterSeconds}
+        attemptKey={bootUnavailable.attempt}
+        isRetrying={isRetryingBoot}
+        onRetry={() => void runBootstrapAuth(true)}
+      />
+    )
+  }
 
   return (
     <Routes>

@@ -467,7 +467,10 @@ export function BudgetFormSheet({
                     ref={field.ref}
                     valueCents={field.value}
                     onValueCentsChange={(nextCents) => {
-                      field.onChange(nextCents)
+                      // O Controller trata `undefined` como "sem valor" e volta
+                      // ao default (o limite salvo); `null` mantém o campo vazio
+                      // e o schema rejeita com a mensagem de limite obrigatório.
+                      field.onChange(nextCents ?? null)
                     }}
                     onBlur={field.onBlur}
                     disabled={isPending || hasNoSelectableCategories}
