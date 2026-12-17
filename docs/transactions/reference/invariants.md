@@ -10,6 +10,7 @@ related:
   - ../concepts/transaction-amount.md
   - ../concepts/transaction-deletion.md
   - ../decisions/transaction-amount-is-positive.md
+  - ../decisions/amount-and-volume-limits.md
   - ../decisions/pending-transactions-do-not-affect-current-balance.md
   - ../decisions/transfers-are-neutral.md
   - ../decisions/adjustments-are-technical-transactions.md
@@ -38,6 +39,8 @@ Elas não dependem de controller, endpoint, DTO ou caso de uso específico.
 - O sinal financeiro não deve vir de número negativo.
 - O domínio deve rejeitar `amount <= 0`.
 - O banco deve manter constraint equivalente para proteger `amount > 0`.
+- `amountCents <= 100_000_000_000` (`TRANSACTION_AMOUNT_CENTS_MAX`), validado em DTO e domínio (não há `CHECK` de banco para o teto).
+- Para toda account, `initial_balance_cents + SUM(amount_cents)` das transactions não deletadas em que ela participa (qualquer status e type, origem e destino de `TRANSFER`) é `<= Number.MAX_SAFE_INTEGER`; criar, editar, confirmar com patch, transferir e reajustar saldo rejeitam com `ACCOUNT_AMOUNT_LIMIT_EXCEEDED` (`422`).
 
 ## Type
 

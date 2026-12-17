@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { spawnSync, SpawnSyncReturns } from 'node:child_process';
 import { join } from 'node:path';
 
@@ -35,6 +36,7 @@ describe('Process bootstrap and secret contracts integration', () => {
     MAIL_PROVIDER: 'noop',
     MAIL_DEFAULT_FROM_EMAIL: 'no-reply@integration.example.com',
     SUPPORT_URL: 'https://integration.example.com/support',
+    EMAIL_TEMPLATE_PARAMS_ENCRYPTION_KEY: randomBytes(32).toString('base64'),
   };
 
   const validateConfig = (env: NodeJS.ProcessEnv): SpawnSyncReturns<string> => {
@@ -153,6 +155,21 @@ describe('Process bootstrap and secret contracts integration', () => {
     const invalidEnv = { ...baseEnv };
     delete invalidEnv.BULLMQ_REDIS_HOST;
     const result = validateConfig({ ...invalidEnv, PROCESS_ROLE: 'worker' });
+
+    expect(result.status).toBe(1);
+  });
+
+  it.each(['api', 'worker'])('rejects a %s process without the email params encryption key', role => {
+    const invalidEnv: NodeJS.ProcessEnv = { ...baseEnv, PROCESS_ROLE: role };
+    delete invalidEnv.EMAIL_TEMPLATE_PARAMS_ENCRYPTION_KEY;
+    const result = validateConfig(invalidEnv);
+
+    expect(result.status).toBe(1);
+  });
+
+  it('rejects an email params encryption key that is not 32 bytes', () => {
+    const key = randomBytes(16).toString('base64');
+    const result = validateConfig({ ...baseEnv, PROCESS_ROLE: 'worker', EMAIL_TEMPLATE_PARAMS_ENCRYPTION_KEY: key });
 
     expect(result.status).toBe(1);
   });

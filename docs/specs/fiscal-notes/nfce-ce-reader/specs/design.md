@@ -427,7 +427,7 @@ Executado **exclusivamente em cache miss** (após Circuit Breaker aprovar e ante
 
 ## 6. Contrato HTTP (API v1)
 
-Todos os endpoints ficam sob o prefixo global `/api/v1` e herdam `OriginGuard`, `JwtAuthGuard`, `EmailVerificationStatusGuard` e `ThrottlerGuard`.
+Todos os endpoints ficam sob o prefixo global `/api/v1` e herdam `OriginGuard`, `JwtAuthGuard`, `EmailVerificationStatusGuard` e `AuthThrottlerGuard`.
 
 | Método & Rota | Throttle | Status | Objeto de Resposta | Descrição |
 | --- | --- | --- | --- | --- |

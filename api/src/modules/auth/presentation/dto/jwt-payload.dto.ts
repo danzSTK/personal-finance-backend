@@ -8,6 +8,13 @@ export class JwtPayloadDto {
   })
   jti: string;
 
+  @ApiPropertyOptional({
+    description:
+      'Identificador da família do refresh token (um por login, preservado nas rotações). Ausente em refresh tokens emitidos antes das famílias e nos access tokens',
+    example: '7c9e6679-7425-40de-944b-e07fc1f90ae7',
+  })
+  fid?: string;
+
   @ApiProperty({
     description: 'ID do usuário (subject)',
     example: '123e4567-e89b-12d3-a456-426614174000',

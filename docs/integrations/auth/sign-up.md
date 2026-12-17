@@ -23,6 +23,13 @@ Content-Type: application/json
 entrada acima do limite retorna `400 VALIDATION_ERROR` associada ao campo. Veja
 o [contrato de senhas locais](./passwords.md).
 
+`firstName` é opcional e aparece na saudação dos e-mails transacionais, por isso aceita
+apenas nome plausível: após remover espaços externos, de 2 a 50 caracteres formados por
+letras Unicode (com marcas combinantes) separadas por um único espaço, hífen ou
+apóstrofo (`'` ou `’`). Exemplos válidos: `José`, `Ana-Maria`, `D'Ávila`, `Müller`,
+`João Pedro`. Dígitos, `<`, `>`, `/`, `:`, quebras de linha, pontuação e as palavras
+`http`, `https` e `www` retornam `400 VALIDATION_ERROR` associado ao campo.
+
 ## Success (`201`)
 
 - `Set-Cookie: accessToken=...; HttpOnly; Path=/; ...`

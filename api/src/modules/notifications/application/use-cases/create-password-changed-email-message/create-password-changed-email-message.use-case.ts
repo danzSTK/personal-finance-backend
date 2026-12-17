@@ -2,6 +2,10 @@ import { getPostgresConstraintName, isPostgresUniqueViolation } from '@/common/u
 import notificationsConfig from '@/config/notifications.config';
 import { PasswordChangeNotificationUserNotFoundError } from '@/modules/notifications/application/errors';
 import { formatBrasiliaDateTime } from '@/modules/notifications/application/templates/brasilia-date-time.formatter';
+import {
+  resolveEmailGreetingName,
+  resolveEmailRecipientName,
+} from '@/modules/notifications/application/templates/email-greeting-name';
 import { EmailTemplateContractRegistry } from '@/modules/notifications/application/templates/email-template-contract.registry';
 import {
   CreatePasswordChangedEmailMessageUseCaseInput,
@@ -56,13 +60,13 @@ export class CreatePasswordChangedEmailMessageUseCase {
     }
 
     const recipientEmail = user.email.value;
-    const recipientName = user.firstName ?? null;
+    const recipientName = resolveEmailRecipientName(user.firstName);
     const templateKey = EmailTemplateKey.PASSWORD_CHANGED;
     const templateVersion = ActiveEmailTemplateVersion[templateKey];
     const templateParams = EmailTemplateContractRegistry.validate(
       templateKey,
       templateVersion,
-      this.buildTemplateParams(recipientName, recipientEmail, input.occurredAt, input.securityContext),
+      this.buildTemplateParams(user.firstName, recipientEmail, input.occurredAt, input.securityContext),
     );
 
     const emailMessage = EmailMessage.create(
@@ -120,7 +124,7 @@ export class CreatePasswordChangedEmailMessageUseCase {
     securityContext: CreatePasswordChangedEmailMessageUseCaseInput['securityContext'],
   ): PasswordChangedV1Params {
     return {
-      first_name: this.resolveFirstName(firstName, email),
+      first_name: resolveEmailGreetingName(firstName, email),
       changed_at: formatBrasiliaDateTime(occurredAt),
       ip_address: this.resolveContextValue(securityContext.ipAddress),
       location: this.resolveContextValue(securityContext.location),
@@ -129,18 +133,6 @@ export class CreatePasswordChangedEmailMessageUseCase {
       device: this.resolveContextValue(securityContext.device),
       support_url: this.notifications.supportUrl,
     };
-  }
-
-  private resolveFirstName(firstName: string | null, email: string): string {
-    const normalizedFirstName = firstName?.trim();
-
-    if (normalizedFirstName) {
-      return normalizedFirstName;
-    }
-
-    const localPart = email.split('@')[0]?.trim();
-
-    return localPart || 'cliente';
   }
 
   private resolveContextValue(value: string | null): string {

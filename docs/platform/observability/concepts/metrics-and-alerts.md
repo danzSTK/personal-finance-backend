@@ -2,15 +2,20 @@
 area: platform
 type: concept
 status: current
-last_reviewed: 2026-11-26
+last_reviewed: 2026-12-15
 related:
   - ../README.md
+  - ./alerting-layers.md
+  - ../flows/dependency-monitoring.md
+  - ../reference/tooling.md
   - ./logging-and-correlation.md
   - ../../workers/README.md
   - ../../email/README.md
   - ../../../configuration.md
   - ../../../notifications/README.md
   - ../../../security/README.md
+  - ../../../errors/README.md
+  - ../../../specs/platform/http-client-error-handling/specs/requirements.md
 ---
 
 # Métricas Leves e Alertas Operacionais
@@ -105,15 +110,16 @@ Para evitar tempestades de alertas no celular do mantenedor:
 | `WARN` | Degradação parcial ou anomalia recorrente não fatal que exige acompanhamento sem urgência imediata. | `1800s` (30 min) |
 | `RESOLVED` | Recuperação explícita de uma condição anteriormente alertada pela mesma `alertKey`. | Limpa o cooldown e envia |
 
-**Regra negativa:** erros `4xx` esperados de negócio, validação, autenticação ou autorização (`DomainError`, `ApplicationError`, `VALIDATION_ERROR`, `401`, `403`, `404`, `409`, `429`) **nunca** devem disparar alertas operacionais.
+**Regra negativa:** erros `4xx` esperados de negócio, validação, autenticação ou autorização (`DomainError`, `ApplicationError`, `VALIDATION_ERROR`, `401`, `403`, `404`, `409`, `429`) **nunca** devem disparar alertas operacionais. O mesmo vale para erros `4xx` de cliente lançados pelo parser de corpo antes do roteamento (`413 PAYLOAD_TOO_LARGE`, `415 UNSUPPORTED_MEDIA_TYPE`, `400 BAD_REQUEST`): o `AppExceptionFilter` os responde com mensagem fixa, sem log `UNHANDLED_HTTP_EXCEPTION` e sem `notify`.
 
 ### Padrão de `alertKey`
 
 Use chaves hierárquicas estáveis e de **baixa cardinalidade** (`<processRole>:<modulo-ou-componente>:<condicao>:<alvo-normalizado>`):
 
 - **Incluídos na V1:**
-  - `AppExceptionFilter` (injetando `@Optional() OperationalAlertService`): apenas quando `statusCode === 500 && code === 'INTERNAL_SERVER_ERROR'`, registra log `error` (`UNHANDLED_HTTP_EXCEPTION`, sem `req.body`) e dispara `CRITICAL` com `alertKey` `api:http-500:{METHOD}:{NORMALIZED_ROUTE}` (usando `req.route?.path` + `req.baseUrl` ou pathname sanitizado truncado a 120 chars, evitando explosão de chaves no Redis).
+  - `AppExceptionFilter` (injetando `@Optional() OperationalAlertService`): apenas quando `statusCode === 500 && code === 'INTERNAL_SERVER_ERROR'`, registra log `error` (`UNHANDLED_HTTP_EXCEPTION`, sem `req.body`) e dispara `CRITICAL` com `alertKey` `api:http-500:{METHOD}:{NORMALIZED_ROUTE}`. `NORMALIZED_ROUTE` é `req.baseUrl` + `req.route.path` em rotas casadas; sem `req.route` (rota não casada ou erro antes do roteamento) é a constante `UNMATCHED_ROUTE` (`api:http-500:{METHOD}:UNMATCHED_ROUTE`), também no log e no resumo do alerta. O path bruto enviado pelo cliente nunca entra na `alertKey` nem na chave `obs:alert:cooldown:*` do Redis, mantendo a cardinalidade limitada.
   - `AssetReconcilerService` (injetando `@Optional() OperationalAlertService`): quando `quarantined === true`, preserva o log `[ASSET_DELETE_QUARANTINED]` e dispara `CRITICAL` com `alertKey` `worker:asset-reconciler:quarantine:{assetId}` (`event: 'ASSET_DELETE_QUARANTINED'`).
+  - `DependencyHealthMonitor` (somente worker): na transição para `DOWN` dispara `CRITICAL` e na volta para `UP` dispara `RESOLVED`, ambos com `alertKey` `worker:dependency:{postgres|redis-cache|redis-bullmq}` (`OperationalAlertKeys.dependency(dep)`), sem PII nem mensagem do driver. A API **não** alerta por indisponibilidade do PostgreSQL: `503 DATABASE_UNAVAILABLE` não gera `UNHANDLED_HTTP_EXCEPTION` nem alerta. Limitação atual: falhas de Redis na API (ioredis `MaxRetriesPerRequestError`, `Connection is closed.`) não são classificadas e seguem como `500` com `UNHANDLED_HTTP_EXCEPTION` e `CRITICAL` por rota. Veja [Camadas de alerta](./alerting-layers.md).
 - **Futuros domínios (ex.: `fiscal-notes`):** devem seguir o mesmo padrão de baixa cardinalidade (ex.: `worker:fiscal-notes:sefaz-ce:parser-broken`, `worker:fiscal-notes:dlq-spike`), sempre sem PII no título, resumo ou metadados.
 
 ## Isolamento Total do `/health`
@@ -121,6 +127,6 @@ Use chaves hierárquicas estáveis e de **baixa cardinalidade** (`<processRole>:
 `api/src/modules/health/health.controller.ts` verifica exclusivamente recursos locais críticos da própria aplicação:
 
 - `/health/liveness`: probe leve sem dependências externas.
-- `/health/readiness`: `postgres`, `memory_heap` e `redis`.
+- `/health/readiness`: `postgres`, `memory_heap` e `redis`. Responde `200` ou `503` com corpo mínimo (`up`/`down`, sem detalhes internos), em cache de 5 s; indisponibilidade não gera `UNHANDLED_HTTP_EXCEPTION` nem alerta.
 
 **Regra inviolável:** o Telegram Bot API e quaisquer integrações externas não críticas (como serviços fiscais da SEFAZ) **jamais** devem ser adicionados como health indicators de `/health/liveness` ou `/health/readiness`. Indisponibilidade de terceiros não torna a API da Danfy morta ou indisponível e não pode provocar reinício de containers pelo orquestrador.

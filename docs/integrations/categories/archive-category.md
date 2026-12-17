@@ -27,6 +27,7 @@ PATCH /categories/:id/archive
 | Status | Código / Quando |
 |---:|---|
 | `204` | Categoria arquivada |
+| `400` | `:id` não é um UUID válido (`BAD_REQUEST`); a rota não consulta o banco. |
 | `401` | Sessão ausente ou inválida |
 | `404` | `CATEGORY_NOT_FOUND` — categoria não encontrada |
 | `409` | `CATEGORY_NOT_MANAGEABLE` (categoria sistêmica/técnica) ou `CATEGORY_HAS_ACTIVE_SUBCATEGORIES` (raiz possui subcategorias ativas) |

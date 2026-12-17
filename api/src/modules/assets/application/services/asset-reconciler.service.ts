@@ -2,8 +2,15 @@ import workerConfig from '@/config/worker.config';
 import { AssetFailureCode } from '@/modules/assets/domain/enums';
 import { IAssetRepository } from '@/modules/assets/domain/repositories';
 import { IObjectStorage } from '@/shared/object-storage/contracts/object-storage.interface';
+import {
+  DEPENDENCY_AVAILABILITY,
+  type IDependencyAvailability,
+} from '@/shared/resilience/dependency-availability.port';
+import { PollerBackoff, WorkerPollerNames } from '@/shared/resilience/poller-backoff';
+import { reportPollerFailure, reportPollerSuccess } from '@/shared/resilience/poller-backoff-reporter';
 import { OperationalAlertService } from '@/shared/observability/alerts/operational-alert.service';
 import {
+  MonitoredDependencies,
   ObservabilityLogEvents,
   OperationalAlertKeys,
   OperationalAlertSeverities,
@@ -17,15 +24,20 @@ export class AssetReconcilerService implements OnModuleInit, BeforeApplicationSh
   private interval: NodeJS.Timeout | null = null;
   private isRunning = false;
   private isDraining = false;
+  private readonly backoff: PollerBackoff;
 
   constructor(
     private readonly assetRepository: IAssetRepository,
     private readonly objectStorage: IObjectStorage,
     @Inject(workerConfig.KEY)
     private readonly config: ConfigType<typeof workerConfig>,
+    @Inject(DEPENDENCY_AVAILABILITY)
+    private readonly dependencies: IDependencyAvailability,
     @Optional()
     private readonly operationalAlertService?: OperationalAlertService,
-  ) {}
+  ) {
+    this.backoff = new PollerBackoff(this.config.assetReconciliation.intervalMs, this.config.pollerBackoffMaxMs);
+  }
 
   onModuleInit(): void {
     this.interval = setInterval(() => void this.reconcile(), this.config.assetReconciliation.intervalMs);
@@ -45,17 +57,20 @@ export class AssetReconcilerService implements OnModuleInit, BeforeApplicationSh
       return;
     }
 
+    if (!this.dependencies.isAvailable(MonitoredDependencies.POSTGRES) || !this.backoff.canAttempt()) {
+      return;
+    }
+
     this.isRunning = true;
+    const cycleStartedAt = Date.now();
     try {
       await this.reconcilePendingDeletions();
       if (!this.isDraining) {
         await this.reconcileStalePendingUploads();
       }
+      reportPollerSuccess(this.logger, this.backoff, WorkerPollerNames.ASSET_RECONCILER);
     } catch (error) {
-      this.logger.error(
-        'Failed to execute asset reconciliation cycle',
-        error instanceof Error ? error.stack : String(error),
-      );
+      reportPollerFailure(this.logger, this.backoff, WorkerPollerNames.ASSET_RECONCILER, error, cycleStartedAt);
     } finally {
       this.isRunning = false;
     }

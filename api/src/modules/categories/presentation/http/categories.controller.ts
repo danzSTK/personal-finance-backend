@@ -23,7 +23,19 @@ import { ListCategoriesQueryDto } from '@/modules/categories/presentation/dto/li
 import { ListCategoriesResponseDto } from '@/modules/categories/presentation/dto/list-categories.response.dto';
 import { UpdateCategoryDto } from '@/modules/categories/presentation/dto/update-category.dto';
 import { User } from '@/modules/users/domain/entities/user.entity';
-import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Patch, Post, Query } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+  Query,
+} from '@nestjs/common';
 import {
   ApiBadRequestResponse,
   ApiBody,
@@ -154,7 +166,7 @@ export class CategoriesController {
   })
   async getById(
     @CurrentUser() user: User,
-    @Param('id') categoryId: string,
+    @Param('id', ParseUUIDPipe) categoryId: string,
     @Query() query: GetCategoryQueryDto,
   ): Promise<GetCategoryResponseDto> {
     const output = await this.getCategoryUseCase.execute({
@@ -190,7 +202,7 @@ export class CategoriesController {
   })
   async update(
     @CurrentUser() user: User,
-    @Param('id') categoryId: string,
+    @Param('id', ParseUUIDPipe) categoryId: string,
     @Body() body: UpdateCategoryDto,
   ): Promise<CategoryResponseDto> {
     const category = await this.updateCategoryUseCase.execute({
@@ -217,7 +229,7 @@ export class CategoriesController {
     description: 'Categoria não gerenciável ou possui subcategorias ativas (CATEGORY_HAS_ACTIVE_SUBCATEGORIES)',
     type: PlatformErrorResponseDto,
   })
-  async archive(@CurrentUser() user: User, @Param('id') categoryId: string): Promise<void> {
+  async archive(@CurrentUser() user: User, @Param('id', ParseUUIDPipe) categoryId: string): Promise<void> {
     await this.archiveCategoryUseCase.execute({
       userId: user.id,
       categoryId,
@@ -243,7 +255,7 @@ export class CategoriesController {
       'Categoria não gerenciável, categoria pai arquivada (CATEGORY_PARENT_ARCHIVED) ou nome duplicado ao reativar',
     type: PlatformErrorResponseDto,
   })
-  async unarchive(@CurrentUser() user: User, @Param('id') categoryId: string): Promise<void> {
+  async unarchive(@CurrentUser() user: User, @Param('id', ParseUUIDPipe) categoryId: string): Promise<void> {
     await this.unarchiveCategoryUseCase.execute({
       userId: user.id,
       categoryId,
@@ -266,7 +278,7 @@ export class CategoriesController {
       'Categoria não gerenciável, possui subcategorias vinculadas (CATEGORY_HAS_SUBCATEGORIES) ou possui transações vinculadas',
     type: PlatformErrorResponseDto,
   })
-  async delete(@CurrentUser() user: User, @Param('id') categoryId: string): Promise<void> {
+  async delete(@CurrentUser() user: User, @Param('id', ParseUUIDPipe) categoryId: string): Promise<void> {
     await this.deleteCategoryUseCase.execute({
       userId: user.id,
       categoryId,
@@ -293,7 +305,7 @@ export class CategoriesController {
   })
   async deleteWithMerge(
     @CurrentUser() user: User,
-    @Param('id') categoryId: string,
+    @Param('id', ParseUUIDPipe) categoryId: string,
     @Body() body: DeleteCategoryWithMergeDto,
   ): Promise<void> {
     await this.deleteCategoryWithMergeUseCase.execute({

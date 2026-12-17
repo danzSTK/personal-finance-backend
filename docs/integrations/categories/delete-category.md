@@ -32,6 +32,7 @@ Se a categoria possui transactions, use [Delete category with merge](./delete-ca
 | Status | Código / Quando |
 |---:|---|
 | `204` | Categoria deletada |
+| `400` | `:id` não é um UUID válido (`BAD_REQUEST`); a rota não consulta o banco. |
 | `401` | Sessão ausente ou inválida |
 | `404` | `CATEGORY_NOT_FOUND` — categoria não encontrada |
 | `409` | `CATEGORY_NOT_MANAGEABLE`, `CATEGORY_HAS_SUBCATEGORIES` ou `CATEGORY_HAS_TRANSACTIONS` |

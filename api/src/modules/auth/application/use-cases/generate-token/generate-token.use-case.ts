@@ -5,7 +5,13 @@ import ms, { StringValue } from 'ms';
 import { randomUUID } from 'node:crypto';
 import jwtConfig from '@/config/jwt.config';
 import { ISessionRepository } from '@/modules/auth/domain/repositories/session.repository.interface';
-import { type GenerateTokenOutput, type GenerateTokenUseCaseInput } from './generate-token.dto';
+import { SessionConsumptionResult } from '@/modules/auth/domain/constants/session-consumption.constants';
+import {
+  type GenerateTokenOutput,
+  type GenerateTokenUseCaseInput,
+  type RotateTokenOutput,
+  type RotateTokenUseCaseInput,
+} from './generate-token.dto';
 import { type JwtPayloadDto } from '@/modules/auth/presentation/dto/jwt-payload.dto';
 
 @Injectable()
@@ -17,8 +23,53 @@ export class GenerateTokenUseCase {
     private readonly jwtConfiguration: ConfigType<typeof jwtConfig>,
   ) {}
 
+  /** Issues the tokens of a new login: a new session in a new token family. */
   async execute(data: GenerateTokenUseCaseInput): Promise<GenerateTokenOutput> {
-    const { userId, email, status, credentialVersion, sessionMetadata } = data;
+    const refreshJti = randomUUID();
+    const familyId = randomUUID();
+    const tokens = this.signTokens(data, refreshJti, familyId);
+
+    await this.sessionRepository.createSession(
+      data.userId,
+      refreshJti,
+      familyId,
+      data.sessionMetadata,
+      this.refreshTtlSeconds(),
+    );
+
+    return tokens;
+  }
+
+  /**
+   * Rotates a refresh token: the new session replaces the presented one atomically inside the same family
+   * (a legacy token without family starts one). Tokens are only returned when the rotation was accepted, so a
+   * replayed or revoked token never leaves a second live session behind.
+   */
+  async rotate(data: RotateTokenUseCaseInput): Promise<RotateTokenOutput> {
+    const { previousJti, previousFamilyId } = data;
+    const refreshJti = randomUUID();
+    const familyId = previousFamilyId ?? randomUUID();
+    const tokens = this.signTokens(data, refreshJti, familyId);
+
+    const result = await this.sessionRepository.rotateSession({
+      userId: data.userId,
+      previousJti,
+      newJti: refreshJti,
+      familyId,
+      legacyToken: previousFamilyId === null,
+      metadata: data.sessionMetadata,
+      ttlSeconds: this.refreshTtlSeconds(),
+    });
+
+    if (result !== SessionConsumptionResult.CONSUMED) {
+      return { result };
+    }
+
+    return { result, tokens };
+  }
+
+  private signTokens(data: GenerateTokenUseCaseInput, refreshJti: string, familyId: string): GenerateTokenOutput {
+    const { userId, email, status, credentialVersion } = data;
 
     const accessTokenPayload: JwtPayloadDto = {
       jti: randomUUID(),
@@ -29,7 +80,8 @@ export class GenerateTokenUseCase {
     };
 
     const refreshTokenPayload: JwtPayloadDto = {
-      jti: randomUUID(),
+      jti: refreshJti,
+      fid: familyId,
       sub: userId,
       email,
       status,
@@ -46,11 +98,11 @@ export class GenerateTokenUseCase {
       expiresIn: `${this.jwtConfiguration.refreshExpiresIn}`,
     } as JwtSignOptions);
 
-    const ttlSeconds = this.getSeconds(this.jwtConfiguration.refreshExpiresIn as StringValue);
-
-    await this.sessionRepository.createSession(userId, refreshTokenPayload.jti, sessionMetadata, ttlSeconds);
-
     return { accessToken, refreshToken };
+  }
+
+  private refreshTtlSeconds(): number {
+    return this.getSeconds(this.jwtConfiguration.refreshExpiresIn as StringValue);
   }
 
   private getSeconds(time: StringValue | number): number {

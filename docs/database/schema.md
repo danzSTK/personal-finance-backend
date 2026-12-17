@@ -766,7 +766,7 @@ Os fluxos atuais usam a tabela para boas-vindas e verificação de e-mail. A exe
 | `provider` | `varchar(50)` | `nullable` | Provider que efetivamente aceitou o envio; permanece nulo enquanto existe apenas a intenção. |
 | `template_key` | `varchar(100)` | `not null` | Chave interna documentada do template, como `welcome-email`. |
 | `template_version` | `integer` | `not null` | Versão positiva e imutável do contrato aplicado à intenção. |
-| `template_params` | `jsonb` | `not null default '{}'::jsonb` | Parâmetros enviados ao template. Deve ser objeto JSON. |
+| `template_params` | `jsonb` | `not null default '{}'::jsonb` | Parâmetros enviados ao template. Deve ser objeto JSON. Parâmetros sensíveis do template (`email-verification:v1` → `verification_url`) são sempre persistidos como string-envelope `enc:v1:<keyId>:<iv>:<tag>:<ciphertext>` (AES-256-GCM, base64url) — enquanto o shim `DB-COMPAT-005` mantém apenas leitura dual para linhas legadas em claro — e são removidos da chave ao entrar em estado terminal. |
 | `idempotency_key` | `varchar(255)` | `not null` | Chave de negócio que impede duplicidade lógica. Para welcome: `email:welcome:user:<userId>`. |
 | `status` | `varchar(30)` | `not null default 'PENDING'` | Estado operacional: `PENDING`, `PROCESSING`, `SENT`, `FAILED_RETRYABLE`, `FAILED_PERMANENT` ou `CANCELED`. |
 | `provider_message_id` | `varchar(255)` | `nullable` | Identificador retornado pelo provider quando o envio é aceito. |
@@ -820,7 +820,9 @@ Os fluxos atuais usam a tabela para boas-vindas e verificação de e-mail. A exe
 - Esta tabela contém e-mail de destinatário e parâmetros de template. Não exponha esses dados em endpoint de usuário sem uma spec que modele ownership, autorização e retenção.
 - IDs externos de template são resolvidos pelo adapter e não são persistidos.
 - Intenções de verificação usam `deliver_before = challenge.expires_at - 5 minutos`; o worker cancela a mensagem antes do provider quando o prazo é atingido.
-- `email-verification:v1` contém atualmente a URL com token de uso único em `template_params`; a proteção em repouso será estudada separadamente antes da produção.
+- `email-verification:v1` guarda `verification_url` (link com o token de uso único) em `template_params`. O valor é sempre gravado como envelope `enc:v1:<keyId>:<iv>:<tag>:<ciphertext>`; o AAD é `<template_key>:<template_version>:<nome do parâmetro>`, de modo que o envelope não é reaproveitável em outro campo ou template. Valores legados em claro só existem em mensagens criadas antes da cifragem sempre ativa (ou por uma API anterior durante a sobreposição de deploy) e são aceitos pelo worker (dual-read, `DB-COMPAT-005`). A coluna e o schema permanecem `jsonb`; muda apenas o formato do valor dentro do objeto.
+- Ao entrar em `SENT`, `FAILED_PERMANENT` ou `CANCELED`, a aplicação remove os parâmetros sensíveis de `template_params` na mesma escrita da transição. A migration de dados `1789500000000-ScrubTerminalEmailMessageVerificationUrl` (R1) removeu `verification_url` das linhas terminais existentes (`UPDATE ... SET template_params = template_params - 'verification_url' WHERE status IN ('SENT','FAILED_PERMANENT','CANCELED') AND template_params ? 'verification_url'`); não altera schema, tem `down` no-op (dado descartado por segurança), atualiza `updated_at` das linhas tocadas via `trg_email_messages_updated_at` e não toca mensagens não terminais.
+- Falha ao decifrar (chave ausente, `keyId` desconhecido, envelope adulterado) encerra a mensagem em `FAILED_PERMANENT` com `last_error_code = 'EMAIL_TEMPLATE_PARAMS_DECRYPTION_FAILED'`; `last_error_message` nunca contém o valor nem o envelope.
 
 Mais detalhes de domínio estão em [Notifications](../notifications/README.md) e no catálogo de [templates de e-mail](../notifications/email-templates/README.md).
 

@@ -31,6 +31,7 @@ export const RESPONSE_OBJECT_TYPES = {
   BUDGET_SUMMARY_PAST: 'budget.summary.past',
   BUDGET_SUMMARY_FUTURE: 'budget.summary.future',
   BUDGET_COPY_RESULT: 'budget.copy_result',
+  HEALTH_READINESS: 'health.readiness',
 } as const;
 
 export type ResponseObjectType = (typeof RESPONSE_OBJECT_TYPES)[keyof typeof RESPONSE_OBJECT_TYPES];

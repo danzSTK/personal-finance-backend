@@ -188,7 +188,7 @@ O VO foi movido para `common/domain/value-objects`, o caminho antigo em users fi
 
 ## DEC-014 - AuthController é liberado para usuário pendente
 
-Status: accepted
+Status: superseded parcialmente por [DEC-006 de google-login-account-linking](../../google-login-account-linking/specs/decisions.md)
 
 Decision:
 Aplicar `@AllowPendingEmailVerification()` no `AuthController`, não apenas em métodos específicos.
@@ -198,6 +198,8 @@ As rotas de auth e sessão são essenciais para usuários `PENDING_EMAIL_VERIFIC
 
 Impact:
 O bloqueio por e-mail pendente continua valendo para recursos de produto. No módulo `auth`, a regra de negócio específica de cada endpoint ainda decide o que faz sentido para usuário pendente.
+
+Atualização: o decorator deixou de ser aplicado à classe `AuthController` e passou a ser aplicado por método, apenas a sessões, logout e reenvio/status da verificação. Vincular provider e trocar senha agora exigem e-mail verificado.
 
 ## DEC-015 - Redis é a autoridade operacional da política de resend
 

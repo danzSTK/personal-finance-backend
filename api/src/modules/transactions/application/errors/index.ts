@@ -1,3 +1,4 @@
+export * from './account-amount-limit-exceeded.error';
 export * from './balance-adjustment-no-difference.error';
 export * from './transaction-account-unavailable.error';
 export * from './transaction-already-effective.error';

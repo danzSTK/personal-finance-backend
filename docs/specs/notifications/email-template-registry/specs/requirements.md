@@ -80,6 +80,8 @@ Esta spec não cobre:
 - correção do armazenamento do token de verificação presente em
   `verification_url`, que exige uma decisão de segurança própria antes da
   produção.
+  Atualização (issue #182): tratado pela spec
+  [`email-params-encryption`](../../email-params-encryption/specs/requirements.md).
 
 ## Regras Gerais
 
@@ -312,6 +314,8 @@ Essa transferência não altera automaticamente o template remoto da Brevo.
 - IF `verification_url` contiver token de uso único
   THEN o valor não pode aparecer em logs; o risco de persistência em JSONB deve
   permanecer documentado até uma spec de proteção de segredo resolver o tema.
+  Atualização (issue #182): o risco foi resolvido pela spec
+  [`email-params-encryption`](../../email-params-encryption/specs/requirements.md).
 
 ## Critérios De Aceite
 

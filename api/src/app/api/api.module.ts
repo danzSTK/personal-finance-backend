@@ -2,7 +2,7 @@ import { ApiController } from '@/app/api/api.controller';
 import { CommonModule } from '@/common/common.module';
 import { AppExceptionFilter } from '@/common/filters';
 import { ConfigModule } from '@/config/config.module';
-import throttleConfig from '@/config/throttle.config';
+import throttleConfig, { DEFAULT_THROTTLER_NAME } from '@/config/throttle.config';
 import { PostgresModule } from '@/database/postgres/postgres.module';
 import { RedisModule } from '@/database/redis/redis.module';
 import { RedisService } from '@/database/redis/redis.service';
@@ -22,9 +22,10 @@ import { ThrottlerStorageRedisService } from '@nest-lab/throttler-storage-redis'
 import { Module } from '@nestjs/common';
 import { ConfigType } from '@nestjs/config';
 import { APP_FILTER, APP_GUARD } from '@nestjs/core';
-import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { ThrottlerModule } from '@nestjs/throttler';
 import { HealthModule } from '@/modules/health/health.module';
 import { EmailVerificationStatusGuard } from '@/shared/guards/email-verification-status.guard';
+import { AuthThrottlerGuard } from '@/shared/guards/auth-throttler.guard';
 import { JwtAuthGuard } from '@/shared/guards/jwt-auth.guard';
 import { OriginGuard } from '@/shared/guards/origin.guard';
 import { SessionModule } from '@/shared/session-tracking/session-metadata.module';
@@ -40,7 +41,7 @@ import { SessionModule } from '@/shared/session-tracking/session-metadata.module
       useFactory: (throttlerConfig: ConfigType<typeof throttleConfig>, redisService: RedisService) => ({
         throttlers: [
           {
-            name: 'default',
+            name: DEFAULT_THROTTLER_NAME,
             ttl: throttlerConfig.default.ttl ?? 60000,
             limit: throttlerConfig.default.limit ?? 20,
           },
@@ -80,7 +81,7 @@ import { SessionModule } from '@/shared/session-tracking/session-metadata.module
     },
     {
       provide: APP_GUARD,
-      useClass: ThrottlerGuard,
+      useClass: AuthThrottlerGuard,
     },
     {
       provide: APP_FILTER,

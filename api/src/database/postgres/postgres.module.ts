@@ -25,6 +25,18 @@ export const createPostgresOptions = (
     synchronize: false,
     logging: isProduction ? ['error'] : true,
     ssl: resolvePostgresSsl({ isProduction, enabled: dbConfig.ssl }),
+    retryAttempts: dbConfig.connectRetry.attempts,
+    retryDelay: dbConfig.connectRetry.delayMs,
+    // Repassado ao `pg`: o pool nunca espera indefinidamente por conexão ou resposta.
+    extra: {
+      max: dbConfig.pool.max,
+      connectionTimeoutMillis: dbConfig.pool.connectionTimeoutMs,
+      idleTimeoutMillis: dbConfig.pool.idleTimeoutMs,
+      statement_timeout: dbConfig.pool.statementTimeoutMs,
+      query_timeout: dbConfig.pool.queryTimeoutMs,
+      keepAlive: true,
+      application_name: dbConfig.applicationName,
+    },
   };
 };
 

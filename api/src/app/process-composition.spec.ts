@@ -12,6 +12,7 @@ import {
 import { MODULE_METADATA } from '@nestjs/common/constants';
 import { ApiModule } from '@/app/api/api.module';
 import { WorkerModule } from '@/app/worker/worker.module';
+import { DependencyMonitorModule } from '@/app/worker/operations/dependency-monitor.module';
 import { WorkerEventConsumersModule } from '@/app/worker/composition/worker-event-consumers.module';
 import { AccountsEventHandlersModule } from '@/modules/accounts/accounts-event-handlers.module';
 import { AssetsEventHandlersModule } from '@/modules/assets/assets-event-handlers.module';
@@ -41,6 +42,11 @@ describe('Process composition', () => {
 
     expect(imports).toContain(OutboxDispatcherModule);
     expect(imports).toContain(NotificationsWorkerModule);
+  });
+
+  it('registers the dependency monitor only in the worker root', () => {
+    expect(importsOf(WorkerModule)).toContain(DependencyMonitorModule);
+    expect(importsOf(ApiModule)).not.toContain(DependencyMonitorModule);
   });
 
   it('keeps the outbox writer free of dispatcher and registry activation', () => {

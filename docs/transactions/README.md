@@ -47,6 +47,7 @@ O módulo atual cobre criação, listagem, busca por id, atualização, confirma
 - [Transactions can be deleted](./decisions/transactions-can-be-deleted.md)
 - [Private bucket and Presigned URLs](./decisions/private-bucket-and-presigned-urls.md)
 - [Attachment limits and types](./decisions/attachment-limits-and-types.md)
+- [Amount and volume limits](./decisions/amount-and-volume-limits.md)
 
 ### Referência
 

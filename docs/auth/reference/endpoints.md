@@ -27,3 +27,11 @@ related:
 | `POST`   | `/auth/password/change`                  | `JwtAuthGuard + PasswordChangeCostGuard` | Confirma e altera a senha local, revogando todas as sessões |
 | `GET`    | `/auth/providers/link/google`            | `JwtAuthGuard + GoogleLinkInitAuthGuard` | Inicia vínculo Google                                       |
 | `GET`    | `/auth/providers/link/google/callback`   | `GoogleLinkAuthGuard`                    | Callback do vínculo Google                                  |
+
+Conta `PENDING_EMAIL_VERIFICATION` só acessa `GET /auth/sessions`,
+`DELETE /auth/sessions/:jti`, `POST /auth/logout`,
+`POST /auth/email-verification/resend` e
+`GET /auth/email-verification/resend/status` (além dos endpoints públicos).
+`/auth/providers/link/email`, `/auth/providers/link/google`,
+`/auth/password/change` e `/auth/password/change/status` retornam
+`403 EMAIL_VERIFICATION_REQUIRED` para conta pendente.

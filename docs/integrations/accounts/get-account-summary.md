@@ -67,4 +67,5 @@ Os parâmetros `includeArchived` e `includeExcludedFromTotal` alteram apenas o c
 |---:|---|
 | `200` | Summary retornado |
 | `400` | Query inválida |
+| `422` | `AGGREGATE_AMOUNT_OUT_OF_RANGE`: soma das contas fora da faixa de inteiro seguro |
 | `401` | Sessão ausente ou inválida |

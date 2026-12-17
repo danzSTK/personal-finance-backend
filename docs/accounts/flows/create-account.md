@@ -15,6 +15,8 @@ Cria uma account para o usuário autenticado.
 
 ## Fluxo Atual
 
+0. `initialBalanceCents`, quando informado, deve ficar entre `0` e `100_000_000_000` (DTO `400 VALIDATION_ERROR`; domínio `400 INVALID_ACCOUNT`).
+
 1. Controller recebe `CreateAccountDto` (campos legados `color` e `icon` não existem no DTO e são rejeitados com `400 VALIDATION_ERROR`).
 2. `userId` vem de `@CurrentUser()`.
 3. Para `template.type=institutional`, consulta o ID e confirma que o template persistido é institucional e ativo.

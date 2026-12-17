@@ -5,7 +5,7 @@ import { HashedPassword } from '../value-objects/hashed-password.value-object';
 
 export class CredentialsAuthProvider extends AuthProvider {
   protected validate(): void {
-    if (!this.props.passwordHash) {
+    if (this.props.passwordHash === null) {
       throw new BadRequestException('Password hash is required');
     }
 
@@ -15,7 +15,11 @@ export class CredentialsAuthProvider extends AuthProvider {
   }
 
   get passwordHash(): HashedPassword {
-    return this.props.passwordHash!;
+    if (!this.props.passwordHash) {
+      throw new Error('Credentials password hash was not loaded; use a repository method that loads credentials');
+    }
+
+    return this.props.passwordHash;
   }
 
   changePasswordHash(passwordHash: HashedPassword, changedAt: Date): void {

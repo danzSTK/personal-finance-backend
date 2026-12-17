@@ -26,6 +26,7 @@ PATCH /categories/:id/unarchive
 | Status | Código / Quando |
 |---:|---|
 | `204` | Categoria desarquivada |
+| `400` | `:id` não é um UUID válido (`BAD_REQUEST`); a rota não consulta o banco. |
 | `401` | Sessão ausente ou inválida |
 | `404` | `CATEGORY_NOT_FOUND` (categoria não encontrada) ou `CATEGORY_PARENT_NOT_FOUND` (pai da subcategoria não encontrado/gerenciável) |
 | `409` | `CATEGORY_NOT_MANAGEABLE`, `CATEGORY_PARENT_ARCHIVED` ou `CATEGORY_NAME_ALREADY_EXISTS` |

@@ -7,6 +7,8 @@ related:
   - ../events/README.md
   - ../notifications/README.md
   - ../deploy.md
+  - ./dependency-monitor-and-poller-backoff.md
+  - ../observability/flows/runbook-dependency-down.md
 ---
 
 # Worker Operations
@@ -26,6 +28,10 @@ npm run health:worker
 O health one-shot retorna `0` somente quando PostgreSQL, Redis de cache, Redis BullMQ e o heartbeat da instância estão disponíveis. Ele não registra processors, handlers ou timers periódicos.
 
 As dependências são verificadas em paralelo e cada operação possui timeout de 2 segundos. Assim, uma conexão silenciosamente bloqueada torna o worker `unhealthy` antes do timeout de 10 segundos configurado no Docker.
+
+## Dependências Indisponíveis
+
+O monitor de dependências do worker alerta uma vez na queda e uma vez na volta de PostgreSQL, Redis de cache e Redis do BullMQ, e os pollers pulam ciclos enquanto o PostgreSQL está fora, com backoff até `WORKER_POLLER_BACKOFF_MAX_MS` e log apenas na transição. Detalhes em [Monitor de dependências e backoff dos pollers](./dependency-monitor-and-poller-backoff.md); atendimento em [Runbook "Alerta: dependência fora"](../observability/flows/runbook-dependency-down.md). Falha de boot (PostgreSQL inalcançável após `POSTGRES_CONNECT_RETRY_ATTEMPTS` tentativas) registra `BOOTSTRAP_FAILED` e encerra o processo com código `1`.
 
 ## Heartbeat
 
@@ -84,6 +90,7 @@ Não registre `recipient_email`, `template_params`, tokens ou secrets em logs e 
 
 ## Alertas Mínimos
 
+- alerta `CRITICAL` `worker:dependency:*` sem o `RESOLVED` correspondente;
 - heartbeat ausente por mais de dois TTLs;
 - crescimento contínuo de `PENDING`/`FAILED` na outbox;
 - qualquer aumento de mensagens `DEAD`;

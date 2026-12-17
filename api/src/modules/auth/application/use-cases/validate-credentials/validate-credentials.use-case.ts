@@ -2,20 +2,21 @@ import { Injectable } from '@nestjs/common';
 import { UserStatus } from '@/common/models/enums';
 import { IHashService } from '@/common/models/interfaces';
 import { User } from '@/modules/users/domain/entities/user.entity';
-import { FindUserByEmailUseCase } from '@/modules/users/application/use-cases/find-by-user-email/find-user-by-email.use-case';
+import { IUserRepository } from '@/modules/users/domain/repositories/user.respository.interface';
+import { Email } from '@/common/domain/value-objects/email.value-object';
 import { type ValidateCredentialsUseCaseDto } from './validate-credentials.dto';
 
 @Injectable()
 export class ValidateCredentialsUseCase {
   constructor(
-    private readonly findUserByEmailUseCase: FindUserByEmailUseCase,
+    private readonly userRepository: IUserRepository,
     private readonly hashService: IHashService,
   ) {}
 
   async execute(data: ValidateCredentialsUseCaseDto): Promise<User | null> {
     const { email, password } = data;
 
-    const user = await this.findUserByEmailUseCase.execute(email);
+    const user = await this.userRepository.findCredentialsByEmail(Email.create(email));
 
     if (!user) {
       return null;

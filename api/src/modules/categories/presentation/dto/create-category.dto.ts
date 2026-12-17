@@ -4,6 +4,7 @@ import {
   CATEGORY_DISPLAY_NAME_MAX_LENGTH,
   CATEGORY_DISPLAY_NAME_MIN_LENGTH,
   CATEGORY_ICON_KEY_MAX_LENGTH,
+  CATEGORY_SORT_ORDER_MAX,
   CATEGORY_SORT_ORDER_MIN,
 } from '@/common/models/constants';
 import { CategoryType, ColorToken, IconKey } from '@/common/models/enums';
@@ -21,6 +22,7 @@ import {
   IsString,
   IsUUID,
   Length,
+  Max,
   MaxLength,
   Min,
   ValidateIf,
@@ -96,5 +98,6 @@ export class CreateCategoryDto {
   @Type(() => Number)
   @IsInt()
   @Min(CATEGORY_SORT_ORDER_MIN)
+  @Max(CATEGORY_SORT_ORDER_MAX)
   sortOrder?: number;
 }

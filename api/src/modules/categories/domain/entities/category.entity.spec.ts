@@ -1,3 +1,4 @@
+import { CATEGORY_SORT_ORDER_MAX } from '@/common/models/constants';
 import { CategoryType, ColorToken, IconKey } from '@/common/models/enums';
 import { Category } from '@/modules/categories/domain/entities/category.entity';
 import { CategoryNotManageableError, InvalidCategoryError } from '@/modules/categories/domain/errors';
@@ -101,6 +102,27 @@ describe('Category', () => {
           categoryId,
         ),
       ).toThrow(InvalidCategoryError);
+    });
+  });
+
+  describe('sortOrder bounds', () => {
+    const createWithSortOrder = (sortOrder: number) =>
+      Category.create({ userId, displayName: 'Alimentação', type: CategoryType.EXPENSE, sortOrder }, categoryId);
+
+    it('accepts 0 and the PostgreSQL integer maximum on create and changeSortOrder', () => {
+      expect(createWithSortOrder(0).sortOrder).toBe(0);
+      expect(createWithSortOrder(CATEGORY_SORT_ORDER_MAX).sortOrder).toBe(CATEGORY_SORT_ORDER_MAX);
+
+      const category = createWithSortOrder(1);
+      category.changeSortOrder(CATEGORY_SORT_ORDER_MAX);
+      expect(category.sortOrder).toBe(CATEGORY_SORT_ORDER_MAX);
+    });
+
+    it('rejects values above the PostgreSQL integer maximum, negatives and non-integers', () => {
+      expect(() => createWithSortOrder(2 ** 31)).toThrow(InvalidCategoryError);
+      expect(() => createWithSortOrder(-1)).toThrow(InvalidCategoryError);
+      expect(() => createWithSortOrder(1.5)).toThrow(InvalidCategoryError);
+      expect(() => createWithSortOrder(1).changeSortOrder(2 ** 31)).toThrow(InvalidCategoryError);
     });
   });
 

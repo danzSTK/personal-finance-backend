@@ -9,6 +9,7 @@ import { NestExpressApplication } from '@nestjs/platform-express';
 import { createValidationException } from '@/common/validation';
 import { ProcessRoles } from '@/common/models/constants/process-role.constants';
 import { assertProcessRole } from '@/app/shared/assert-process-role';
+import { failBootstrap } from '@/app/shared/bootstrap-failure';
 import { REQUEST_ID_HEADER } from '@/shared/observability/constants/observability.constants';
 import { Logger } from 'nestjs-pino';
 
@@ -16,6 +17,8 @@ async function bootstrap() {
   assertProcessRole(ProcessRoles.API);
   const app = await NestFactory.create<NestExpressApplication>(ApiModule, {
     bufferLogs: true,
+    // Sem isso o Nest encerra o processo por conta própria e o BOOTSTRAP_FAILED nunca é registrado.
+    abortOnError: false,
   });
   app.useLogger(app.get(Logger));
   app.enableShutdownHooks();
@@ -82,4 +85,4 @@ async function bootstrap() {
 
   await app.listen(process.env.PORT ?? 3000);
 }
-void bootstrap();
+bootstrap().catch((error: unknown) => failBootstrap(error, ProcessRoles.API));

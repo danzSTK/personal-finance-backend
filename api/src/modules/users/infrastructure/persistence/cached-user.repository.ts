@@ -7,7 +7,6 @@ import { User } from '@/modules/users/domain/entities/user.entity';
 import { AuthProviderFactory } from '@/modules/users/domain/factories/auth-provider.factory';
 import { IUserRepository } from '@/modules/users/domain/repositories/user.respository.interface';
 import { Email } from '@/common/domain/value-objects/email.value-object';
-import { HashedPassword } from '@/modules/users/domain/value-objects/hashed-password.value-object';
 import { UserName } from '@/modules/users/domain/value-objects/user-name.value-object';
 import { IUserCacheInvalidator } from '@/modules/users/application/ports/user-cache-invalidator.interface';
 import { Injectable } from '@nestjs/common';
@@ -17,7 +16,6 @@ interface CachedAuthProvider {
   id: string;
   provider: AuthProviderType;
   providerUserId: string;
-  passwordHash: string | null;
   userId: string;
   createdAt: string;
   updatedAt: string;
@@ -49,6 +47,14 @@ export class CachedUserRepository implements IUserRepository {
 
   findByIdForUpdate(id: string, options: Required<IRepositoryOptions>): Promise<User | null> {
     return this.userRepository.findByIdForUpdate(id, options);
+  }
+
+  findByIdWithCredentialsForUpdate(id: string, options: Required<IRepositoryOptions>): Promise<User | null> {
+    return this.userRepository.findByIdWithCredentialsForUpdate(id, options);
+  }
+
+  findCredentialsByEmail(email: Email, options?: IRepositoryOptions): Promise<User | null> {
+    return this.userRepository.findCredentialsByEmail(email, options);
   }
 
   findCredentialVersionById(id: string, options?: IRepositoryOptions): Promise<number | null> {
@@ -243,7 +249,6 @@ export class CachedUserRepository implements IUserRepository {
         id: ap.id,
         provider: ap.provider,
         providerUserId: ap.providerUserId,
-        passwordHash: ap.passwordHash?.value ?? null,
         userId: ap.userId,
         createdAt: ap.createdAt.toISOString(),
         updatedAt: ap.updatedAt.toISOString(),
@@ -270,7 +275,6 @@ export class CachedUserRepository implements IUserRepository {
             {
               provider: ap.provider,
               providerUserId: ap.providerUserId,
-              passwordHash: ap.passwordHash ? HashedPassword.createFromHash(ap.passwordHash) : null,
               userId: ap.userId,
               createdAt: new Date(ap.createdAt),
               updatedAt: new Date(ap.updatedAt),

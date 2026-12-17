@@ -466,6 +466,10 @@ Cada documento de template deve declarar com precisão:
   uso único dentro de `template_params`. A documentação deve deixar isso
   explícito; uma spec separada decidirá criptografia, referência indireta ou
   outra proteção antes da produção.
+  Atualização (issue #182): a decisão foi tomada na spec
+  [`email-params-encryption`](../../email-params-encryption/specs/design.md)
+  (criptografia em repouso + descarte terminal); o texto acima registra o
+  contexto original.
 
 ## Observabilidade
 

@@ -69,7 +69,7 @@ As regras desta spec consolidam:
   - se `delta > 0`, a transaction criada tem `direction = INCREASE` e `amountCents = delta`;
   - se `delta < 0`, a transaction criada tem `direction = DECREASE` e `amountCents = |delta|`;
   - se `delta === 0`, nenhuma transaction deve ser criada e o sistema deve retornar erro `BALANCE_ADJUSTMENT_NO_DIFFERENCE` (`409 Conflict`).
-- Se `|delta|` exceder `TRANSACTION_AMOUNT_CENTS_MAX` (`Number.MAX_SAFE_INTEGER`), a operação deve falhar com `INVALID_TRANSACTION` (`400 Bad Request`).
+- Se `|delta|` exceder `TRANSACTION_AMOUNT_CENTS_MAX` (`100_000_000_000` desde a issue #188; ver [amount-limits](../../amount-limits/specs/design.md)), a operação deve falhar com `INVALID_TRANSACTION` (`400 Bad Request`).
 
 ### Forma da Transaction Criada
 

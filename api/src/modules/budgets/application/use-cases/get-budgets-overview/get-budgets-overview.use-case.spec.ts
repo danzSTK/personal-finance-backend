@@ -3,12 +3,12 @@ import { RESPONSE_OBJECT_TYPES } from '@/common/models/constants';
 import { ColorToken, IconKey } from '@/common/models/enums';
 import { GetBudgetsOverviewUseCase } from '@/modules/budgets/application/use-cases/get-budgets-overview/get-budgets-overview.use-case';
 import { BudgetPacingStatus, BudgetPeriodType } from '@/modules/budgets/domain/enums';
-import { InvalidBudgetError } from '@/modules/budgets/domain/errors';
 import {
   BudgetOverviewRow,
   CategoryMonthlyConsumptionRow,
   IBudgetOverviewQueryRepository,
 } from '@/modules/budgets/domain/repositories';
+import { AggregateAmountOutOfRangeError } from '@/shared/application';
 import { Test, TestingModule } from '@nestjs/testing';
 
 describe('GetBudgetsOverviewUseCase', () => {
@@ -551,7 +551,7 @@ describe('GetBudgetsOverviewUseCase', () => {
   });
 
   describe('safe integer bounds (BigInt arithmetic)', () => {
-    it('throws InvalidBudgetError when two independent top-level envelopes sum beyond Number.MAX_SAFE_INTEGER', async () => {
+    it('throws AggregateAmountOutOfRangeError when two independent top-level envelopes sum beyond Number.MAX_SAFE_INTEGER', async () => {
       overviewQueryRepository.listBudgetsWithCategoriesByMonth.mockResolvedValue([
         buildRow({
           budgetId: 'b-alim',
@@ -567,10 +567,12 @@ describe('GetBudgetsOverviewUseCase', () => {
         }),
       ]);
 
-      await expect(useCase.execute({ userId, timezone: 'America/Sao_Paulo', now })).rejects.toThrow(InvalidBudgetError);
+      await expect(useCase.execute({ userId, timezone: 'America/Sao_Paulo', now })).rejects.toThrow(
+        AggregateAmountOutOfRangeError,
+      );
     });
 
-    it('throws InvalidBudgetError on committedTotalCents overflow and safeToSpendCents underflow in CURRENT period', async () => {
+    it('throws AggregateAmountOutOfRangeError on committedTotalCents overflow and safeToSpendCents underflow in CURRENT period', async () => {
       overviewQueryRepository.listBudgetsWithCategoriesByMonth.mockResolvedValue([
         buildRow({
           budgetId: 'b-alim',
@@ -588,7 +590,7 @@ describe('GetBudgetsOverviewUseCase', () => {
       });
 
       await expect(useCase.execute({ userId, timezone: 'America/Sao_Paulo', now })).rejects.toThrow(
-        'committedTotalCents exceeded safe integer range.',
+        AggregateAmountOutOfRangeError,
       );
 
       overviewQueryRepository.getOperationalCashSnapshot.mockResolvedValue({
@@ -599,11 +601,11 @@ describe('GetBudgetsOverviewUseCase', () => {
       });
 
       await expect(useCase.execute({ userId, timezone: 'America/Sao_Paulo', now })).rejects.toThrow(
-        'safeToSpendCents exceeded safe integer range.',
+        AggregateAmountOutOfRangeError,
       );
     });
 
-    it('throws InvalidBudgetError on PAST summary consumption overflow and keeps exact netVarianceCents near bounds', async () => {
+    it('throws AggregateAmountOutOfRangeError on PAST summary consumption overflow and keeps exact netVarianceCents near bounds', async () => {
       overviewQueryRepository.listBudgetsWithCategoriesByMonth.mockResolvedValue([
         buildRow({
           budgetId: 'b-alim',
@@ -645,7 +647,7 @@ describe('GetBudgetsOverviewUseCase', () => {
           yearMonth: '2026-11',
           now,
         }),
-      ).rejects.toThrow(InvalidBudgetError);
+      ).rejects.toThrow(AggregateAmountOutOfRangeError);
 
       overviewQueryRepository.listBudgetsWithCategoriesByMonth.mockResolvedValue([
         buildRow({
@@ -678,7 +680,7 @@ describe('GetBudgetsOverviewUseCase', () => {
       });
     });
 
-    it('throws InvalidBudgetError on plannedOutflowCents overflow in FUTURE period', async () => {
+    it('throws AggregateAmountOutOfRangeError on plannedOutflowCents overflow in FUTURE period', async () => {
       overviewQueryRepository.listBudgetsWithCategoriesByMonth.mockResolvedValue([
         buildRow({
           budgetId: 'b-alim',
@@ -700,10 +702,10 @@ describe('GetBudgetsOverviewUseCase', () => {
           yearMonth: '2027-01',
           now,
         }),
-      ).rejects.toThrow('plannedOutflowCents exceeded safe integer range.');
+      ).rejects.toThrow(AggregateAmountOutOfRangeError);
     });
 
-    it('throws InvalidBudgetError when subtree consumption aggregation overflows Number.MAX_SAFE_INTEGER', async () => {
+    it('throws AggregateAmountOutOfRangeError when subtree consumption aggregation overflows Number.MAX_SAFE_INTEGER', async () => {
       overviewQueryRepository.listBudgetsWithCategoriesByMonth.mockResolvedValue([
         buildRow({
           budgetId: 'b-alim',
@@ -730,7 +732,7 @@ describe('GetBudgetsOverviewUseCase', () => {
       ]);
 
       await expect(useCase.execute({ userId, timezone: 'America/Sao_Paulo', now })).rejects.toThrow(
-        'spentEffectiveCents exceeded safe integer range.',
+        AggregateAmountOutOfRangeError,
       );
     });
   });

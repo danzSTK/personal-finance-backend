@@ -6,7 +6,7 @@ import {
   ValidateMoveParentForBudgetsResult,
 } from '@/modules/budgets/application/ports';
 import { BudgetOrmEntity } from '@/modules/budgets/infrastructure/persistence/model/budget-orm.entity';
-import { toSafeCents } from '@/modules/budgets/infrastructure/utils/safe-cents.util';
+import { toSafeCents } from '@/common/utils/safe-cents.util';
 import { Injectable } from '@nestjs/common';
 
 interface CountRow {
@@ -115,7 +115,7 @@ export class BudgetCategoryLifecycleAdapter extends BudgetCategoryLifecyclePort 
             b_source."year_month" AS "year_month",
             b_parent."category_id" AS "parent_category_id",
             b_parent."limit_cents" AS "parent_limit_cents",
-            (COALESCE(SUM(b_child."limit_cents"), 0) + b_source."limit_cents")::bigint AS "projected_children_sum_cents"
+            (COALESCE(SUM(b_child."limit_cents"), 0) + b_source."limit_cents"::numeric)::text AS "projected_children_sum_cents"
           FROM "budgets" b_source
           INNER JOIN "budgets" b_parent
             ON b_parent."user_id" = $1
@@ -132,7 +132,7 @@ export class BudgetCategoryLifecycleAdapter extends BudgetCategoryLifecyclePort 
           WHERE b_source."user_id" = $1
             AND b_source."category_id" = $2
           GROUP BY b_source."year_month", b_parent."category_id", b_parent."limit_cents", b_source."limit_cents"
-          HAVING (COALESCE(SUM(b_child."limit_cents"), 0) + b_source."limit_cents") > b_parent."limit_cents"
+          HAVING (COALESCE(SUM(b_child."limit_cents"), 0) + b_source."limit_cents"::numeric) > b_parent."limit_cents"::numeric
           ORDER BY b_source."year_month" ASC
         `,
         [userId, sourceCategoryId, targetParentId],
@@ -153,7 +153,7 @@ export class BudgetCategoryLifecycleAdapter extends BudgetCategoryLifecyclePort 
             b_source."year_month" AS "year_month",
             $3::uuid AS "parent_category_id",
             b_source."limit_cents" AS "parent_limit_cents",
-            COALESCE(SUM(b_child."limit_cents"), 0)::bigint AS "projected_children_sum_cents"
+            COALESCE(SUM(b_child."limit_cents"), 0)::text AS "projected_children_sum_cents"
           FROM "budgets" b_source
           INNER JOIN "categories" c_child
             ON c_child."user_id" = $1
@@ -166,7 +166,7 @@ export class BudgetCategoryLifecycleAdapter extends BudgetCategoryLifecyclePort 
           WHERE b_source."user_id" = $1
             AND b_source."category_id" = $2
           GROUP BY b_source."year_month", b_source."limit_cents"
-          HAVING COALESCE(SUM(b_child."limit_cents"), 0) > b_source."limit_cents"
+          HAVING COALESCE(SUM(b_child."limit_cents"), 0) > b_source."limit_cents"::numeric
           ORDER BY b_source."year_month" ASC
         `,
         [userId, sourceCategoryId, targetCategoryId],
@@ -211,7 +211,7 @@ export class BudgetCategoryLifecycleAdapter extends BudgetCategoryLifecyclePort 
           b_parent."year_month" AS "year_month",
           b_parent."category_id" AS "parent_category_id",
           b_parent."limit_cents" AS "parent_limit_cents",
-          (COALESCE(SUM(b_child."limit_cents"), 0) + b_moved."limit_cents")::bigint AS "projected_children_sum_cents"
+          (COALESCE(SUM(b_child."limit_cents"), 0) + b_moved."limit_cents"::numeric)::text AS "projected_children_sum_cents"
         FROM "budgets" b_moved
         INNER JOIN "budgets" b_parent
           ON b_parent."user_id" = $1
@@ -228,7 +228,7 @@ export class BudgetCategoryLifecycleAdapter extends BudgetCategoryLifecyclePort 
         WHERE b_moved."user_id" = $1
           AND b_moved."category_id" = $2
         GROUP BY b_parent."year_month", b_parent."category_id", b_parent."limit_cents", b_moved."limit_cents"
-        HAVING (COALESCE(SUM(b_child."limit_cents"), 0) + b_moved."limit_cents") > b_parent."limit_cents"
+        HAVING (COALESCE(SUM(b_child."limit_cents"), 0) + b_moved."limit_cents"::numeric) > b_parent."limit_cents"::numeric
         ORDER BY b_parent."year_month" ASC
       `,
       [userId, categoryId, newParentId],

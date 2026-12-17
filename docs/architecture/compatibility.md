@@ -6,6 +6,7 @@ related:
   - ../database/schema.md
   - ../database/migration-rollout.md
   - ../platform/ci-cd/README.md
+  - ../specs/notifications/email-params-encryption/specs/design.md
 ---
 
 # Compatibilidade De Migrations
@@ -63,6 +64,8 @@ release em que ele foi introduzido.
 | `DB-COMPAT-002` | colunas físicas `accounts.color`/`icon` `nullable` para rollback da `v0.2.0` (Fase 1 na `v0.3.0`; Fase 2 na `v0.4.0`) | `v0.2.0` (issue #91)  | Aposentada na `v0.4.0` (`1789400000000-ContractAccountsDropLegacyVisualColumns`)         | `RETIRED`   |
 | `DB-COMPAT-003` | `POSTGRES_SSL` para migração Amazon RDS → PostgreSQL auto-hospedado no Compose               | `v0.2.0`              | Aposentada na `v0.3.0` (`v0.1.3` fora de `previous.env`)                                | `RETIRED`   |
 | `DB-COMPAT-004` | `users.timezone` (`DEFAULT 'America/Sao_Paulo'`) + `CHK_users_timezone_format` `NOT VALID` e fallback de cache Redis `users:id:*` | issue `#159` (PR #161) | Validação posterior (`VALIDATE CONSTRAINT`) em migration/transação separada + remoção de fallback após saída de code N de `previous.env` | `EXPAND_ACTIVE` |
+| `DB-COMPAT-005` | dual-read de `email_messages.template_params` sensível (envelope `enc:v1:` ou valor legado em claro); a API sempre grava cifrado (sem flag, DEC-005) | issue `#182` (R1 da spec `email-params-encryption`) | Remover a leitura em claro em R2 quando não houver mensagem não terminal com valor em claro e R1 for o mínimo de rollback (gate SQL na seção do contrato) | `EXPAND_ACTIVE` |
+| `DB-COMPAT-006` | leitura tolerante de `email_messages.template_params.first_name` no envio: valor fora da allowlist vira `cliente` em vez de `FAILED_PERMANENT` | issue `#180` | Remover `parseForDelivery` quando não houver `email_messages` não terminal criada antes do release da #180 e o release da #180 for o mínimo de rollback (gate SQL na seção do contrato) | `EXPAND_ACTIVE` |
 
 ### DB-COMPAT-001 - Default legado de `email_verification_challenges.origin` (`RETIRED` na `v0.3.0`)
 
@@ -161,6 +164,8 @@ DROP COLUMN IF EXISTS "icon";
 | code `N+1` antes da migration `1789300000000` | não | `UserOrmEntity` mapeia `users.timezone`; deploy executa a migration de expand antes de ativar code `N+1` |
 | code `N+1` depois da migration `1789300000000` | sim | banco possui `users.timezone` + `CHK_users_timezone_format` (`NOT VALID`) e `CachedUserRepository` aplica fallback `DEFAULT_USER_TIMEZONE` para cache legado |
 
+> Nota (Issue `#173`): o cache de perfil passou a usar a chave versionada `users:v2:id:*` e a chave `users:id:*` deixou de ser lida. O fallback de `timezone` em `CachedUserRepository` permanece apenas como defesa; o gate abaixo sobre expiração de payloads legados `users:id:*` fica automaticamente satisfeito para code `N+1`.
+
 **Gate objetivo para validação da constraint (próxima fase — Contract parcial de banco).**
 - Confirmar rollout concluído da migration `1789300000000-AddUserTimezoneAndBudgets.ts` e ausência de linhas inválidas em `users`:
   ```sql
@@ -179,6 +184,78 @@ VALIDATE CONSTRAINT "CHK_users_timezone_format";
 
 - O `VALIDATE CONSTRAINT` adquire lock `SHARE UPDATE EXCLUSIVE` (não bloqueia leituras `SELECT` nem escritas `INSERT`/`UPDATE`/`DELETE` em `users`) e promove `convalidated = true` em `pg_constraint`.
 - Ao executar essa migration incremental (e após expiração do rollback de code `N`), atualizar `docs/database/schema.md` removendo a indicação `NOT VALID` de `CHK_users_timezone_format` e atualizar este registro para `RETIRED`.
+
+### DB-COMPAT-005 - Dual-read de `email_messages.template_params` sensível: envelope cifrado ou valor legado em claro (`EXPAND_ACTIVE`)
+
+**Contexto.** Issue `#182`. `email-verification:v1` persistia `verification_url` (link com o token bruto) em claro em `email_messages.template_params`. A spec [`email-params-encryption`](../specs/notifications/email-params-encryption/specs/requirements.md) passa a persistir parâmetros sensíveis como envelope `enc:v1:<keyId>:<iv>:<tag>:<ciphertext>` (AES-256-GCM) e a descartá-los ao entrar em estado terminal. Não há mudança de schema: a coluna continua `jsonb`, mas muda o formato persistido de um valor dentro dela, o que exige shim de rollout.
+
+**Expand (R1 — release que introduz a spec).**
+- O worker (`SendEmailMessageUseCase`) aceita envelope cifrado e valor legado em claro (dual-read) para todo parâmetro sensível do template.
+- Transições terminais (`markSent`, `markFailedPermanent`, `cancel`) removem os parâmetros sensíveis de `template_params` na mesma escrita.
+- A migration de dados `1789500000000-ScrubTerminalEmailMessageVerificationUrl` (R1) remove `verification_url` de linhas já terminais. Não altera schema nem mensagens não terminais; seu `down` é no-op documentado (dado descartado por segurança).
+- A API sempre grava envelopes; não há flag de escrita nem flip (DEC-005 da spec). `EMAIL_TEMPLATE_PARAMS_ENCRYPTION_KEY` é obrigatória em API e worker (boot falha sem chave válida), então a chave precisa estar nos env files dos dois processos antes do deploy (pré-requisito no `danfy-infra`).
+
+| Combinação                                                     | Compatível? | Motivo/ordem                                                                                                                     |
+| -------------------------------------------------------------- | ----------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| code N (anterior a R1) antes da migration de limpeza           | sim         | baseline: lê valor em claro                                                                                                      |
+| code N depois da migration de limpeza                          | sim         | a migration só remove valores de linhas terminais, que code N não lê                                                             |
+| code N com envelopes no banco                                  | parcial     | possível na sobreposição de deploy (API N+1 grava envelope enquanto um worker N ainda consome): o worker N enviaria o e-mail de verificação com link quebrado, recuperável por reenvio (risco aceito, DEC-005). **Rollback para imagem anterior a R1 quebra mensagens cifradas ainda pendentes** |
+| code N+1 (R1) antes da migration                               | sim         | não há mudança de schema; o dual-read funciona sem a limpeza                                                                     |
+| code N+1 (R1) depois da migration                              | sim         | estado alvo                                                                                                                      |
+| code N+1 (R1) sem `EMAIL_TEMPLATE_PARAMS_ENCRYPTION_KEY`       | não         | API e worker falham no boot; a chave deve estar nos env files antes do deploy                                                    |
+| code N+1 (R1) com chave                                        | sim         | a API grava envelope e o worker decifra; lê também valores legados em claro                                                     |
+
+**Ordem de deploy.** (1) `danfy-infra` injeta as variáveis `EMAIL_TEMPLATE_PARAMS_ENCRYPTION_*` nos env files de API e worker (valor de produção no Bitwarden Secrets Manager, projeto `Danfy Production`); (2) deploy de R1 (migration de limpeza e worker com dual-read; a API já grava cifrado). Não há flip. R1 passa a ser o mínimo de rollback de imagem assim que houver mensagens cifradas pendentes; mensagens legadas em claro criadas por uma API anterior durante a sobreposição continuam sendo lidas pelo dual-read.
+
+**Ordem de rotação de chave.** Primeiro o worker recebe `_KEY`/`_KEY_ID` novos e `_PREVIOUS_KEY`/`_PREVIOUS_KEY_ID` com a chave antiga (ids distintos); só depois a API passa a escrever com a chave nova. Nunca a API antes do worker: envelope com `keyId` desconhecido pelo worker falha na decifragem e a falha é permanente (`FAILED_PERMANENT`, sem retry). A chave anterior só sai quando não houver mensagem não terminal cifrada com ela.
+
+**Gate objetivo de remoção (R2 — contract).** Remover a leitura em claro somente quando **ambas** as condições forem comprovadas:
+
+1. não existe mensagem não terminal com valor sensível em claro:
+   ```sql
+   SELECT COUNT(*) FROM "email_messages"
+   WHERE "status" NOT IN ('SENT', 'FAILED_PERMANENT', 'CANCELED')
+     AND "template_params" ? 'verification_url'
+     AND "template_params" ->> 'verification_url' NOT LIKE 'enc:v1:%';
+   -- esperado: 0
+   ```
+2. R1 é a versão mínima de rollback (code N anterior a R1 saiu de `previous.env`).
+
+**Limpeza exata do contract (R2).** Antes de remover o ramo legado, reexecutar a limpeza de `verification_url` em linhas terminais: workers de code N ativos durante a janela de deploy podem ter marcado linhas como terminais sem descartar o valor, e a migration `1789500000000-ScrubTerminalEmailMessageVerificationUrl` já foi aplicada e não roda de novo. Verificar o volume antes:
+
+```sql
+SELECT COUNT(*) FROM "email_messages"
+WHERE "status" IN ('SENT', 'FAILED_PERMANENT', 'CANCELED')
+  AND "template_params" ? 'verification_url';
+-- esperado: 0 após a limpeza
+```
+
+Se a contagem for maior que 0, executar a limpeza (`UPDATE "email_messages" SET "template_params" = "template_params" - 'verification_url' WHERE ...` com o mesmo predicado) em lotes se o volume for grande, em migration nova de dados (nunca editando a migration aplicada). Depois, remover do `SendEmailMessageUseCase` o ramo que usa valor sensível em claro (a partir de então, valor sensível sem envelope válido falha com `EMAIL_TEMPLATE_PARAMS_DECRYPTION_FAILED`), remover os testes do ramo legado, atualizar `docs/notifications/email-templates/email-verification.md` e `docs/database/schema.md` e marcar este registro como `RETIRED` com a versão de remoção. Ausência de evidência mantém o contrato ativo.
+
+### DB-COMPAT-006 - Leitura tolerante de `first_name` em `email_messages.template_params` (`EXPAND_ACTIVE`)
+
+**Contexto.** A issue `#180` restringiu `first_name` (2 a 50 caracteres, letras Unicode, espaço, hífen e apóstrofo) no cadastro, no domínio e no contrato dos templates. O envio (`SendEmailMessageUseCase`) relê `email_messages.template_params` já persistidos e os valida contra o mesmo contrato. Intenções em voo criadas por code N (antes da `#180`) podem trazer `first_name` fora da regra: parte local do e-mail (`john.doe`), nome legado com dígitos ou acima de 50 caracteres. Sem tolerância, o schema estrito levaria a `FAILED_PERMANENT` e o usuário perderia o link de verificação.
+
+**Mecanismo (sem migration).** A allowlist é estrita só na **criação** (`EmailTemplateContractRegistry.validate`/`parse`, usados pelos 4 `Create*EmailMessageUseCase`). No **envio**, `EmailTemplateContractRegistry.parseForDelivery` substitui um `first_name` string fora da regra por `EMAIL_GREETING_FALLBACK_NAME` (`cliente`) antes de aplicar o mesmo schema; os demais campos continuam estritos. Vale para os 4 templates V1.
+
+| Combinação | Compatível? | Motivo/ordem |
+| --- | --- | --- |
+| code N antes do deploy da `#180` | sim | baseline: criação e envio sem allowlist |
+| code N depois do deploy da `#180` (rollback) | sim | nenhuma mudança de schema/dados; intenções criadas pela `#180` têm `first_name` válido ou `cliente` |
+| code N+1 (`#180`) enviando intenção criada por code N | sim | `parseForDelivery` normaliza `first_name` para `cliente` em vez de falhar |
+| code N+1 (`#180`) criando intenção | sim | criação estrita; nome legado já cai em `cliente` antes da validação |
+
+**Gate objetivo de remoção.**
+1. Não há intenção pendente criada por code N:
+   ```sql
+   SELECT COUNT(*) FROM "email_messages"
+   WHERE "status" NOT IN ('SENT', 'FAILED_PERMANENT', 'CANCELED')
+     AND "created_at" < '<instante do deploy da #180>';
+   -- esperado: 0
+   ```
+2. O release da `#180` é a versão mínima de rollback (code N sai de `previous.env`).
+
+**Limpeza exata do contract.** Remover `parseForDelivery` e `normalizeStoredFirstName` do registry, voltar `SendEmailMessageUseCase` a `parse`, remover os testes de leitura tolerante, atualizar `docs/notifications/email-templates/template-model.md` e marcar este registro como `RETIRED` com a versão de remoção. Ausência de evidência mantém o contrato ativo.
 
 ## Registro De Novos Contratos
 

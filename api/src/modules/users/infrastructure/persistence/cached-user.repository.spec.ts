@@ -1,17 +1,24 @@
 import { Email } from '@/common/domain/value-objects/email.value-object';
 import { DEFAULT_USER_TIMEZONE } from '@/common/models/constants';
-import { UserStatus } from '@/common/models/enums';
+import { AuthProviderType, UserStatus } from '@/common/models/enums';
 import { CacheKeys } from '@/common/utils/cache-keys.factory';
 import { RedisService } from '@/database/redis/redis.service';
 import { IUserCacheInvalidator } from '@/modules/users/application/ports/user-cache-invalidator.interface';
 import { User } from '@/modules/users/domain/entities/user.entity';
+import { AuthProviderFactory } from '@/modules/users/domain/factories/auth-provider.factory';
+import { HashedPassword } from '@/modules/users/domain/value-objects/hashed-password.value-object';
 import { CachedUserRepository } from '@/modules/users/infrastructure/persistence/cached-user.repository';
 import { UserRepository } from '@/modules/users/infrastructure/persistence/user.repository';
 import { EntityManager } from 'typeorm';
 
 describe('CachedUserRepository', () => {
   const userId = '7959495d-7c8a-451d-b308-da032c20e615';
-  let userRepository: jest.Mocked<Pick<UserRepository, 'findById' | 'save' | 'markChangelogSeen'>>;
+  let userRepository: jest.Mocked<
+    Pick<
+      UserRepository,
+      'findById' | 'save' | 'markChangelogSeen' | 'findCredentialsByEmail' | 'findByIdWithCredentialsForUpdate'
+    >
+  >;
   let cache: jest.Mocked<Pick<RedisService, 'get' | 'set' | 'del'>>;
   let cacheInvalidator: jest.Mocked<IUserCacheInvalidator>;
   let repository: CachedUserRepository;
@@ -22,6 +29,8 @@ describe('CachedUserRepository', () => {
       findById: jest.fn(),
       save: jest.fn(),
       markChangelogSeen: jest.fn(),
+      findCredentialsByEmail: jest.fn(),
+      findByIdWithCredentialsForUpdate: jest.fn(),
     };
     cache = {
       get: jest.fn(),
@@ -177,6 +186,102 @@ describe('CachedUserRepository', () => {
       }),
       expect.any(Number),
     );
+  });
+
+  describe('password hash isolation', () => {
+    const now = new Date('2026-08-01T10:00:00.000Z');
+    const bcryptHash = '$2b$10$abcdefghijklmnopqrstuuABCDEFGHIJKLMNOPQRSTUVWXYZ01234';
+
+    const buildUser = (passwordHash: HashedPassword | undefined) =>
+      User.reconstitute(
+        {
+          email: Email.reconstitute('user@example.com'),
+          userName: null,
+          firstName: null,
+          lastName: null,
+          status: UserStatus.ACTIVE,
+          avatarAssetId: null,
+          timezone: DEFAULT_USER_TIMEZONE,
+          credentialVersion: 1,
+          lastChangelogSeenAt: null,
+          createdAt: now,
+          updatedAt: now,
+          authProviders: [
+            AuthProviderFactory.create(
+              {
+                provider: AuthProviderType.EMAIL,
+                providerUserId: 'user@example.com',
+                passwordHash,
+                userId,
+                createdAt: now,
+                updatedAt: now,
+              },
+              '0d3cf4c1-5df6-4ef8-a5b9-3a42d5d4d4b9',
+            ),
+          ],
+        },
+        userId,
+      );
+
+    it('never writes a password hash to the cache even when the loaded user carries one', async () => {
+      cache.get.mockResolvedValue(null);
+      userRepository.findById.mockResolvedValue(buildUser(HashedPassword.reconstitute(bcryptHash)));
+
+      await repository.findById(userId);
+
+      expect(cache.set).toHaveBeenCalledTimes(1);
+      const [, payload] = cache.set.mock.calls[0];
+      expect(JSON.stringify(payload)).not.toContain('passwordHash');
+      expect(JSON.stringify(payload)).not.toContain(bcryptHash);
+    });
+
+    it('hydrates cached providers as "hash not loaded" and ignores a legacy passwordHash field', async () => {
+      cache.get.mockResolvedValue({
+        id: userId,
+        email: 'user@example.com',
+        userName: null,
+        firstName: null,
+        lastName: null,
+        status: UserStatus.ACTIVE,
+        createdAt: now.toISOString(),
+        updatedAt: now.toISOString(),
+        authProviders: [
+          {
+            id: '0d3cf4c1-5df6-4ef8-a5b9-3a42d5d4d4b9',
+            provider: AuthProviderType.EMAIL,
+            providerUserId: 'user@example.com',
+            passwordHash: bcryptHash,
+            userId,
+            createdAt: now.toISOString(),
+            updatedAt: now.toISOString(),
+          },
+        ],
+      });
+
+      const result = await repository.findById(userId);
+      const provider = result?.authProviders[0];
+
+      expect(provider?.isPasswordHashLoaded()).toBe(false);
+    });
+
+    it('reads credentials directly from the database without touching the cache', async () => {
+      const email = Email.reconstitute('user@example.com');
+      const manager = {} as EntityManager;
+      const user = buildUser(HashedPassword.reconstitute(bcryptHash));
+      userRepository.findCredentialsByEmail.mockResolvedValue(user);
+      userRepository.findByIdWithCredentialsForUpdate.mockResolvedValue(user);
+
+      await expect(repository.findCredentialsByEmail(email)).resolves.toBe(user);
+      await expect(repository.findByIdWithCredentialsForUpdate(userId, { manager })).resolves.toBe(user);
+
+      expect(userRepository.findByIdWithCredentialsForUpdate).toHaveBeenCalledWith(userId, { manager });
+      expect(cache.get).not.toHaveBeenCalled();
+      expect(cache.set).not.toHaveBeenCalled();
+    });
+
+    it('uses a versioned user key so entries written with the legacy payload are never read', () => {
+      expect(CacheKeys.users.byId(userId)).not.toBe(`users:id:${userId}`);
+    });
   });
 
   describe('markChangelogSeen', () => {

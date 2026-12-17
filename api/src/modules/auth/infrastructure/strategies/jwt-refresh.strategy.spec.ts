@@ -1,5 +1,4 @@
 import { UserStatus } from '@/common/models/enums';
-import { ISessionRepository } from '@/modules/auth/domain/repositories/session.repository.interface';
 import { JwtRefreshStrategy } from '@/modules/auth/infrastructure/strategies/jwt-refresh.strategy';
 import { JwtPayloadDto } from '@/modules/auth/presentation/dto/jwt-payload.dto';
 import { IUserRepository } from '@/modules/users/domain/repositories/user.respository.interface';
@@ -9,9 +8,11 @@ import { randomUUID } from 'node:crypto';
 describe('JwtRefreshStrategy', () => {
   const userId = randomUUID();
   const jti = randomUUID();
+  const familyId = randomUUID();
   const payload: JwtPayloadDto = {
     sub: userId,
     jti,
+    fid: familyId,
     email: 'user@example.com',
     status: UserStatus.ACTIVE,
     credentialVersion: 2,
@@ -20,11 +21,6 @@ describe('JwtRefreshStrategy', () => {
   let userRepository: jest.Mocked<IUserRepository>;
 
   beforeEach(() => {
-    const sessionRepository = {
-      getSession: jest.fn().mockResolvedValue({
-        browser: 'Browser',
-      }),
-    } as unknown as ISessionRepository;
     userRepository = {
       findCredentialVersionById: jest.fn().mockResolvedValue(2),
     } as unknown as jest.Mocked<IUserRepository>;
@@ -36,7 +32,6 @@ describe('JwtRefreshStrategy', () => {
         refreshExpiresIn: '7d',
         issuer: 'https://api.example.com',
       },
-      sessionRepository,
       userRepository,
     );
   });
@@ -46,7 +41,22 @@ describe('JwtRefreshStrategy', () => {
       await expect(strategy.validate(payload)).resolves.toEqual({
         id: userId,
         oldRefreshTokenJti: jti,
+        familyId,
       });
+    });
+
+    it('reports a token issued before families as legacy', async () => {
+      await expect(strategy.validate({ ...payload, fid: undefined })).resolves.toEqual({
+        id: userId,
+        oldRefreshTokenJti: jti,
+        familyId: null,
+      });
+    });
+
+    it('rejects a refresh token without jti', async () => {
+      await expect(
+        strategy.validate({ ...payload, jti: undefined } as unknown as JwtPayloadDto),
+      ).rejects.toBeInstanceOf(UnauthorizedException);
     });
 
     it('rejects a refresh token issued before the password change', async () => {

@@ -3,7 +3,11 @@ import {
   AccountBalanceQueryPort,
   GetAccountCurrentBalanceInput,
 } from '@/modules/accounts/application/ports/account-balance-query.port';
-import { IAccountBalanceRepository } from '@/modules/accounts/domain/repositories/account-balance.repository.interface';
+import {
+  AccountVolume,
+  GetAccountVolumesInput,
+  IAccountBalanceRepository,
+} from '@/modules/accounts/domain/repositories/account-balance.repository.interface';
 import { Injectable } from '@nestjs/common';
 
 @Injectable()
@@ -23,5 +27,9 @@ export class AccountBalanceQueryAdapter implements AccountBalanceQueryPort {
     );
 
     return summary ? summary.currentCents : null;
+  }
+
+  getAccountVolumes(input: GetAccountVolumesInput, options?: IRepositoryOptions): Promise<AccountVolume[]> {
+    return this.accountBalanceRepository.getVolumes(input, options);
   }
 }

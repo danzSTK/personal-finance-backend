@@ -1,3 +1,4 @@
+import { TRANSACTION_AMOUNT_CENTS_MAX } from '@/common/models/constants';
 import { TransactionDirection, TransactionStatus, TransactionType } from '@/common/models/enums';
 import { DateOnlyString, toDateOnly } from '@/common/utils/date-only';
 import { Transaction } from '@/modules/transactions/domain/entities/transaction.entity';
@@ -31,6 +32,76 @@ describe('Transaction', () => {
   it('rejects zero or negative amount cents', () => {
     expect(() => createTransaction({ amountCents: 0 })).toThrow(InvalidTransactionError);
     expect(() => createTransaction({ amountCents: -1 })).toThrow(InvalidTransactionError);
+  });
+
+  it('accepts amount cents exactly at the per-transaction cap and rejects one cent above it', () => {
+    expect(createTransaction({ amountCents: TRANSACTION_AMOUNT_CENTS_MAX }).amountCents).toBe(
+      TRANSACTION_AMOUNT_CENTS_MAX,
+    );
+    expect(() => createTransaction({ amountCents: TRANSACTION_AMOUNT_CENTS_MAX + 1 })).toThrow(InvalidTransactionError);
+    expect(() => createTransaction({ amountCents: Number.MAX_SAFE_INTEGER })).toThrow(InvalidTransactionError);
+  });
+
+  describe('legacy row above the amount cap', () => {
+    const legacyAmountCents = TRANSACTION_AMOUNT_CENTS_MAX * 10;
+    const buildLegacy = (status = TransactionStatus.PENDING): Transaction =>
+      Transaction.reconstitute(
+        {
+          userId,
+          accountId,
+          destinationAccountId: null,
+          categoryId,
+          type: TransactionType.EXPENSE,
+          status,
+          amountCents: legacyAmountCents,
+          date: toDateOnly('2026-06-23'),
+          effectiveAt: null,
+          description: 'Legado',
+          direction: null,
+          deletedAt: null,
+          createdAt: new Date('2026-06-23T12:00:00.000Z'),
+          updatedAt: new Date('2026-06-23T12:00:00.000Z'),
+        },
+        transactionId,
+      );
+
+    it('allows editing other fields without revalidating the unchanged amount', () => {
+      const legacy = buildLegacy();
+
+      legacy.applyPatch({ description: 'Nova descrição', amountCents: legacyAmountCents });
+
+      expect(legacy.description).toBe('Nova descrição');
+      expect(legacy.amountCents).toBe(legacyAmountCents);
+    });
+
+    it('allows confirming with a patch that does not change the amount', () => {
+      const legacy = buildLegacy();
+
+      legacy.confirm({ description: 'Confirmada' });
+
+      expect(legacy.status).toBe(TransactionStatus.EFFECTIVE);
+      expect(legacy.amountCents).toBe(legacyAmountCents);
+    });
+
+    it('rejects setting a different amount above the cap and accepts reducing it to the cap', () => {
+      const legacy = buildLegacy();
+
+      expect(() => legacy.applyPatch({ amountCents: TRANSACTION_AMOUNT_CENTS_MAX + 1 })).toThrow(
+        InvalidTransactionError,
+      );
+      expect(legacy.amountCents).toBe(legacyAmountCents);
+
+      legacy.applyPatch({ amountCents: TRANSACTION_AMOUNT_CENTS_MAX });
+      expect(legacy.amountCents).toBe(TRANSACTION_AMOUNT_CENTS_MAX);
+    });
+
+    it('still rejects setting the amount above the cap on a regular row', () => {
+      const regular = createTransaction();
+
+      expect(() => regular.applyPatch({ amountCents: TRANSACTION_AMOUNT_CENTS_MAX + 1 })).toThrow(
+        InvalidTransactionError,
+      );
+    });
   });
 
   it('requires destination account only for transfers', () => {

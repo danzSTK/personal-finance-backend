@@ -11,6 +11,7 @@ import { OutboxDispatcherModule } from '@/shared/outbox';
 import { Module } from '@nestjs/common';
 import { OutboxRehydratorsModule } from './composition/outbox-rehydrators.module';
 import { WorkerEventConsumersModule } from './composition/worker-event-consumers.module';
+import { DependencyMonitorModule } from './operations/dependency-monitor.module';
 import { WorkerOperationsModule } from './operations/worker-operations.module';
 
 @Module({
@@ -28,6 +29,7 @@ import { WorkerOperationsModule } from './operations/worker-operations.module';
     NotificationsWorkerModule,
     TransactionsWorkerModule,
     WorkerOperationsModule,
+    DependencyMonitorModule,
   ],
 })
 export class WorkerModule {}

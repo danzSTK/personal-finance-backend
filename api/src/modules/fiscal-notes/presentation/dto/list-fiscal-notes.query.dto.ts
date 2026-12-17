@@ -7,6 +7,7 @@ import {
   FISCAL_NOTE_LIST_DEFAULT_PAGE,
   FISCAL_NOTE_LIST_DEFAULT_SORT,
   FISCAL_NOTE_LIST_MAX_LIMIT,
+  FISCAL_NOTE_LIST_MAX_PAGE,
   FISCAL_NOTE_LIST_SEARCH_MAX_LENGTH,
   FISCAL_NOTE_LIST_SORT_VALUES,
   FISCAL_NOTE_UF_REGEX,
@@ -144,11 +145,13 @@ export class ListFiscalNotesQueryDto {
     example: FISCAL_NOTE_LIST_DEFAULT_PAGE,
     default: FISCAL_NOTE_LIST_DEFAULT_PAGE,
     minimum: 1,
-    description: 'Número da página (>= 1)',
+    maximum: FISCAL_NOTE_LIST_MAX_PAGE,
+    description: `Número da página (1..${FISCAL_NOTE_LIST_MAX_PAGE})`,
   })
   @Transform(toOptionalNumberQueryParam)
   @IsInt()
   @Min(1)
+  @Max(FISCAL_NOTE_LIST_MAX_PAGE)
   @IsOptional()
   page?: number;
 

@@ -34,6 +34,35 @@ const makeEmailMessage = (): EmailMessage =>
     'email-message-1',
   );
 
+const ENVELOPE = 'enc:v1:k1:aXY:dGFn:Y2lwaGVy';
+
+const makeVerificationMessage = (verificationUrl: string = ENVELOPE): EmailMessage =>
+  EmailMessage.create(
+    {
+      type: EmailMessageType.EMAIL_VERIFICATION,
+      recipientEmail: 'daniel@example.com',
+      recipientName: 'Daniel',
+      provider: null,
+      templateKey: EmailTemplateKey.EMAIL_VERIFICATION,
+      templateVersion: EmailTemplateVersion.V1,
+      templateParams: {
+        first_name: 'Daniel',
+        verification_url: verificationUrl,
+        expires_in_minutes: 15,
+        support_url: 'https://danfy.com/suporte',
+      },
+      idempotencyKey: 'email:verification:challenge:challenge-1',
+      providerMessageId: null,
+      lastErrorCode: null,
+      lastErrorMessage: null,
+      processingAt: null,
+      sentAt: null,
+      failedAt: null,
+      deliverBefore: null,
+    },
+    'email-message-2',
+  );
+
 describe('EmailMessage', () => {
   beforeEach(() => {
     jest.clearAllMocks();
@@ -137,6 +166,58 @@ describe('EmailMessage', () => {
       emailMessage.markSent('brevo', 'brevo-message-1');
 
       expect(() => emailMessage.cancel()).toThrow(InvalidEmailMessageError);
+    });
+  });
+
+  describe('sensitive template params', () => {
+    const expectedWithoutSensitive = {
+      first_name: 'Daniel',
+      expires_in_minutes: 15,
+      support_url: 'https://danfy.com/suporte',
+    };
+
+    it.each([
+      ['sent', (message: EmailMessage) => message.markSent('brevo', 'provider-1')],
+      ['failed permanently', (message: EmailMessage) => message.markFailed('MAIL_INVALID_PAYLOAD', 'Invalid.', false)],
+      ['canceled', (message: EmailMessage) => message.cancel('CODE', 'Canceled.')],
+    ])('discards the verification url when the message is %s', (_label, transition) => {
+      const message = makeVerificationMessage();
+      message.markProcessing();
+
+      transition(message);
+
+      expect(message.isTerminal).toBe(true);
+      expect(message.templateParams).toEqual(expectedWithoutSensitive);
+    });
+
+    it('keeps the verification url while the failure is retryable', () => {
+      const message = makeVerificationMessage();
+      message.markProcessing();
+
+      message.markFailed('MAIL_PROVIDER_TIMEOUT', 'Provider timeout.', true);
+
+      expect(message.status).toBe(EmailMessageStatus.FAILED_RETRYABLE);
+      expect(message.templateParams).toHaveProperty('verification_url', ENVELOPE);
+    });
+
+    it('does not mutate the params object received on construction', () => {
+      const message = makeVerificationMessage();
+      const before = message.templateParams;
+
+      message.markProcessing();
+      message.markSent('brevo', null);
+
+      expect(before).toHaveProperty('verification_url', ENVELOPE);
+    });
+
+    it('leaves templates without sensitive params untouched', () => {
+      const message = makeEmailMessage();
+      const params = { ...message.templateParams };
+
+      message.markProcessing();
+      message.markSent('brevo', null);
+
+      expect(message.templateParams).toEqual(params);
     });
   });
 });

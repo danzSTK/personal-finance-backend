@@ -156,6 +156,7 @@ DELETE /budgets/7f9c2b8a-9c5b-4a34-9d5e-2e3f6c9d1b4a
 | `400` | `INVALID_BUDGET` | `POST`, `PATCH` | Violação de invariante de domínio em `Budget`. | `null` |
 | `404` | `BUDGET_CATEGORY_NOT_FOUND` | `POST`, `PATCH` | `categoryId` não existe ou pertence a outro usuário. | `null` |
 | `404` | `BUDGET_NOT_FOUND` | `PATCH`, `DELETE` | Orçamento não existe ou pertence a outro usuário (proteção anti-IDOR). | `null` |
+| `422` | `AGGREGATE_AMOUNT_OUT_OF_RANGE` | `POST`, `PATCH` | Soma dos limites das subcategorias fora da faixa de inteiro seguro. | `null` |
 | `409` | `BUDGET_ALREADY_EXISTS` | `POST` | Já existe orçamento para `(userId, categoryId, yearMonth)`. | `null` |
 | `409` | `BUDGET_CATEGORY_INELIGIBLE` | `POST`, `PATCH` | Categoria não é `EXPENSE` gerenciável (`INCOME`, `INVESTMENT`, `TRANSFER`, `ADJUSTMENT` ou `isSystem = true`). | `null` |
 | `409` | `BUDGET_CATEGORY_ARCHIVED` | `POST`, `PATCH` | Categoria vinculada está arquivada (`isArchived = true`). | `null` |

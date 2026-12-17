@@ -43,8 +43,9 @@ Para documentação de consumo HTTP, use [Integração Auth](../integrations/aut
 
 - [Usar cookies HttpOnly](./decisions/use-http-only-cookies.md)
 - [Refresh token stateful no Redis](./decisions/stateful-refresh-token-in-redis.md)
+- [Detecção de replay de refresh token](./decisions/refresh-token-replay-detection.md)
 - [Não vincular providers automaticamente](./decisions/no-automatic-provider-link.md)
-- [State Redis no link Google](./decisions/google-link-state-in-redis.md)
+- [State e PKCE do OAuth Google ligados ao navegador](./decisions/google-link-state-in-redis.md)
 - [Limite UTF-8 de senhas locais](./decisions/limit-local-passwords-by-utf8-bytes.md)
 
 ### Alteração de senha

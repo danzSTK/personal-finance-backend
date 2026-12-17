@@ -199,7 +199,7 @@ export interface IOperationalAlertNotifier {
 
 ### 6.1 `AppExceptionFilter`
 - Apenas quando `errorResponse.statusCode === 500 && errorResponse.code === 'INTERNAL_SERVER_ERROR'`:
-  - Normaliza rota: usa `request.route?.path` (com `request.baseUrl`) quando disponível; caso contrário, extrai apenas o pathname de `request.originalUrl ?? request.url` sem query string e truncado a 120 chars.
+  - Normaliza rota: usa `request.route?.path` (com `request.baseUrl`) quando disponível; caso contrário, usa a constante `UNMATCHED_ROUTE` (supera o pathname sanitizado original; ver `docs/specs/platform/http-client-error-handling/specs/design.md`).
   - Emite log estruturado `error` com `{ event: 'UNHANDLED_HTTP_EXCEPTION', method, route, statusCode: 500, errorCode: 'INTERNAL_SERVER_ERROR', requestId, err }` (sem `req.body`).
   - Dispara `this.operationalAlertService?.notify({ alertKey: \`api:http-500:${request.method}:${normalizedRoute}\`, event: 'UNHANDLED_HTTP_EXCEPTION', severity: 'CRITICAL', title: 'Erro interno inesperado na API (500)', summary: \`${request.method} ${normalizedRoute} falhou com erro inesperado.\`, metadata: { method: request.method, route: normalizedRoute, statusCode: 500 } })`.
 

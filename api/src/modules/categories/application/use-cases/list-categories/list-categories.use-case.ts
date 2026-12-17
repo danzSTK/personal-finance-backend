@@ -2,6 +2,7 @@ import {
   CATEGORY_LIST_DEFAULT_LIMIT,
   CATEGORY_LIST_DEFAULT_PAGE,
   CATEGORY_LIST_MAX_LIMIT,
+  CATEGORY_LIST_MAX_PAGE,
 } from '@/common/models/constants';
 import {
   ListCategoriesUseCaseInput,
@@ -24,8 +25,8 @@ export class ListCategoriesUseCase {
     const page = data.page ?? CATEGORY_LIST_DEFAULT_PAGE;
     const limit = data.limit ?? CATEGORY_LIST_DEFAULT_LIMIT;
 
-    if (!Number.isInteger(page) || page < 1) {
-      throw new CategoryInvalidListQueryError('Page must be a positive integer.');
+    if (!Number.isInteger(page) || page < 1 || page > CATEGORY_LIST_MAX_PAGE) {
+      throw new CategoryInvalidListQueryError(`Page must be between 1 and ${CATEGORY_LIST_MAX_PAGE}.`);
     }
 
     if (!Number.isInteger(limit) || limit < 1 || limit > CATEGORY_LIST_MAX_LIMIT) {

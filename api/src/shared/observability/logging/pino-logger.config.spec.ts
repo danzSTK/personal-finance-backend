@@ -110,7 +110,7 @@ describe('pino-logger.config', () => {
       expect(
         customLogLevel(
           { url: `${HEALTH_ROUTE_PREFIX}/readiness` } as IncomingMessage,
-          { statusCode: 503 } as ServerResponse,
+          { statusCode: 500 } as ServerResponse,
         ),
       ).toBe(PinoLogLevels.ERROR);
       expect(
@@ -119,6 +119,30 @@ describe('pino-logger.config', () => {
           { statusCode: 200 } as ServerResponse,
           new Error('boom'),
         ),
+      ).toBe(PinoLogLevels.ERROR);
+    });
+
+    it('logs an unavailable readiness (503) as warn, not error', () => {
+      expect(
+        customLogLevel(
+          { url: `${HEALTH_ROUTE_PREFIX}/readiness` } as IncomingMessage,
+          { statusCode: 503 } as ServerResponse,
+        ),
+      ).toBe(PinoLogLevels.WARN);
+    });
+
+    it('logs 503 as warn and keeps other 5xx and thrown errors as error', () => {
+      expect(customLogLevel({ url: '/accounts' } as IncomingMessage, { statusCode: 503 } as ServerResponse)).toBe(
+        PinoLogLevels.WARN,
+      );
+      expect(customLogLevel({ url: '/accounts' } as IncomingMessage, { statusCode: 500 } as ServerResponse)).toBe(
+        PinoLogLevels.ERROR,
+      );
+      expect(customLogLevel({ url: '/accounts' } as IncomingMessage, { statusCode: 502 } as ServerResponse)).toBe(
+        PinoLogLevels.ERROR,
+      );
+      expect(
+        customLogLevel({ url: '/accounts' } as IncomingMessage, { statusCode: 503 } as ServerResponse, new Error('x')),
       ).toBe(PinoLogLevels.ERROR);
     });
 

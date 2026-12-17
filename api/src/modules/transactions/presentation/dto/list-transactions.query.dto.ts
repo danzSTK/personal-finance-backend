@@ -4,6 +4,7 @@ import {
   TRANSACTION_LIST_DEFAULT_PAGE,
   TRANSACTION_LIST_DEFAULT_SORT,
   TRANSACTION_LIST_MAX_LIMIT,
+  TRANSACTION_LIST_MAX_PAGE,
   TRANSACTION_LIST_SORT_VALUES,
 } from '@/common/models/constants';
 import type { TransactionListSort } from '@/common/models/constants';
@@ -56,10 +57,16 @@ export class ListTransactionsQueryDto {
   @IsOptional()
   dateTo?: DateOnlyString;
 
-  @ApiPropertyOptional({ example: TRANSACTION_LIST_DEFAULT_PAGE, default: TRANSACTION_LIST_DEFAULT_PAGE })
+  @ApiPropertyOptional({
+    example: TRANSACTION_LIST_DEFAULT_PAGE,
+    default: TRANSACTION_LIST_DEFAULT_PAGE,
+    minimum: 1,
+    maximum: TRANSACTION_LIST_MAX_PAGE,
+  })
   @Type(() => Number)
   @IsInt()
   @Min(1)
+  @Max(TRANSACTION_LIST_MAX_PAGE)
   @IsOptional()
   page?: number;
 

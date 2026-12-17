@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/unbound-method */
 import { ColorToken, IconKey } from '@/common/models/enums';
+import { AggregateAmountOutOfRangeError } from '@/shared/application';
 import { BudgetOverviewQueryRepository } from '@/modules/budgets/infrastructure/persistence/budget-overview-query.repository';
 import type { DataSource, EntityManager } from 'typeorm';
 
@@ -136,7 +137,7 @@ describe('BudgetOverviewQueryRepository', () => {
       ]);
 
       await expect(repository.listBudgetsWithCategoriesByMonth(userId, '2026-12')).rejects.toThrow(
-        'exceeded safe integer range',
+        AggregateAmountOutOfRangeError,
       );
     });
   });

@@ -2,7 +2,7 @@
 area: operations
 type: runbook
 status: current
-last_reviewed: 2026-11-30
+last_reviewed: 2026-12-15
 related:
   - ./platform/ci-cd/README.md
   - ./platform/workers/README.md
@@ -67,6 +67,8 @@ NGINX (host) — porta 80 → redireciona para HTTPS
 > **Nota:** O NGINX roda diretamente no host (não em container). API, worker, PostgreSQL e os dois Redis rodam em containers na rede interna (`app-network`). A porta do PostgreSQL não é exposta no host; o serviço é acessado internamente pelo hostname `postgres` com `POSTGRES_SSL=false`. A persistência do banco reside no volume nomeado `app_postgresdata`. A API é publicada pelo proxy da Cloudflare e encaminhada ao NGINX com o modo SSL/TLS `Full (strict)`. O Redis de BullMQ deve ficar separado do Redis de cache/sessões para evitar eviction de chaves de jobs.
 
 > Em produção, o Compose é gerenciado pelo executor em `/opt/danfy/backend/compose.production.yml`. O arquivo versionado `docker-compose.dev.yml` adiciona build local e portas de desenvolvimento e não deve participar do deploy.
+
+> **Publicação de portas e senha do BullMQ (Compose versionado):** o `docker-compose.yml` publica no host apenas a API, e somente em `127.0.0.1:3000` (acesso externo via NGINX/Cloudflare); o Redis de BullMQ não publica porta. O `docker-compose.dev.yml` publica PostgreSQL, Redis e Redis do BullMQ apenas em `127.0.0.1`. A CI falha se o Compose renderizado tiver porta publicada fora de loopback (`.github/compose/check-published-ports.sh`). `BULLMQ_REDIS_PASSWORD` é obrigatória: o Compose aborta se estiver ausente ou vazia e, com `NODE_ENV=production`, a aplicação também recusa iniciar sem ela. O Redis de BullMQ inicia sem `sh -c` para que o entrypoint da imagem rebaixe o processo ao usuário `redis`. A orquestração de produção (`compose.production.yml`, no `danfy-infra`) deve seguir as mesmas regras.
 
 ---
 
@@ -161,6 +163,7 @@ REDIS_PASSWORD=senha_forte_redis
 # Redis dedicado para BullMQ
 BULLMQ_REDIS_HOST=bullmq-redis
 BULLMQ_REDIS_PORT=6379
+# obrigatória em produção (não vazia); o Compose também a lê por interpolação
 BULLMQ_REDIS_PASSWORD=senha_forte_bullmq
 BULLMQ_REDIS_DB=0
 BULLMQ_PREFIX=personal-finance
@@ -197,6 +200,13 @@ BREVO_TEMPLATE_WELCOME_EMAIL_V1_ID=1
 BREVO_TEMPLATE_EMAIL_VERIFICATION_V1_ID=2
 BREVO_TEMPLATE_PASSWORD_CHANGED_V1_ID=3
 BREVO_TEMPLATE_PASSWORD_CHANGE_BLOCKED_V1_ID=4
+
+# Cifragem em repouso dos parâmetros sensíveis de e-mail (API e worker)
+# Obrigatória nos dois processos; o boot falha sem a chave. O valor vem do
+# Bitwarden Secrets Manager (projeto 'Danfy Production', segredo
+# EMAIL_TEMPLATE_PARAMS_ENCRYPTION_KEY), injetado pelo danfy-infra ANTES do deploy.
+EMAIL_TEMPLATE_PARAMS_ENCRYPTION_KEY=<base64 de 32 bytes>
+EMAIL_TEMPLATE_PARAMS_ENCRYPTION_KEY_ID=k1
 
 # Cloudflare R2
 R2_ENDPOINT=...
@@ -271,16 +281,32 @@ O NGINX deve ser configurado para:
 
 ### Headers obrigatórios
 
-A aplicação utiliza um módulo de **session tracking** que captura metadados das requisições (IP real do cliente, User-Agent, geolocalização). Para que isso funcione corretamente atrás do proxy, o NGINX **deve** repassar os seguintes headers para a API:
+A aplicação usa o IP do cliente em dois lugares: como **chave do rate limit** (`AuthThrottlerGuard`, incluindo login e cadastro) e no **session tracking** (IP e geolocalização da sessão). Em produção ela roda com `app.set('trust proxy', 1)`: o Express confia em **exatamente um** proxy e `request.ip` passa a ser a **última** entrada de `X-Forwarded-For`, isto é, o endereço que o proxy imediatamente à frente da API viu como origem da conexão.
+
+Consequência: o NGINX que fala com a API precisa garantir que a última entrada de `X-Forwarded-For` seja o IP real do cliente. Ele deve **sobrescrever** o header, nunca repassar o que recebeu.
 
 ```nginx
 proxy_set_header Host              $host;
 proxy_set_header X-Real-IP         $remote_addr;
-proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+proxy_set_header X-Forwarded-For   $remote_addr;
 proxy_set_header X-Forwarded-Proto $scheme;
 ```
 
-> Sem esses headers, a aplicação receberá o IP interno do container (`127.0.0.1`) em vez do IP real do cliente, o que quebrará o rastreamento de sessão e a geolocalização.
+Isso só entrega o IP do cliente se `$remote_addr` **for** o IP do cliente:
+
+- **NGINX na borda (sem CDN ou outro proxy à frente):** `$remote_addr` já é o cliente e o snippet acima basta.
+- **CDN ou outro proxy à frente do NGINX (ex.: Cloudflare):** `$remote_addr` é o IP do proxy de borda. Sem correção, todos os clientes que passam pelo mesmo ponto de presença compartilham o mesmo bucket de rate limit, e a sessão registra o IP e a geolocalização da borda. Restaure o IP original com o módulo `real_ip` **antes** do `proxy_set_header`, confiando somente nas faixas oficiais publicadas pelo provedor e no header em que ele envia o IP do cliente:
+
+```nginx
+# Um set_real_ip_from por faixa oficial do CDN (IPv4 e IPv6). Nunca use 0.0.0.0/0.
+set_real_ip_from <faixa-oficial-do-cdn>;
+real_ip_header   <header-do-cdn-com-o-ip-do-cliente>;   # ex.: CF-Connecting-IP na Cloudflare
+real_ip_recursive off;
+```
+
+Com `real_ip`, `$remote_addr` passa a ser o cliente e o `proxy_set_header X-Forwarded-For $remote_addr;` acima entrega o valor correto para a API. `$proxy_add_x_forwarded_for` também funcionaria nesse caso, porque anexa `$remote_addr` por último, mas o header recebido do cliente continuaria sendo repassado; prefira sobrescrever.
+
+> **Atenção:** `X-Forwarded-For $proxy_add_x_forwarded_for` **sem** `real_ip` não resolve o problema atrás de um CDN: a última entrada é o IP da borda, não o do cliente. E sem nenhum dos headers a API enxerga o IP do proxy/gateway da rede do container (por exemplo, o gateway da bridge do Docker, na faixa `172.x`), e não o do cliente. Nos dois casos o rate limit deixa de isolar clientes e o rastreamento de sessão e a geolocalização perdem sentido. Se a topologia ganhar ou perder um proxy, `trust proxy` e a configuração de `real_ip` precisam ser revisados juntos. A produção segue este desenho no repositório privado de infraestrutura (`danfy-infra`).
 
 Crie o arquivo de configuração do site (exemplo com nome do domínio):
 
@@ -324,7 +350,7 @@ Nunca armazene a chave privada no Git. Acompanhe a validade do certificado e pla
 
 ## 7. Health Checks
 
-A API expõe dois endpoints de verificação de saúde, **sem autenticação** e excluídos do rate limiting:
+A API expõe dois endpoints de verificação de saúde, **sem autenticação** e excluídos do rate limiting. Ambos continuam públicos de propósito: o CD valida a readiness pela URL pública e o heartbeat externo os chama a cada minuto (o custo é limitado pelo cache da readiness).
 
 ### `GET /health/liveness`
 
@@ -344,30 +370,42 @@ Resposta esperada (`200 OK`):
 
 Verifica se a aplicação está **pronta para receber tráfego**. Checa ativamente:
 
-- Conectividade com o **PostgreSQL** (ping com timeout de 300ms)
+- Conectividade com o **PostgreSQL** (`SELECT 1`, limite de 1 s)
+- Conectividade com o **Redis** (`PING`, limite de 1 s)
 - Uso de **memória heap** da API (limite: 300 MB)
-- Conectividade com o **Redis**
 
 ```bash
 curl https://seu-dominio.com/health/readiness
 ```
 
-Resposta esperada (`200 OK`) quando tudo está saudável:
+Corpo e status (sempre o mesmo formato, sem mensagens de erro, endereços, portas ou credenciais):
 
 ```json
 {
+  "object": "health.readiness",
   "status": "ok",
-  "info": {
-    "postgres": { "status": "up" },
-    "memory_heap": { "status": "up" },
-    "redis": { "status": "up" }
+  "checks": {
+    "postgres": "up",
+    "redis": "up",
+    "memory_heap": "up"
   }
 }
 ```
 
-Se qualquer dependência falhar, o endpoint retorna `503 Service Unavailable` com detalhes do componente que falhou.
+| Situação | Status HTTP | `status` | `checks` |
+| --- | ---: | --- | --- |
+| Todas as verificações passam | `200` | `ok` | todos `up` |
+| Qualquer verificação falha | `503` | `error` | o componente que falhou fica `down`; os demais mantêm o resultado |
 
-> Use o **liveness** para configurar o health check do NGINX ou de um monitor de uptime. Use o **readiness** para diagnosticar problemas de conectividade entre os serviços.
+Semântica:
+
+- O `503` é estável e usa o mesmo corpo do `200`; indisponibilidade da readiness não gera log `UNHANDLED_HTTP_EXCEPTION` nem alerta.
+- O resultado fica em **cache de 5 s** (`HEALTH_READINESS_CACHE_TTL_MS`) e chamadas simultâneas sem cache válido compartilham a mesma verificação; 100 chamadas em 1 s geram no máximo uma verificação real.
+- A rota continua **pública** porque o CD valida a readiness externamente; o heartbeat externo da VM a consulta a cada minuto via `127.0.0.1`. Veja [Inventário de ferramentas](./platform/observability/reference/tooling.md).
+- O liveness não muda.
+- Outras rotas que dependem do PostgreSQL respondem `503 DATABASE_UNAVAILABLE` (com `Retry-After: 5`) quando o banco está indisponível; o [alerta de dependência](./platform/observability/flows/dependency-monitoring.md) vem do worker.
+
+> Use o **liveness** para configurar o health check do NGINX ou de um monitor de uptime. Use o **readiness** para validar o deploy e diagnosticar conectividade entre os serviços; para identificar a causa de uma falha, consulte os logs e o [runbook de dependência fora](./platform/observability/flows/runbook-dependency-down.md).
 
 ### Worker
 

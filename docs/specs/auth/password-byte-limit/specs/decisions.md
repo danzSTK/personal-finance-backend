@@ -47,9 +47,13 @@ Decisão: `compare()` lança o erro específico internamente, mas a
 `LocalStrategy` converte somente esse erro para a mesma resposta `401` usada por
 credenciais inválidas.
 
-Motivo: guards executam antes dos pipes, então o `LoginEmailDto` não é uma
-barreira real. A proteção central evita truncamento e a tradução não cria um
+Motivo: a proteção central evita truncamento e a tradução não cria um
 contrato de autenticação distinguível.
+
+Atualização (issue #174): o `LocalAuthGuard` agora valida o corpo com
+`LoginEmailDto` antes do Passport. Para preservar esta decisão, o
+`LoginEmailDto` não usa `@IsPasswordWithinUtf8ByteLimit()`; o excesso de bytes
+segue até `compare()` e vira o `401` genérico pela `LocalStrategy`.
 
 ## DEC-006 — Sem tratamento legado
 

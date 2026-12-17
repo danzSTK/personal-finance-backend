@@ -1,48 +1,20 @@
 import { ExecutionContext, Injectable, UnauthorizedException } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
-import { Request } from 'express';
-import { randomUUID } from 'node:crypto';
-import { CacheKeys } from '@/common/utils/cache-keys.factory';
-import { RedisService } from '@/database/redis/redis.service';
-import { User } from '@/modules/users/domain/entities/user.entity';
+import { GoogleOAuthRequest } from '@/modules/auth/infrastructure/strategies/google-oauth-request.interface';
 
-interface GoogleLinkInitRequest extends Request {
-  user: User;
-  googleLinkState?: string;
-}
-
-const GOOGLE_LINK_STATE_TTL_MS = 10 * 60 * 1000;
-
+/**
+ * Inicia o vínculo do Google para o usuário autenticado. O `state`, o PKCE e o cookie de
+ * correlação com o navegador são gerados pelo `GoogleOAuthStateStore` da strategy `google-link`.
+ */
 @Injectable()
 export class GoogleLinkInitAuthGuard extends AuthGuard('google-link') {
-  constructor(private readonly redisService: RedisService) {
-    super();
-  }
+  canActivate(context: ExecutionContext) {
+    const request = context.switchToHttp().getRequest<GoogleOAuthRequest>();
 
-  async canActivate(context: ExecutionContext): Promise<boolean> {
-    const request = context.switchToHttp().getRequest<GoogleLinkInitRequest>();
-
-    if (!request.user?.id) {
+    if (!(request.user as { id?: string } | undefined)?.id) {
       throw new UnauthorizedException('Authenticated user not found');
     }
 
-    const state = randomUUID();
-    request.googleLinkState = state;
-
-    await this.redisService.set(CacheKeys.auth.googleLinkState(state), request.user.id, GOOGLE_LINK_STATE_TTL_MS);
-
-    return (await super.canActivate(context)) as boolean;
-  }
-
-  getAuthenticateOptions(context: ExecutionContext): { state: string } {
-    const request = context.switchToHttp().getRequest<GoogleLinkInitRequest>();
-
-    if (!request.googleLinkState) {
-      throw new UnauthorizedException('Google link state not initialized');
-    }
-
-    return {
-      state: request.googleLinkState,
-    };
+    return super.canActivate(context);
   }
 }

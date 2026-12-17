@@ -5,6 +5,7 @@ import {
   CreateTransactionUseCaseInput,
   CreateTransactionUseCaseOutput,
 } from '@/modules/transactions/application/use-cases/create-transaction/create-transaction.dto';
+import { AccountVolumeLimitService } from '@/modules/transactions/application/services/account-volume-limit.service';
 import { TransactionReferenceValidator } from '@/modules/transactions/application/services/transaction-reference-validator.service';
 import { TransactionFactory } from '@/modules/transactions/domain/factories/transaction.factory';
 import { ITransactionRepository } from '@/modules/transactions/domain/repositories/transaction.repository.interface';
@@ -20,6 +21,7 @@ export class CreateTransactionUseCase {
     private readonly transactionRepository: ITransactionRepository,
     private readonly accountBalanceLockPort: AccountBalanceLockPort,
     private readonly transactionReferenceValidator: TransactionReferenceValidator,
+    private readonly accountVolumeLimitService: AccountVolumeLimitService,
   ) {}
 
   async execute(
@@ -65,6 +67,8 @@ export class CreateTransactionUseCase {
       ...data,
       categoryId: references.category.id,
     });
+
+    await this.accountVolumeLimitService.assertWithinLimit({ userId: data.userId, next: transaction }, options);
 
     return this.transactionRepository.save(transaction, options);
   }

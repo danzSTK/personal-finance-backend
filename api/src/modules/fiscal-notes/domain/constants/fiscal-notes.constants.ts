@@ -108,6 +108,8 @@ export type FiscalNoteOperation = (typeof FiscalNoteOperations)[keyof typeof Fis
 export const FISCAL_NOTE_LIST_DEFAULT_PAGE = 1;
 export const FISCAL_NOTE_LIST_DEFAULT_LIMIT = 20;
 export const FISCAL_NOTE_LIST_MAX_LIMIT = 100;
+/** Limite superior de `page`: com `limit` máximo de 100, o `OFFSET` fica em no máximo 999.900, longe do overflow de `bigint`. */
+export const FISCAL_NOTE_LIST_MAX_PAGE = 10_000;
 export const FISCAL_NOTE_LIST_SEARCH_MAX_LENGTH = 120;
 
 export const FiscalNoteListSorts = {

@@ -15,6 +15,8 @@ describe('MarkChangelogSeenUseCase', () => {
     userRepository = {
       findById: jest.fn(),
       findByIdForUpdate: jest.fn(),
+      findByIdWithCredentialsForUpdate: jest.fn(),
+      findCredentialsByEmail: jest.fn(),
       findCredentialVersionById: jest.fn(),
       findByEmail: jest.fn(),
       findByUserName: jest.fn(),

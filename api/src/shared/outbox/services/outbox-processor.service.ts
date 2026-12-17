@@ -1,8 +1,15 @@
 import workerConfig from '@/config/worker.config';
 import { AppEventPublisher } from '@/shared/events';
+import { MonitoredDependencies } from '@/shared/observability/constants/observability.constants';
 import { EventRegistry } from '@/shared/outbox/event-registry';
 import { OutboxMessageOrmEntity } from '@/shared/outbox/persistence/outbox-message-orm.entity';
 import { OutboxMessageRepository } from '@/shared/outbox/persistence/outbox-message.repository';
+import {
+  DEPENDENCY_AVAILABILITY,
+  type IDependencyAvailability,
+} from '@/shared/resilience/dependency-availability.port';
+import { PollerBackoff, WorkerPollerNames } from '@/shared/resilience/poller-backoff';
+import { reportPollerFailure, reportPollerSuccess } from '@/shared/resilience/poller-backoff-reporter';
 import { BeforeApplicationShutdown, Inject, Injectable, Logger } from '@nestjs/common';
 import type { ConfigType } from '@nestjs/config';
 import { EventEmitterReadinessWatcher } from '@nestjs/event-emitter';
@@ -16,6 +23,7 @@ export class OutboxProcessorService implements BeforeApplicationShutdown {
   private isStarted = false;
   private isProcessing = false;
   private isDraining = false;
+  private readonly backoff: PollerBackoff;
 
   constructor(
     private readonly repository: OutboxMessageRepository,
@@ -24,7 +32,11 @@ export class OutboxProcessorService implements BeforeApplicationShutdown {
     private readonly eventEmitterReadiness: EventEmitterReadinessWatcher,
     @Inject(workerConfig.KEY)
     private readonly config: ConfigType<typeof workerConfig>,
-  ) {}
+    @Inject(DEPENDENCY_AVAILABILITY)
+    private readonly dependencies: IDependencyAvailability,
+  ) {
+    this.backoff = new PollerBackoff(this.config.outbox.pollIntervalMs, this.config.pollerBackoffMaxMs);
+  }
 
   async start(): Promise<void> {
     if (this.isStarted || this.isDraining) {
@@ -63,12 +75,18 @@ export class OutboxProcessorService implements BeforeApplicationShutdown {
       return;
     }
 
+    if (!this.dependencies.isAvailable(MonitoredDependencies.POSTGRES) || !this.backoff.canAttempt()) {
+      return;
+    }
+
     this.isProcessing = true;
+    const cycleStartedAt = Date.now();
 
     try {
       await this.processBatch();
+      reportPollerSuccess(this.logger, this.backoff, WorkerPollerNames.OUTBOX);
     } catch (error) {
-      this.logger.error('Error processing outbox messages', error instanceof Error ? error.stack : String(error));
+      reportPollerFailure(this.logger, this.backoff, WorkerPollerNames.OUTBOX, error, cycleStartedAt);
     } finally {
       this.isProcessing = false;
     }

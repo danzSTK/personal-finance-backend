@@ -9,8 +9,8 @@ import { UnarchiveAccountUseCase } from '@/modules/accounts/application/use-case
 import { UpdateAccountUseCase } from '@/modules/accounts/application/use-cases/update-account/update-account.use-case';
 import { UpdateAccountDto } from '@/modules/accounts/presentation/dto/update-account.dto';
 import { User } from '@/modules/users/domain/entities/user.entity';
-import { Body, Controller, Get, HttpCode, HttpStatus, Param, Patch, Post, Query } from '@nestjs/common';
-import { ApiCookieAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { Body, Controller, Get, HttpCode, HttpStatus, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
+import { ApiCookieAuth, ApiOperation, ApiParam, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { AccountResponseDto } from '../dto/account.response.dto';
 import { AccountSummaryResponseDto } from '../dto/account-summary.response.dto';
 import { CreateAccountDto } from '../dto/create-account.dto';
@@ -64,10 +64,11 @@ export class AccountsController {
   @Patch(':id')
   @ApiCookieAuth('accessToken')
   @ApiOperation({ summary: 'Atualizar conta' })
+  @ApiParam({ name: 'id', description: 'ID da conta', format: 'uuid' })
   @ApiResponse({ status: 200, description: 'Conta atualizada com sucesso', type: AccountResponseDto })
   @ApiResponse({
     status: 400,
-    description: 'Body inválido ou regra de domínio inválida',
+    description: 'Parâmetro id inválido (não é UUID), body inválido ou regra de domínio inválida',
     type: PlatformErrorResponseDto,
   })
   @ApiResponse({ status: 401, description: 'Sessão ausente ou inválida', type: PlatformErrorResponseDto })
@@ -75,7 +76,7 @@ export class AccountsController {
   @ApiResponse({ status: 409, description: 'Conta arquivada ou patch vazio', type: PlatformErrorResponseDto })
   async update(
     @CurrentUser() user: User,
-    @Param('id') accountId: string,
+    @Param('id', ParseUUIDPipe) accountId: string,
     @Body() body: UpdateAccountDto,
   ): Promise<AccountResponseDto> {
     const output = await this.updateAccountUseCase.execute({
@@ -136,7 +137,9 @@ export class AccountsController {
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiCookieAuth('accessToken')
   @ApiOperation({ summary: 'Arquivar conta' })
+  @ApiParam({ name: 'id', description: 'ID da conta', format: 'uuid' })
   @ApiResponse({ status: 204, description: 'Conta arquivada com sucesso' })
+  @ApiResponse({ status: 400, description: 'Parâmetro id inválido (não é UUID)', type: PlatformErrorResponseDto })
   @ApiResponse({ status: 401, description: 'Sessão ausente ou inválida', type: PlatformErrorResponseDto })
   @ApiResponse({ status: 404, description: 'Conta não encontrada', type: PlatformErrorResponseDto })
   @ApiResponse({
@@ -144,7 +147,7 @@ export class AccountsController {
     description: 'Conta default, agendada ou última ativa não pode ser arquivada',
     type: PlatformErrorResponseDto,
   })
-  async archive(@CurrentUser() user: User, @Param('id') accountId: string): Promise<void> {
+  async archive(@CurrentUser() user: User, @Param('id', ParseUUIDPipe) accountId: string): Promise<void> {
     await this.archiveAccountUseCase.execute({
       userId: user.id,
       accountId,
@@ -155,11 +158,13 @@ export class AccountsController {
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiCookieAuth('accessToken')
   @ApiOperation({ summary: 'Desarquivar conta' })
+  @ApiParam({ name: 'id', description: 'ID da conta', format: 'uuid' })
   @ApiResponse({ status: 204, description: 'Conta desarquivada com sucesso' })
+  @ApiResponse({ status: 400, description: 'Parâmetro id inválido (não é UUID)', type: PlatformErrorResponseDto })
   @ApiResponse({ status: 401, description: 'Sessão ausente ou inválida', type: PlatformErrorResponseDto })
   @ApiResponse({ status: 404, description: 'Conta não encontrada', type: PlatformErrorResponseDto })
   @ApiResponse({ status: 409, description: 'Conta não está arquivada', type: PlatformErrorResponseDto })
-  async unarchive(@CurrentUser() user: User, @Param('id') accountId: string): Promise<void> {
+  async unarchive(@CurrentUser() user: User, @Param('id', ParseUUIDPipe) accountId: string): Promise<void> {
     await this.unarchiveAccountUseCase.execute({
       userId: user.id,
       accountId,
@@ -172,11 +177,13 @@ export class AccountsController {
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiCookieAuth('accessToken')
   @ApiOperation({ summary: 'Definir conta padrão' })
+  @ApiParam({ name: 'id', description: 'ID da conta', format: 'uuid' })
   @ApiResponse({ status: 204, description: 'Conta padrão atualizada com sucesso' })
+  @ApiResponse({ status: 400, description: 'Parâmetro id inválido (não é UUID)', type: PlatformErrorResponseDto })
   @ApiResponse({ status: 401, description: 'Sessão ausente ou inválida', type: PlatformErrorResponseDto })
   @ApiResponse({ status: 404, description: 'Conta não encontrada', type: PlatformErrorResponseDto })
   @ApiResponse({ status: 409, description: 'Conta arquivada ou já default', type: PlatformErrorResponseDto })
-  async setDefault(@CurrentUser() user: User, @Param('id') accountId: string): Promise<void> {
+  async setDefault(@CurrentUser() user: User, @Param('id', ParseUUIDPipe) accountId: string): Promise<void> {
     await this.setDefaultAccountUseCase.execute({
       userId: user.id,
       accountId,

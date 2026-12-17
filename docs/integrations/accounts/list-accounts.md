@@ -93,3 +93,4 @@ A partir da `v0.3.0`, toda account retornada possui `templateId` (não nulo) e `
 |---:|---|
 | `200` | Lista retornada |
 | `401` | Sessão ausente ou inválida |
+| `422` | `AGGREGATE_AMOUNT_OUT_OF_RANGE`: saldo de uma account fora da faixa de inteiro seguro (dados legados) |

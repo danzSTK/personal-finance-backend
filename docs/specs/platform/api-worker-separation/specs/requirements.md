@@ -193,7 +193,7 @@ O enqueue imediato pode continuar existindo para reduzir latência, mas não pod
 - API e worker podem usar o mesmo arquivo local de ambiente, mas o contrato de produção deve permitir conjuntos de segredos distintos.
 - O Redis do BullMQ deve continuar dedicado e configurado com `noeviction` e AOF.
 - Host e senha do Redis BullMQ não devem usar Redis cache/sessão como fallback.
-- `BULLMQ_REDIS_HOST` deve ser obrigatório para API e worker; senha BullMQ vazia ou ausente significa conexão sem autenticação.
+- `BULLMQ_REDIS_HOST` deve ser obrigatório para API e worker; `BULLMQ_REDIS_PASSWORD` é obrigatória e não vazia em `NODE_ENV=production` (Joi) e no Compose versionado; fora de produção é opcional no schema (atualizado pela #181; antes, vazia/ausente significava sem autenticação).
 - O prefixo BullMQ deve permanecer igual entre API e worker do mesmo ambiente.
 
 ## Regras De Erros
@@ -368,8 +368,8 @@ THE SYSTEM SHALL preservar endpoints, response DTOs, cookies e códigos de erro 
 - IF o worker iniciar com mensagens pendentes na outbox
   THEN nenhum claim deve ocorrer antes do registro completo dos listeners `@OnEvent` e nenhum evento sem listener pode ser marcado como publicado.
 
-- IF `BULLMQ_REDIS_PASSWORD` estiver ausente ou vazio
-  THEN API e worker devem conectar ao Redis BullMQ sem autenticação, sem reutilizar `REDIS_PASSWORD`.
+- IF `BULLMQ_REDIS_PASSWORD` estiver ausente ou vazio com `NODE_ENV=production`
+  THEN a validação de configuração deve falhar na inicialização; o `docker-compose.yml` do repositório também deve abortar. Fora de produção o schema aceita ausente/vazio (conexão sem autenticação), sem reutilizar `REDIS_PASSWORD`. (Atualizado pela #181; antes, ausente/vazio conectava sem autenticação em qualquer ambiente.)
 
 - IF API e worker usarem prefixos BullMQ diferentes
   THEN o bootstrap/health check deve evidenciar a divergência antes de considerar o ambiente pronto.

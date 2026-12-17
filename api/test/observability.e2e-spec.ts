@@ -1,6 +1,6 @@
 import { AppExceptionFilter } from '@/common/filters';
 import { HealthController } from '@/modules/health/health.controller';
-import { RedisHealthIndicator } from '@/modules/health/indicators/redis-health-indicator';
+import { ReadinessService } from '@/modules/health/readiness.service';
 import {
   OPERATIONAL_ALERT_NOTIFIER,
   ObservabilityLogEvents,
@@ -15,7 +15,7 @@ import {
 } from '@/shared/observability';
 import { Controller, Get, INestApplication, BadRequestException } from '@nestjs/common';
 import { APP_FILTER } from '@nestjs/core';
-import { HealthCheckService, MemoryHealthIndicator, TypeOrmHealthIndicator } from '@nestjs/terminus';
+import { HealthCheckService } from '@nestjs/terminus';
 import { Test, TestingModule } from '@nestjs/testing';
 import { Logger } from 'nestjs-pino';
 import request from 'supertest';
@@ -46,6 +46,7 @@ describe('Observability HTTP contract (e2e)', () => {
   let app: INestApplication;
   let operationalAlertService: OperationalAlertService;
   let notifySpy: jest.SpyInstance;
+  const readinessCheck = jest.fn();
 
   beforeAll(async () => {
     process.env = {
@@ -70,9 +71,7 @@ describe('Observability HTTP contract (e2e)', () => {
             }),
           },
         },
-        { provide: TypeOrmHealthIndicator, useValue: { pingCheck: jest.fn() } },
-        { provide: MemoryHealthIndicator, useValue: { checkHeap: jest.fn() } },
-        { provide: RedisHealthIndicator, useValue: { isHealthy: jest.fn() } },
+        { provide: ReadinessService, useValue: { check: readinessCheck } },
         { provide: APP_FILTER, useClass: AppExceptionFilter },
       ],
     }).compile();
@@ -107,6 +106,36 @@ describe('Observability HTTP contract (e2e)', () => {
     });
     expect(res.headers[REQUEST_ID_HEADER_LOWER]).toMatch(/^[0-9a-f-]{36}$/i);
     expect(app.get(OPERATIONAL_ALERT_NOTIFIER)).toBeDefined();
+    expect(notifySpy).not.toHaveBeenCalled();
+  });
+
+  it('serves /health/readiness with the minimal body and status 200 when every check is up', async () => {
+    const httpServer = app.getHttpServer() as Parameters<typeof request>[0];
+    const body = {
+      object: 'health.readiness',
+      status: 'ok',
+      checks: { postgres: 'up', redis: 'up', memory_heap: 'up' },
+    };
+    readinessCheck.mockResolvedValueOnce(body);
+
+    const res = await request(httpServer).get('/health/readiness').expect(200);
+
+    expect(res.body).toEqual(body);
+    expect(res.headers['cache-control']).toBe('no-cache, no-store, must-revalidate');
+  });
+
+  it('answers /health/readiness with a stable 503 and the same minimal body, without alert, when a dependency is down', async () => {
+    const httpServer = app.getHttpServer() as Parameters<typeof request>[0];
+    const body = {
+      object: 'health.readiness',
+      status: 'error',
+      checks: { postgres: 'down', redis: 'up', memory_heap: 'up' },
+    };
+    readinessCheck.mockResolvedValueOnce(body);
+
+    const res = await request(httpServer).get('/health/readiness').expect(503);
+
+    expect(res.body).toEqual(body);
     expect(notifySpy).not.toHaveBeenCalled();
   });
 
@@ -160,5 +189,55 @@ describe('Observability HTTP contract (e2e)', () => {
         requestId: 'trace-500-e2e',
       }),
     );
+  });
+
+  describe('client errors raised by the body parser before routing', () => {
+    const unmatchedPath = '/not-a-route/body-parser';
+
+    it.each([
+      [
+        'invalid charset',
+        (req: request.Test) => req.set('Content-Type', 'application/json; charset=foo').send('{}'),
+        415,
+        'UNSUPPORTED_MEDIA_TYPE',
+        'Unsupported request body encoding or charset.',
+      ],
+      [
+        'unknown Content-Encoding',
+        (req: request.Test) => req.set('Content-Type', 'application/json').set('Content-Encoding', 'xyz').send('{}'),
+        415,
+        'UNSUPPORTED_MEDIA_TYPE',
+        'Unsupported request body encoding or charset.',
+      ],
+      [
+        'JSON body above 100 KB',
+        (req: request.Test) =>
+          req.set('Content-Type', 'application/json').send(JSON.stringify({ blob: 'a'.repeat(120 * 1024) })),
+        413,
+        'PAYLOAD_TOO_LARGE',
+        'Request body is too large.',
+      ],
+      [
+        'malformed JSON',
+        (req: request.Test) => req.set('Content-Type', 'application/json').send('{"broken":'),
+        400,
+        'BAD_REQUEST',
+        expect.any(String) as string, // Nest converts the parser SyntaxError into BadRequestException before the filter
+      ],
+    ])('returns the platform contract without alerting for %s', async (_label, send, status, code, message) => {
+      const httpServer = app.getHttpServer() as Parameters<typeof request>[0];
+
+      const res = await send(request(httpServer).post(unmatchedPath)).expect(status);
+
+      expect(res.body).toEqual({
+        statusCode: status,
+        code,
+        message,
+        path: unmatchedPath,
+        timestamp: expect.any(String) as string,
+        details: null,
+      });
+      expect(notifySpy).not.toHaveBeenCalled();
+    });
   });
 });

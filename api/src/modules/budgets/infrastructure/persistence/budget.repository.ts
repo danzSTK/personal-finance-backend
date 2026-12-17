@@ -3,7 +3,7 @@ import { Budget } from '@/modules/budgets/domain/entities/budget.entity';
 import { IBudgetRepository } from '@/modules/budgets/domain/repositories/budget.repository.interface';
 import { BudgetMapper } from '@/modules/budgets/infrastructure/mappers/budget.mapper';
 import { BudgetOrmEntity } from '@/modules/budgets/infrastructure/persistence/model/budget-orm.entity';
-import { toSafeCents } from '@/modules/budgets/infrastructure/utils/safe-cents.util';
+import { toSafeCents } from '@/common/utils/safe-cents.util';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
@@ -84,7 +84,7 @@ export class BudgetRepository implements IBudgetRepository {
   ): Promise<number> {
     const queryBuilder = this.getRepository(options)
       .createQueryBuilder('budget')
-      .select('COALESCE(SUM(budget.limit_cents), 0)::bigint', 'totalCents')
+      .select('COALESCE(SUM(budget.limit_cents), 0)::text', 'totalCents')
       .innerJoin('budget.category', 'category', 'category.user_id = budget.user_id')
       .where('budget.user_id = :userId', { userId })
       .andWhere('budget.year_month = :yearMonth', { yearMonth })

@@ -34,6 +34,8 @@ type RequestLike = IncomingMessage & {
 
 type ResponseLike = Pick<ServerResponse, 'setHeader' | 'headersSent' | 'statusCode'>;
 
+const SERVICE_UNAVAILABLE_STATUS = 503;
+
 const SENSITIVE_QUERY_PARAM_SET = new Set<string>(SENSITIVE_QUERY_PARAMS);
 
 export const isValidRequestId = (value: unknown): value is string => {
@@ -120,6 +122,11 @@ export const customLogLevel = (req: RequestLike, res: ServerResponse, err?: Erro
     !err
   ) {
     return PinoLogLevels.SILENT;
+  }
+
+  // 503 é indisponibilidade esperada (readiness, banco fora): WARN evita inundar o canal de erro.
+  if (res.statusCode === SERVICE_UNAVAILABLE_STATUS && !err) {
+    return PinoLogLevels.WARN;
   }
 
   if (res.statusCode >= 500 || err) {

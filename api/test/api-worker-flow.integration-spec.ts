@@ -2,7 +2,7 @@ import { PostgreSqlContainer, StartedPostgreSqlContainer } from '@testcontainers
 import { RedisContainer, StartedRedisContainer } from '@testcontainers/redis';
 import type { INestApplicationContext } from '@nestjs/common';
 import { join } from 'node:path';
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import { DataSource } from 'typeorm';
 import type { Queue } from 'bullmq';
@@ -22,6 +22,10 @@ import {
   SendEmailMessageJobPayload,
 } from '@/modules/notifications/infrastructure/queues/email-job.constants';
 import workerConfig from '@/config/worker.config';
+import {
+  DEPENDENCY_AVAILABILITY,
+  type IDependencyAvailability,
+} from '@/shared/resilience/dependency-availability.port';
 import type { ConfigType } from '@nestjs/config';
 
 type CountRow = { count: string };
@@ -110,6 +114,7 @@ describe('API and worker flow integration', () => {
       MAIL_DEFAULT_FROM_NAME: 'Danfy Integration',
       SUPPORT_URL: 'https://integration.example.com/support',
       SUPPORT_URL_LABEL: 'Support',
+      EMAIL_TEMPLATE_PARAMS_ENCRYPTION_KEY: randomBytes(32).toString('base64'),
     };
     delete process.env.BREVO_API_KEY;
 
@@ -307,8 +312,9 @@ describe('API and worker flow integration', () => {
       );
     }
 
-    const reconcilerA = new EmailMessageEnqueueReconciler(repository, producer, config);
-    const reconcilerB = new EmailMessageEnqueueReconciler(repository, producer, config);
+    const dependencies = workerContext.get<IDependencyAvailability>(DEPENDENCY_AVAILABILITY, { strict: false });
+    const reconcilerA = new EmailMessageEnqueueReconciler(repository, producer, config, dependencies);
+    const reconcilerB = new EmailMessageEnqueueReconciler(repository, producer, config, dependencies);
     await Promise.all([reconcilerA.reconcile(), reconcilerB.reconcile()]);
 
     for (const id of messageIds) {

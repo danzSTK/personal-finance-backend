@@ -99,6 +99,7 @@ Para evitar que probes frequentes de orquestração saturem o `stdout` sem ocult
 | Condição | Nível de Log | Motivo |
 | --- | --- | --- |
 | `req.url?.startsWith('/health') && res.statusCode < 400 && !err` | `silent` | Suprime ruído de `/health/liveness` e `/health/readiness` saudáveis (`200`) |
-| `res.statusCode >= 500 \|\| Boolean(err)` | `error` | Destaca falhas internas e falhas de `/health/*` (`503`, etc.) |
+| `res.statusCode === 503 && !err` | `warn` | Indisponibilidade esperada (`503 DATABASE_UNAVAILABLE` e readiness `503`): visível, mas sem falso alarme crítico |
+| `res.statusCode >= 500 \|\| Boolean(err)` | `error` | Destaca falhas internas (demais `5xx`) |
 | `res.statusCode >= 400` | `warn` | Registra erros de cliente/validação/autorização sem falso alarme crítico |
 | Demais respostas (`2xx` / `3xx`) | `info` | Registra tráfego normal da API com `requestId` e `statusCode` |

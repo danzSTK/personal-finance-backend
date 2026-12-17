@@ -55,6 +55,20 @@ O prazo genérico `email_messages.deliver_before` é nullable: templates sem pra
 continuam com `null`. Repetições do reconciliador são seguras porque o `jobId` é
 determinístico e a intenção possui chave de idempotência.
 
+### Parâmetros sensíveis
+
+Templates podem declarar parâmetros sensíveis (hoje, `verification_url` de
+`email-verification:v1`, que carrega o token de uso único). A API sempre
+persiste esses valores em `email_messages.template_params` como
+envelope AES-256-GCM, e somente o worker os decifra imediatamente antes do envio.
+Ao entrar em estado terminal, a mensagem remove os parâmetros sensíveis na mesma
+escrita da transição. Falha ao decifrar encerra a intenção como
+`FAILED_PERMANENT` com `EMAIL_TEMPLATE_PARAMS_DECRYPTION_FAILED`, sem retry
+infinito. Contrato, rollout e variáveis: spec
+[`email-params-encryption`](../specs/notifications/email-params-encryption/specs/requirements.md),
+[Email Verification](./email-templates/email-verification.md) e
+[Configuração](../configuration.md#parâmetros-sensíveis-de-e-mail-cifragem-em-repouso).
+
 ## Eventos de alteração de senha
 
 O worker transforma os eventos `auth.password-change.changed` e

@@ -89,7 +89,25 @@ O banco não guarda HTML nem ID externo do template.
   reais devem usar `https`.
 - Marcar links com bearer token como sensíveis.
 - Manter mappings e API keys em configuração de ambiente.
+- Entrada controlada por terceiros nunca vai a um placeholder como texto livre.
+  `first_name` (todos os templates) só aceita nome válido: 2 a 50 caracteres de
+  letras Unicode separadas por espaço, hífen ou apóstrofo, sem `http`, `https` ou
+  `www` (`USER_FIRST_NAME_REGEX`; ver
+  [invariantes de users](../../users/reference/invariants.md)). O schema do contrato
+  rejeita qualquer outro valor com `PARAMS_INVALID`. Para dados legados fora da
+  regra, os use cases montam a saudação neutra `cliente` e não definem nome de
+  destinatário, em vez de falhar o envio.
+- A allowlist é estrita só na criação. No envio, `parseForDelivery` relê
+  `template_params` já persistidos e substitui um `first_name` fora da regra
+  (ex.: parte local do e-mail `john.doe` gravada por versão anterior) por `cliente`
+  em vez de marcar a mensagem como `FAILED_PERMANENT` e perder o link. Compatibilidade
+  registrada em [`DB-COMPAT-006`](../../architecture/compatibility.md).
+- Não depender do escape do provider: a Brevo hospeda o HTML e o repositório não
+  confirma se `{{ params.* }}` escapa HTML. O validador de fontes só aceita
+  placeholders no formato `{{ params.<nome> }}` (sem filtros como `| safe` nem
+  chaves triplas), e a allowlist de `first_name` impede marcação e URLs por construção.
 
-`email-verification:v1` ainda persiste a URL de verificação completa no JSONB.
-Esse comportamento está documentado e será avaliado em estudo de criptografia
-separado antes da produção.
+`email-verification:v1` declara `verification_url` como parâmetro sensível: o valor
+é persistido como envelope AES-256-GCM (com a escrita cifrada habilitada) e
+descartado ao entrar em estado terminal. Detalhes em
+[Email Verification](./email-verification.md#segurança).

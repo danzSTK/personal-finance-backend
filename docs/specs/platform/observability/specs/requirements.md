@@ -118,7 +118,7 @@ Implantar a fundação transversal de observabilidade **Nível 1** (sem adiciona
 - `AssetReconcilerService` instanciado em testes unitários antigos → dependência de `OperationalAlertService` deve ser `@Optional()` (com testes novos cobrindo a chamada quando presente).
 - Erro no Redis durante o envio do alerta → nunca propagar erro ao fluxo principal; fazer fallback seguro (log `warn` e evitar flood).
 - Exceção não-`Error` (string/objeto lançado com `throw`) no `AppExceptionFilter` → serializar com segurança sem quebrar o logger ou o alerta.
-- Rota com parâmetros dinâmicos ou 404/sem `req.route` no `AppExceptionFilter` → normalizar rota (`req.route?.path` quando disponível, senão pathname sanitizado sem query string) para evitar explosão de `alertKey`s no Redis.
+- Rota com parâmetros dinâmicos ou 404/sem `req.route` no `AppExceptionFilter` → normalizar rota (`req.route?.path` quando disponível) para evitar explosão de `alertKey`s no Redis. Sem `req.route`, usa a constante `UNMATCHED_ROUTE` (supera o pathname sanitizado original; ver `docs/specs/platform/http-client-error-handling/specs/requirements.md`, RC-06).
 
 ## 7. Critérios de Aceitação
 
