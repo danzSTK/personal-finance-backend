@@ -2,7 +2,7 @@
 area: operations
 type: runbook
 status: current
-last_reviewed: 2026-12-15
+last_reviewed: 2026-12-17
 related:
   - ./platform/ci-cd/README.md
   - ./platform/workers/README.md
@@ -269,6 +269,13 @@ sudo -n /usr/local/sbin/danfy-backend-deploy status
 
 API e worker usam a mesma imagem, mas commands e `PROCESS_ROLE` distintos. Somente a API publica porta. JWT, OAuth e CSRF pertencem à API; mail e Brevo pertencem ao worker; ambos ainda precisam das configurações compartilhadas de PostgreSQL, Redis, BullMQ, storage e URLs usadas pelas intenções.
 
+> **⚠️ Imagem de produção sem `npm` — pré-requisito no `danfy-infra`:** a imagem de runtime endurecida (`api/Dockerfile`, issue `#179`) remove `npm`, `npx`, `corepack` e `yarn` e mantém `/app/dist` e `/app/node_modules` somente leitura para o usuário `app`. Dentro do container, migrations e verificação de saúde do worker devem invocar `node` diretamente:
+>
+> - **Migrations:** `node node_modules/typeorm/cli.js migration:run -d dist/database/data-source.js`
+> - **Healthcheck do worker:** `node dist/worker-health.js` (com `PROCESS_ROLE=worker` no ambiente do serviço)
+>
+> **Ordem obrigatória de rollout:** antes de publicar uma release com a imagem sem `npm`, atualize `danfy-backend-deploy` e `compose.production.yml` no repositório `danfy-infra` para usar esses comandos `node` diretos e execute `provision-backend-host` na VM. Esses comandos já funcionam nas imagens `v0.4.x`, preservando deploy sem downtime e rollback seguro.
+
 ---
 
 ## 5. Configurar NGINX como proxy reverso
@@ -409,13 +416,13 @@ Semântica:
 
 ### Worker
 
-O worker não abre endpoint HTTP. O Compose executa dentro do container:
+O worker não abre endpoint HTTP. O Compose executa dentro do container (com `PROCESS_ROLE=worker` já definido no serviço):
 
 ```bash
-npm run health:worker
+node dist/worker-health.js
 ```
 
-O comando verifica PostgreSQL, os dois Redis e o heartbeat da instância, retornando código diferente de zero em falha. O runbook com consultas e alertas está em [Worker operations](./platform/workers/README.md).
+O comando verifica PostgreSQL, os dois Redis e o heartbeat da instância, retornando código diferente de zero em falha (a imagem de produção não inclui `npm`). O runbook com consultas e alertas está em [Worker operations](./platform/workers/README.md).
 
 ## 8. Rollout E Rollback
 

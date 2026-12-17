@@ -93,7 +93,7 @@ Atualizacoes das actions passam a exigir revisao e troca explicita dos SHAs.
 
 ## DEC-008 - Fixar Uma Versao Corrigida Do npm Na Imagem De Producao
 
-Status: accepted
+Status: superseded (substituida por `docs/specs/platform/runtime-image-hardening/specs/decisions.md` DEC-001 — issue `#179`)
 
 Decision:
 Instalar explicitamente o npm 11.18.0 no estagio final da imagem, antes da troca para o usuario nao-root.
@@ -102,7 +102,7 @@ Reason:
 A versao de npm fornecida pela imagem base nao e adotada automaticamente como baseline de seguranca. O runtime ainda precisa do npm para comandos operacionais existentes, incluindo migrations e verificacao de saude do worker, e a versao 11.18.0 foi validada com `node:24-alpine`.
 
 Impact:
-A versao do npm passa a ser independente da versao incluida na imagem base e deve ser atualizada de forma deliberada quando necessario.
+Substituida pela remocao completa de `npm`, `npx`, `corepack` e `yarn` da imagem final de producao (`runtime-image-hardening` DEC-001), passando migrations (`node node_modules/typeorm/cli.js migration:run -d dist/database/data-source.js`) e worker health (`node dist/worker-health.js`) a executar diretamente via `node`.
 
 ## DEC-009 - Versionar O Compose De Desenvolvimento Com Nome Explicito
 

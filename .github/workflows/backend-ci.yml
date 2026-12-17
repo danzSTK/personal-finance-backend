@@ -267,7 +267,7 @@ jobs:
         run: >-
           docker compose --env-file "$CONTAINER_SMOKE_ENV_FILE"
           -f docker-compose.yml -f "$CONTAINER_SMOKE_OVERRIDE"
-          run --rm --no-deps api npm run migration:run:prod
+          run --rm --no-deps api node node_modules/typeorm/cli.js migration:run -d dist/database/data-source.js
 
       - name: Start API and worker containers
         run: >-
@@ -287,7 +287,7 @@ jobs:
         run: >-
           docker compose --env-file "$CONTAINER_SMOKE_ENV_FILE"
           -f docker-compose.yml -f "$CONTAINER_SMOKE_OVERRIDE"
-          exec --no-TTY worker npm run health:worker
+          exec --no-TTY worker node dist/worker-health.js
 
       - name: Show container status on failure
         if: ${{ failure() }}
