@@ -2,7 +2,7 @@
 area: specifications
 type: index
 status: current
-last_reviewed: 2026-07-23
+last_reviewed: 2026-12-17
 ---
 
 # Especificações técnicas

@@ -3,6 +3,7 @@ area: auth
 feature: jwt-secrets-and-token-type
 type: spec-requirements
 status: current
+last_reviewed: 2026-12-17
 issue: https://github.com/danzSTK/personal-finance-backend/issues/175
 related:
   - ./design.md
@@ -50,7 +51,7 @@ Aprovada pelo responsável pelo produto em 2026-12-17. Cobre a issue `#175`.
 - **R4.** `WHEN` `PROCESS_ROLE=worker`, `THE SYSTEM SHALL` continuar iniciando sem exigir `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET` ou `PASSWORD_CHANGE_RATE_LIMIT_HMAC_SECRET`.
 - **R5.** `WHEN` `GenerateTokenUseCase` emitir tokens, `THE SYSTEM SHALL` incluir `typ: JwtTokenType.ACCESS` (`'access'`) no payload do access token e `typ: JwtTokenType.REFRESH` (`'refresh'`) no payload do refresh token, assinando ambos explicitamente com `algorithm: 'HS256'` e `issuer`.
 - **R6.** `WHEN` um refresh token (`typ: 'refresh'`) for apresentado no cookie de access token, `THE SYSTEM SHALL` rejeitar a requisição com `401`, mesmo que os segredos de assinatura fossem idênticos.
-- **R7.** `WHEN` um access token (`typ: 'access'`) for apresentado no cookie de refresh token (em `POST /auth/refresh`, `GET /auth/sessions` ou `POST /auth/logout`), `THE SYSTEM SHALL` rejeitar/ignorar o token como inválido (`401` em refresh/logout; `null` para `currentSessionJti` em sessions), mesmo que os segredos fossem idênticos.
+- **R7.** `WHEN` um access token (`typ: 'access'`) for apresentado no cookie de refresh token (em `POST /auth/refresh`, `GET /auth/sessions` ou `POST /auth/logout`), `THE SYSTEM SHALL` rejeitar o token como inválido com `401` (`InvalidRefreshTokenError` em `RefreshTokenValidationService.getSessionJti` e `LogoutUseCase`, e rejeição na `JwtRefreshStrategy`), mesmo que os segredos fossem idênticos.
 - **R8.** `WHEN` `JwtStrategy` verificar um access token, `THE SYSTEM SHALL` restringir explicitamente `algorithms: ['HS256']`.
 - **R9.** `WHEN` um token emitido antes do deploy (sem claim `typ`) for apresentado durante a janela de compatibilidade `DB-COMPAT-008`, `THE SYSTEM SHALL` continuar aceitando-o para evitar logout em massa durante deploy ou rollback.
 

@@ -1,3 +1,13 @@
+---
+area: tests
+type: index
+status: current
+last_reviewed: 2026-12-17
+related:
+  - ../README.md
+  - ./session-limit-redis.md
+---
+
 # Suítes de integração
 
 Todas as suítes `api/test/*.integration-spec.ts` executam pelo comando agregado
@@ -23,6 +33,7 @@ Todas as suítes `api/test/*.integration-spec.ts` executam pelo comando agregado
 | [password-change-postgres](./password-change-postgres.md)                     |     1      |     não     |     não      |    não    |      não       |
 | [password-change-redis](./password-change-redis.md)                           |    não     |      1      |     não      |    não    |      não       |
 | [refresh-token-rotation](./refresh-token-rotation.md)                         |     1      |      1      |     não      |    não    |      não       |
+| [session-limit-redis](./session-limit-redis.md)                               |    não     |      1      |     não      |    não    |      não       |
 | [process-config](./process-config.md)                                         |    não     |     não     |     não      |    não    |  subprocessos  |
 | [worker-health-recovery](./worker-health-recovery.md)                         |     1      |      1      |      1       |     1     |      não       |
 | [worker-dependency-monitor](./worker-dependency-monitor.md)                   |     1      |      1      |      1       |     1     |      não       |

@@ -3,6 +3,7 @@ area: auth
 feature: jwt-secrets-and-token-type
 type: spec-decisions
 status: current
+last_reviewed: 2026-12-17
 issue: https://github.com/danzSTK/personal-finance-backend/issues/175
 related:
   - ./requirements.md
@@ -30,10 +31,10 @@ Produção exige segredos com alta entropia (ex.: `openssl rand -base64 48`), di
 Status: accepted
 
 Decision:
-Emitir `typ: 'access' | 'refresh'` no payload JWT (consistente com `jti`, `fid`, `credentialVersion`) e tolerar `typ === undefined` durante a janela de transição de 7 dias (`DB-COMPAT-008`), rejeitando imediatamente qualquer `typ` presente com valor divergente ou desconhecido.
+Emitir `typ: 'access' | 'refresh'` no payload JWT (consistente com `jti`, `fid`, `credentialVersion`) e tolerar `typ === undefined` durante a janela de transição de pelo menos `14` dias (`DB-COMPAT-008`), rejeitando imediatamente qualquer `typ` presente com valor divergente ou desconhecido.
 
 Reason:
 `passport-jwt` entrega o payload decodificado diretamente em `validate(request, payload)` sem expor o header JOSE; colocar `typ` no payload mantém a verificação simples, auditável e 100% compatível com Code N (que ignora claims desconhecidas no payload).
 
 Impact:
-Deploy e rollback ocorrem sem logout em massa; após 7 dias sem Code N em `previous.env`, uma release R2 pode tornar `typ` obrigatório.
+Deploy e rollback ocorrem sem logout em massa; após pelo menos `14` dias do deploy em produção e sem Code N em `previous.env`, uma release R2 pode tornar `typ` obrigatório.

@@ -3,6 +3,7 @@ area: auth
 feature: jwt-secrets-and-token-type
 type: spec-design
 status: current
+last_reviewed: 2026-12-17
 issue: https://github.com/danzSTK/personal-finance-backend/issues/175
 related:
   - ./requirements.md
@@ -16,7 +17,7 @@ related:
 ## Arquitetura E Camadas Tocadas
 
 - **Validação de configuração (`api/src/config/`):**
-  - Extrair helper puro `getAuthSecretsConfigInvariantError(value: Record<string, unknown>): string | null` (ex.: em `api/src/config/auth-secrets-env.schema.ts` ou exportado de `api/src/config/config.module.ts`, seguindo o padrão de `getWorkerConfigInvariantError` e `getEmailTemplateParamsEncryptionConfigInvariantError`).
+  - Extrair helper puro `getAuthSecretsConfigInvariantError(value: Record<string, unknown>): string | null` em `api/src/config/auth-secrets-env.schema.ts` (seguindo o padrão de `getWorkerConfigInvariantError` e `getEmailTemplateParamsEncryptionConfigInvariantError`).
   - Integrar no `.custom(...)` do schema Joi em `api/src/config/config.module.ts`.
 - **Constante tipada de tipo de JWT (`api/src/modules/auth/domain/constants/jwt-token-type.constants.ts`):**
   - `export const JwtTokenType = { ACCESS: 'access', REFRESH: 'refresh' } as const;`
@@ -27,7 +28,7 @@ related:
 - **Verificadores de token:**
   - `api/src/modules/auth/infrastructure/strategies/jwt.strategy.ts`: adicionar `algorithms: ['HS256']` ao `super({...})` e validar `if (payload.typ !== undefined && payload.typ !== JwtTokenType.ACCESS)` rejeitando com falha tipada `INVALID_TOKEN_TYPE` (integrado à taxonomia da issue `#67`/`#68`).
   - `api/src/modules/auth/infrastructure/strategies/jwt-refresh.strategy.ts`: endurecer `jwtFromRequest` (`typeof token === 'string' && token.trim() !== ''`), manter `algorithms: ['HS256']` e validar `if (payload.typ !== undefined && payload.typ !== JwtTokenType.REFRESH)`.
-  - `api/src/modules/auth/application/services/refresh-token-validation.service.ts`: passar `algorithms: ['HS256']` explicitamente em `jwtService.verify(...)` e retornar `null` se `payload.typ !== undefined && payload.typ !== JwtTokenType.REFRESH`.
+  - `api/src/modules/auth/application/services/refresh-token-validation.service.ts`: `getSessionJti(rawRefreshToken: unknown): string` passa `algorithms: ['HS256']` explicitamente em `jwtService.verify(...)`, retorna `string` (`payload.jti`) e lança `InvalidRefreshTokenError` (`401`) se o token estiver ausente, inválido, expirado, sem `jti` ou com `payload.typ !== undefined && payload.typ !== JwtTokenType.REFRESH`.
   - `api/src/modules/auth/application/use-cases/logout/logout.use-case.ts`: passar `issuer` e `algorithms: ['HS256']` explicitamente em `jwtService.verify(...)` do refresh token e rejeitar com `InvalidRefreshTokenError` se `payload.typ !== undefined && payload.typ !== JwtTokenType.REFRESH`.
 
 ## Regras De Invariante De Segredos
@@ -63,7 +64,7 @@ Ordem de checagem quando `PROCESS_ROLE === 'api'`:
 | Code N+1 validando token emitido por Code N (sem `typ`) | sim | `payload.typ === undefined` é aceito durante a janela de transição |
 | Token com `typ` trocado ou desconhecido em Code N+1 | rejeitado (`401`) | `payload.typ !== undefined && payload.typ !== expected` |
 
-**Gate de remoção (R2):** após 7 dias (`JWT_REFRESH_EXPIRES_IN`) com Code N+1 ativo em produção e Code N removido de `previous.env`, exigir `payload.typ === expected` (rejeitando também `payload.typ === undefined`).
+**Gate de remoção (R2):** após pelo menos `14` dias do deploy em produção (cobrindo com margem o TTL máximo de refresh tokens legados) e com Code N removido de `previous.env`, exigir `payload.typ === expected` (rejeitando também `payload.typ === undefined`).
 
 ## Estratégia De Testes
 

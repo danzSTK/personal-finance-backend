@@ -2,7 +2,7 @@
 area: platform
 type: guide
 status: current
-last_reviewed: 2026-07-23
+last_reviewed: 2026-12-17
 related:
   - ./configuration.md
   - ./commands.md
@@ -252,7 +252,7 @@ O comando deve terminar com exit code `0`. Uma falha informa qual dependência o
 
 ## Alternativa: aplicação inteira em containers
 
-Esse modo usa a imagem de produção construída localmente e não possui hot reload:
+Esse modo usa a imagem de produção construída localmente (sem hot reload e sem `npm`/`npx` no container final; comandos dentro dos containers usam `node` diretamente):
 
 ```bash
 docker compose --env-file .env \
@@ -268,12 +268,17 @@ docker compose --env-file .env \
 docker compose --env-file .env \
   -f docker-compose.yml \
   -f docker-compose.dev.yml \
-  run --rm --no-deps api npm run migration:run:prod
+  run --rm --no-deps api node node_modules/typeorm/cli.js migration:run -d dist/database/data-source.js
 
 docker compose --env-file .env \
   -f docker-compose.yml \
   -f docker-compose.dev.yml \
   up -d --no-build api worker
+
+docker compose --env-file .env \
+  -f docker-compose.yml \
+  -f docker-compose.dev.yml \
+  exec worker node dist/worker-health.js
 ```
 
 ## Encerrar o ambiente
