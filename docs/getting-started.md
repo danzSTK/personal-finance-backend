@@ -239,6 +239,8 @@ Abra a documentação da API em:
 http://localhost:3000/docs
 ```
 
+O Swagger (`/docs`, `/docs-json` e `/docs-yaml`) é montado por padrão apenas com `NODE_ENV=development`. Em `production` e `test` ele fica desabilitado por padrão, podendo ser controlado explicitamente por `SWAGGER_ENABLED` (veja [`configuration.md`](./configuration.md)).
+
 Para validar o worker a partir de um terceiro terminal:
 
 ```bash

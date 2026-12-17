@@ -2,7 +2,7 @@
 area: platform
 type: reference
 status: current
-last_reviewed: 2026-12-15
+last_reviewed: 2026-12-17
 related:
   - ./getting-started.md
   - ./deploy.md
@@ -187,6 +187,7 @@ As variáveis marcadas como condicionais abaixo são obrigatórias quando `PROCE
 | -------------------------- | ----------- | ------- | -------------------------------------------------------- |
 | `APP_URL`                  | Condicional | —       | URL pública da API e issuer dos tokens                   |
 | `PORT`                     | Default     | `3000`  | porta HTTP                                               |
+| `SWAGGER_ENABLED`          | Opcional    | —       | `true` ou `false`; controla a montagem do Swagger (`/docs`, `/docs-json` e `/docs-yaml`) |
 | `JWT_ACCESS_SECRET`                    | Condicional | —       | assinatura do access token; mínimo de 32 caracteres                    |
 | `JWT_REFRESH_SECRET`                   | Condicional | —       | assinatura do refresh token; mínimo de 32 caracteres                   |
 | `PASSWORD_CHANGE_RATE_LIMIT_HMAC_SECRET` | Condicional | —     | chave HMAC para rate limit da troca de senha; mínimo de 32 caracteres  |
@@ -199,6 +200,8 @@ As variáveis marcadas como condicionais abaixo são obrigatórias quando `PROCE
 | `CSRF_ALLOWED_ORIGINS`     | Condicional | —       | lista CSV de origins completas aceitas pelo Origin Guard |
 
 Use secrets JWT diferentes e aleatórios. Em produção, as callbacks precisam coincidir exatamente com as URIs autorizadas no Google Cloud Console.
+
+Sem `SWAGGER_ENABLED`, a API adota padrão fail-closed fora de desenvolvimento: o Swagger fica habilitado apenas em `NODE_ENV=development` e desabilitado (`404` em `/docs`, `/docs-json` e `/docs-yaml`) em `NODE_ENV=production` e `NODE_ENV=test`. Um valor explícito (`true` ou `false`) prevalece em qualquer ambiente, e valores inválidos impedem o boot. O processo `worker` não exige `SWAGGER_ENABLED`.
 
 ### Readiness
 
@@ -321,8 +324,8 @@ em `email_messages`.
 
 Na revisão desta referência:
 
-- o schema Joi declarou 99 variáveis;
-- as 99 variáveis aparecem em `.env.exemple` (as novas opcionais de pool, readiness e monitor, comentadas com o default);
+- o schema Joi declarou 124 variáveis;
+- as 124 variáveis aparecem em `.env.exemple` (incluindo `SWAGGER_ENABLED` e as demais opcionais de pool, readiness e monitor, comentadas com o comportamento/default);
 - `.env.exemple` contém ainda `APP_VERSION` e `WORKER_INSTANCE_ID`, consumidas fora do schema;
 - nenhuma variável exigida pelo Joi ficou ausente;
 - os sete campos obrigatórios do Cloudflare R2 estão presentes;

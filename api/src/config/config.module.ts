@@ -131,6 +131,8 @@ export const getEmailTemplateParamsEncryptionConfigInvariantError = (value: Reco
   return null;
 };
 
+export const swaggerEnabledEnvSchema = Joi.boolean().truthy('true').falsy('false').optional();
+
 @Module({
   imports: [
     NestConfigModule.forRoot({
@@ -415,6 +417,7 @@ export const getEmailTemplateParamsEncryptionConfigInvariantError = (value: Reco
         ALERT_COOLDOWN_CRITICAL_SECONDS: Joi.number().integer().min(60).max(86400).default(900),
         ALERT_COOLDOWN_WARN_SECONDS: Joi.number().integer().min(60).max(86400).default(1800),
         PORT: Joi.number().default(3000),
+        SWAGGER_ENABLED: swaggerEnabledEnvSchema,
         APP_URL: Joi.when('PROCESS_ROLE', {
           is: ProcessRoles.API,
           then: Joi.string().uri().required(),

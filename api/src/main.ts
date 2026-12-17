@@ -1,10 +1,12 @@
 import { NestFactory } from '@nestjs/core';
 import { ApiModule } from '@/app/api/api.module';
+import { configureSwagger } from '@/app/api/swagger.setup';
 import { ValidationPipe } from '@nestjs/common';
+import { ConfigType } from '@nestjs/config';
 import cookieParser from 'cookie-parser';
-import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import helmet from 'helmet';
 import { AppStatus } from '@/common/models/enums';
+import appConfig from '@/config/app.config';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { createValidationException } from '@/common/validation';
 import { ProcessRoles } from '@/common/models/constants/process-role.constants';
@@ -52,36 +54,8 @@ async function bootstrap() {
     }),
   );
 
-  const config = new DocumentBuilder()
-    .setTitle('Finance App API')
-    .setDescription('API de controle financeiro')
-    .setVersion('1.0')
-    .addTag('auth', 'Autenticação e Sessões')
-    .addTag('users', 'Perfil e dados do usuário autenticado')
-    .addTag('health', 'Health checks da aplicação')
-    .addTag('app', 'Informações públicas da API')
-    .addBearerAuth()
-    .addCookieAuth(
-      'accessToken',
-      {
-        type: 'apiKey',
-        in: 'cookie',
-      },
-      'accessToken',
-    )
-    .addCookieAuth(
-      'refreshToken',
-      {
-        type: 'apiKey',
-        in: 'cookie',
-      },
-      'refreshToken',
-    )
-    .build();
-
-  const document = SwaggerModule.createDocument(app, config);
-
-  SwaggerModule.setup('docs', app, document);
+  const appConfiguration = app.get<ConfigType<typeof appConfig>>(appConfig.KEY);
+  configureSwagger(app, appConfiguration.swaggerEnabled);
 
   await app.listen(process.env.PORT ?? 3000);
 }
