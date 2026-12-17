@@ -62,7 +62,7 @@ flowchart LR
      1. Raízes arquivadas (`root.isArchived === true`) com suas subcategorias arquivadas;
      2. Raízes **ativas** (`root.isArchived === false`) que possuam ao menos uma subcategoria arquivada (`isContextOnlyActiveParent: true`), exibindo sob elas apenas as filhas arquivadas, mantendo o status `Ativa` da raiz (sem oferecer `Restaurar` ou `+ Subcategoria` na raiz de contexto) e auto-expandindo o grupo.
 6. **Paginação (`CategoriesPagination`):**
-   - Orientada exclusivamente às **categorias raiz** (`meta.total`, `page`, `limit` retornados pelo backend).
+   - Orientada exclusivamente às **categorias raiz** (`meta.total`, `page`, `limit` retornados pelo backend). `page` é estado local derivado dessa paginação do servidor (não é lido da URL), portanto o limite `page <= 10000` do backend não exige parser de URL nesta listagem.
    - Exibida apenas quando há raízes visíveis (`visibleCategories.length > 0`).
    - Permite escolher tamanho de página (`10`, `20`, `50`, `100` — reseta `page` para `1`) e navegar entre Primeira, Anterior, Próxima e Última página.
 

@@ -2,7 +2,7 @@
 area: auth
 type: concept
 status: current
-last_reviewed: 2026-11-24
+last_reviewed: 2026-12-10
 related:
   - ../README.md
   - ./session-and-cookie-model.md
@@ -15,6 +15,7 @@ related:
   - ../decisions/email-provider-gate.md
   - ../decisions/operational-status-gate.md
   - ../decisions/absolute-retry-deadline.md
+  - ../decisions/sign-in-notice-and-security-session-end.md
   - ../reference/api-and-routes.md
 ---
 
@@ -44,7 +45,9 @@ A disponibilidade de cada ação de segurança em `/settings/security` é deriva
 
 - **Política fail-closed:** enquanto `useUser()` está carregando ou em erro, nenhuma ação de vínculo ou troca de senha é assumida como disponível.
 - **Vínculo de `EMAIL` (`POST /auth/providers/link/email`):** disponível apenas quando `EMAIL` **não** consta em `user.providers[]` (usuário criado originalmente via Google). Usa o mesmo `passwordSchema` (6–50 caracteres) do cadastro.
-- **Vínculo de `GOOGLE` (`GET /auth/providers/link/google`):** disponível apenas quando `GOOGLE` **não** consta em `user.providers[]`. Usa popup/callback em `/auth/link` com mensagens de janela `auth:google-link-success` e `auth:google-link-error`.
+- **Vínculo de `GOOGLE` (`GET /auth/providers/link/google`):** disponível apenas quando `GOOGLE` **não** consta em `user.providers[]`. Usa popup/callback em `/auth/link` com mensagens de janela `auth:google-link-success` e `auth:google-link-error`. Erros de callback incluem `google_oauth_failed`.
+- **Conta `PENDING_EMAIL_VERIFICATION`:** o backend responde `403 EMAIL_VERIFICATION_REQUIRED` em vincular Google, vincular e-mail/senha, alterar senha e no status de troca de senha. `SecuritySettings` **oculta** essas três ações (sem consultar o status da troca de senha) e mostra a orientação "Confirme seu e-mail para vincular métodos de login ou alterar a senha." com a ação **Verificar e-mail** (`AUTH_ROUTES.emailVerificationPending`), pois o vínculo Google é uma navegação e o `403` apareceria como JSON bruto. Sessões ativas continuam disponíveis ([`DEC-AUTH-015`](../decisions/sign-in-notice-and-security-session-end.md)).
+- **Login Google não vincula:** `account_link_required` em `/auth/callback` orienta entrar com a senha e vincular o Google em Configurações > Segurança ([oauth-google](../flows/oauth-google.md)).
 
 ## Gates Duplos da Alteração de Senha Local
 

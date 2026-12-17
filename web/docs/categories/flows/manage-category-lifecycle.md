@@ -46,7 +46,7 @@ Descreve todas as mutações sobre categorias principais e subcategorias persona
    - Escolher uma cor ou ícone específico sobrescreve apenas aquele atributo; clicar em `Herdar da categoria pai` limpa o campo para `null`, enviando `colorToken: null` e/ou `iconKey: null` no payload.
    - `GET /categories/metadata` (`staleTime: 10 min`) alimenta os catálogos com fallback local transparente em caso de falha.
 5. **Submissão e feedback:**
-   - `categoryFormSchema` valida `parentId`, `displayName`, `description`, `color`, `icon`, `includeInReports` e `sortOrder` antes de enviar `POST /categories`.
+   - `categoryFormSchema` valida `parentId`, `displayName`, `description`, `color`, `icon`, `includeInReports` e `sortOrder` (inteiro `0..2147483647`; acima disso: "Use um número de até 2.147.483.647.") antes de enviar `POST /categories`.
    - Em sucesso: invalida `['categories']`, exibe toast contextual (`Subcategoria criada` quando `parentId !== null` ou `Categoria criada` quando raiz), expande automaticamente o Pai em `CategoriesPage` (via callback `onCreated`) e fecha o sheet.
    - Em falha: preserva todos os campos digitados, aplica `applyApiFieldErrors` (incluindo mapeamento `parentId: 'parentId'`) e exibe `ApiErrorAlert` inline (`categories.create`).
 

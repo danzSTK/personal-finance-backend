@@ -48,7 +48,7 @@ Referência de contrato backend: `personal-finance-backend:docs/fiscal-notes/ref
   - `minAmountCents` (inteiro `>= 0`, opcional)
   - `maxAmountCents` (inteiro `>= 0`, opcional)
   - `search` (texto até `120` chars para estabelecimento ou descrição do item; na URL usa a chave `q`)
-  - `page` (`>= 1`, padrão `1`)
+  - `page` (`1..10000` — `API_MAX_PAGE` em `src/shared/config/pagination.ts`; na URL, valor acima do limite ou inválido volta ao padrão `1` e um patch acima do limite mantém a página atual; o backend responde `400` acima de `10000`, padrão `1`)
   - `limit` (`1..100`, padrão `20`, opções na UI `10`, `20`, `50`)
   - `sort` (`FiscalNoteListSort`, allowlist): `'issuedAt:desc'` (padrão), `'issuedAt:asc'`, `'payableAmountCents:desc'`, `'payableAmountCents:asc'`, `'createdAt:desc'`, `'createdAt:asc'`
 - **Resposta (`FiscalNoteListResponse`, `object: 'fiscal_note.list'`):**
