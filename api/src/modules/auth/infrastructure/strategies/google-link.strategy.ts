@@ -1,19 +1,22 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { type ConfigType } from '@nestjs/config';
 import { PassportStrategy } from '@nestjs/passport';
-import { type Request } from 'express';
 import { Profile, Strategy } from 'passport-google-oauth20';
+import { type StateStore } from 'passport-oauth2';
 import googleOauthConfig from '@/config/google-oauth.config';
-import { CacheKeys } from '@/common/utils/cache-keys.factory';
 import { RedisService } from '@/database/redis/redis.service';
 import {
   AuthProviderAlreadyLinkedError,
   AuthProviderLinkedToAnotherUserError,
 } from '@/modules/auth/application/errors';
 import { LinkGoogleProviderUseCase } from '@/modules/auth/application/use-cases/link-google-provider/link-google-provider.use-case';
+import { GoogleOAuthStateStore } from '@/modules/auth/infrastructure/cache/google-oauth-state.store';
+import {
+  GoogleLinkRedirectErrorCode,
+  GoogleOAuthFlows,
+} from '@/modules/auth/infrastructure/constants/google-oauth-redirect.constants';
+import { GoogleOAuthRequest } from '@/modules/auth/infrastructure/strategies/google-oauth-request.interface';
 import { UserNotFoundError } from '@/modules/users/application/errors';
-
-type GoogleLinkErrorCode = 'missing_state' | 'invalid_state' | 'google_provider_conflict';
 
 export type GoogleLinkAuthPayload =
   | {
@@ -21,17 +24,15 @@ export type GoogleLinkAuthPayload =
     }
   | {
       success: false;
-      errorCode: GoogleLinkErrorCode;
+      errorCode: GoogleLinkRedirectErrorCode;
     };
-
-type GoogleLinkRequest = Request<Record<string, never>, unknown, unknown, { state?: string | string[] }>;
 
 @Injectable()
 export class GoogleLinkStrategy extends PassportStrategy(Strategy, 'google-link') {
   constructor(
     @Inject(googleOauthConfig.KEY)
     private readonly googleOauthConfiguration: ConfigType<typeof googleOauthConfig>,
-    private readonly redisService: RedisService,
+    redisService: RedisService,
     private readonly linkGoogleProviderUseCase: LinkGoogleProviderUseCase,
   ) {
     super({
@@ -40,25 +41,26 @@ export class GoogleLinkStrategy extends PassportStrategy(Strategy, 'google-link'
       callbackURL: googleOauthConfiguration.linkCallbackUri,
       scope: ['email', 'profile'],
       passReqToCallback: true,
+      // `state` aleatório de uso único ligado ao navegador e ao usuário por cookie + PKCE (S256).
+      pkce: true,
+      store: new GoogleOAuthStateStore(redisService, GoogleOAuthFlows.LINK) as unknown as StateStore,
     });
   }
 
+  /**
+   * Só é chamado depois de o `GoogleOAuthStateStore` consumir o `state` e confirmar que o
+   * navegador e a sessão do callback são os que iniciaram o vínculo.
+   */
   async validate(
-    req: GoogleLinkRequest,
+    req: GoogleOAuthRequest,
     _accessToken: string,
     _refreshToken: string,
     profile: Profile,
   ): Promise<GoogleLinkAuthPayload> {
-    const state = this.extractState(req.query.state);
-
-    if (!state) {
-      return { success: false, errorCode: 'missing_state' };
-    }
-
-    const userId = await this.redisService.getAndDelete(CacheKeys.auth.googleLinkState(state));
+    const userId = req.googleLinkStateUserId;
 
     if (!userId) {
-      return { success: false, errorCode: 'invalid_state' };
+      return { success: false, errorCode: GoogleLinkRedirectErrorCode.INVALID_STATE };
     }
 
     try {
@@ -74,22 +76,10 @@ export class GoogleLinkStrategy extends PassportStrategy(Strategy, 'google-link'
         error instanceof AuthProviderLinkedToAnotherUserError ||
         error instanceof UserNotFoundError
       ) {
-        return { success: false, errorCode: 'google_provider_conflict' };
+        return { success: false, errorCode: GoogleLinkRedirectErrorCode.GOOGLE_PROVIDER_CONFLICT };
       }
 
       throw error;
     }
-  }
-
-  private extractState(state: string | string[] | undefined): string | null {
-    if (Array.isArray(state)) {
-      return state[0] ?? null;
-    }
-
-    if (typeof state !== 'string' || state.trim() === '') {
-      return null;
-    }
-
-    return state;
   }
 }

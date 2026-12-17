@@ -463,9 +463,9 @@ Worker não exige:
 
 - `BULLMQ_REDIS_HOST` é obrigatório para API e worker;
 - `BULLMQ_REDIS_PORT` usa `6379` como default próprio, sem consultar `REDIS_PORT`;
-- `BULLMQ_REDIS_PASSWORD` vazio ou ausente significa sem autenticação;
+- `BULLMQ_REDIS_PASSWORD` é obrigatória e não vazia em `NODE_ENV=production` (Joi) e no Compose; fora de produção é opcional no schema e vazio/ausente significa sem autenticação (atualizado pela #181);
 - nenhuma configuração BullMQ usa `REDIS_HOST`, `REDIS_PORT` ou `REDIS_PASSWORD` como fallback;
-- Compose fornece a mesma senha BullMQ ao Redis dedicado, API e worker;
+- Compose exige `BULLMQ_REDIS_PASSWORD` (`${...:?}`), fornece a mesma senha ao Redis dedicado, API e worker, não publica o Redis BullMQ no compose base e o inicia sem `sh -c` (usuário `redis`) (#181);
 - PostgreSQL continua vindo do `env_file` e aponta para o RDS; Compose não cria nem sobrescreve host PostgreSQL.
 
 ### Variáveis Novas

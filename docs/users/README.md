@@ -17,6 +17,8 @@ O fluxo atual permite alterar:
 
 Fluxo: [Update user profile](./flows/update-user-profile.md).
 
+Regras de `firstName` (allowlist usada em e-mails): [Invariantes](./reference/invariants.md).
+
 ## Username
 
 O `username` tem fluxo próprio porque exige normalização, consulta de disponibilidade, unicidade global e tratamento de concorrência.
@@ -44,6 +46,13 @@ Pendências: [Avatar pending work](./reference/avatar-pending.md).
 O módulo mantém `lastChangelogSeenAt` (`timestamptz`, nullable) no usuário para sincronizar entre dispositivos a última visualização confirmada das notas de atualização ("Novidades"), mantendo o conteúdo estático no frontend.
 
 Fluxo: [Mark changelog seen](./flows/mark-changelog-seen.md).
+
+## Hash de senha e cache
+
+Leituras comuns de usuário não carregam `auth_providers.password_hash` e o cache Redis nunca o
+grava; sign-in e troca de senha usam caminhos dedicados sem cache.
+
+Referência: [Hash de senha e cache de usuário](./reference/credentials-and-cache.md).
 
 ## Fluxos Separados
 

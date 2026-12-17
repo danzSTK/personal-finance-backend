@@ -33,6 +33,7 @@ describe('ListAccountsUseCase', () => {
     balanceRepository = {
       getSummaries: jest.fn().mockResolvedValue([]),
       getUserSummary: jest.fn(),
+      getVolumes: jest.fn(),
     };
     templateRepository = {
       findActiveInstitutionalById: jest.fn(),

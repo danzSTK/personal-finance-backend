@@ -34,7 +34,8 @@ O body pode ser vazio ou conter os mesmos campos editáveis do update:
 4. Entidade aplica o patch opcional.
 5. Entidade muda status para `EFFECTIVE`.
 6. Entidade preenche `effectiveAt`.
-7. Repository salva e retorna a transaction.
+7. Serviço de volume revalida `initial + soma dos lançamentos <= Number.MAX_SAFE_INTEGER` apenas quando o patch aumenta o volume de alguma account (valor maior, conta nova); confirmar sem patch não consulta o volume.
+8. Repository salva e retorna a transaction.
 
 ## Impacto
 
@@ -49,4 +50,5 @@ Principais codes:
 - `INVALID_TRANSACTION`;
 - `TRANSACTION_ACCOUNT_UNAVAILABLE`;
 - `TRANSACTION_CATEGORY_UNAVAILABLE`;
-- `TRANSACTION_CATEGORY_INCOMPATIBLE`.
+- `TRANSACTION_CATEGORY_INCOMPATIBLE`;
+- `ACCOUNT_AMOUNT_LIMIT_EXCEEDED` (só quando o patch aumenta o volume).

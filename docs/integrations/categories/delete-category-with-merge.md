@@ -47,7 +47,7 @@ Depois de sucesso:
 | Status | Código / Quando |
 |---:|---|
 | `204` | Transactions movidas e categoria deletada |
-| `400` | Body inválido |
+| `400` | Body inválido ou `:id` que não é UUID (`BAD_REQUEST`) |
 | `401` | Sessão ausente ou inválida |
 | `404` | `CATEGORY_NOT_FOUND` — categoria origem não encontrada ou não gerenciável |
 | `409` | `CATEGORY_HAS_SUBCATEGORIES` (origem possui subcategorias) ou `CATEGORY_INVALID_MERGE` (destino inválido, arquivado, incompatível ou igual à origem) |

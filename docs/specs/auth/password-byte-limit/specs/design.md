@@ -41,10 +41,9 @@ cujos pipes realmente executam antes da criação ou alteração de credenciais:
 - `ChangeUserPasswordDto.currentPassword`;
 - `ChangeUserPasswordDto.newPassword`.
 
-O `LoginEmailDto` serve hoje como descrição Swagger, mas o `LocalAuthGuard`
-executa antes dos pipes do controller. O decorator também é aplicado nesse DTO
-como contrato declarativo e para futuros consumidores, mas não é tratado como
-proteção do login atual. A garantia real do login pertence a
+O `LoginEmailDto` é validado pelo `LocalAuthGuard` (issue #174) apenas quanto a
+tipo, presença e formato de e-mail, sem o decorator de bytes, para que o login
+mantenha o `401` genérico. A garantia real do login pertence a
 `IHashService.compare()` e à tradução segura feita pela `LocalStrategy`.
 
 ### Serviço de hash

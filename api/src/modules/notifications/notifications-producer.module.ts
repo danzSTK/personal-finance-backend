@@ -8,7 +8,9 @@ import { Module } from '@nestjs/common';
 import { EmailJobQueueProducer } from './application/queues/email-job-queue-producer.port';
 import { CreateEmailVerificationMessageUseCase } from './application/use-cases/create-email-verification-message/create-email-verification-message.use-case';
 import { CreateWelcomeEmailMessageUseCase } from './application/use-cases/create-welcome-email-message/create-welcome-email-message.use-case';
+import { EmailTemplateParamsCipher } from './application/ports/email-template-params-cipher.port';
 import { BullmqEmailJobQueueProducer } from './infrastructure/queues/bullmq-email-job-queue-producer';
+import { AesGcmEmailTemplateParamsCipher } from './infrastructure/security/aes-gcm-email-template-params.cipher';
 import { NotificationsQueues } from './infrastructure/queues/email-job.constants';
 import { NotificationsPersistenceModule } from './notifications-persistence.module';
 
@@ -22,6 +24,7 @@ import { NotificationsPersistenceModule } from './notifications-persistence.modu
   ],
   providers: [
     { provide: EmailJobQueueProducer, useClass: BullmqEmailJobQueueProducer },
+    { provide: EmailTemplateParamsCipher, useClass: AesGcmEmailTemplateParamsCipher },
     CreateEmailVerificationMessageUseCase,
     CreateWelcomeEmailMessageUseCase,
     CreatePasswordChangeBlockedEmailMessageUseCase,
@@ -30,6 +33,7 @@ import { NotificationsPersistenceModule } from './notifications-persistence.modu
   exports: [
     NotificationsPersistenceModule,
     EmailJobQueueProducer,
+    EmailTemplateParamsCipher,
     CreateEmailVerificationMessageUseCase,
     CreateWelcomeEmailMessageUseCase,
     CreatePasswordChangeBlockedEmailMessageUseCase,

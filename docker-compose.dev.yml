@@ -28,15 +28,16 @@ services:
         condition: service_healthy
 
   postgres:
-    image: postgres:16
+    image: postgres:16@sha256:a58e0deb74f7f4e9241cabc21dc18b9ba9d1e6d311fe099edbfd52fc8692c811
     container_name: personal-finance-db
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       POSTGRES_DB: ${POSTGRES_DB}
+    # Portas de desenvolvimento publicadas somente em loopback.
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     networks:
@@ -49,4 +50,9 @@ services:
 
   redis:
     ports:
-      - "6379:6379"
+      - "127.0.0.1:6379:6379"
+
+  # Publicado apenas no dev (API/worker rodando fora do Docker usam localhost:6381).
+  bullmq-redis:
+    ports:
+      - "127.0.0.1:6381:6379"

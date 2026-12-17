@@ -49,7 +49,7 @@ POST /categories
 | `colorToken` | `string \| null` | não | Token oficial de cor; veja `GET /categories/metadata`. Quando omitido em subcategoria, persiste e retorna `null` (herança visual no frontend). |
 | `iconKey` | `string \| null` | não | Token oficial de ícone; veja `GET /categories/metadata`. Quando omitido em subcategoria, persiste e retorna `null` (herança visual no frontend). |
 | `includeInReports` | `boolean` | não | Default `true` para raiz; quando omitido em subcategoria, herda `parent.includeInReports`. |
-| `sortOrder` | `number` | não | Default `0`; precisa ser inteiro não negativo. |
+| `sortOrder` | `number` | não | Default `0`; inteiro entre `0` e `2147483647` (máximo da coluna `integer` do PostgreSQL). Acima disso retorna `400 VALIDATION_ERROR`. |
 
 ## Resposta
 

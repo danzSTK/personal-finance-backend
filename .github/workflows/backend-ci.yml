@@ -12,6 +12,7 @@ on:
       - "docker-compose.dev.yml"
       - ".env.exemple"
       - ".github/compose/backend-ci.override.yml"
+      - ".github/compose/check-published-ports.sh"
       - ".github/dependabot.yml"
       - ".github/workflows/*.yml"
       - "!**/*.md"
@@ -26,6 +27,7 @@ on:
       - "docker-compose.dev.yml"
       - ".env.exemple"
       - ".github/compose/backend-ci.override.yml"
+      - ".github/compose/check-published-ports.sh"
       - ".github/dependabot.yml"
       - ".github/workflows/*.yml"
       - "!**/*.md"
@@ -56,10 +58,12 @@ jobs:
 
     steps:
       - name: Checkout Repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Setup Node.js
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
@@ -95,10 +99,12 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Setup Node.js
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
@@ -149,6 +155,8 @@ jobs:
       BULLMQ_REDIS_HOST: "localhost"
       MAIL_ENABLED: "false"
       MAIL_PROVIDER: "noop"
+      # Chave ficticia (32 bytes em base64) usada apenas na CI; nunca reutilize em outros ambientes.
+      EMAIL_TEMPLATE_PARAMS_ENCRYPTION_KEY: "Y2ktZW1haWwtdGVtcGxhdGUtcGFyYW1zLWtleS0zMmI="
       R2_ENDPOINT: "http://localhost:9000"
       R2_ACCOUNT_ID: "ci-account-id"
       R2_ACCESS_KEY_ID: "ci-access-key-id"
@@ -162,10 +170,12 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Setup Node.js
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
@@ -188,10 +198,12 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Setup Node.js
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
@@ -218,7 +230,9 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Validate Docker Compose
         run: >-
@@ -231,6 +245,11 @@ jobs:
           docker compose --env-file "$CONTAINER_SMOKE_ENV_FILE"
           -f docker-compose.yml -f docker-compose.dev.yml
           config --quiet
+
+      # Falha se alguma porta for publicada fora de 127.0.0.1 ou se o bullmq-redis
+      # publicar porta no compose base (issue #181).
+      - name: Check published ports are loopback-only
+        run: .github/compose/check-published-ports.sh "$CONTAINER_SMOKE_ENV_FILE"
 
       - name: Build application image
         run: >-
@@ -248,7 +267,7 @@ jobs:
         run: >-
           docker compose --env-file "$CONTAINER_SMOKE_ENV_FILE"
           -f docker-compose.yml -f "$CONTAINER_SMOKE_OVERRIDE"
-          run --rm --no-deps api npm run migration:run:prod
+          run --rm --no-deps api node node_modules/typeorm/cli.js migration:run -d dist/database/data-source.js
 
       - name: Start API and worker containers
         run: >-
@@ -268,7 +287,7 @@ jobs:
         run: >-
           docker compose --env-file "$CONTAINER_SMOKE_ENV_FILE"
           -f docker-compose.yml -f "$CONTAINER_SMOKE_OVERRIDE"
-          exec --no-TTY worker npm run health:worker
+          exec --no-TTY worker node dist/worker-health.js
 
       - name: Show container status on failure
         if: ${{ failure() }}
@@ -290,3 +309,25 @@ jobs:
           docker compose --env-file "$CONTAINER_SMOKE_ENV_FILE"
           -f docker-compose.yml -f "$CONTAINER_SMOKE_OVERRIDE"
           down --volumes --remove-orphans
+
+  # Job 5: analise estatica de seguranca dos workflows e configuracao do Dependabot.
+  workflow-security:
+    name: Workflow security
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Audit GitHub Actions workflows with zizmor
+        uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
+        with:
+          advanced-security: false
+          annotations: true
+          online-audits: false
+          strict-collection: true

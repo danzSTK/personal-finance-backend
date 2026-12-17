@@ -1,5 +1,5 @@
 import { BudgetPacingStatus, BudgetPeriodType } from '@/modules/budgets/domain/enums';
-import { InvalidBudgetError } from '@/modules/budgets/domain/errors';
+import { BudgetAmountOutOfRangeError, InvalidBudgetError } from '@/modules/budgets/domain/errors';
 import {
   BudgetPacingCalculator,
   computeBudgetMetrics,
@@ -328,7 +328,7 @@ describe('BudgetPacingCalculator', () => {
           transactionCount: 1,
           calendar: validCalendar,
         }),
-      ).toThrow(InvalidBudgetError);
+      ).toThrow(BudgetAmountOutOfRangeError);
     });
   });
 });

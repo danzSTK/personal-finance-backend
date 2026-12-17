@@ -1,4 +1,4 @@
-import { InvalidBudgetError } from '@/modules/budgets/domain/errors';
+import { BudgetAmountOutOfRangeError, InvalidBudgetError } from '@/modules/budgets/domain/errors';
 
 export const MAX_SAFE_CENTS_BIGINT = BigInt(Number.MAX_SAFE_INTEGER);
 export const MIN_SAFE_CENTS_BIGINT = BigInt(Number.MIN_SAFE_INTEGER);
@@ -15,11 +15,11 @@ export function assertSafeCentsInteger(value: number, fieldName: string): number
 }
 
 /**
- * Converts a BigInt cents value back to a JS safe integer, throwing if it exceeds bounds.
+ * Converts a BigInt cents value back to a JS safe integer, throwing `BudgetAmountOutOfRangeError` if it exceeds bounds.
  */
 export function bigIntToSafeCents(value: bigint, fieldName: string): number {
   if (value < MIN_SAFE_CENTS_BIGINT || value > MAX_SAFE_CENTS_BIGINT) {
-    throw new InvalidBudgetError(`${fieldName} exceeded safe integer range.`);
+    throw new BudgetAmountOutOfRangeError(`${fieldName} exceeded safe integer range.`);
   }
 
   return Number(value);

@@ -1,3 +1,5 @@
+import { EmailTemplateParamsCipher } from '@/modules/notifications/application/ports/email-template-params-cipher.port';
+import { EmailTemplateParamsDecryptionError } from '@/modules/notifications/application/errors';
 import { MailError } from '@/shared/mail/errors/mail-error';
 import { MailService } from '@/shared/mail/mail.service';
 import { EmailMessageStatus, EmailMessageType } from '@/modules/notifications/domain/constants/email-message.constants';
@@ -10,7 +12,38 @@ import {
   EmailTemplateVersion,
 } from '@/modules/notifications/domain/templates/email-template.contract';
 
-const makeEmailMessage = (deliverBefore: Date | null = null): EmailMessage =>
+const makeVerificationMessage = (verificationUrl: string): EmailMessage =>
+  EmailMessage.reconstitute(
+    {
+      type: EmailMessageType.EMAIL_VERIFICATION,
+      recipientEmail: 'daniel@example.com',
+      recipientName: 'Daniel',
+      provider: null,
+      templateKey: EmailTemplateKey.EMAIL_VERIFICATION,
+      templateVersion: EmailTemplateVersion.V1,
+      templateParams: {
+        first_name: 'Daniel',
+        verification_url: verificationUrl,
+        expires_in_minutes: 15,
+        support_url: 'https://danfy.com/suporte',
+      },
+      idempotencyKey: 'email:verification:challenge:challenge-1',
+      status: EmailMessageStatus.PENDING,
+      providerMessageId: null,
+      attemptsCount: 0,
+      lastErrorCode: null,
+      lastErrorMessage: null,
+      processingAt: null,
+      sentAt: null,
+      failedAt: null,
+      deliverBefore: null,
+      createdAt: new Date('2026-01-01T10:00:00.000Z'),
+      updatedAt: new Date('2026-01-01T10:00:00.000Z'),
+    },
+    'email-message-2',
+  );
+
+const makeEmailMessage = (deliverBefore: Date | null = null, firstName = 'Daniel'): EmailMessage =>
   EmailMessage.reconstitute(
     {
       type: EmailMessageType.WELCOME,
@@ -20,7 +53,7 @@ const makeEmailMessage = (deliverBefore: Date | null = null): EmailMessage =>
       templateKey: EmailTemplateKey.WELCOME,
       templateVersion: EmailTemplateVersion.V1,
       templateParams: {
-        first_name: 'Daniel',
+        first_name: firstName,
         dashboard_url: 'https://app.danfy.com/dashboard',
         support_url: 'https://danfy.com/suporte',
         support_url_label: 'Central de ajuda',
@@ -50,6 +83,8 @@ describe('SendEmailMessageUseCase', () => {
   let findByIdForUpdate: jest.MockedFunction<IEmailMessageRepository['findByIdForUpdate']>;
   let saveEmailMessage: jest.MockedFunction<IEmailMessageRepository['save']>;
   let sendMail: jest.MockedFunction<MailService['send']>;
+  let decryptParam: jest.MockedFunction<EmailTemplateParamsCipher['decrypt']>;
+  let paramsCipher: EmailTemplateParamsCipher;
   let useCase: SendEmailMessageUseCase;
 
   beforeEach(() => {
@@ -75,7 +110,15 @@ describe('SendEmailMessageUseCase', () => {
     dataSource = {
       transaction,
     } as unknown as DataSource;
-    useCase = new SendEmailMessageUseCase(emailMessageRepository, mailService, dataSource);
+    decryptParam = jest.fn();
+    paramsCipher = {
+      encrypt: jest.fn(),
+      decrypt: decryptParam,
+      isEnvelope: jest.fn(
+        (value: unknown): value is string => typeof value === 'string' && value.startsWith('enc:v1:'),
+      ),
+    } as unknown as EmailTemplateParamsCipher;
+    useCase = new SendEmailMessageUseCase(emailMessageRepository, mailService, dataSource, paramsCipher);
   });
 
   afterEach(() => {
@@ -107,6 +150,78 @@ describe('SendEmailMessageUseCase', () => {
       expect(emailMessage.status).toBe(EmailMessageStatus.SENT);
       expect(emailMessage.providerMessageId).toBe('brevo-message-1');
       expect(emailMessage.provider).toBe('brevo');
+    });
+
+    it('sends an in-flight message whose stored first_name predates the allowlist using the neutral greeting', async () => {
+      const emailMessage = makeEmailMessage(null, 'john.doe');
+      findByIdForUpdate.mockResolvedValue(emailMessage);
+      saveEmailMessage.mockImplementation(message => Promise.resolve(message));
+      sendMail.mockResolvedValue({ provider: 'brevo', messageId: 'brevo-message-1', accepted: 1 });
+
+      const result = await useCase.execute({ emailMessageId: 'email-message-1' });
+
+      expect(result).toEqual({ status: EmailMessageStatus.SENT, sent: true, unrecoverable: false });
+      expect(sendMail).toHaveBeenCalledWith(
+        expect.objectContaining({ params: expect.objectContaining({ first_name: 'cliente' }) as unknown }),
+      );
+    });
+
+    it('decrypts the verification url envelope before calling the provider and discards it after sending', async () => {
+      const emailMessage = makeVerificationMessage('enc:v1:k1:aXY:dGFn:Y2lwaGVy');
+      findByIdForUpdate.mockResolvedValue(emailMessage);
+      saveEmailMessage.mockImplementation(message => Promise.resolve(message));
+      decryptParam.mockReturnValue('https://app.danfy.com/verification-email?token=raw-token');
+      sendMail.mockResolvedValue({ provider: 'brevo', messageId: 'provider-1', accepted: 1 });
+
+      const result = await useCase.execute({ emailMessageId: emailMessage.id });
+
+      expect(decryptParam).toHaveBeenCalledWith('enc:v1:k1:aXY:dGFn:Y2lwaGVy', 'email-verification:1:verification_url');
+      expect(sendMail).toHaveBeenCalledWith(
+        expect.objectContaining({
+          params: expect.objectContaining({
+            verification_url: 'https://app.danfy.com/verification-email?token=raw-token',
+          }) as unknown,
+        }),
+      );
+      expect(result.sent).toBe(true);
+      expect(emailMessage.status).toBe(EmailMessageStatus.SENT);
+      expect(emailMessage.templateParams).not.toHaveProperty('verification_url');
+    });
+
+    it('sends a legacy plaintext verification url without decrypting it', async () => {
+      const legacyUrl = 'https://app.danfy.com/verification-email?token=legacy-token';
+      const emailMessage = makeVerificationMessage(legacyUrl);
+      findByIdForUpdate.mockResolvedValue(emailMessage);
+      saveEmailMessage.mockImplementation(message => Promise.resolve(message));
+      sendMail.mockResolvedValue({ provider: 'brevo', messageId: 'provider-1', accepted: 1 });
+
+      await useCase.execute({ emailMessageId: emailMessage.id });
+
+      expect(decryptParam).not.toHaveBeenCalled();
+      expect(sendMail).toHaveBeenCalledWith(
+        expect.objectContaining({
+          params: expect.objectContaining({ verification_url: legacyUrl }) as unknown,
+        }),
+      );
+      expect(emailMessage.templateParams).not.toHaveProperty('verification_url');
+    });
+
+    it('fails permanently with a stable code, without sending or leaking values, when decryption fails', async () => {
+      const envelope = 'enc:v1:k1:aXY:dGFn:Y2lwaGVy';
+      const emailMessage = makeVerificationMessage(envelope);
+      findByIdForUpdate.mockResolvedValue(emailMessage);
+      saveEmailMessage.mockImplementation(message => Promise.resolve(message));
+      decryptParam.mockImplementation(() => {
+        throw new EmailTemplateParamsDecryptionError();
+      });
+
+      const result = await useCase.execute({ emailMessageId: emailMessage.id });
+
+      expect(result).toEqual({ status: EmailMessageStatus.FAILED_PERMANENT, sent: false, unrecoverable: false });
+      expect(sendMail).not.toHaveBeenCalled();
+      expect(emailMessage.lastErrorCode).toBe('EMAIL_TEMPLATE_PARAMS_DECRYPTION_FAILED');
+      expect(emailMessage.lastErrorMessage).not.toContain(envelope);
+      expect(emailMessage.templateParams).not.toHaveProperty('verification_url');
     });
 
     it('marks retryable failures and rethrows so BullMQ can retry', async () => {

@@ -2,6 +2,7 @@ import {
   EmailTemplateContractError,
   EmailTemplateContractErrorCode,
 } from '@/modules/notifications/application/errors/email-template-contract.error';
+import { EMAIL_GREETING_FALLBACK_NAME } from '@/modules/notifications/domain/constants/email-greeting.constants';
 import { EmailTemplateContractRegistry } from '@/modules/notifications/application/templates/email-template-contract.registry';
 import {
   EmailTemplateKey,
@@ -95,6 +96,165 @@ describe('EmailTemplateContractRegistry', () => {
           params,
         ),
       ).toEqual(params);
+    });
+  });
+
+  describe('first_name allowlist', () => {
+    const validParamsByTemplate = {
+      [EmailTemplateKey.WELCOME]: {
+        dashboard_url: 'https://app.danfy.com/dashboard',
+        support_url: 'https://danfy.com/suporte',
+        support_url_label: 'Central de ajuda',
+        preferences_url: 'https://app.danfy.com/settings/email-preferences',
+      },
+      [EmailTemplateKey.EMAIL_VERIFICATION]: {
+        verification_url: 'https://app.danfy.com/verification-email?token=token',
+        expires_in_minutes: 15,
+        support_url: 'https://danfy.com/suporte',
+      },
+      [EmailTemplateKey.PASSWORD_CHANGED]: {
+        changed_at: '11/08/2026 às 09:00',
+        ip_address: '203.0.113.10',
+        location: 'Fortaleza, CE',
+        browser: 'Firefox',
+        operating_system: 'Linux',
+        device: 'Desktop',
+        support_url: 'https://danfy.com/suporte',
+      },
+      [EmailTemplateKey.PASSWORD_CHANGE_BLOCKED]: {
+        blocked_until: '11/08/2026 às 10:00',
+        ip_address: '203.0.113.10',
+        location: 'Fortaleza, CE',
+        browser: 'Firefox',
+        operating_system: 'Linux',
+        device: 'Desktop',
+        support_url: 'https://danfy.com/suporte',
+      },
+    } as const;
+    const templates = Object.entries(validParamsByTemplate);
+
+    it.each(
+      templates.flatMap(([key, params]) =>
+        ['José', 'Ana-Maria', "D'Ávila", 'Müller', 'João Pedro'].map(
+          name => [`${key} / ${name}`, key, params, name] as const,
+        ),
+      ),
+    )('accepts %s', (_label, key, params, name) => {
+      expect(() =>
+        EmailTemplateContractRegistry.validate(key as EmailTemplateKey, EmailTemplateVersion.V1, {
+          ...params,
+          first_name: name,
+        }),
+      ).not.toThrow();
+    });
+
+    it.each(
+      templates.flatMap(([key, params]) =>
+        [
+          '<b>Ana</b>',
+          'Ana>',
+          'Ana/Maria',
+          'Aviso: Ana',
+          'http',
+          'Sua conta foi suspensa http://golpe.com',
+          'Ana\nMaria',
+          'Ana2',
+          'a'.repeat(51),
+        ].map(name => [`${key} / ${name}`, key, params, name] as const),
+      ),
+    )('rejects %s', (_label, key, params, name) => {
+      const error = captureContractError(() =>
+        EmailTemplateContractRegistry.validate(key as EmailTemplateKey, EmailTemplateVersion.V1, {
+          ...params,
+          first_name: name,
+        }),
+      );
+
+      expect(error.code).toBe(EmailTemplateContractErrorCode.PARAMS_INVALID);
+      expect(error.message).not.toContain(name);
+    });
+  });
+
+  describe('parseForDelivery', () => {
+    const welcomeParams = {
+      dashboard_url: 'https://app.danfy.com/dashboard',
+      support_url: 'https://danfy.com/suporte',
+      support_url_label: 'Central de ajuda',
+      preferences_url: 'https://app.danfy.com/settings/email-preferences',
+    };
+
+    it.each(['john.doe', 'Joao123', 'a'.repeat(51), 'Sua conta foi suspensa http://golpe.com', 'Ana\nMaria'])(
+      'normalizes the stored welcome-email first_name %p to the neutral greeting while creation stays strict',
+      firstName => {
+        const params = { ...welcomeParams, first_name: firstName };
+
+        expect(() => EmailTemplateContractRegistry.parseForDelivery(EmailTemplateKey.WELCOME, 1, params)).not.toThrow();
+        expect(EmailTemplateContractRegistry.parseForDelivery(EmailTemplateKey.WELCOME, 1, params)).toEqual({
+          ...welcomeParams,
+          first_name: EMAIL_GREETING_FALLBACK_NAME,
+        });
+        expect(EMAIL_GREETING_FALLBACK_NAME).toBe('cliente');
+        expect(
+          captureContractError(() => EmailTemplateContractRegistry.validate(EmailTemplateKey.WELCOME, 1, params)).code,
+        ).toBe(EmailTemplateContractErrorCode.PARAMS_INVALID);
+      },
+    );
+
+    it('keeps a valid first_name untouched and still rejects other invalid fields', () => {
+      expect(
+        EmailTemplateContractRegistry.parseForDelivery(EmailTemplateKey.WELCOME, 1, {
+          ...welcomeParams,
+          first_name: 'José',
+        }),
+      ).toMatchObject({ first_name: 'José' });
+
+      const error = captureContractError(() =>
+        EmailTemplateContractRegistry.parseForDelivery(EmailTemplateKey.WELCOME, 1, {
+          ...welcomeParams,
+          first_name: 'john.doe',
+          dashboard_url: 'ftp://invalid',
+        }),
+      );
+      expect(error.code).toBe(EmailTemplateContractErrorCode.PARAMS_INVALID);
+    });
+
+    it.each([
+      [
+        EmailTemplateKey.EMAIL_VERIFICATION,
+        {
+          verification_url: 'https://app.danfy.com/v?token=t',
+          expires_in_minutes: 15,
+          support_url: 'https://danfy.com/suporte',
+        },
+      ],
+      [
+        EmailTemplateKey.PASSWORD_CHANGED,
+        {
+          changed_at: '11/08/2026 às 09:00',
+          ip_address: '203.0.113.10',
+          location: 'Fortaleza, CE',
+          browser: 'Firefox',
+          operating_system: 'Linux',
+          device: 'Desktop',
+          support_url: 'https://danfy.com/suporte',
+        },
+      ],
+      [
+        EmailTemplateKey.PASSWORD_CHANGE_BLOCKED,
+        {
+          blocked_until: '11/08/2026 às 10:00',
+          ip_address: '203.0.113.10',
+          location: 'Fortaleza, CE',
+          browser: 'Firefox',
+          operating_system: 'Linux',
+          device: 'Desktop',
+          support_url: 'https://danfy.com/suporte',
+        },
+      ],
+    ])('normalizes a stored legacy first_name for %s', (key, params) => {
+      expect(
+        EmailTemplateContractRegistry.parseForDelivery(key, 1, { ...params, first_name: 'john.doe' }),
+      ).toMatchObject({ first_name: 'cliente' });
     });
   });
 

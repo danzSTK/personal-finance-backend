@@ -82,6 +82,8 @@ describe('CreateWelcomeEmailMessageUseCase', () => {
     userRepository = {
       findById: findUserById,
       findByIdForUpdate: jest.fn(),
+      findByIdWithCredentialsForUpdate: jest.fn(),
+      findCredentialsByEmail: jest.fn(),
       findCredentialVersionById: jest.fn(),
       findByEmail: jest.fn(),
       findByUserName: jest.fn(),

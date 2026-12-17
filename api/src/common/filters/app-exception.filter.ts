@@ -1,20 +1,28 @@
 import { BudgetErrorCodes } from '@/modules/budgets/application/errors';
 import { CategoryErrorCodes } from '@/modules/categories/application/errors';
 import { FiscalNoteErrorCodes } from '@/modules/fiscal-notes/domain/constants/fiscal-notes.constants';
+import { EmailMessageFailureCode } from '@/modules/notifications/domain/constants/email-message.constants';
+import { ACCOUNT_AMOUNT_LIMIT_EXCEEDED_CODE } from '@/modules/transactions/application/errors';
 import { TRANSACTION_TYPE_DOES_NOT_SUPPORT_FISCAL_NOTE_CODE } from '@/modules/transactions/domain/errors';
-import { ApplicationError, RetryAfterApplicationError } from '@/shared/application';
+import { isDatabaseUnavailableError } from '@/database/postgres/is-database-unavailable-error';
+import { AGGREGATE_AMOUNT_OUT_OF_RANGE_CODE, ApplicationError, RetryAfterApplicationError } from '@/shared/application';
 import { DomainError } from '@/shared/domain';
 import { OperationalAlertService } from '@/shared/observability/alerts/operational-alert.service';
 import {
   ObservabilityLogEvents,
   OperationalAlertKeys,
   OperationalAlertSeverities,
+  UNMATCHED_ROUTE,
 } from '@/shared/observability/constants/observability.constants';
 import { getObservabilityContext } from '@/shared/observability/context/observability-context';
 import { ArgumentsHost, Catch, ExceptionFilter, HttpException, HttpStatus, Logger, Optional } from '@nestjs/common';
 import { Request, Response } from 'express';
 
 const INTERNAL_SERVER_ERROR_CODE = 'INTERNAL_SERVER_ERROR';
+export const DATABASE_UNAVAILABLE_CODE = 'DATABASE_UNAVAILABLE';
+export const SERVICE_UNAVAILABLE_CODE = 'SERVICE_UNAVAILABLE';
+const DATABASE_UNAVAILABLE_MESSAGE = 'Service temporarily unavailable.';
+const DATABASE_UNAVAILABLE_RETRY_AFTER_SECONDS = 5;
 const RETRY_AFTER_HEADER = 'Retry-After';
 
 type ErrorDetails = Record<string, unknown> | null;
@@ -32,7 +40,8 @@ interface HttpExceptionResponseBody {
   statusCode?: number;
   code?: string;
   message?: string | string[];
-  error?: string;
+  // Corpos de terceiros (ex.: Terminus) trazem `error` como objeto; só texto é usado.
+  error?: unknown;
   details?: ErrorDetails;
 }
 
@@ -43,8 +52,39 @@ interface SafeSerializedError {
   message: string;
 }
 
+const PAYLOAD_TOO_LARGE_CODE = 'PAYLOAD_TOO_LARGE';
+const UNSUPPORTED_MEDIA_TYPE_CODE = 'UNSUPPORTED_MEDIA_TYPE';
+const DEFAULT_CLIENT_ERROR_MESSAGE = 'Malformed request.';
+const CLIENT_ERROR_MESSAGES: Readonly<Record<string, string>> = {
+  [PAYLOAD_TOO_LARGE_CODE]: 'Request body is too large.',
+  [UNSUPPORTED_MEDIA_TYPE_CODE]: 'Unsupported request body encoding or charset.',
+};
+
+interface ExposedClientHttpError {
+  status?: unknown;
+  statusCode?: unknown;
+  expose?: unknown;
+}
+
+function resolveExposedClientErrorStatus(exception: unknown): number | null {
+  if (typeof exception !== 'object' || exception === null) {
+    return null;
+  }
+
+  const { status, statusCode, expose } = exception as ExposedClientHttpError;
+  const resolved = Number.isInteger(status) ? status : Number.isInteger(statusCode) ? statusCode : undefined;
+
+  if (typeof resolved !== 'number' || resolved < 400 || resolved > 499 || expose !== true) {
+    return null;
+  }
+
+  return resolved;
+}
+
 const ERROR_STATUS_BY_CODE: Record<string, HttpStatus> = {
   AVATAR_FILE_TOO_LARGE: HttpStatus.PAYLOAD_TOO_LARGE,
+  [DATABASE_UNAVAILABLE_CODE]: HttpStatus.SERVICE_UNAVAILABLE,
+  [SERVICE_UNAVAILABLE_CODE]: HttpStatus.SERVICE_UNAVAILABLE,
   AVATAR_UPLOAD_FAILED: HttpStatus.SERVICE_UNAVAILABLE,
   ACCOUNT_ALREADY_DEFAULT: HttpStatus.CONFLICT,
   ACCOUNT_ARCHIVED: HttpStatus.CONFLICT,
@@ -96,6 +136,8 @@ const ERROR_STATUS_BY_CODE: Record<string, HttpStatus> = {
   ATTACHMENT_DIMENSIONS_EXCEEDED: HttpStatus.UNPROCESSABLE_ENTITY,
   INVALID_TRANSACTION: HttpStatus.BAD_REQUEST,
   BALANCE_ADJUSTMENT_NO_DIFFERENCE: HttpStatus.CONFLICT,
+  [ACCOUNT_AMOUNT_LIMIT_EXCEEDED_CODE]: HttpStatus.UNPROCESSABLE_ENTITY,
+  [AGGREGATE_AMOUNT_OUT_OF_RANGE_CODE]: HttpStatus.UNPROCESSABLE_ENTITY,
   TRANSACTION_ACCOUNT_UNAVAILABLE: HttpStatus.CONFLICT,
   TRANSACTION_ALREADY_EFFECTIVE: HttpStatus.CONFLICT,
   TRANSACTION_CANNOT_DELETE_TRANSFER: HttpStatus.CONFLICT,
@@ -137,8 +179,11 @@ const ERROR_STATUS_BY_CODE: Record<string, HttpStatus> = {
   EMAIL_TEMPLATE_UNKNOWN: HttpStatus.INTERNAL_SERVER_ERROR,
   EMAIL_TEMPLATE_VERSION_UNSUPPORTED: HttpStatus.INTERNAL_SERVER_ERROR,
   EMAIL_TEMPLATE_PARAMS_INVALID: HttpStatus.INTERNAL_SERVER_ERROR,
+  [EmailMessageFailureCode.TEMPLATE_PARAMS_DECRYPTION_FAILED]: HttpStatus.INTERNAL_SERVER_ERROR,
   EMAIL_MESSAGE_NOT_FOUND: HttpStatus.NOT_FOUND,
   INVALID_EMAIL_MESSAGE: HttpStatus.BAD_REQUEST,
+  ACCOUNT_LINK_REQUIRED: HttpStatus.CONFLICT,
+  GOOGLE_EMAIL_NOT_VERIFIED: HttpStatus.FORBIDDEN,
   AUTH_PROVIDER_ALREADY_LINKED: HttpStatus.CONFLICT,
   AUTH_PROVIDER_LINKED_TO_ANOTHER_USER: HttpStatus.CONFLICT,
   EMAIL_VERIFICATION_COOLDOWN_ACTIVE: HttpStatus.TOO_MANY_REQUESTS,
@@ -219,6 +264,8 @@ export class AppExceptionFilter implements ExceptionFilter {
 
     if (exception instanceof RetryAfterApplicationError) {
       response.setHeader(RETRY_AFTER_HEADER, String(exception.retryAfterSeconds));
+    } else if (errorResponse.code === DATABASE_UNAVAILABLE_CODE) {
+      response.setHeader(RETRY_AFTER_HEADER, String(DATABASE_UNAVAILABLE_RETRY_AFTER_SECONDS));
     }
 
     response.status(errorResponse.statusCode).json(errorResponse);
@@ -239,6 +286,26 @@ export class AppExceptionFilter implements ExceptionFilter {
       return this.fromHttpException(exception, request);
     }
 
+    const clientErrorStatus = resolveExposedClientErrorStatus(exception);
+    if (clientErrorStatus !== null) {
+      return this.createResponse({
+        statusCode: clientErrorStatus,
+        code: this.toErrorCode(HttpStatus[clientErrorStatus] ?? HttpStatus[HttpStatus.BAD_REQUEST]),
+        message: CLIENT_ERROR_MESSAGES[HttpStatus[clientErrorStatus]] ?? DEFAULT_CLIENT_ERROR_MESSAGE,
+        request,
+      });
+    }
+
+    // Banco indisponível: 503 sem log por requisição nem alerta (o monitor do worker é a fonte do alerta).
+    if (isDatabaseUnavailableError(exception)) {
+      return this.createResponse({
+        statusCode: HttpStatus.SERVICE_UNAVAILABLE,
+        code: DATABASE_UNAVAILABLE_CODE,
+        message: DATABASE_UNAVAILABLE_MESSAGE,
+        request,
+      });
+    }
+
     return this.createResponse({
       statusCode: HttpStatus.INTERNAL_SERVER_ERROR,
       code: INTERNAL_SERVER_ERROR_CODE,
@@ -251,12 +318,15 @@ export class AppExceptionFilter implements ExceptionFilter {
     const statusCode = exception.getStatus();
     const body = this.normalizeHttpExceptionBody(exception.getResponse());
     const validationMessages = Array.isArray(body.message) ? body.message : null;
+    const errorLabel = typeof body.error === 'string' ? body.error : undefined;
+    // Corpo de terceiros (`error` não textual, ex.: Terminus) pode carregar mensagens internas: não repassar `details`.
+    const isForeignBody = body.error !== undefined && errorLabel === undefined;
 
     return this.createResponse({
       statusCode,
-      code: body.code ?? this.toErrorCode(body.error ?? HttpStatus[statusCode] ?? 'HTTP_ERROR'),
+      code: body.code ?? this.toErrorCode(errorLabel ?? HttpStatus[statusCode] ?? 'HTTP_ERROR'),
       message: this.getHttpExceptionMessage(body, exception),
-      details: body.details ?? (validationMessages ? { messages: validationMessages } : null),
+      details: isForeignBody ? null : (body.details ?? (validationMessages ? { messages: validationMessages } : null)),
       request,
     });
   }
@@ -278,7 +348,7 @@ export class AppExceptionFilter implements ExceptionFilter {
       return 'Request validation failed.';
     }
 
-    if (body.error) {
+    if (typeof body.error === 'string' && body.error.length > 0) {
       return body.error;
     }
 
@@ -318,13 +388,7 @@ export class AppExceptionFilter implements ExceptionFilter {
       return `${routeRequest.baseUrl ?? ''}${routePath}`.slice(0, 120);
     }
 
-    const rawUrl = request.originalUrl ?? request.url ?? '/';
-    const pathname = rawUrl.split('?', 1)[0] || '/';
-
-    return pathname
-      .replace(/\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?=\/|$)/gi, '/:uuid')
-      .replace(/\/\d+(?=\/|$)/g, '/:id')
-      .slice(0, 120);
+    return UNMATCHED_ROUTE;
   }
 
   private resolveRequestId(request: Request): string | undefined {

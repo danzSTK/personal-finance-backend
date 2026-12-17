@@ -2,11 +2,14 @@
 area: platform
 type: operations
 status: current
+last_reviewed: 2026-12-17
 related:
-  - ../specs/platform/release-automation/specs/design.md
-  - ../specs/platform/container-publication/specs/design.md
-  - ../specs/platform/production-deploy/specs/design.md
-  - ../deploy.md
+  - ../../specs/platform/release-automation/specs/design.md
+  - ../../specs/platform/container-publication/specs/design.md
+  - ../../specs/platform/production-deploy/specs/design.md
+  - ../../specs/platform/runtime-image-hardening/specs/design.md
+  - ../../architecture/compatibility.md
+  - ../../deploy.md
   - ../../fiscal-notes/reference/sefaz-relay-contract-and-operations.md
   - ../../fiscal-notes/decisions/sefaz-br-relay-architecture.md
 ---
@@ -64,12 +67,14 @@ A autenticação usa uma GitHub App de curta duração. Isso permite que o event
 
 Uma GitHub Release publicada e que não seja prerelease inicia o Backend CD. A tag é validada antes do build.
 
+A imagem de runtime endurecida (`api/Dockerfile`, `#179`) usa três estágios (`builder`, `prod-deps`, `production`), fixa imagens base por digest multi-arquitetura (`@sha256:...`), mantém `/app/dist` e `/app/node_modules` somente leitura para o usuário não privilegiado `app` e remove `npm`, `npx`, `corepack` e `yarn` do estágio final.
+
 Duas variantes são construídas em runners nativos:
 
 - `linux/amd64`;
 - `linux/arm64`.
 
-Cada variante é enviada ao GHCR inicialmente apenas por digest e analisada pelo Trivy. Vulnerabilidades corrigíveis `HIGH` ou `CRITICAL` em pacotes do sistema ou bibliotecas reprovam o job.
+Cada variante é enviada ao GHCR inicialmente apenas por digest e analisada pelo Trivy **sem `.trivyignore`** (removido junto com o `npm` global da imagem final). Vulnerabilidades corrigíveis `HIGH` ou `CRITICAL` em pacotes do sistema ou bibliotecas reprovam o job.
 
 As tags oficiais só são criadas quando as duas arquiteturas passam. Isso impede que uma variante não analisada seja exposta como release válida.
 
@@ -97,8 +102,8 @@ Na mesma release, o job `deploy-sefaz-relay` publica o micro-serviço `sefaz-rel
 Passos do job:
 
 1. valida a tag `vX.Y.Z` e a presença de `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID` e da variable `SEFAZ_RELAY_PRODUCTION_URL` (`https://…`);
-2. faz checkout da tag e executa `npm ci`, `npm run typecheck` e `npm test` em `sefaz-relay/`;
-3. instala a Vercel CLI em versão fixada e executa `vercel pull`, `vercel build --prod` e `vercel deploy --prebuilt --prod` com `working-directory: sefaz-relay`;
+2. faz checkout da tag (`persist-credentials: false`), configura Node.js 24 sem cache de pacotes (`package-manager-cache: false`, evitando cache poisoning em release) e executa `npm ci` (em step sem segredos de deploy), `npm run typecheck` e `npm test` em `sefaz-relay/`;
+3. executa a Vercel CLI fixada em `devDependencies` de `sefaz-relay/package.json` e verificada pelo `sefaz-relay/package-lock.json` via `npx --no-install vercel pull`, `npx --no-install vercel build --prod` e `npx --no-install vercel deploy --prebuilt --prod` com `working-directory: sefaz-relay` (sem `npm install --global`);
 4. consulta `GET <SEFAZ_RELAY_PRODUCTION_URL>/api/v1/health` com retries e exige `ok`, `protocolVersion == v1` e as UFs `22` e `23` em `supportedUfs`.
 
 O auto-deploy por push da Vercel deve permanecer desativado: toda publicação de produção do relay vem desta esteira. Se o job falhar, `deploy-production` não executa e a VPS permanece na versão anterior. Como o contrato `v1` do relay é estritamente aditivo, relay novo + API antiga (rollout ou rollback da API) é compatível. O rollback do relay é independente (promover o deployment anterior na Vercel). Setup inicial, segredos e runbook: [SEFAZ Relay: Contrato e Operação](../../fiscal-notes/reference/sefaz-relay-contract-and-operations.md).
@@ -139,6 +144,11 @@ No host, o executor é responsável por:
 7. aplicar sua política interna de rollback em falha.
 
 Deploys são serializados. Uma nova release espera a implantação em andamento terminar; ela não cancela uma migration ou ativação já iniciada.
+
+> **⚠️ Pré-requisito obrigatório de rollout (`DEPLOY-COMPAT-001`, `#179`):** como a imagem endurecida remove `npm`, `npx`, `corepack` e `yarn`, o rollout segue ordem obrigatória em **dois passos** registrada em [`DEPLOY-COMPAT-001`](../../architecture/compatibility.md):
+>
+> 1. **`danfy-infra` primeiro (obrigatório antes de cortar a release do backend):** migrar `danfy-backend-deploy` e `compose.production.yml` para invocar `node` diretamente — migrations via `node node_modules/typeorm/cli.js migration:run -d dist/database/data-source.js` e healthcheck do worker via `node dist/worker-health.js` — e executar `provision-backend-host` na VM de produção.
+> 2. **Release no `personal-finance-backend`:** publicar a release com a imagem sem `npm`. Os comandos `node` diretos já são compatíveis com as imagens `v0.4.x`, preservando deploy zero-downtime e rollback seguro.
 
 ## 6. Readiness e rollback
 
@@ -184,7 +194,7 @@ Ao alterar o pipeline:
 
 1. atualize requirements, design, tasks e decisions da spec afetada;
 2. preserve a separação entre CI, release e CD;
-3. mantenha actions sensíveis fixadas por SHA completo;
+3. mantenha todas as actions fixadas por SHA completo de 40 caracteres (com comentário de versão) e `persist-credentials: false` em todo `actions/checkout`;
 4. mantenha permissões mínimas por job;
 5. não exponha tokens em argumentos, arquivos ou logs;
 6. preserve builds e scans das duas arquiteturas;

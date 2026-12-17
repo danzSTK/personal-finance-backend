@@ -2,6 +2,7 @@ import { getPostgresConstraintName, isPostgresUniqueViolation } from '@/common/u
 import appConfig from '@/config/app.config';
 import notificationsConfig from '@/config/notifications.config';
 import { EmailVerificationUserNotFoundError } from '@/modules/notifications/application/errors';
+import { EmailTemplateParamsCipher } from '@/modules/notifications/application/ports/email-template-params-cipher.port';
 import {
   CreateEmailVerificationMessageUseCaseInput,
   CreateEmailVerificationMessageUseCaseOutput,
@@ -14,9 +15,15 @@ import { EmailMessage } from '@/modules/notifications/domain/entities/email-mess
 import { IEmailMessageRepository } from '@/modules/notifications/domain/repositories/email-message.repository.interface';
 import {
   ActiveEmailTemplateVersion,
+  buildEmailTemplateParamAad,
   EmailTemplateKey,
   EmailVerificationV1Params,
+  getSensitiveEmailTemplateParamNames,
 } from '@/modules/notifications/domain/templates/email-template.contract';
+import {
+  resolveEmailGreetingName,
+  resolveEmailRecipientName,
+} from '@/modules/notifications/application/templates/email-greeting-name';
 import { EmailTemplateContractRegistry } from '@/modules/notifications/application/templates/email-template-contract.registry';
 import { IUserRepository } from '@/modules/users/domain/repositories/user.respository.interface';
 import { Inject, Injectable } from '@nestjs/common';
@@ -34,6 +41,7 @@ export class CreateEmailVerificationMessageUseCase {
     private readonly app: ConfigType<typeof appConfig>,
     @Inject(notificationsConfig.KEY)
     private readonly notifications: ConfigType<typeof notificationsConfig>,
+    private readonly paramsCipher: EmailTemplateParamsCipher,
   ) {}
 
   async execute(
@@ -65,13 +73,13 @@ export class CreateEmailVerificationMessageUseCase {
     }
 
     const recipientEmail = user.email.value;
-    const recipientName = user.firstName ?? null;
+    const recipientName = resolveEmailRecipientName(user.firstName);
     const templateKey = EmailTemplateKey.EMAIL_VERIFICATION;
     const templateVersion = ActiveEmailTemplateVersion[templateKey];
     const params = EmailTemplateContractRegistry.validate(
       templateKey,
       templateVersion,
-      this.buildTemplateParams(recipientName, recipientEmail, input.token),
+      this.buildTemplateParams(user.firstName, recipientEmail, input.token),
     );
 
     const emailMessage = EmailMessage.create(
@@ -82,7 +90,7 @@ export class CreateEmailVerificationMessageUseCase {
         provider: null,
         templateKey,
         templateVersion,
-        templateParams: params,
+        templateParams: this.protectSensitiveParams(templateKey, templateVersion, params),
         idempotencyKey,
         providerMessageId: null,
         lastErrorCode: null,
@@ -124,23 +132,32 @@ export class CreateEmailVerificationMessageUseCase {
 
   private buildTemplateParams(firstName: string | null, email: string, token: string): EmailVerificationV1Params {
     return {
-      first_name: this.resolveFirstName(firstName, email),
+      first_name: resolveEmailGreetingName(firstName, email),
       verification_url: this.buildVerificationUrl(token),
       expires_in_minutes: this.notifications.emailVerificationTokenTtlMinutes,
       support_url: this.notifications.supportUrl,
     };
   }
 
-  private resolveFirstName(firstName: string | null, email: string): string {
-    const normalizedFirstName = firstName?.trim();
+  private protectSensitiveParams(
+    templateKey: EmailTemplateKey,
+    templateVersion: number,
+    params: Record<string, unknown>,
+  ): Record<string, unknown> {
+    const protectedParams = { ...params };
 
-    if (normalizedFirstName) {
-      return normalizedFirstName;
+    for (const name of getSensitiveEmailTemplateParamNames(templateKey, templateVersion)) {
+      const value = protectedParams[name];
+
+      if (typeof value === 'string') {
+        protectedParams[name] = this.paramsCipher.encrypt(
+          value,
+          buildEmailTemplateParamAad(templateKey, templateVersion, name),
+        );
+      }
     }
 
-    const localPart = email.split('@')[0]?.trim();
-
-    return localPart || 'cliente';
+    return protectedParams;
   }
 
   private buildVerificationUrl(token: string): string {

@@ -1,4 +1,4 @@
-import { InvalidBudgetError } from '@/modules/budgets/domain/errors';
+import { BudgetAmountOutOfRangeError, InvalidBudgetError } from '@/modules/budgets/domain/errors';
 import {
   assertSafeCentsInteger,
   bigIntToSafeCents,
@@ -44,12 +44,12 @@ describe('safe-cents-arithmetic', () => {
       expect(bigIntToSafeCents(MIN_SAFE_CENTS_BIGINT, 'field')).toBe(Number.MIN_SAFE_INTEGER);
     });
 
-    it('throws InvalidBudgetError on overflow or underflow', () => {
-      expect(() => bigIntToSafeCents(MAX_SAFE_CENTS_BIGINT + 1n, 'totalField')).toThrow(InvalidBudgetError);
+    it('throws BudgetAmountOutOfRangeError on overflow or underflow', () => {
+      expect(() => bigIntToSafeCents(MAX_SAFE_CENTS_BIGINT + 1n, 'totalField')).toThrow(BudgetAmountOutOfRangeError);
       expect(() => bigIntToSafeCents(MAX_SAFE_CENTS_BIGINT + 1n, 'totalField')).toThrow(
         'totalField exceeded safe integer range.',
       );
-      expect(() => bigIntToSafeCents(MIN_SAFE_CENTS_BIGINT - 1n, 'totalField')).toThrow(InvalidBudgetError);
+      expect(() => bigIntToSafeCents(MIN_SAFE_CENTS_BIGINT - 1n, 'totalField')).toThrow(BudgetAmountOutOfRangeError);
       expect(() => bigIntToSafeCents(MIN_SAFE_CENTS_BIGINT - 1n, 'totalField')).toThrow(
         'totalField exceeded safe integer range.',
       );
@@ -65,11 +65,11 @@ describe('safe-cents-arithmetic', () => {
       expect(safeSubtractCents(Number.MAX_SAFE_INTEGER - 1, -1, 'diffField')).toBe(Number.MAX_SAFE_INTEGER);
     });
 
-    it('throws InvalidBudgetError on overflow and underflow', () => {
-      expect(() => safeAddCents(Number.MAX_SAFE_INTEGER, 1, 'sumField')).toThrow(InvalidBudgetError);
-      expect(() => safeAddCents(Number.MIN_SAFE_INTEGER, -1, 'sumField')).toThrow(InvalidBudgetError);
-      expect(() => safeSubtractCents(Number.MIN_SAFE_INTEGER, 1, 'diffField')).toThrow(InvalidBudgetError);
-      expect(() => safeSubtractCents(Number.MAX_SAFE_INTEGER, -1, 'diffField')).toThrow(InvalidBudgetError);
+    it('throws BudgetAmountOutOfRangeError on overflow and underflow', () => {
+      expect(() => safeAddCents(Number.MAX_SAFE_INTEGER, 1, 'sumField')).toThrow(BudgetAmountOutOfRangeError);
+      expect(() => safeAddCents(Number.MIN_SAFE_INTEGER, -1, 'sumField')).toThrow(BudgetAmountOutOfRangeError);
+      expect(() => safeSubtractCents(Number.MIN_SAFE_INTEGER, 1, 'diffField')).toThrow(BudgetAmountOutOfRangeError);
+      expect(() => safeSubtractCents(Number.MAX_SAFE_INTEGER, -1, 'diffField')).toThrow(BudgetAmountOutOfRangeError);
     });
 
     it('throws InvalidBudgetError when any operand is not a safe integer', () => {
@@ -87,9 +87,13 @@ describe('safe-cents-arithmetic', () => {
       expect(safeSumCents([Number.MIN_SAFE_INTEGER, -5, 5], 'exactSum')).toBe(Number.MIN_SAFE_INTEGER);
     });
 
-    it('throws InvalidBudgetError when total exceeds safe integer range or any entry is unsafe', () => {
-      expect(() => safeSumCents([Number.MAX_SAFE_INTEGER, 1], 'totalBudgetedCents')).toThrow(InvalidBudgetError);
-      expect(() => safeSumCents([Number.MIN_SAFE_INTEGER, -1], 'totalBudgetedCents')).toThrow(InvalidBudgetError);
+    it('throws BudgetAmountOutOfRangeError when total exceeds range and InvalidBudgetError when any entry is unsafe', () => {
+      expect(() => safeSumCents([Number.MAX_SAFE_INTEGER, 1], 'totalBudgetedCents')).toThrow(
+        BudgetAmountOutOfRangeError,
+      );
+      expect(() => safeSumCents([Number.MIN_SAFE_INTEGER, -1], 'totalBudgetedCents')).toThrow(
+        BudgetAmountOutOfRangeError,
+      );
       expect(() => safeSumCents([100, 10.5], 'totalBudgetedCents')).toThrow(InvalidBudgetError);
       expect(() => safeSumCents([100, Number.MAX_SAFE_INTEGER + 2], 'totalBudgetedCents')).toThrow(InvalidBudgetError);
     });

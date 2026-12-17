@@ -13,7 +13,7 @@ related:
 
 # HTTP and Error Contracts
 
-Todos os endpoints de `fiscal-notes` operam sob o prefixo global `/api/v1` (rotas `/fiscal-notes/*` e `/transactions/:id/fiscal-note`) e passam pela cadeia padrão de guards (`OriginGuard` -> `JwtAuthGuard` -> `EmailVerificationStatusGuard` -> `ThrottlerGuard`). Não há rotas `@Public()`.
+Todos os endpoints de `fiscal-notes` operam sob o prefixo global `/api/v1` (rotas `/fiscal-notes/*` e `/transactions/:id/fiscal-note`) e passam pela cadeia padrão de guards (`OriginGuard` -> `JwtAuthGuard` -> `EmailVerificationStatusGuard` -> `AuthThrottlerGuard`). Não há rotas `@Public()`.
 
 ## Endpoints HTTP
 
@@ -80,6 +80,7 @@ Todos os erros seguem o envelope `PlatformErrorResponse` produzido por `AppExcep
 | `INVALID_TRANSACTION` | `400` | `DomainError` (`InvalidTransactionError`) | `details: null` | `effectiveAmountCents` inválido no `import` (ex.: nota com `payableAmountCents === 0` sem override positivo) |
 | `FISCAL_NOTE_NOT_FOUND` | `404` | `ApplicationError` (`FiscalNoteNotFoundError`) | `details: null` | Nota fiscal inexistente, soft-deletada ou de outro usuário em `GET /fiscal-notes/:id`, ou transação sem nota fiscal ativa no `GET`/`DELETE /transactions/:id/fiscal-note` |
 | `FISCAL_NOTE_SEFAZ_NOT_FOUND` | `404` | `ApplicationError` (`FiscalNoteSefazNotFoundError`) | `details: null` | SEFAZ retornou erro de nota inexistente / QR Code inválido (CE: `{ erro }`; PI: `HTTP 404`) |
+| `ACCOUNT_AMOUNT_LIMIT_EXCEEDED` | `422` | `ApplicationError` (`AccountAmountLimitExceededError`) | `details: null` | `import` levaria o volume da account (`saldo inicial + soma dos lançamentos`) acima de `Number.MAX_SAFE_INTEGER`; nada é persistido |
 | `TRANSACTION_NOT_FOUND` | `404` | `ApplicationError` (`TransactionNotFoundError`) | `details: null` | Transação inexistente, soft-deletada ou pertencente a outro usuário |
 | `FISCAL_NOTE_ALREADY_IMPORTED` | `409` | `ApplicationError` (`FiscalNoteAlreadyImportedError`) | `details: { existingTransactionId, existingFiscalNoteId }` | Usuário já possui `FiscalNote` ativa com a mesma `accessKey` (pré-checagem ou race `23505` em `UQ_fiscal_notes_user_access_key_active`) |
 | `TRANSACTION_ALREADY_HAS_FISCAL_NOTE` | `409` | `ApplicationError` (`TransactionAlreadyHasFiscalNoteError`) | `details: { existingFiscalNoteId }` | Transação já possui `FiscalNote` ativa (pré-checagem ou race `23505` em `UQ_fiscal_notes_transaction_active`) |

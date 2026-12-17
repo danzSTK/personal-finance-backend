@@ -78,3 +78,4 @@ Retorna o mesmo modelo de transaction (`TransactionResponseDto`) de `POST /trans
 - `TRANSACTION_CATEGORY_UNAVAILABLE` (`400`)
 - `TRANSACTION_ACCOUNT_UNAVAILABLE` (`409`)
 - `BALANCE_ADJUSTMENT_NO_DIFFERENCE` (`409`)
+- `ACCOUNT_AMOUNT_LIMIT_EXCEEDED` (`422`): o ajuste levaria o total movimentado da account acima de `9007199254740991` centavos

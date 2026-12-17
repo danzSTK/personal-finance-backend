@@ -19,7 +19,7 @@ Encerra a sessão atual.
 2. Decodifica access token para obter `jti` e TTL restante.
 3. Verifica refresh token, mesmo expirado, para extrair `jti`.
 4. Adiciona `jti` do access token na blacklist com TTL restante.
-5. Revoga sessão do refresh token no Redis.
+5. Revoga sessão do refresh token no Redis e remove a família (`auth:rt-family:{userId}:{fid}`) se ela ainda apontar para esse `jti`.
 6. Limpa cookies de sessão.
 
 ## Resultado

@@ -32,6 +32,18 @@ export const EmailMessageLimits = {
 
 export const EmailMessageFailureCode = {
   DELIVERY_DEADLINE_EXCEEDED: 'EMAIL_MESSAGE_DELIVERY_DEADLINE_EXCEEDED',
+  TEMPLATE_PARAMS_DECRYPTION_FAILED: 'EMAIL_TEMPLATE_PARAMS_DECRYPTION_FAILED',
+} as const;
+
+export const EmailTemplateParamsEnvelope = {
+  PREFIX: 'enc:v1:',
+  SEPARATOR: ':',
+  AAD_SEPARATOR: ':',
+  IV_BYTES: 12,
+  TAG_BYTES: 16,
+  KEY_BYTES: 32,
+  KEY_ID_PATTERN: /^[a-z0-9-]{1,16}$/,
+  DEFAULT_KEY_ID: 'k1',
 } as const;
 
 export const WelcomeEmailIdempotencyKeys = {

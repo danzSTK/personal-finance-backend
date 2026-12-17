@@ -123,7 +123,7 @@ export class ChangeUserPasswordUseCase {
     mutationToken: string,
     manager: EntityManager,
   ): Promise<ChangePasswordTransactionResult> {
-    const user = await this.userRepository.findByIdForUpdate(input.userId, { manager });
+    const user = await this.userRepository.findByIdWithCredentialsForUpdate(input.userId, { manager });
 
     if (!user) {
       throw new UserNotFoundError();

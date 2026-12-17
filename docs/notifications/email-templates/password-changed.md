@@ -42,7 +42,7 @@ Reprocessar o mesmo fato recupera a intenção existente e preserva sua versão.
 
 | Parâmetro          | Tipo                  | Origem                            | Sensível                |
 | ------------------ | --------------------- | --------------------------------- | ----------------------- |
-| `first_name`       | string não vazia      | usuário, com fallback pelo e-mail | não                     |
+| `first_name`       | nome válido (2–50)    | usuário; fallback seguro          | não                     |
 | `changed_at`       | `DD/MM/AAAA às HH:mm` | instante convertido para Brasília | não                     |
 | `ip_address`       | string não vazia      | contexto sanitizado ou fallback   | dado pessoal            |
 | `location`         | string não vazia      | contexto sanitizado ou fallback   | dado pessoal aproximado |
@@ -63,6 +63,7 @@ Reprocessar o mesmo fato recupera a intenção existente e preserva sua versão.
 
 ## Segurança
 
+- `first_name` segue a mesma allowlist do [e-mail de verificação](./email-verification.md#segurança), com saudação neutra `cliente` para dados legados.
 - Não incluir senha, hash, JWT, JTI, cookie ou segredo.
 - IP e localização servem somente como contexto de reconhecimento.
 - Não registrar valores dos parâmetros.

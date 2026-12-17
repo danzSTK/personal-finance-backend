@@ -2,12 +2,14 @@
 area: platform
 type: reference
 status: current
-last_reviewed: 2026-11-30
+last_reviewed: 2026-12-17
 related:
   - ./getting-started.md
   - ./deploy.md
   - ./platform/workers/README.md
   - ./platform/observability/README.md
+  - ./specs/notifications/email-params-encryption/specs/design.md
+  - ./architecture/compatibility.md
 ---
 
 # Configuração por variáveis de ambiente
@@ -58,6 +60,22 @@ O serviço Compose do worker e os scripts `start:worker:*` definem `PROCESS_ROLE
 | `POSTGRES_DB`       | Obrigatória | —       | banco de dados da aplicação e outbox                 |
 | `POSTGRES_SSL`      | Opcional    | —       | `true` ou `false`; força ou desliga o TLS da conexão |
 
+#### Pool, timeouts e retry de boot do PostgreSQL
+
+Todas opcionais, lidas somente via `ConfigService`; os defaults (por `PROCESS_ROLE`) são aplicados em `api/src/config/database.config.ts`. `POSTGRES_QUERY_TIMEOUT_MS` deve ser **maior** que o `statement_timeout` efetivo do processo; caso contrário o boot falha. Valem para API e worker (`createPostgresOptions`); a CLI de migrations (`data-source.ts`) **não** herda estes limites. Explicação do comportamento em [Monitoramento de dependências](./platform/observability/flows/dependency-monitoring.md).
+
+| Variável                           | Regra   | Default                       | Processo | Uso                                                                                                      |
+| ---------------------------------- | ------- | ----------------------------- | -------- | -------------------------------------------------------------------------------------------------------- |
+| `POSTGRES_POOL_MAX`                | Default | `10`                          | ambos    | máximo de conexões do pool `pg`                                                                          |
+| `POSTGRES_CONNECTION_TIMEOUT_MS`   | Default | `5000`                        | ambos    | espera máxima para abrir conexão ou obter uma livre do pool                                              |
+| `POSTGRES_IDLE_TIMEOUT_MS`         | Default | `10000`                       | ambos    | tempo até fechar uma conexão ociosa                                                                      |
+| `POSTGRES_STATEMENT_TIMEOUT_MS`    | Default | API `30000` / worker `60000`  | ambos    | `statement_timeout` definido em toda sessão (por `PROCESS_ROLE`)                                         |
+| `POSTGRES_QUERY_TIMEOUT_MS`        | Default | `POSTGRES_STATEMENT_TIMEOUT_MS` + `5000` | ambos | tempo após o qual o cliente desiste da resposta; deve ser maior que o statement timeout efetivo |
+| `POSTGRES_CONNECT_RETRY_ATTEMPTS`  | Default | `10`                          | ambos    | tentativas de conexão no boot; esgotadas, registra `BOOTSTRAP_FAILED` e encerra com código `1`          |
+| `POSTGRES_CONNECT_RETRY_DELAY_MS`  | Default | `3000`                        | ambos    | intervalo entre as tentativas de conexão no boot                                                         |
+
+Toda sessão também usa `keepAlive` e `application_name` `danfy-api` ou `danfy-worker`.
+
 Sem `POSTGRES_SSL`, a aplicação e a CLI de migrations usam TLS (com `rejectUnauthorized: false`) somente quando `NODE_ENV=production`. Um valor explícito prevalece sobre esse padrão em qualquer ambiente, e valores diferentes de `true` e `false` impedem o início do processo. Em produção, o Compose fixa `POSTGRES_SSL=false` porque o PostgreSQL roda na rede interna `app-network`; consulte [`deploy.md`](./deploy.md).
 
 ### Redis de cache e sessões
@@ -77,7 +95,7 @@ API e worker compartilham a conexão e a política de jobs: a API e os handlers 
 | --------------------------- | ----------- | ------------------ | --------------------------------------- |
 | `BULLMQ_REDIS_HOST`         | Obrigatória | —                  | host do Redis dedicado às filas         |
 | `BULLMQ_REDIS_PORT`         | Default     | `6379`             | porta do Redis das filas                |
-| `BULLMQ_REDIS_PASSWORD`     | Opcional    | —                  | senha do Redis das filas                |
+| `BULLMQ_REDIS_PASSWORD`     | Condicional | —                  | senha do Redis das filas (obrigatória em produção)|
 | `BULLMQ_REDIS_DB`           | Default     | `1`                | database lógico do Redis das filas      |
 | `BULLMQ_PREFIX`             | Default     | `personal-finance` | namespace das chaves BullMQ             |
 | `BULLMQ_DEFAULT_ATTEMPTS`   | Default     | `5`                | tentativas de jobs sem política própria |
@@ -86,7 +104,9 @@ API e worker compartilham a conexão e a política de jobs: a API e os handlers 
 | `BULLMQ_REMOVE_ON_COMPLETE` | Default     | `1000`             | quantidade de jobs concluídos retidos   |
 | `BULLMQ_REMOVE_ON_FAIL`     | Default     | `5000`             | quantidade de jobs falhos retidos       |
 
-O exemplo local define `BULLMQ_REDIS_PORT=6381` porque essa é a porta publicada no host pelo `docker-compose.dev.yml`, e define explicitamente `BULLMQ_REDIS_DB=0`. Dentro da rede Compose, o serviço continua acessível em `bullmq-redis:6379`.
+`BULLMQ_REDIS_PASSWORD` é condicional. Com `NODE_ENV=production`, ela é obrigatória e não pode ser vazia: a validação do Joi falha na inicialização em vez de conectar a um Redis de filas sem autenticação. Fora de produção ela segue opcional no schema, mas o `docker-compose.yml` do repositório exige a variável definida e não vazia (`${BULLMQ_REDIS_PASSWORD:?...}`) e inicia o Redis com `--requirepass`; defina-a no `.env` da raiz, em `--env-file` ou no shell que executa o Compose, pois a interpolação do Compose não lê `API_ENV_FILE`/`WORKER_ENV_FILE`.
+
+O exemplo local define `BULLMQ_REDIS_PORT=6381` porque essa é a porta publicada em `127.0.0.1` do host pelo `docker-compose.dev.yml` (o `docker-compose.yml` base não publica o Redis do BullMQ), e define explicitamente `BULLMQ_REDIS_DB=0`. Dentro da rede Compose, o serviço continua acessível em `bullmq-redis:6379`.
 
 ### Cloudflare R2
 
@@ -117,6 +137,23 @@ Use credenciais com privilégio mínimo e acesso somente aos buckets necessário
 ¹ `SUPPORT_URL` é obrigatória quando `MAIL_ENABLED=true`. O default só é aplicado quando o envio está desabilitado.
 
 Essas variáveis são compartilhadas porque o fluxo de verificação pode ser iniciado pela API, em reenvios, ou pelo worker, ao consumir eventos persistidos na outbox.
+
+### Parâmetros sensíveis de e-mail (cifragem em repouso)
+
+Intenções de e-mail com parâmetro sensível (hoje, `verification_url` de `email-verification:v1`) guardam o valor em `email_messages.template_params` como envelope AES-256-GCM, e o descartam ao entrar em estado terminal. A criptografia é sempre ativa (não há flag de escrita) e a chave é obrigatória em API e worker. Contrato e rollout: [spec `email-params-encryption`](./specs/notifications/email-params-encryption/specs/requirements.md), [Email Verification](./notifications/email-templates/email-verification.md) e `DB-COMPAT-005` em [Compatibilidade de migrations](./architecture/compatibility.md).
+
+| Variável                                           | Regra       | Default | Processo                 | Uso                                                                                                      |
+| -------------------------------------------------- | ----------- | ------- | ------------------------ | -------------------------------------------------------------------------------------------------------- |
+| `EMAIL_TEMPLATE_PARAMS_ENCRYPTION_KEY`             | Obrigatória | —       | API (escrita) e worker   | chave atual, base64 de 32 bytes; sem ela (ou inválida) API e worker não sobem                            |
+| `EMAIL_TEMPLATE_PARAMS_ENCRYPTION_KEY_ID`          | Default     | `k1`    | API (escrita) e worker   | id gravado no envelope; formato `[a-z0-9-]{1,16}`                                                        |
+| `EMAIL_TEMPLATE_PARAMS_ENCRYPTION_PREVIOUS_KEY`    | Opcional    | —       | worker (leitura)         | chave anterior, base64 de 32 bytes, usada apenas para decifrar após rotação; exige o par `_PREVIOUS_KEY_ID` |
+| `EMAIL_TEMPLATE_PARAMS_ENCRYPTION_PREVIOUS_KEY_ID` | Opcional    | —       | worker (leitura)         | id da chave anterior; exige o par `_PREVIOUS_KEY`                                                        |
+
+- `EMAIL_TEMPLATE_PARAMS_ENCRYPTION_KEY` é validada no boot: precisa existir e decodificar para exatamente 32 bytes; a mensagem de erro nunca ecoa o valor. Gere com `openssl rand -base64 32`.
+- **API e worker precisam da mesma chave.** A API cifra e o worker decifra. O worker sem a chave correta (ou com `keyId` desconhecido) não consegue decifrar: a intenção vira `FAILED_PERMANENT` com o código `EMAIL_TEMPLATE_PARAMS_DECRYPTION_FAILED`.
+- O worker lê envelopes e valores legados em claro (dual-read) enquanto o shim `DB-COMPAT-005` estiver ativo.
+- **Produção.** O valor da chave fica no Bitwarden Secrets Manager, projeto `Danfy Production`, segredo `EMAIL_TEMPLATE_PARAMS_ENCRYPTION_KEY`. Ele é injetado nos env files de API e worker pelo repositório `danfy-infra`, que deve ser atualizado **antes** do deploy desta versão (sem a chave os processos não sobem). O valor nunca é comitado nem documentado; em desenvolvimento local use uma chave descartável gerada com `openssl rand -base64 32`.
+- **Rotação (ordem obrigatória).** (1) O worker recebe primeiro `_KEY`/`_KEY_ID` com a chave nova e `_PREVIOUS_KEY`/`_PREVIOUS_KEY_ID` com a anterior, com ids **distintos**; (2) só depois a API passa a escrever com a nova chave (`_KEY`/`_KEY_ID` novos). **Nunca atualize a API antes do worker:** um envelope com `keyId` que o worker ainda não conhece falha na decifragem, e essa falha é permanente (`FAILED_PERMANENT` com `EMAIL_TEMPLATE_PARAMS_DECRYPTION_FAILED`, sem retry), perdendo a intenção de e-mail. Remova a chave anterior quando não existir mais mensagem não terminal cifrada com ela. Não há rotação automática.
 
 ### Observabilidade (logging e alertas operacionais)
 
@@ -150,9 +187,10 @@ As variáveis marcadas como condicionais abaixo são obrigatórias quando `PROCE
 | -------------------------- | ----------- | ------- | -------------------------------------------------------- |
 | `APP_URL`                  | Condicional | —       | URL pública da API e issuer dos tokens                   |
 | `PORT`                     | Default     | `3000`  | porta HTTP                                               |
-| `JWT_ACCESS_SECRET`                    | Condicional | —       | assinatura do access token; mínimo de 32 caracteres                    |
-| `JWT_REFRESH_SECRET`                   | Condicional | —       | assinatura do refresh token; mínimo de 32 caracteres                   |
-| `PASSWORD_CHANGE_RATE_LIMIT_HMAC_SECRET` | Condicional | —     | chave HMAC para rate limit da troca de senha; mínimo de 32 caracteres  |
+| `SWAGGER_ENABLED`          | Opcional    | —       | `true` ou `false`; controla a montagem do Swagger (`/docs`, `/docs-json` e `/docs-yaml`) |
+| `JWT_ACCESS_SECRET`                    | Condicional | —       | assinatura do access token; mínimo de 32 caracteres (`43` após `trim` em `NODE_ENV=production`) |
+| `JWT_REFRESH_SECRET`                   | Condicional | —       | assinatura do refresh token; mínimo de 32 caracteres (`43` após `trim` em `NODE_ENV=production`) |
+| `PASSWORD_CHANGE_RATE_LIMIT_HMAC_SECRET` | Condicional | —     | chave HMAC para rate limit da troca de senha; mínimo de 32 caracteres (`43` após `trim` em `NODE_ENV=production`) |
 | `JWT_ACCESS_EXPIRES_IN`                | Condicional | —       | duração do access token                                                |
 | `JWT_REFRESH_EXPIRES_IN`   | Condicional | —       | duração do refresh token                                 |
 | `GOOGLE_CLIENT_ID`         | Condicional | —       | client ID OAuth da aplicação Web                         |
@@ -161,20 +199,38 @@ As variáveis marcadas como condicionais abaixo são obrigatórias quando `PROCE
 | `GOOGLE_LINK_CALLBACK_URI` | Condicional | —       | callback para vincular Google a uma sessão autenticada   |
 | `CSRF_ALLOWED_ORIGINS`     | Condicional | —       | lista CSV de origins completas aceitas pelo Origin Guard |
 
-Use secrets JWT diferentes e aleatórios. Em produção, as callbacks precisam coincidir exatamente com as URIs autorizadas no Google Cloud Console.
+Invariantes de boot dos segredos de autenticação (`api/src/config/auth-secrets-env.schema.ts`, aplicáveis somente quando `PROCESS_ROLE=api`; o `worker` não exige esses segredos):
+
+- **Comprimento mínimo (após `trim`):** `32` caracteres em `development`/`test` e **mínimo de `43` caracteres em `NODE_ENV=production`** (gere com `openssl rand -base64 48`).
+- **Segredos distintos:** `JWT_ACCESS_SECRET !== JWT_REFRESH_SECRET` é exigido em **todos** os ambientes; em `NODE_ENV=production`, todos os **3** segredos (`JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET` e `PASSWORD_CHANGE_RATE_LIMIT_HMAC_SECRET`) devem ser distintos dois a dois.
+- **Rejeição de placeholders em produção:** em `NODE_ENV=production`, valores com prefixo `replace_with_`, `example_`, `container-smoke-`, `ci-` ou o valor padrão de testes (`test-password-change-hmac-secret-32-characters`) impedem o boot, sem ecoar o conteúdo dos segredos nas mensagens de erro.
+
+Em produção, as callbacks precisam coincidir exatamente com as URIs autorizadas no Google Cloud Console.
+
+Sem `SWAGGER_ENABLED`, a API adota padrão fail-closed fora de desenvolvimento: o Swagger fica habilitado apenas em `NODE_ENV=development` e desabilitado (`404` em `/docs`, `/docs-json` e `/docs-yaml`) em `NODE_ENV=production` e `NODE_ENV=test`. Um valor explícito (`true` ou `false`) prevalece em qualquer ambiente, e valores inválidos impedem o boot. O processo `worker` não exige `SWAGGER_ENABLED`.
+
+### Readiness
+
+| Variável                       | Regra   | Default | Uso                                                                                                  |
+| ------------------------------ | ------- | ------- | ---------------------------------------------------------------------------------------------------- |
+| `HEALTH_READINESS_CACHE_TTL_MS` | Default | `5000`  | tempo de cache do resultado de `GET /health/readiness`; chamadas simultâneas compartilham a verificação |
+
+Veja [Deploy](./deploy.md#7-health-checks).
 
 ### Rate limiting
 
-| Variável                           | Regra    | Default | Uso                              |
-| ---------------------------------- | -------- | ------- | -------------------------------- |
-| `THROTTLE_DEFAULT_TTL`             | Default  | `60000` | janela global, em milissegundos  |
-| `THROTTLE_DEFAULT_LIMIT`           | Default  | `20`    | limite global por janela         |
-| `THROTTLE_AUTH_SIGNIN_TTL`         | Opcional | —       | janela especializada do login    |
-| `THROTTLE_AUTH_SIGNIN_LIMIT`       | Opcional | —       | tentativas de login por janela   |
-| `THROTTLE_AUTH_SIGNIN_BLOCKED_TTL` | Opcional | —       | bloqueio após exceder o login    |
-| `THROTTLE_AUTH_SIGNUP_TTL`         | Opcional | —       | janela especializada do cadastro |
-| `THROTTLE_AUTH_SIGNUP_LIMIT`       | Opcional | —       | cadastros permitidos por janela  |
-| `THROTTLE_AUTH_SIGNUP_BLOCKED_TTL` | Opcional | —       | bloqueio após exceder o cadastro |
+| Variável                           | Regra    | Default   | Uso                                                              |
+| ---------------------------------- | -------- | --------- | ---------------------------------------------------------------- |
+| `THROTTLE_DEFAULT_TTL`             | Default  | `60000`   | janela global, em milissegundos                                  |
+| `THROTTLE_DEFAULT_LIMIT`           | Default  | `20`      | limite global por janela                                         |
+| `THROTTLE_AUTH_SIGNIN_TTL`         | Opcional | `60000`   | janela do login, em milissegundos                                |
+| `THROTTLE_AUTH_SIGNIN_LIMIT`       | Opcional | `5`       | tentativas de login por janela                                   |
+| `THROTTLE_AUTH_SIGNIN_BLOCKED_TTL` | Opcional | `600000`  | bloqueio após exceder o login, em milissegundos                  |
+| `THROTTLE_AUTH_SIGNUP_TTL`         | Opcional | `600000`  | janela do cadastro, em milissegundos                             |
+| `THROTTLE_AUTH_SIGNUP_LIMIT`       | Opcional | `10`      | cadastros permitidos por janela                                  |
+| `THROTTLE_AUTH_SIGNUP_BLOCKED_TTL` | Opcional | `1800000` | bloqueio após exceder o cadastro, em milissegundos               |
+
+As variáveis `THROTTLE_AUTH_*` são efetivas: `AuthThrottlerGuard` aplica o perfil `signin` em `POST /auth/sign-in` e `GET /auth/google` e o perfil `signup` em `POST /auth/sign-up`. Cada uma é validada pelo Joi como inteiro positivo (valor presente e inválido, como `0`, `-1`, `1.5` ou texto, impede o boot); quando omitida, vale o default de `AUTH_CONSTANTS.throttles` (`api/src/common/models/constants/auth.constants.ts`), que é a única fonte dos padrões. Os limites das demais rotas (`refresh`, verificação de e-mail etc.) continuam fixos no código. O limite é contado por IP (`request.ip`); veja a dependência da topologia de proxy em [Deploy](./deploy.md#headers-obrigatórios).
 
 ### Fiscal Notes (NFC-e SEFAZ-CE, SEFAZ-PI e Relay BR)
 
@@ -227,6 +283,18 @@ O bootstrap rejeita configurações que violem estas relações:
 - `OUTBOX_CONCURRENCY <= OUTBOX_BATCH_SIZE`;
 - `WORKER_HEARTBEAT_INTERVAL_MS < WORKER_HEARTBEAT_TTL_MS`.
 
+### Monitor de dependências e backoff dos pollers
+
+Somente worker; todas opcionais e validadas no Joi. Veja [Monitor de dependências e backoff](./platform/workers/dependency-monitor-and-poller-backoff.md).
+
+| Variável                                | Regra   | Default | Uso                                                                                  |
+| --------------------------------------- | ------- | ------- | ------------------------------------------------------------------------------------ |
+| `DEPENDENCY_MONITOR_INTERVAL_MS`        | Default | `15000` | intervalo entre ciclos de sonda de PostgreSQL, Redis de cache e Redis do BullMQ      |
+| `DEPENDENCY_MONITOR_PROBE_TIMEOUT_MS`   | Default | `2000`  | limite de cada sonda (`SELECT 1` / `PING`)                                           |
+| `DEPENDENCY_MONITOR_FAILURE_THRESHOLD`  | Default | `3`     | falhas seguidas para a dependência ir a `DOWN` (um alerta `CRITICAL`)                |
+| `DEPENDENCY_MONITOR_RECOVERY_THRESHOLD` | Default | `2`     | sucessos seguidos para voltar a `UP` (um alerta `RESOLVED`)                          |
+| `WORKER_POLLER_BACKOFF_MAX_MS`          | Default | `60000` | teto do backoff exponencial dos pollers após falhas seguidas                         |
+
 ### E-mail transacional
 
 | Variável                                       | Regra       | Default                    | Uso                                             |
@@ -262,8 +330,8 @@ em `email_messages`.
 
 Na revisão desta referência:
 
-- o schema Joi declarou 81 variáveis;
-- as 81 variáveis aparecem em `.env.exemple`;
+- o schema Joi declarou 124 variáveis;
+- as 124 variáveis aparecem em `.env.exemple` (incluindo `SWAGGER_ENABLED` e as demais opcionais de pool, readiness e monitor, comentadas com o comportamento/default);
 - `.env.exemple` contém ainda `APP_VERSION` e `WORKER_INSTANCE_ID`, consumidas fora do schema;
 - nenhuma variável exigida pelo Joi ficou ausente;
 - os sete campos obrigatórios do Cloudflare R2 estão presentes;

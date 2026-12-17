@@ -116,6 +116,8 @@ describe('ChangeUserPasswordUseCase', () => {
     userRepository = {
       findById: jest.fn(),
       findByIdForUpdate: jest.fn(),
+      findByIdWithCredentialsForUpdate: jest.fn(),
+      findCredentialsByEmail: jest.fn(),
       findCredentialVersionById: jest.fn(),
       findByEmail: jest.fn(),
       findByUserName: jest.fn(),
@@ -150,7 +152,7 @@ describe('ChangeUserPasswordUseCase', () => {
     };
     sessionRepository = {
       createSession: jest.fn(),
-      getSession: jest.fn(),
+      rotateSession: jest.fn(),
       revokeSession: jest.fn(),
       revokeAllSessions: jest.fn(),
       getActiveSessions: jest.fn(),
@@ -186,7 +188,7 @@ describe('ChangeUserPasswordUseCase', () => {
     }).compile();
 
     useCase = moduleRef.get(ChangeUserPasswordUseCase);
-    userRepository.findByIdForUpdate.mockResolvedValue(makeUser());
+    userRepository.findByIdWithCredentialsForUpdate.mockResolvedValue(makeUser());
     userRepository.save.mockImplementation((user: User) => Promise.resolve(user));
   });
 
@@ -257,14 +259,14 @@ describe('ChangeUserPasswordUseCase', () => {
     });
 
     it('rejects an OAuth-only account without comparing a hash', async () => {
-      userRepository.findByIdForUpdate.mockResolvedValue(makeUser(false));
+      userRepository.findByIdWithCredentialsForUpdate.mockResolvedValue(makeUser(false));
 
       await expect(useCase.execute(input)).rejects.toBeInstanceOf(PasswordChangeEmailProviderRequiredError);
       expect(hashService.compare).not.toHaveBeenCalled();
     });
 
     it('rejects a missing user without comparing or recording a password failure', async () => {
-      userRepository.findByIdForUpdate.mockResolvedValue(null);
+      userRepository.findByIdWithCredentialsForUpdate.mockResolvedValue(null);
 
       await expect(useCase.execute(input)).rejects.toBeInstanceOf(UserNotFoundError);
       expect(hashService.compare).not.toHaveBeenCalled();
@@ -386,7 +388,7 @@ describe('ChangeUserPasswordUseCase', () => {
     });
 
     it('rebuilds the projection to release the barrier after a transactional error', async () => {
-      userRepository.findByIdForUpdate.mockRejectedValue(new Error('database failure'));
+      userRepository.findByIdWithCredentialsForUpdate.mockRejectedValue(new Error('database failure'));
 
       await expect(useCase.execute(input)).rejects.toThrow('database failure');
       expect(synchronizer.synchronize).toHaveBeenCalledWith(userId, now, expect.any(String));

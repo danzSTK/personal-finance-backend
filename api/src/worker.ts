@@ -1,5 +1,6 @@
 import { ProcessRoles } from '@/common/models/constants/process-role.constants';
 import { assertProcessRole } from '@/app/shared/assert-process-role';
+import { failBootstrap } from '@/app/shared/bootstrap-failure';
 import { getWorkerInstanceId } from '@/app/worker/operations/worker-instance';
 import { WorkerModule } from '@/app/worker/worker.module';
 import { OutboxProcessorService } from '@/shared/outbox/services/outbox-processor.service';
@@ -12,6 +13,8 @@ async function bootstrap(): Promise<void> {
 
   const app = await NestFactory.createApplicationContext(WorkerModule, {
     bufferLogs: true,
+    // Sem isso o Nest encerra o processo por conta própria e o BOOTSTRAP_FAILED nunca é registrado.
+    abortOnError: false,
   });
   app.useLogger(app.get(PinoNestLogger));
   app.enableShutdownHooks();
@@ -23,7 +26,4 @@ async function bootstrap(): Promise<void> {
   );
 }
 
-void bootstrap().catch(error => {
-  Logger.error(error instanceof Error ? error.message : String(error), undefined, 'WorkerBootstrap');
-  process.exitCode = 1;
-});
+bootstrap().catch((error: unknown) => failBootstrap(error, ProcessRoles.WORKER));

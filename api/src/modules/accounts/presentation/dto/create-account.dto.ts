@@ -7,12 +7,17 @@ import {
   IsNotEmpty,
   IsOptional,
   IsString,
+  Max,
   MaxLength,
   Min,
   MinLength,
   ValidateNested,
 } from 'class-validator';
-import { ACCOUNT_NAME_MAX_LENGTH, ACCOUNT_NAME_MIN_LENGTH } from '@/common/models/constants';
+import {
+  ACCOUNT_INITIAL_BALANCE_CENTS_MAX,
+  ACCOUNT_NAME_MAX_LENGTH,
+  ACCOUNT_NAME_MIN_LENGTH,
+} from '@/common/models/constants';
 import { AccountType } from '@/common/models/enums';
 import { Transform } from 'class-transformer';
 import { parseBooleanTransformValue } from '@/common/utils/parse-boolean-query-param';
@@ -40,6 +45,7 @@ export class CreateAccountDto {
   @Type(() => Number)
   @IsInt()
   @Min(0)
+  @Max(ACCOUNT_INITIAL_BALANCE_CENTS_MAX)
   @IsOptional()
   initialBalanceCents?: number;
 

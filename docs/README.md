@@ -2,7 +2,7 @@
 area: documentation
 type: index
 status: current
-last_reviewed: 2026-12-08
+last_reviewed: 2026-12-17
 ---
 
 # Documentação técnica
@@ -21,7 +21,7 @@ Esta é a entrada principal para a documentação do Danfy Backend. O índice se
 | Operar API, worker, filas ou deploy | [Operação](#operação) |
 | Entender capacidades transversais | [Plataforma](#plataforma) |
 | Revisar requisitos e decisões de uma mudança | [Especificações técnicas](./specs/README.md) |
-| Consultar contratos HTTP publicados | [Swagger/OpenAPI](https://api.danfy.app/docs) |
+| Consultar contratos HTTP (Swagger/OpenAPI) | `http://localhost:3000/docs` em `NODE_ENV=development` (desabilitado por padrão em produção; veja `SWAGGER_ENABLED` em [Configuração](./configuration.md)) |
 
 ## Primeiros passos
 
@@ -29,7 +29,7 @@ Esta é a entrada principal para a documentação do Danfy Backend. O índice se
 - [Configuração por variáveis de ambiente](./configuration.md): obrigatoriedade, defaults e separação entre API e worker.
 - [Comandos principais](./commands.md): build, qualidade, testes, migrations, Docker e health checks.
 - [Arquitetura e organização do código](./architecture.md): camadas, dependências, processos e padrões para contribuições.
-- [Documentação pública da API](https://api.danfy.app/docs): contratos HTTP em Swagger/OpenAPI.
+- **Swagger/OpenAPI (`/docs`, `/docs-json`, `/docs-yaml`)**: habilitado por padrão apenas em `NODE_ENV=development` (`http://localhost:3000/docs`) e desabilitado por padrão em produção; controle explícito via `SWAGGER_ENABLED` em [Configuração por variáveis de ambiente](./configuration.md).
 
 ## Arquitetura
 

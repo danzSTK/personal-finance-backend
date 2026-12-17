@@ -5,6 +5,8 @@ import {
   CATEGORY_DISPLAY_NAME_MIN_LENGTH,
   CATEGORY_ICON_KEY_MAX_LENGTH,
   CATEGORY_NAME_REGEX,
+  CATEGORY_SORT_ORDER_MAX,
+  CATEGORY_SORT_ORDER_MIN,
   isColorToken,
   isIconKey,
 } from '@/common/models/constants';
@@ -356,8 +358,10 @@ export class Category {
   }
 
   private static validateSortOrder(sortOrder: number): void {
-    if (!Number.isInteger(sortOrder) || sortOrder < 0) {
-      throw new InvalidCategoryError('Sort order must be a non-negative integer.');
+    if (!Number.isInteger(sortOrder) || sortOrder < CATEGORY_SORT_ORDER_MIN || sortOrder > CATEGORY_SORT_ORDER_MAX) {
+      throw new InvalidCategoryError(
+        `Sort order must be an integer between ${CATEGORY_SORT_ORDER_MIN} and ${CATEGORY_SORT_ORDER_MAX}.`,
+      );
     }
   }
 

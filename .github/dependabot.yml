@@ -4,19 +4,56 @@ updates:
   # Dependências Node.js e NestJS.
   - package-ecosystem: "npm"
     directory: "/api"
+    target-branch: "develop"
     schedule:
       interval: "weekly"
       day: "monday"
       time: "09:00"
       timezone: "America/Fortaleza"
-    open-pull-requests-limit: 5
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 2
     labels:
       - "dependencies"
       - "backend"
     commit-message:
       prefix: "chore(deps)"
+    ignore:
+      - dependency-name: "*"
+        update-types:
+          - "version-update:semver-major"
     groups:
       npm-minor-and-patch:
+        applies-to: "version-updates"
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"
+
+  # Dependências Node.js e Vercel CLI do micro-serviço sefaz-relay.
+  - package-ecosystem: "npm"
+    directory: "/sefaz-relay"
+    target-branch: "develop"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "09:15"
+      timezone: "America/Fortaleza"
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 2
+    labels:
+      - "dependencies"
+      - "backend"
+    commit-message:
+      prefix: "chore(deps)"
+    ignore:
+      - dependency-name: "*"
+        update-types:
+          - "version-update:semver-major"
+    groups:
+      sefaz-relay-npm-minor-and-patch:
         applies-to: "version-updates"
         patterns:
           - "*"
@@ -27,17 +64,24 @@ updates:
   # Actions usadas nos workflows.
   - package-ecosystem: "github-actions"
     directory: "/"
+    target-branch: "develop"
     schedule:
       interval: "weekly"
       day: "monday"
       time: "09:30"
       timezone: "America/Fortaleza"
-    open-pull-requests-limit: 3
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 2
     labels:
       - "dependencies"
       - "github-actions"
     commit-message:
       prefix: "chore(actions)"
+    ignore:
+      - dependency-name: "*"
+        update-types:
+          - "version-update:semver-major"
     groups:
       actions-minor-and-patch:
         applies-to: "version-updates"
@@ -50,29 +94,51 @@ updates:
   # Imagens base do api/Dockerfile.
   - package-ecosystem: "docker"
     directory: "/api"
+    target-branch: "develop"
     schedule:
       interval: "weekly"
       day: "monday"
       time: "10:00"
       timezone: "America/Fortaleza"
+    cooldown:
+      default-days: 7
     open-pull-requests-limit: 2
     labels:
       - "dependencies"
       - "docker"
     commit-message:
       prefix: "chore(docker)"
+    ignore:
+      - dependency-name: "*"
+        update-types:
+          - "version-update:semver-major"
 
   # Imagens dos arquivos Docker Compose versionados na raiz.
   - package-ecosystem: "docker-compose"
     directory: "/"
+    target-branch: "develop"
     schedule:
       interval: "weekly"
       day: "monday"
       time: "10:30"
       timezone: "America/Fortaleza"
+    cooldown:
+      default-days: 7
     open-pull-requests-limit: 2
     labels:
       - "dependencies"
       - "docker"
     commit-message:
       prefix: "chore(compose)"
+    ignore:
+      - dependency-name: "*"
+        update-types:
+          - "version-update:semver-major"
+    groups:
+      compose-minor-and-patch:
+        applies-to: "version-updates"
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"

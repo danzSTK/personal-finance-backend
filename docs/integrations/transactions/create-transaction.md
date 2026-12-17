@@ -76,6 +76,11 @@ Campos como `effectiveAt`, `createdAt` e `updatedAt` são instantes UTC retornad
 
 Retorna o modelo de transaction.
 
+## Limites De Valor
+
+- `amountCents`: inteiro entre `1` e `100000000000` (R$ 1 bilhão); acima disso `400 VALIDATION_ERROR`.
+- O total movimentado em cada account (`initialBalanceCents` + soma de todos os lançamentos não excluídos, incluindo transferências de entrada e saída) não pode passar de `9007199254740991` centavos. Quando passaria, a API responde `422 ACCOUNT_AMOUNT_LIMIT_EXCEEDED` e não cria o lançamento. Exiba uma mensagem pedindo para reduzir o valor ou remover lançamentos antigos.
+
 ## Erros Esperados
 
 - `VALIDATION_ERROR`
@@ -83,3 +88,4 @@ Retorna o modelo de transaction.
 - `TRANSACTION_ACCOUNT_UNAVAILABLE`
 - `TRANSACTION_CATEGORY_UNAVAILABLE`
 - `TRANSACTION_CATEGORY_INCOMPATIBLE`
+- `ACCOUNT_AMOUNT_LIMIT_EXCEEDED` (`422`)

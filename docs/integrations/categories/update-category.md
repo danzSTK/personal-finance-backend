@@ -39,7 +39,7 @@ Todos os campos são opcionais, mas pelo menos um precisa ser enviado (enviar `{
 | `colorToken` | `string \| null` | Pode limpar cor com `null`; valores válidos vêm de `GET /categories/metadata`. |
 | `iconKey` | `string \| null` | Pode limpar ícone com `null`; valores válidos vêm de `GET /categories/metadata`. |
 | `includeInReports` | `boolean` | Não aceita `null`. |
-| `sortOrder` | `number` | Inteiro não negativo; não aceita `null`. |
+| `sortOrder` | `number` | Inteiro entre `0` e `2147483647` (máximo da coluna `integer` do PostgreSQL); não aceita `null`. |
 
 ## Regras
 
@@ -88,7 +88,7 @@ Retorna `CategoryResponseDto` (`object: "category.item"`, formato plano com `par
 | Status | Código / Quando |
 | ---: | --- |
 | `200` | Categoria atualizada. |
-| `400` | Body inválido ou auto-referência (`INVALID_CATEGORY`). |
+| `400` | Body inválido (incluindo `sortOrder` acima de `2147483647`), `:id` que não é UUID (`BAD_REQUEST`) ou auto-referência (`INVALID_CATEGORY`). |
 | `401` | Sessão ausente ou inválida. |
 | `404` | `CATEGORY_NOT_FOUND` (categoria não encontrada) ou `CATEGORY_PARENT_NOT_FOUND` (categoria pai não encontrada/gerenciável). |
 | `409` | `CATEGORY_NOT_MANAGEABLE` — categoria arquivada, sistêmica ou técnica. |

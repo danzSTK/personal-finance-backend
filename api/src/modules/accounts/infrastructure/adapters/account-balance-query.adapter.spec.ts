@@ -16,6 +16,7 @@ describe('AccountBalanceQueryAdapter', () => {
     accountBalanceRepository = {
       getSummaries: jest.fn(),
       getUserSummary: jest.fn(),
+      getVolumes: jest.fn(),
     } as unknown as jest.Mocked<IAccountBalanceRepository>;
 
     adapter = new AccountBalanceQueryAdapter(accountBalanceRepository);
@@ -39,5 +40,21 @@ describe('AccountBalanceQueryAdapter', () => {
     const result = await adapter.getCurrentBalanceCents({ userId, accountId });
 
     expect(result).toBeNull();
+  });
+
+  it('delegates account volumes to the balance repository propagating options', async () => {
+    const volumes = [{ accountId, volumeCents: 9_007_199_254_740_991n }];
+    accountBalanceRepository.getVolumes.mockResolvedValue(volumes);
+
+    const result = await adapter.getAccountVolumes(
+      { userId, accountIds: [accountId], excludeTransactionId: 'tx-1' },
+      { manager },
+    );
+
+    expect(accountBalanceRepository.getVolumes).toHaveBeenCalledWith(
+      { userId, accountIds: [accountId], excludeTransactionId: 'tx-1' },
+      { manager },
+    );
+    expect(result).toBe(volumes);
   });
 });

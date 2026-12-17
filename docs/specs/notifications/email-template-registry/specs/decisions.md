@@ -300,7 +300,7 @@ estabelecidos.
 
 ## DEC-019 - Registrar o risco de verification_url
 
-Status: accepted
+Status: superseded by [`email-params-encryption`](../../email-params-encryption/specs/decisions.md) (DEC-001, issue #182)
 
 Decision:
 Documentar que `email-verification:v1` persiste atualmente a URL completa com
@@ -314,6 +314,13 @@ documentação seria incorreto.
 Impact:
 Esta spec impede logs do valor, mas não escolhe silenciosamente criptografia,
 referência indireta ou mudança do fluxo de challenge.
+
+Superseded:
+A pendência foi resolvida pela spec
+[`email-params-encryption`](../../email-params-encryption/specs/requirements.md):
+parâmetros sensíveis passam a ser persistidos como envelope AES-256-GCM e
+descartados ao atingir estado terminal. O texto acima preserva o contexto
+histórico em que a decisão foi tomada.
 
 ## DEC-020 - Não documentar valores numéricos externos
 

@@ -84,7 +84,7 @@ Envie pelo menos um campo editável.
 | Status | Quando                                                   |
 | -----: | -------------------------------------------------------- |
 |  `200` | Account atualizada                                       |
-|  `400` | Body inválido (incluindo campos legados `color`/`icon`)  |
+|  `400` | Body inválido (incluindo campos legados `color`/`icon`) ou `:id` que não é UUID (`BAD_REQUEST`) |
 |  `401` | Sessão ausente ou inválida                               |
 |  `404` | Account ou template selecionável não encontrado          |
 |  `409` | Account arquivada ou patch vazio                         |

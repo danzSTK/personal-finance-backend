@@ -1,9 +1,12 @@
-import { Controller, Get } from '@nestjs/common';
-import { HealthCheck, HealthCheckService, MemoryHealthIndicator, TypeOrmHealthIndicator } from '@nestjs/terminus';
-import { RedisHealthIndicator } from './indicators/redis-health-indicator';
-import { SkipThrottle } from '@nestjs/throttler';
-import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { IsPublic } from '@/common/decorators/is-public.decorator';
+import { Controller, Get, Header, HttpStatus, Res } from '@nestjs/common';
+import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { HealthCheck, HealthCheckService } from '@nestjs/terminus';
+import { SkipThrottle } from '@nestjs/throttler';
+import type { Response } from 'express';
+import { READINESS_CACHE_CONTROL, ReadinessStatuses } from './constants/health.constants';
+import { ReadinessResponseDto } from './dto/readiness.response.dto';
+import { ReadinessService } from './readiness.service';
 
 @ApiTags('health')
 @IsPublic()
@@ -11,9 +14,7 @@ import { IsPublic } from '@/common/decorators/is-public.decorator';
 export class HealthController {
   constructor(
     private health: HealthCheckService,
-    private db: TypeOrmHealthIndicator,
-    private memory: MemoryHealthIndicator,
-    private redis: RedisHealthIndicator,
+    private readiness: ReadinessService,
   ) {}
 
   @Get('liveness')
@@ -32,21 +33,30 @@ export class HealthController {
   }
 
   @Get('readiness')
-  @HealthCheck()
+  @Header('Cache-Control', READINESS_CACHE_CONTROL)
   @SkipThrottle({ default: true })
   @ApiOperation({
     summary: 'Readiness probe',
-    description: 'Valida dependências críticas (Postgres, memória e Redis).',
+    description:
+      'Valida dependências críticas (Postgres, Redis e memória). O resultado fica em cache curto e o corpo informa apenas up/down por componente.',
   })
   @ApiResponse({
     status: 200,
     description: 'Aplicação pronta para receber tráfego',
+    type: ReadinessResponseDto,
   })
-  readiness() {
-    return this.health.check([
-      () => this.db.pingCheck('postgres', { timeout: 300 }),
-      () => this.memory.checkHeap('memory_heap', 300 * 1024 * 1024),
-      () => this.redis.isHealthy('redis'),
-    ]);
+  @ApiResponse({
+    status: 503,
+    description: 'Alguma dependência crítica indisponível (mesmo corpo, sem detalhes internos)',
+    type: ReadinessResponseDto,
+  })
+  async getReadiness(@Res({ passthrough: true }) response: Response): Promise<ReadinessResponseDto> {
+    const result = await this.readiness.check();
+
+    if (result.status === ReadinessStatuses.ERROR) {
+      response.status(HttpStatus.SERVICE_UNAVAILABLE);
+    }
+
+    return result;
   }
 }

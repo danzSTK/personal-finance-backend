@@ -2,7 +2,7 @@
 
 Confirma e-mail de contas criadas por credenciais.
 
-Usuários com `status = PENDING_EMAIL_VERIFICATION` conseguem logar e chamar `GET /users/me`, mas recursos do produto retornam `403 EMAIL_VERIFICATION_REQUIRED` até a confirmação.
+Usuários com `status = PENDING_EMAIL_VERIFICATION` conseguem logar e chamar `GET /users/me`, mas recursos do produto retornam `403 EMAIL_VERIFICATION_REQUIRED` até a confirmação. O mesmo vale para vincular provider (`/auth/providers/link/*`) e trocar senha (`/auth/password/change` e `/auth/password/change/status`). Seguem acessíveis para conta pendente apenas sessões (`GET /auth/sessions`, `DELETE /auth/sessions/:jti`), `POST /auth/logout` e o reenvio/status da verificação.
 
 ## Confirmar
 

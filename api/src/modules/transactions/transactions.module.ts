@@ -3,6 +3,7 @@ import { AssetsCoreModule } from '@/modules/assets/assets-core.module';
 import { CategoriesModule } from '@/modules/categories/categories.module';
 import { FiscalNotesCoreModule } from '@/modules/fiscal-notes/fiscal-notes-core.module';
 import { TransactionFiscalNotePort } from '@/modules/transactions/application/ports/transaction-fiscal-note.port';
+import { AccountVolumeLimitService } from '@/modules/transactions/application/services/account-volume-limit.service';
 import { TransactionFiscalNoteAdapter } from '@/modules/transactions/application/services/transaction-fiscal-note.adapter';
 import { TransactionReferenceValidator } from '@/modules/transactions/application/services/transaction-reference-validator.service';
 import { AddTransactionAttachmentsUseCase } from '@/modules/transactions/application/use-cases/add-transaction-attachments/add-transaction-attachments.use-case';
@@ -64,6 +65,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
       useClass: TransactionFiscalNoteAdapter,
     },
     TransactionReferenceValidator,
+    AccountVolumeLimitService,
     TransactionAttachmentImageValidator,
     CreateTransactionUseCase,
     CreateBalanceAdjustmentUseCase,

@@ -17,6 +17,8 @@ related:
 - Account default não pode ser arquivada.
 - Account arquivada não pode virar default.
 - Usuário precisa manter pelo menos uma account ativa.
+- `initialBalanceCents` de account nova é inteiro entre `0` e `100_000_000_000` (R$ 1 bilhão), validado em DTO e domínio; contas legadas acima do teto continuam carregáveis.
+- O volume da account (`initialBalanceCents` + soma de `amount_cents` das transactions não deletadas em que ela participa) nunca passa de `Number.MAX_SAFE_INTEGER`; `transactions` rejeita escritas que o ultrapassariam com `ACCOUNT_AMOUNT_LIMIT_EXCEEDED` (ver [Amount and volume limits](../../transactions/decisions/amount-and-volume-limits.md)).
 - Accounts arquivadas não aparecem por padrão.
 - `includeInTotal=false` remove a account dos totais agregados e relatórios gerais.
 - Accounts fora dos totais ainda podem aparecer quando pedidas explicitamente.

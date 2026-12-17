@@ -26,4 +26,41 @@ describe('CredentialsAuthProvider', () => {
       expect(provider.updatedAt).toEqual(changedAt);
     });
   });
+
+  describe('password hash not loaded', () => {
+    const buildProvider = () =>
+      CredentialsAuthProvider.create(
+        {
+          provider: AuthProviderType.EMAIL,
+          providerUserId: 'user@example.com',
+          userId: randomUUID(),
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        },
+        randomUUID(),
+      );
+
+    it('can be reconstituted without a hash and refuses to expose one', () => {
+      const provider = buildProvider();
+
+      expect(provider.isPasswordHashLoaded()).toBe(false);
+      expect(() => provider.passwordHash).toThrow('not loaded');
+    });
+
+    it('still rejects an explicitly null hash', () => {
+      expect(() =>
+        CredentialsAuthProvider.create(
+          {
+            provider: AuthProviderType.EMAIL,
+            providerUserId: 'user@example.com',
+            passwordHash: null,
+            userId: randomUUID(),
+            createdAt: new Date(),
+            updatedAt: new Date(),
+          },
+          randomUUID(),
+        ),
+      ).toThrow();
+    });
+  });
 });

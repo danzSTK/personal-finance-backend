@@ -589,7 +589,7 @@ Para entregar `GET /budgets?yearMonth=YYYY-MM` em tempo real sem cache Redis e a
 5. **Query 3C (`periodType === 'PAST'`):**
    - Nenhuma query extra em `accounts`! Todo o resumo histórico é derivado diretamente dos envelopes de topo (`E_top`) e itens já calculados nas Queries 1 e 2.
 
-Todos os retornos `bigint` (`string` do driver `pg`) passam por `toSafeCents(value)` validando `Number.isSafeInteger(cents)`.
+Todos os retornos `bigint` (`string` do driver `pg`) passam por `toSafeCents(value)` validando `Number.isSafeInteger(cents)` (hoje o helper compartilhado `common/utils/safe-cents.util.ts`, que lança `AggregateAmountOutOfRangeError` no estouro; ver spec `transactions/amount-limits`).
 
 ---
 

@@ -31,6 +31,7 @@ Este endpoint retorna `204` sem body. Após sucesso, recarregue `GET /accounts?i
 | Status | Quando |
 |---:|---|
 | `204` | Account desarquivada |
+| `400` | `:id` não é um UUID válido (`BAD_REQUEST`); a rota não consulta o banco. |
 | `401` | Sessão ausente ou inválida |
 | `404` | Account não encontrada para o usuário autenticado |
 | `409` | Account já não estava arquivada |

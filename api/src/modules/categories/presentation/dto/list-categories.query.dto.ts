@@ -2,6 +2,7 @@ import {
   CATEGORY_LIST_DEFAULT_LIMIT,
   CATEGORY_LIST_DEFAULT_PAGE,
   CATEGORY_LIST_MAX_LIMIT,
+  CATEGORY_LIST_MAX_PAGE,
   CATEGORY_SEARCH_MAX_LENGTH,
 } from '@/common/models/constants';
 import { CategoryType } from '@/common/models/enums';
@@ -41,10 +42,16 @@ export class ListCategoriesQueryDto {
   @IsOptional()
   search?: string;
 
-  @ApiPropertyOptional({ example: CATEGORY_LIST_DEFAULT_PAGE, default: CATEGORY_LIST_DEFAULT_PAGE })
+  @ApiPropertyOptional({
+    example: CATEGORY_LIST_DEFAULT_PAGE,
+    default: CATEGORY_LIST_DEFAULT_PAGE,
+    minimum: 1,
+    maximum: CATEGORY_LIST_MAX_PAGE,
+  })
   @Type(() => Number)
   @IsInt()
   @Min(1)
+  @Max(CATEGORY_LIST_MAX_PAGE)
   @IsOptional()
   page?: number;
 

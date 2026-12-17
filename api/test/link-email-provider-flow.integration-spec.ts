@@ -5,7 +5,6 @@ import { ENTITIES } from '@/config/entities';
 import { AuthProviderAlreadyLinkedError } from '@/modules/auth/application/errors';
 import { LinkEmailProviderUseCase } from '@/modules/auth/application/use-cases/link-email-provider/link-email-provider.use-case';
 import { ValidateCredentialsUseCase } from '@/modules/auth/application/use-cases/validate-credentials/validate-credentials.use-case';
-import { FindUserByEmailUseCase } from '@/modules/users/application/use-cases/find-by-user-email/find-user-by-email.use-case';
 import { User } from '@/modules/users/domain/entities/user.entity';
 import { AuthProviderFactory } from '@/modules/users/domain/factories/auth-provider.factory';
 import { UserOrmEntity } from '@/modules/users/infrastructure/persistence/user-orm-entity';
@@ -39,7 +38,7 @@ describe('Link EMAIL provider real flow integration', () => {
     userRepository = new UserRepository(dataSource.getRepository(UserOrmEntity));
     hashService = new BcryptHashService();
     linkEmailProvider = new LinkEmailProviderUseCase(userRepository, hashService, dataSource);
-    validateCredentials = new ValidateCredentialsUseCase(new FindUserByEmailUseCase(userRepository), hashService);
+    validateCredentials = new ValidateCredentialsUseCase(userRepository, hashService);
   });
 
   afterAll(async () => {

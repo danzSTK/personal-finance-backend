@@ -1,3 +1,4 @@
+import { CATEGORY_SORT_ORDER_MAX, CATEGORY_SORT_ORDER_MIN } from '@/common/models/constants';
 import { UpdateCategoryDto } from '@/modules/categories/presentation/dto/update-category.dto';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
@@ -30,6 +31,23 @@ describe('UpdateCategoryDto', () => {
       const errors = await validate(dto);
 
       expect(errors.some(e => e.property === 'parentId')).toBe(true);
+    });
+  });
+
+  describe('sortOrder validation', () => {
+    const validateSortOrder = async (sortOrder: number) => {
+      const dto = plainToInstance(UpdateCategoryDto, { sortOrder });
+      return validate(dto);
+    };
+
+    it('accepts the PostgreSQL integer bounds', async () => {
+      expect(await validateSortOrder(CATEGORY_SORT_ORDER_MIN)).toHaveLength(0);
+      expect(await validateSortOrder(CATEGORY_SORT_ORDER_MAX)).toHaveLength(0);
+    });
+
+    it('rejects values above the PostgreSQL integer maximum and below zero', async () => {
+      expect((await validateSortOrder(CATEGORY_SORT_ORDER_MAX + 1)).some(e => e.property === 'sortOrder')).toBe(true);
+      expect((await validateSortOrder(-1)).some(e => e.property === 'sortOrder')).toBe(true);
     });
   });
 });

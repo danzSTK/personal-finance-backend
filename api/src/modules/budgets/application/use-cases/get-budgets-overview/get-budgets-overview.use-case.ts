@@ -6,6 +6,7 @@ import {
   GetBudgetsOverviewUseCaseOutput,
 } from '@/modules/budgets/application/use-cases/get-budgets-overview/get-budgets-overview.dto';
 import { BudgetPacingStatus, BudgetPeriodType } from '@/modules/budgets/domain/enums';
+import { BudgetAmountOutOfRangeError } from '@/modules/budgets/domain/errors';
 import {
   BudgetOverviewRow,
   CategoryMonthlyConsumptionRow,
@@ -19,6 +20,7 @@ import {
   safeSubtractCents,
   safeSumCents,
 } from '@/modules/budgets/domain/services';
+import { AggregateAmountOutOfRangeError } from '@/shared/application';
 import { Injectable } from '@nestjs/common';
 
 interface ConsumptionAccumulator {
@@ -38,6 +40,19 @@ export class GetBudgetsOverviewUseCase {
   constructor(private readonly overviewQueryRepository: IBudgetOverviewQueryRepository) {}
 
   async execute(input: GetBudgetsOverviewUseCaseInput): Promise<GetBudgetsOverviewUseCaseOutput> {
+    try {
+      return await this.buildOverview(input);
+    } catch (error) {
+      // Soma agregada fora do inteiro seguro é limite de dados (422), não orçamento inválido.
+      if (error instanceof BudgetAmountOutOfRangeError) {
+        throw new AggregateAmountOutOfRangeError();
+      }
+
+      throw error;
+    }
+  }
+
+  private async buildOverview(input: GetBudgetsOverviewUseCaseInput): Promise<GetBudgetsOverviewUseCaseOutput> {
     const calendar = resolveBudgetCalendar({
       yearMonth: input.yearMonth,
       timezone: input.timezone,

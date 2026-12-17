@@ -62,4 +62,41 @@ describe('postgresEnvSchema', () => {
       );
     });
   });
+
+  describe('pool and boot limits', () => {
+    const limitKeys = [
+      'POSTGRES_POOL_MAX',
+      'POSTGRES_CONNECTION_TIMEOUT_MS',
+      'POSTGRES_IDLE_TIMEOUT_MS',
+      'POSTGRES_STATEMENT_TIMEOUT_MS',
+      'POSTGRES_QUERY_TIMEOUT_MS',
+      'POSTGRES_CONNECT_RETRY_ATTEMPTS',
+      'POSTGRES_CONNECT_RETRY_DELAY_MS',
+    ];
+
+    it('keeps every limit optional and injects no default, because the default depends on PROCESS_ROLE', () => {
+      const result = validate(baseEnv);
+
+      expect(result.error).toBeUndefined();
+      for (const key of limitKeys) {
+        expect(result.value).not.toHaveProperty(key);
+      }
+    });
+
+    it('converts numeric strings to integers', () => {
+      const result = validate({ ...baseEnv, POSTGRES_CONNECTION_TIMEOUT_MS: '2500' });
+
+      expect(result.error).toBeUndefined();
+      expect((result.value as unknown as Record<string, unknown>).POSTGRES_CONNECTION_TIMEOUT_MS).toBe(2500);
+    });
+
+    it.each(limitKeys.flatMap(key => ['0', '-1', 'abc', '1.5'].map(value => [key, value])))(
+      'rejects %s=%p so the process does not start with an unbounded or invalid limit',
+      (key, value) => {
+        const result = validate({ ...baseEnv, [key]: value });
+
+        expect(result.error).toBeDefined();
+      },
+    );
+  });
 });

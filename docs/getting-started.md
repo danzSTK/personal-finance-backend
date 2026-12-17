@@ -2,7 +2,7 @@
 area: platform
 type: guide
 status: current
-last_reviewed: 2026-07-23
+last_reviewed: 2026-12-17
 related:
   - ./configuration.md
   - ./commands.md
@@ -19,7 +19,7 @@ Este é o caminho recomendado para preparar o Danfy Backend a partir de um clone
 | Software       | Versão         | Uso                                       |
 | -------------- | -------------- | ----------------------------------------- |
 | Git            | atual          | clonar e versionar o repositório          |
-| Node.js        | 22             | executar API, worker, migrations e testes |
+| Node.js        | 24             | executar API, worker, migrations e testes |
 | npm            | 10 ou superior | instalar dependências e executar scripts  |
 | Docker Engine  | 24 ou superior | executar as dependências locais           |
 | Docker Compose | plugin v2      | compor PostgreSQL e Redis                 |
@@ -51,7 +51,7 @@ cd ..
 | ------------------- | ----------------------------- | -------------------------------------------------------- |
 | PostgreSQL 16       | sim                           | container `postgres`, porta `5432`                       |
 | Redis 7             | sim                           | cache e sessões, porta `6379`                            |
-| Redis 7 para BullMQ | sim                           | filas e heartbeat, porta `6381`                          |
+| Redis 7 para BullMQ | sim                           | filas e heartbeat, porta `6381` (somente `127.0.0.1`)    |
 | Google OAuth        | configuração exigida pela API | credenciais reais para testar login Google               |
 | Cloudflare R2       | configuração exigida          | credenciais reais para testar upload e remoção de assets |
 | Brevo               | não                           | mantenha `MAIL_ENABLED=false` e `MAIL_PROVIDER=noop`     |
@@ -189,6 +189,8 @@ docker compose --env-file .env \
   ps
 ```
 
+O Compose do repositório publica portas somente em `127.0.0.1` (API `3000`; no `docker-compose.dev.yml`, também PostgreSQL `5432`, Redis `6379` e Redis do BullMQ `6381`), portanto os serviços não ficam acessíveis a outras máquinas da rede. `BULLMQ_REDIS_PASSWORD` é obrigatória e não pode ser vazia: sem ela o `docker compose` aborta com erro explícito. Defina-a no `.env` da raiz (ou em `--env-file`/shell).
+
 O arquivo `docker-compose.dev.yml` substitui o antigo fluxo implícito baseado em `docker-compose.override.yml`. A seleção explícita evita que configurações pessoais e ignoradas pelo Git alterem o comportamento documentado.
 
 ## 5. Executar as migrations
@@ -237,6 +239,8 @@ Abra a documentação da API em:
 http://localhost:3000/docs
 ```
 
+O Swagger (`/docs`, `/docs-json` e `/docs-yaml`) é montado por padrão apenas com `NODE_ENV=development`. Em `production` e `test` ele fica desabilitado por padrão, podendo ser controlado explicitamente por `SWAGGER_ENABLED` (veja [`configuration.md`](./configuration.md)).
+
 Para validar o worker a partir de um terceiro terminal:
 
 ```bash
@@ -248,7 +252,7 @@ O comando deve terminar com exit code `0`. Uma falha informa qual dependência o
 
 ## Alternativa: aplicação inteira em containers
 
-Esse modo usa a imagem de produção construída localmente e não possui hot reload:
+Esse modo usa a imagem de produção construída localmente (sem hot reload e sem `npm`/`npx` no container final; comandos dentro dos containers usam `node` diretamente):
 
 ```bash
 docker compose --env-file .env \
@@ -264,12 +268,17 @@ docker compose --env-file .env \
 docker compose --env-file .env \
   -f docker-compose.yml \
   -f docker-compose.dev.yml \
-  run --rm --no-deps api npm run migration:run:prod
+  run --rm --no-deps api node node_modules/typeorm/cli.js migration:run -d dist/database/data-source.js
 
 docker compose --env-file .env \
   -f docker-compose.yml \
   -f docker-compose.dev.yml \
   up -d --no-build api worker
+
+docker compose --env-file .env \
+  -f docker-compose.yml \
+  -f docker-compose.dev.yml \
+  exec worker node dist/worker-health.js
 ```
 
 ## Encerrar o ambiente

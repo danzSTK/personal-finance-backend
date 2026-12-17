@@ -7,6 +7,7 @@ import {
   USER_LAST_NAME_MIN_LENGTH,
 } from '@/common/models/constants';
 import { AuthProviderType, UserStatus } from '@/common/models/enums';
+import { isValidUserFirstName } from '@/common/utils/user-first-name.util';
 import { InvalidUserError } from '@/modules/users/domain/errors/invalid-user.error';
 import { UserCreatedEvent } from '@/modules/users/domain/events/user-created.event';
 import { UserEmailVerifiedEvent } from '@/modules/users/domain/events/user-email-verified.event';
@@ -156,7 +157,9 @@ export class User extends AggregateRoot {
   }
 
   static create(props: UserProps, id: string) {
-    const user = new User(props, id);
+    User.validateFirstName(props.firstName);
+
+    const user = new User({ ...props, firstName: props.firstName?.trim() ?? null }, id);
 
     user.addDomainEvent(UserCreatedEvent.create(user.id, user.status, user.email));
 
@@ -259,10 +262,10 @@ export class User extends AggregateRoot {
       return;
     }
 
-    const length = firstName.trim().length;
-
-    if (length < USER_FIRST_NAME_MIN_LENGTH || length > USER_FIRST_NAME_MAX_LENGTH) {
-      throw new InvalidUserError('First name must be between 2 and 255 characters long.');
+    if (!isValidUserFirstName(firstName)) {
+      throw new InvalidUserError(
+        `First name must be between ${USER_FIRST_NAME_MIN_LENGTH} and ${USER_FIRST_NAME_MAX_LENGTH} characters long and contain only letters, spaces, hyphens and apostrophes.`,
+      );
     }
   }
 

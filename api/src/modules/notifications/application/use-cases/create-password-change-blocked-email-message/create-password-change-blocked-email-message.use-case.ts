@@ -2,6 +2,10 @@ import { getPostgresConstraintName, isPostgresUniqueViolation } from '@/common/u
 import notificationsConfig from '@/config/notifications.config';
 import { PasswordChangeNotificationUserNotFoundError } from '@/modules/notifications/application/errors';
 import { formatBrasiliaDateTime } from '@/modules/notifications/application/templates/brasilia-date-time.formatter';
+import {
+  resolveEmailGreetingName,
+  resolveEmailRecipientName,
+} from '@/modules/notifications/application/templates/email-greeting-name';
 import { EmailTemplateContractRegistry } from '@/modules/notifications/application/templates/email-template-contract.registry';
 import {
   CreatePasswordChangeBlockedEmailMessageUseCaseInput,
@@ -55,13 +59,13 @@ export class CreatePasswordChangeBlockedEmailMessageUseCase {
     }
 
     const recipientEmail = user.email.value;
-    const recipientName = user.firstName ?? null;
+    const recipientName = resolveEmailRecipientName(user.firstName);
     const templateKey = EmailTemplateKey.PASSWORD_CHANGE_BLOCKED;
     const templateVersion = ActiveEmailTemplateVersion[templateKey];
     const templateParams = EmailTemplateContractRegistry.validate(
       templateKey,
       templateVersion,
-      this.buildTemplateParams(recipientName, recipientEmail, input.blockedUntil, input.securityContext),
+      this.buildTemplateParams(user.firstName, recipientEmail, input.blockedUntil, input.securityContext),
     );
 
     const emailMessage = EmailMessage.create(
@@ -119,7 +123,7 @@ export class CreatePasswordChangeBlockedEmailMessageUseCase {
     securityContext: CreatePasswordChangeBlockedEmailMessageUseCaseInput['securityContext'],
   ): PasswordChangeBlockedV1Params {
     return {
-      first_name: this.resolveFirstName(firstName, email),
+      first_name: resolveEmailGreetingName(firstName, email),
       blocked_until: formatBrasiliaDateTime(blockedUntil),
       ip_address: this.resolveContextValue(securityContext.ipAddress),
       location: this.resolveContextValue(securityContext.location),
@@ -128,18 +132,6 @@ export class CreatePasswordChangeBlockedEmailMessageUseCase {
       device: this.resolveContextValue(securityContext.device),
       support_url: this.notifications.supportUrl,
     };
-  }
-
-  private resolveFirstName(firstName: string | null, email: string): string {
-    const normalizedFirstName = firstName?.trim();
-
-    if (normalizedFirstName) {
-      return normalizedFirstName;
-    }
-
-    const localPart = email.split('@')[0]?.trim();
-
-    return localPart || 'cliente';
   }
 
   private resolveContextValue(value: string | null): string {

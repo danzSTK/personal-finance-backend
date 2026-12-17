@@ -43,7 +43,7 @@ import { FiscalNotePayment } from '@/modules/fiscal-notes/domain/entities/fiscal
 import { FiscalNotesController } from '@/modules/fiscal-notes/presentation/http/fiscal-notes.controller';
 import { TransactionFiscalNoteController } from '@/modules/fiscal-notes/presentation/http/transaction-fiscal-note.controller';
 import { HealthController } from '@/modules/health/health.controller';
-import { RedisHealthIndicator } from '@/modules/health/indicators/redis-health-indicator';
+import { ReadinessService } from '@/modules/health/readiness.service';
 import { TransactionNotFoundError } from '@/modules/transactions/application/errors';
 import { ConfirmTransactionUseCase } from '@/modules/transactions/application/use-cases/confirm-transaction/confirm-transaction.use-case';
 import { CreateBalanceAdjustmentUseCase } from '@/modules/transactions/application/use-cases/create-balance-adjustment/create-balance-adjustment.use-case';
@@ -69,7 +69,7 @@ import {
 } from '@nestjs/common';
 import { APP_GUARD, Reflector } from '@nestjs/core';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
-import { HealthCheckService, MemoryHealthIndicator, TypeOrmHealthIndicator } from '@nestjs/terminus';
+import { HealthCheckService } from '@nestjs/terminus';
 import { Test, TestingModule } from '@nestjs/testing';
 import request from 'supertest';
 
@@ -334,9 +334,7 @@ describe('Fiscal notes HTTP contract (e2e)', () => {
         { provide: ConfirmTransactionUseCase, useValue: { execute: confirmTransactionExecute } },
         { provide: DeleteTransactionUseCase, useValue: { execute: jest.fn() } },
         { provide: HealthCheckService, useValue: { check: healthCheckExecute } },
-        { provide: TypeOrmHealthIndicator, useValue: { pingCheck: jest.fn() } },
-        { provide: MemoryHealthIndicator, useValue: { checkHeap: jest.fn() } },
-        { provide: RedisHealthIndicator, useValue: { isHealthy: jest.fn() } },
+        { provide: ReadinessService, useValue: { check: jest.fn() } },
         { provide: APP_GUARD, useClass: TestSessionGuard },
       ],
     }).compile();

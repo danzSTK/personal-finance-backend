@@ -39,7 +39,8 @@ request de criação/alteração
   -> bcryptjs somente quando <= 72 bytes
 
 login
-  -> LocalAuthGuard / LocalStrategy
+  -> LocalAuthGuard: valida LoginEmailDto (tipos, sem limite de bytes) -> 400 se inválido
+  -> LocalStrategy
   -> ValidateCredentialsUseCase
   -> BcryptHashService.compare: valida antes do bcryptjs
   -> excesso convertido para o mesmo 401 de credenciais inválidas
@@ -59,13 +60,16 @@ bcrypt.
 | Validação reutilizável de DTO | `api/src/common/decorators/is-password-within-utf8-byte-limit.decorator.ts` |
 | Erro interno estável | `api/src/common/domain/errors/password-byte-limit-exceeded.error.ts` |
 | Garantia antes do bcrypt | `api/src/common/bcrypt-hash.service.ts` |
+| Validação de tipos do corpo do login | `api/src/modules/auth/infrastructure/guards/local-auth.guard.ts` |
 | Tradução segura do login | `api/src/modules/auth/infrastructure/strategies/local.strategy.ts` |
 
 ## Contratos de erro
 
 - Cadastro, vínculo de provider e alteração: `400 VALIDATION_ERROR`, com o campo
   correspondente em `details.fields`.
-- Login: `401` genérico com `Invalid credentials`, independentemente de a senha
+- Login: corpo com tipo inválido (`email`/`password` ausente, número, array ou
+  objeto) retorna `400 VALIDATION_ERROR` antes de consultar a conta. O limite de
+  bytes não é validado pelo DTO de login: `401` genérico com `Invalid credentials`, independentemente de a senha
   estar errada ou ultrapassar o limite.
 - Consumidor interno que chamar o serviço diretamente: erro
   `PASSWORD_BYTE_LIMIT_EXCEEDED` antes de qualquer chamada ao bcrypt.

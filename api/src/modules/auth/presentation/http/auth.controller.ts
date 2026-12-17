@@ -1,3 +1,4 @@
+import { AuthThrottle } from '@/common/decorators/auth-throttle-profile.decorator';
 import { AllowPendingEmailVerification } from '@/common/decorators/allow-pending-email-verification.decorator';
 import { CurrentSessionInfo } from '@/common/decorators/current-session-info.decorator';
 import { CurrentUser } from '@/common/decorators/current-user.decorator';
@@ -5,9 +6,14 @@ import { IsPublic } from '@/common/decorators/is-public.decorator';
 import { RefreshToken } from '@/common/decorators/refresh-token.decorator';
 import { PlatformErrorResponseDto } from '@/common/dto/platform-error.response.dto';
 import { UserProfileResponseDto } from '@/common/dto/user-profile.response.dto';
-import { AUTH_CONSTANTS } from '@/common/models/constants';
 import { type SessionMetadata } from '@/common/models/interfaces';
 import { type AuthRequest } from '@/common/models/interfaces/auth-request.interface';
+import {
+  clearAccessTokenCookie,
+  clearRefreshTokenCookie,
+  setAccessTokenCookie,
+  setRefreshTokenCookie,
+} from '@/common/utils/auth-cookies.util';
 import { resolveTrustedClientIp } from '@/common/utils/client-ip.util';
 import appConfig from '@/config/app.config';
 import jwtConfig from '@/config/jwt.config';
@@ -27,9 +33,12 @@ import { SignUpUseCase } from '@/modules/auth/application/use-cases/sign-up/sign
 import { GoogleAuthGuard } from '@/modules/auth/infrastructure/guards/google-auth.guard';
 import { GoogleLinkAuthGuard } from '@/modules/auth/infrastructure/guards/google-link-auth.guard';
 import { GoogleLinkInitAuthGuard } from '@/modules/auth/infrastructure/guards/google-link-init-auth.guard';
+import { GoogleLoginInitAuthGuard } from '@/modules/auth/infrastructure/guards/google-login-init-auth.guard';
 import { JwtRefreshGuard } from '@/modules/auth/infrastructure/guards/jwt-refresh.guard';
 import { LocalAuthGuard } from '@/modules/auth/infrastructure/guards/local-auth.guard';
+import { GOOGLE_OAUTH_REDIRECT_ERROR_QUERY_PARAM } from '@/modules/auth/infrastructure/constants/google-oauth-redirect.constants';
 import { GoogleLinkAuthPayload } from '@/modules/auth/infrastructure/strategies/google-link.strategy';
+import { GoogleLoginAuthPayload } from '@/modules/auth/infrastructure/strategies/google.strategy';
 import { type RefreshStrategyResponse } from '@/modules/auth/infrastructure/strategies/refresh-strategy-response.interface';
 import { PasswordChangeCostGuard } from '@/modules/auth/presentation/guards/password-change-cost.guard';
 import { EmailVerificationResendStatus } from '@/modules/auth/domain/constants/email-verification.constants';
@@ -63,7 +72,7 @@ import {
 } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { type Request, type Response } from 'express';
-import ms, { StringValue } from 'ms';
+import { type StringValue } from 'ms';
 import { ChangeUserPasswordDto } from '../dto/change-user-password.dto';
 import { ChangeUserPasswordResponseDto } from '../dto/change-user-password.response.dto';
 import { ConfirmEmailVerificationDto } from '../dto/confirm-email-verification.dto';
@@ -83,7 +92,6 @@ import { PasswordChangeStatusResponseDto } from '../dto/password-change-status.r
 import { RegisterDto } from '../dto/register.dto';
 
 @ApiTags('auth')
-@AllowPendingEmailVerification()
 @Controller('auth')
 export class AuthController {
   constructor(
@@ -108,13 +116,7 @@ export class AuthController {
     private readonly appConfiguration: ConfigType<typeof appConfig>,
   ) {}
 
-  @Throttle({
-    default: {
-      ttl: AUTH_CONSTANTS.throttles.signup.ttl,
-      limit: AUTH_CONSTANTS.throttles.signup.limit,
-      blockDuration: AUTH_CONSTANTS.throttles.signup.blockDuration,
-    },
-  })
+  @AuthThrottle('signup')
   @Post('sign-up')
   @IsPublic()
   @ApiOperation({
@@ -170,13 +172,7 @@ export class AuthController {
     return UserProfileResponseDto.fromEntity(user);
   }
 
-  @Throttle({
-    default: {
-      ttl: AUTH_CONSTANTS.throttles.signin.ttl,
-      limit: AUTH_CONSTANTS.throttles.signin.limit,
-      blockDuration: AUTH_CONSTANTS.throttles.signin.blockDuration,
-    },
-  })
+  @AuthThrottle('signin')
   @Post('sign-in')
   @HttpCode(HttpStatus.OK)
   @IsPublic()
@@ -232,16 +228,10 @@ export class AuthController {
     return UserProfileResponseDto.fromEntity(user);
   }
 
-  @Throttle({
-    default: {
-      ttl: AUTH_CONSTANTS.throttles.signin.ttl,
-      limit: AUTH_CONSTANTS.throttles.signin.limit,
-      blockDuration: AUTH_CONSTANTS.throttles.signin.blockDuration,
-    },
-  })
+  @AuthThrottle('signin')
   @Get('google')
   @IsPublic()
-  @UseGuards(GoogleAuthGuard)
+  @UseGuards(GoogleLoginInitAuthGuard)
   @ApiOperation({
     summary: 'Iniciar login com Google',
     description: 'Redireciona o usuário para a tela de consentimento do Google OAuth.',
@@ -261,18 +251,29 @@ export class AuthController {
    * 🧠 FLUXO:
    * 1. Google redireciona aqui com código
    * 2. GoogleAuthGuard troca código por accessToken
-   * 3. GoogleStrategy valida e anexa user em req.user
-   * 4. Geramos JWT e redirecionamos para frontend
+   * 3. GoogleStrategy valida e anexa o payload (sucesso com user ou falha com errorCode) em req.user
+   * 4. Sucesso: geramos JWT e redirecionamos para frontend; falha: redirecionamos com ?error=<código> sem cookies
    */
   @Get('google/callback')
   @IsPublic()
   @UseGuards(GoogleAuthGuard)
   @ApiExcludeEndpoint()
   async googleAuthCallback(
-    @CurrentUser() user: User,
+    @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
     @CurrentSessionInfo() sessionInfo: SessionMetadata,
   ) {
+    const googleLoginAuthPayload = req.user as GoogleLoginAuthPayload;
+
+    if (!googleLoginAuthPayload.success) {
+      const errorUrl = new URL('/auth/callback', this.appConfiguration.frontendUrl);
+      errorUrl.searchParams.set(GOOGLE_OAUTH_REDIRECT_ERROR_QUERY_PARAM, googleLoginAuthPayload.errorCode);
+
+      return res.redirect(errorUrl.toString());
+    }
+
+    const { user } = googleLoginAuthPayload;
+
     const { accessToken, refreshToken } = await this.signInUseCase.execute({
       userId: user.id,
       email: user.email.value,
@@ -290,6 +291,7 @@ export class AuthController {
   }
 
   @Get('sessions')
+  @AllowPendingEmailVerification()
   @ApiCookieAuth('accessToken')
   @ApiCookieAuth('refreshToken')
   @ApiOperation({
@@ -329,6 +331,7 @@ export class AuthController {
   }
 
   @Delete('sessions/:jti')
+  @AllowPendingEmailVerification()
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiCookieAuth('accessToken')
   @ApiOperation({
@@ -386,6 +389,7 @@ export class AuthController {
     const { accessToken, refreshToken } = await this.refreshTokensUseCase.execute({
       userId: refreshStrategyResponse.id,
       oldJti: refreshStrategyResponse.oldRefreshTokenJti,
+      oldFamilyId: refreshStrategyResponse.familyId,
       sessionMetadata: sessionInfo,
     });
 
@@ -625,7 +629,9 @@ export class AuthController {
     const frontendUrl = this.appConfiguration.frontendUrl;
 
     if (!googleLinkAuthPayload.success) {
-      return res.redirect(`${frontendUrl}/auth/link?error=${googleLinkAuthPayload.errorCode}`);
+      return res.redirect(
+        `${frontendUrl}/auth/link?${GOOGLE_OAUTH_REDIRECT_ERROR_QUERY_PARAM}=${googleLinkAuthPayload.errorCode}`,
+      );
     }
 
     return res.redirect(`${frontendUrl}/auth/link?success=google`);
@@ -654,11 +660,7 @@ export class AuthController {
     @Req() request: AuthRequest,
     @Res({ passthrough: true }) response: Response,
   ): Promise<ChangeUserPasswordResponseDto> {
-    const sessionId = request.authToken?.jti;
-
-    if (!sessionId) {
-      throw new UnauthorizedException('Authenticated token context is unavailable');
-    }
+    const sessionId = request.authToken!.jti;
 
     const userAgentHeader = request.headers['user-agent'];
     const userAgent = typeof userAgentHeader === 'string' ? userAgentHeader : null;
@@ -719,32 +721,18 @@ export class AuthController {
   }
 
   private setRefreshTokenCookie(res: Response, refreshToken: string) {
-    res.cookie(AUTH_CONSTANTS.cookies.refreshTokenKey, refreshToken, {
-      httpOnly: true,
-      secure: AUTH_CONSTANTS.cookies.secure,
-      sameSite: AUTH_CONSTANTS.cookies.sameSite,
-      path: AUTH_CONSTANTS.cookies.refreshTokenPath,
-      maxAge: ms(this.jwtConfiguration.refreshExpiresIn as StringValue),
-    });
+    setRefreshTokenCookie(res, refreshToken, this.jwtConfiguration.refreshExpiresIn as StringValue);
   }
 
   private clearRefreshTokenCookie(res: Response) {
-    res.clearCookie(AUTH_CONSTANTS.cookies.refreshTokenKey, {
-      path: AUTH_CONSTANTS.cookies.refreshTokenPath,
-    });
+    clearRefreshTokenCookie(res);
   }
 
   private setAccessTokenCookie(res: Response, accessToken: string) {
-    res.cookie(AUTH_CONSTANTS.cookies.accessTokenKey, accessToken, {
-      httpOnly: true,
-      secure: AUTH_CONSTANTS.cookies.secure,
-      sameSite: AUTH_CONSTANTS.cookies.sameSite,
-      path: AUTH_CONSTANTS.cookies.accessTokenPath,
-      maxAge: ms(this.jwtConfiguration.accessExpiresIn as StringValue),
-    });
+    setAccessTokenCookie(res, accessToken, this.jwtConfiguration.accessExpiresIn as StringValue);
   }
 
   private clearAccessTokenCookie(res: Response) {
-    res.clearCookie(AUTH_CONSTANTS.cookies.accessTokenKey, { path: AUTH_CONSTANTS.cookies.accessTokenPath });
+    clearAccessTokenCookie(res);
   }
 }

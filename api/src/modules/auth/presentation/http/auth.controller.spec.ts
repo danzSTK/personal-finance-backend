@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/unbound-method */
 import { Email } from '@/common/domain/value-objects/email.value-object';
 import { UserStatus } from '@/common/models/enums';
+import { type SessionMetadata } from '@/common/models/interfaces';
 import { AuthRequest } from '@/common/models/interfaces/auth-request.interface';
 import appConfig from '@/config/app.config';
 import jwtConfig from '@/config/jwt.config';
@@ -24,17 +25,22 @@ import {
   EmailVerificationResendStatus,
 } from '@/modules/auth/domain/constants/email-verification.constants';
 import { User } from '@/modules/users/domain/entities/user.entity';
+import { GoogleLoginRedirectErrorCode } from '@/modules/auth/infrastructure/constants/google-oauth-redirect.constants';
 import { Test } from '@nestjs/testing';
-import { Response } from 'express';
+import { Request, Response } from 'express';
 import { randomUUID } from 'node:crypto';
 
 describe('AuthController', () => {
   let controller: AuthController;
+  let signInUseCase: jest.Mocked<SignInUseCase>;
   let changeUserPasswordUseCase: jest.Mocked<ChangeUserPasswordUseCase>;
   let getPasswordChangeStatusUseCase: jest.Mocked<GetPasswordChangeStatusUseCase>;
   let getEmailVerificationResendStatusUseCase: jest.Mocked<GetEmailVerificationResendStatusUseCase>;
 
   beforeEach(async () => {
+    signInUseCase = {
+      execute: jest.fn().mockResolvedValue({ accessToken: 'access-token', refreshToken: 'refresh-token' }),
+    } as unknown as jest.Mocked<SignInUseCase>;
     changeUserPasswordUseCase = {
       execute: jest.fn().mockResolvedValue({ status: 'CHANGED' }),
     } as unknown as jest.Mocked<ChangeUserPasswordUseCase>;
@@ -54,7 +60,7 @@ describe('AuthController', () => {
       controllers: [AuthController],
       providers: [
         { provide: SignUpUseCase, useValue: {} },
-        { provide: SignInUseCase, useValue: {} },
+        { provide: SignInUseCase, useValue: signInUseCase },
         { provide: LogoutUseCase, useValue: {} },
         { provide: ConfirmEmailVerificationUseCase, useValue: {} },
         { provide: ResendEmailVerificationUseCase, useValue: {} },
@@ -236,6 +242,66 @@ describe('AuthController', () => {
       });
       expect(response.setHeader).toHaveBeenCalledWith('Cache-Control', 'no-store');
       expect(response.setHeader).toHaveBeenCalledWith('Retry-After', '91');
+    });
+  });
+
+  describe('googleAuthCallback', () => {
+    const sessionInfo = {
+      location: 'Brazil',
+      browser: 'Chrome',
+      os: 'Linux',
+      device: 'Desktop',
+    } as SessionMetadata;
+
+    const buildResponse = () =>
+      ({
+        cookie: jest.fn(),
+        redirect: jest.fn(),
+      }) as unknown as Response;
+
+    it.each(Object.values(GoogleLoginRedirectErrorCode))(
+      'redireciona ao frontend com error=%s sem iniciar sessão nem definir cookies',
+      async errorCode => {
+        const response = buildResponse();
+        const request = { user: { success: false, errorCode } } as unknown as Request;
+
+        await controller.googleAuthCallback(request, response, sessionInfo);
+
+        expect(response.redirect).toHaveBeenCalledWith(`https://app.example.com/auth/callback?error=${errorCode}`);
+        expect(signInUseCase.execute).not.toHaveBeenCalled();
+        expect(response.cookie).not.toHaveBeenCalled();
+      },
+    );
+
+    it('emite sessão, define cookies e redireciona sem error quando o login tem sucesso', async () => {
+      const response = buildResponse();
+      const user = User.reconstitute(
+        {
+          userName: null,
+          firstName: null,
+          lastName: null,
+          email: Email.reconstitute('user@example.com'),
+          status: UserStatus.PENDING_PROFILE,
+          avatarAssetId: null,
+          authProviders: [],
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        },
+        'user-id',
+      );
+      const request = { user: { success: true, user } } as unknown as Request;
+
+      await controller.googleAuthCallback(request, response, sessionInfo);
+
+      expect(signInUseCase.execute).toHaveBeenCalledWith({
+        userId: 'user-id',
+        email: 'user@example.com',
+        status: UserStatus.PENDING_PROFILE,
+        credentialVersion: user.credentialVersion,
+        sessionMetadata: sessionInfo,
+      });
+      expect(response.cookie).toHaveBeenCalledTimes(2);
+      expect(response.redirect).toHaveBeenCalledWith('https://app.example.com/auth/callback');
     });
   });
 });

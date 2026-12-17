@@ -2,7 +2,12 @@
 import { TransactionType } from '@/common/models/enums';
 import { AccountBalanceLockPort } from '@/modules/accounts/application/ports/account-balance-lock.port';
 import { FiscalNoteTransactionLifecyclePort } from '@/modules/fiscal-notes/application/ports';
-import { TransactionNotFoundError, TransactionUpdateEmptyError } from '@/modules/transactions/application/errors';
+import {
+  AccountAmountLimitExceededError,
+  TransactionNotFoundError,
+  TransactionUpdateEmptyError,
+} from '@/modules/transactions/application/errors';
+import { AccountVolumeLimitService } from '@/modules/transactions/application/services/account-volume-limit.service';
 import { TransactionReferenceValidator } from '@/modules/transactions/application/services/transaction-reference-validator.service';
 import { UpdateTransactionUseCase } from '@/modules/transactions/application/use-cases/update-transaction/update-transaction.use-case';
 import { Transaction } from '@/modules/transactions/domain/entities/transaction.entity';
@@ -31,6 +36,7 @@ describe('UpdateTransactionUseCase', () => {
   let accountBalanceLockPort: jest.Mocked<AccountBalanceLockPort>;
   let referenceValidator: jest.Mocked<TransactionReferenceValidator>;
   let fiscalNoteLifecyclePort: jest.Mocked<FiscalNoteTransactionLifecyclePort>;
+  let accountVolumeLimitService: jest.Mocked<AccountVolumeLimitService>;
 
   const createMockTransaction = (type = TransactionType.EXPENSE) =>
     ({
@@ -91,6 +97,10 @@ describe('UpdateTransactionUseCase', () => {
       softDeleteByTransactionId: jest.fn(),
     } as unknown as jest.Mocked<FiscalNoteTransactionLifecyclePort>;
 
+    accountVolumeLimitService = {
+      assertWithinLimit: jest.fn().mockResolvedValue(undefined),
+    } as unknown as jest.Mocked<AccountVolumeLimitService>;
+
     useCase = new UpdateTransactionUseCase(
       dataSource,
       transactionRepository,
@@ -98,6 +108,7 @@ describe('UpdateTransactionUseCase', () => {
       accountBalanceLockPort,
       referenceValidator,
       fiscalNoteLifecyclePort,
+      accountVolumeLimitService,
     );
   });
 
@@ -265,4 +276,43 @@ describe('UpdateTransactionUseCase', () => {
       expect(transactionRepository.save).not.toHaveBeenCalled();
     },
   );
+
+  it('checks the destination account volume with previous and next shapes before saving', async () => {
+    const tx = createMockTransaction(TransactionType.EXPENSE);
+    transactionRepository.findByIdAndUserIdForUpdate.mockResolvedValue(tx);
+    (tx as unknown as { amountCents: number }).amountCents = 1000;
+    (tx.applyPatch as jest.Mock).mockImplementation(() => {
+      (tx as unknown as { accountId: string }).accountId = nextAccountId;
+      (tx as unknown as { amountCents: number }).amountCents = 5000;
+    });
+
+    await useCase.execute({ userId, transactionId, patch: { accountId: nextAccountId, amountCents: 5000 } });
+
+    expect(accountVolumeLimitService.assertWithinLimit).toHaveBeenCalledWith(
+      {
+        userId,
+        next: tx,
+        previous: {
+          transactionId,
+          type: TransactionType.EXPENSE,
+          accountId,
+          destinationAccountId: null,
+          amountCents: 1000,
+        },
+      },
+      { manager },
+    );
+  });
+
+  it('rejects with AccountAmountLimitExceededError and does not save when the update would overflow the account volume', async () => {
+    const tx = createMockTransaction(TransactionType.EXPENSE);
+    transactionRepository.findByIdAndUserIdForUpdate.mockResolvedValue(tx);
+    accountVolumeLimitService.assertWithinLimit.mockRejectedValue(new AccountAmountLimitExceededError());
+
+    await expect(useCase.execute({ userId, transactionId, patch: { amountCents: 100_000_000_000 } })).rejects.toThrow(
+      AccountAmountLimitExceededError,
+    );
+
+    expect(transactionRepository.save).not.toHaveBeenCalled();
+  });
 });

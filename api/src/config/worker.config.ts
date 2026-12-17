@@ -25,6 +25,7 @@ export interface WorkerConfig {
     stalePendingUploadMs: number;
   };
   shutdownTimeoutMs: number;
+  pollerBackoffMaxMs: number;
   heartbeat: {
     intervalMs: number;
     ttlMs: number;
@@ -53,6 +54,7 @@ export default registerAs(
       stalePendingUploadMs: readNumber('ASSET_RECONCILER_STALE_PENDING_MS', 7_200_000),
     },
     shutdownTimeoutMs: readNumber('WORKER_SHUTDOWN_TIMEOUT_MS', 30_000),
+    pollerBackoffMaxMs: readNumber('WORKER_POLLER_BACKOFF_MAX_MS', 60_000),
     heartbeat: {
       intervalMs: readNumber('WORKER_HEARTBEAT_INTERVAL_MS', 10_000),
       ttlMs: readNumber('WORKER_HEARTBEAT_TTL_MS', 30_000),

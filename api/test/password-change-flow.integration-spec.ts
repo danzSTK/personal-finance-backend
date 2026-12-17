@@ -27,7 +27,6 @@ import { RedisSessionRepository } from '@/modules/auth/infrastructure/persistenc
 import { JwtRefreshStrategy } from '@/modules/auth/infrastructure/strategies/jwt-refresh.strategy';
 import { JwtStrategy } from '@/modules/auth/infrastructure/strategies/jwt.strategy';
 import { JwtPayloadDto } from '@/modules/auth/presentation/dto/jwt-payload.dto';
-import { FindUserByEmailUseCase } from '@/modules/users/application/use-cases/find-by-user-email/find-user-by-email.use-case';
 import { FindUserByIdUseCase } from '@/modules/users/application/use-cases/find-user-by-id/find-user-by-id.use-case';
 import { User } from '@/modules/users/domain/entities/user.entity';
 import { AuthProviderFactory } from '@/modules/users/domain/factories/auth-provider.factory';
@@ -145,11 +144,10 @@ describe('Password change real flow integration', () => {
     );
     getPasswordChangeStatus = new GetPasswordChangeStatusUseCase(stateLoader, changePasswordPolicy);
 
-    const findUserByEmail = new FindUserByEmailUseCase(userRepository);
     const findUserById = new FindUserByIdUseCase(userRepository);
-    validateCredentials = new ValidateCredentialsUseCase(findUserByEmail, hashService);
+    validateCredentials = new ValidateCredentialsUseCase(userRepository, hashService);
     jwtStrategy = new JwtStrategy(findUserById, userRepository, sessionRepository, jwtConfiguration);
-    jwtRefreshStrategy = new JwtRefreshStrategy(jwtConfiguration, sessionRepository, userRepository);
+    jwtRefreshStrategy = new JwtRefreshStrategy(jwtConfiguration, userRepository);
   });
 
   afterAll(async () => {
@@ -306,6 +304,7 @@ describe('Password change real flow integration', () => {
     await sessionRepository.createSession(
       userId,
       sessionId,
+      randomUUID(),
       {
         browser: 'Jest',
         os: 'Linux',

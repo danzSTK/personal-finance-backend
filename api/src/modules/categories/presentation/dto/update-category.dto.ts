@@ -4,6 +4,7 @@ import {
   CATEGORY_DISPLAY_NAME_MAX_LENGTH,
   CATEGORY_DISPLAY_NAME_MIN_LENGTH,
   CATEGORY_ICON_KEY_MAX_LENGTH,
+  CATEGORY_SORT_ORDER_MAX,
   CATEGORY_SORT_ORDER_MIN,
 } from '@/common/models/constants';
 import { ColorToken, IconKey } from '@/common/models/enums';
@@ -11,7 +12,7 @@ import { IsOptionalButNotNull } from '@/common/decorators/is-optional-but-not-nu
 import { parseBooleanTransformValue } from '@/common/utils/parse-boolean-query-param';
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
-import { IsBoolean, IsEnum, IsInt, IsOptional, IsString, IsUUID, Length, MaxLength, Min } from 'class-validator';
+import { IsBoolean, IsEnum, IsInt, IsOptional, IsString, IsUUID, Length, Max, MaxLength, Min } from 'class-validator';
 
 export class UpdateCategoryDto {
   @ApiPropertyOptional({
@@ -73,5 +74,6 @@ export class UpdateCategoryDto {
   @Type(() => Number)
   @IsInt()
   @Min(CATEGORY_SORT_ORDER_MIN)
+  @Max(CATEGORY_SORT_ORDER_MAX)
   sortOrder?: number;
 }

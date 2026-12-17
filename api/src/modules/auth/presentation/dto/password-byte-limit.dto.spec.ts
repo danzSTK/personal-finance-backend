@@ -1,6 +1,5 @@
 import { ChangeUserPasswordDto } from '@/modules/auth/presentation/dto/change-user-password.dto';
 import { LinkEmailProviderDto } from '@/modules/auth/presentation/dto/link-email-provider.dto';
-import { LoginEmailDto } from '@/modules/auth/presentation/dto/login-email.dto';
 import { RegisterDto } from '@/modules/auth/presentation/dto/register.dto';
 import { validate } from 'class-validator';
 
@@ -36,14 +35,6 @@ describe('Authentication password DTO byte limit', () => {
         Object.assign(new ChangeUserPasswordDto(), {
           currentPassword: passwordAtLimit,
           newPassword: passwordAtLimit,
-        }),
-    ],
-    [
-      'login contract',
-      () =>
-        Object.assign(new LoginEmailDto(), {
-          email: 'user@example.com',
-          password: passwordAtLimit,
         }),
     ],
   ])('accepts exactly 72 UTF-8 bytes for %s', async (_name, createDto) => {
@@ -86,15 +77,6 @@ describe('Authentication password DTO byte limit', () => {
         Object.assign(new ChangeUserPasswordDto(), {
           currentPassword: passwordAtLimit,
           newPassword: passwordAboveLimit,
-        }),
-    ],
-    [
-      'login password',
-      'password',
-      () =>
-        Object.assign(new LoginEmailDto(), {
-          email: 'user@example.com',
-          password: passwordAboveLimit,
         }),
     ],
   ])('rejects 73 UTF-8 bytes for %s', async (_name, property, createDto) => {

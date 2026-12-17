@@ -5,7 +5,8 @@ const emailVerificationScope = (userId: string) => `auth:email-verification:{${u
 
 export const CacheKeys = {
   users: {
-    byId: (userId: string) => `users:id:${userId}`,
+    // v2: payload sem `passwordHash`; entradas `users:id:*` do formato antigo deixam de ser lidas e expiram pelo TTL.
+    byId: (userId: string) => `users:v2:id:${userId}`,
     byEmailIndex: (email: string) => `users:email-index:${email}`,
     byUserNameIndex: (userName: string) => `users:username-index:${userName}`,
     usernameAlreadyExists: (userName: string) => `users:username-exists:${userName}`,
@@ -15,9 +16,14 @@ export const CacheKeys = {
     blackList: (jti: string) => `auth:blacklist:${jti}`,
 
     refreshToken: (userId: string, jti: string) => `auth:rt:${userId}:${jti}`,
+    refreshTokenPrefix: (userId: string) => `auth:rt:${userId}:`,
+    refreshTokenFamily: (userId: string, familyId: string) => `auth:rt-family:${userId}:${familyId}`,
+    refreshTokenFamilyPrefix: (userId: string) => `auth:rt-family:${userId}:`,
 
+    // Legado (SET) mantido para compatibilidade N/N+1 (DB-COMPAT-007); não alterar o tipo Redis desta chave.
     userSessions: (userId: string) => `auth:sessions:${userId}`,
-    googleLinkState: (state: string) => `auth:google-link:${state}`,
+    userSessionsV2: (userId: string) => `auth:sessions:v2:${userId}`,
+    googleOAuthState: (flow: string, state: string) => `auth:google-oauth-state:${flow}:${state}`,
     emailVerification: {
       manualResends: (userId: string): string => `${emailVerificationScope(userId)}:manual-resends`,
       cooldown: (userId: string): string => `${emailVerificationScope(userId)}:cooldown`,
