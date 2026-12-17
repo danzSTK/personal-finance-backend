@@ -97,8 +97,8 @@ Na mesma release, o job `deploy-sefaz-relay` publica o micro-serviço `sefaz-rel
 Passos do job:
 
 1. valida a tag `vX.Y.Z` e a presença de `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID` e da variable `SEFAZ_RELAY_PRODUCTION_URL` (`https://…`);
-2. faz checkout da tag e executa `npm ci`, `npm run typecheck` e `npm test` em `sefaz-relay/`;
-3. instala a Vercel CLI em versão fixada e executa `vercel pull`, `vercel build --prod` e `vercel deploy --prebuilt --prod` com `working-directory: sefaz-relay`;
+2. faz checkout da tag (`persist-credentials: false`), configura Node.js 24 sem cache de pacotes (`package-manager-cache: false`, evitando cache poisoning em release) e executa `npm ci` (em step sem segredos de deploy), `npm run typecheck` e `npm test` em `sefaz-relay/`;
+3. executa a Vercel CLI fixada em `devDependencies` de `sefaz-relay/package.json` e verificada pelo `sefaz-relay/package-lock.json` via `npx --no-install vercel pull`, `npx --no-install vercel build --prod` e `npx --no-install vercel deploy --prebuilt --prod` com `working-directory: sefaz-relay` (sem `npm install --global`);
 4. consulta `GET <SEFAZ_RELAY_PRODUCTION_URL>/api/v1/health` com retries e exige `ok`, `protocolVersion == v1` e as UFs `22` e `23` em `supportedUfs`.
 
 O auto-deploy por push da Vercel deve permanecer desativado: toda publicação de produção do relay vem desta esteira. Se o job falhar, `deploy-production` não executa e a VPS permanece na versão anterior. Como o contrato `v1` do relay é estritamente aditivo, relay novo + API antiga (rollout ou rollback da API) é compatível. O rollback do relay é independente (promover o deployment anterior na Vercel). Setup inicial, segredos e runbook: [SEFAZ Relay: Contrato e Operação](../../fiscal-notes/reference/sefaz-relay-contract-and-operations.md).
@@ -184,7 +184,7 @@ Ao alterar o pipeline:
 
 1. atualize requirements, design, tasks e decisions da spec afetada;
 2. preserve a separação entre CI, release e CD;
-3. mantenha actions sensíveis fixadas por SHA completo;
+3. mantenha todas as actions fixadas por SHA completo de 40 caracteres (com comentário de versão) e `persist-credentials: false` em todo `actions/checkout`;
 4. mantenha permissões mínimas por job;
 5. não exponha tokens em argumentos, arquivos ou logs;
 6. preserve builds e scans das duas arquiteturas;

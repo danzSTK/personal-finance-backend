@@ -262,8 +262,7 @@ jobs:
         uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: "24"
-          cache: npm
-          cache-dependency-path: sefaz-relay/package-lock.json
+          package-manager-cache: false
 
       - name: Verify sefaz-relay checks and unit tests
         working-directory: sefaz-relay
@@ -280,10 +279,9 @@ jobs:
           VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
           VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
         run: |
-          npm install --global vercel@68.0.0
-          vercel pull --yes --environment=production --token="$VERCEL_TOKEN"
-          vercel build --prod --token="$VERCEL_TOKEN"
-          deploy_url="$(vercel deploy --prebuilt --prod --yes --token="$VERCEL_TOKEN")"
+          npx --no-install vercel pull --yes --environment=production --token="$VERCEL_TOKEN"
+          npx --no-install vercel build --prod --token="$VERCEL_TOKEN"
+          deploy_url="$(npx --no-install vercel deploy --prebuilt --prod --yes --token="$VERCEL_TOKEN")"
           echo "deploy_url=${deploy_url}" >> "$GITHUB_OUTPUT"
 
       - name: Validate sefaz-relay health endpoint
