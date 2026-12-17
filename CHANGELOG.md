@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.4.2](https://github.com/danzSTK/personal-finance-backend/compare/v0.4.1...v0.4.2) (2026-12-17)
+
+
+### Features
+
+* **security:** endurecimento de sessões, JWT, Swagger, supply chain e imagem de runtime ([#194](https://github.com/danzSTK/personal-finance-backend/issues/194)) ([95282fe](https://github.com/danzSTK/personal-finance-backend/commit/95282fe39e40f1cc74475ef87e2c51fe1282201f))
+
+
+### Bug Fixes
+
+* correções de segurança, resiliência do banco e validação de contratos ([#193](https://github.com/danzSTK/personal-finance-backend/issues/193)) ([6202355](https://github.com/danzSTK/personal-finance-backend/commit/6202355f8ed686687c3b18995609cd41a333f27e))
+
+
+### Miscellaneous Chores
+
+* **release:** força release v0.4.2 ([339d9ed](https://github.com/danzSTK/personal-finance-backend/commit/339d9ede4303862cfb86e5c9ffb1205e162ee5c8))
+
 ## [0.4.1](https://github.com/danzSTK/personal-finance-backend/compare/v0.4.0...v0.4.1) (2026-12-09)
 
 
