@@ -1,8 +1,14 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { CheckCircle2, Link2, Mail, ShieldCheck } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { CheckCircle2, Info, Link2, Mail, ShieldCheck } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/shared/components/ui/card'
 import { Button } from '@/shared/components/ui/button'
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from '@/shared/components/ui/alert'
 import { cn } from '@/shared/lib/utils'
 import { formatDateTime } from '@/shared/utils/formatters'
 import { ApiErrorAlert } from '@/shared/components/molecules/ApiErrorAlert'
@@ -18,9 +24,11 @@ import { useSessions, useUser } from '../../api/queries'
 import {
   AUTH_API_ENDPOINTS,
   AUTH_QUERY_KEYS,
+  AUTH_ROUTES,
   AUTH_WINDOW_MESSAGES,
   GOOGLE_LINK_ERROR_MESSAGES,
 } from '../../constants/auth.constants'
+import { isPendingEmailVerification } from '../../utils/emailVerification'
 import type { AuthProvider } from '../../types'
 
 export const SecuritySettings = () => {
@@ -40,10 +48,12 @@ export const SecuritySettings = () => {
   const revokeSessionMutation = useRevokeSession()
 
   const [revokingJti, setRevokingJti] = useState<string | null>(null)
+  const [isLinkingGoogle, setIsLinkingGoogle] = useState(false)
 
   const providers = user?.providers ?? []
   const emailProvider = findProvider(providers, 'EMAIL')
   const googleProvider = findProvider(providers, 'GOOGLE')
+  const isPendingVerification = isPendingEmailVerification(user)
 
   const sessionsErrorPresentation = useMemo(
     () =>
@@ -100,7 +110,27 @@ export const SecuritySettings = () => {
     }
   }, [queryClient])
 
+  // Reabilita o botão ao voltar pelo bfcache depois de iniciar o vínculo.
+  useEffect(() => {
+    const handlePageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) {
+        setIsLinkingGoogle(false)
+      }
+    }
+
+    window.addEventListener('pageshow', handlePageShow)
+
+    return () => {
+      window.removeEventListener('pageshow', handlePageShow)
+    }
+  }, [])
+
   const handleLinkGoogle = () => {
+    if (isPendingVerification || isLinkingGoogle) {
+      return
+    }
+
+    setIsLinkingGoogle(true)
     const linkUrl = `${api.defaults.baseURL ?? ''}${AUTH_API_ENDPOINTS.linkGoogle}`
     window.location.assign(linkUrl)
   }
@@ -140,6 +170,23 @@ export const SecuritySettings = () => {
 
           {!isLoadingUser && !userError && user ? (
             <>
+              {isPendingVerification ? (
+                <Alert>
+                  <Info aria-hidden />
+                  <AlertTitle>Confirmação de e-mail pendente</AlertTitle>
+                  <AlertDescription>
+                    Confirme seu e-mail para vincular métodos de login ou
+                    alterar a senha.
+                  </AlertDescription>
+                  <div className="col-start-2 mt-3">
+                    <Button asChild variant="outline" className="h-11 rounded-xl">
+                      <Link to={AUTH_ROUTES.emailVerificationPending}>
+                        Verificar e-mail
+                      </Link>
+                    </Button>
+                  </div>
+                </Alert>
+              ) : null}
               <ProviderStatusRow
                 title="Google"
                 description={
@@ -150,10 +197,11 @@ export const SecuritySettings = () => {
                 isLinked={Boolean(googleProvider)}
                 icon={<GoogleLogo />}
                 action={
-                  googleProvider ? null : (
+                  googleProvider || isPendingVerification ? null : (
                     <Button
                       type="button"
                       onClick={handleLinkGoogle}
+                      disabled={isLinkingGoogle}
                       className="h-11 rounded-xl bg-primary px-4 text-primary-foreground hover:bg-primary/90"
                     >
                       <Link2 className="h-4 w-4" aria-hidden />
@@ -174,7 +222,7 @@ export const SecuritySettings = () => {
                 icon={<Mail className="h-5 w-5 text-primary" />}
                 isPrimary
                 action={
-                  emailProvider ? (
+                  isPendingVerification ? null : emailProvider ? (
                     <ChangePasswordDialog />
                   ) : (
                     <LinkEmailProviderForm defaultEmail={user?.email ?? ''} />

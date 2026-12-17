@@ -10,8 +10,15 @@ const htmlBypass = (req: { headers: { accept?: string } }) => {
 }
 
 const proxyConfig = {
-  '/auth': 'http://localhost:3000',
-  '/users': 'http://localhost:3000',
+  // `/auth/callback` e `/auth/link` são rotas da SPA (redirects do OAuth).
+  '/auth': {
+    target: 'http://localhost:3000',
+    bypass: htmlBypass,
+  },
+  '/users': {
+    target: 'http://localhost:3000',
+    bypass: htmlBypass,
+  },
   '/fiscal-notes': {
     target: 'http://localhost:3000',
     bypass: htmlBypass,
