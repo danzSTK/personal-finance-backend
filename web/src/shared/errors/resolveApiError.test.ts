@@ -1171,3 +1171,64 @@ describe('resolveApiError em erros globais de plataforma e sessão', () => {
     ).toBe(false)
   })
 })
+
+describe('resolveApiError em limites monetários (422)', () => {
+  it.each([
+    'transactions.create',
+    'transactions.update',
+    'transactions.balance-adjustment',
+    'fiscal-notes.import',
+  ] as const)(
+    'resolve 422 ACCOUNT_AMOUNT_LIMIT_EXCEEDED no contexto %s com recovery correct-fields sem vazar mensagem bruta',
+    (context) => {
+      expect(
+        isKnownApiErrorCode(API_ERROR_CODES.accountAmountLimitExceeded)
+      ).toBe(true)
+
+      const error = resolveApiError(
+        makeApiError(API_ERROR_CODES.accountAmountLimitExceeded, 422),
+        context
+      )
+
+      expect(error.code).toBe(API_ERROR_CODES.accountAmountLimitExceeded)
+      expect(error.statusCode).toBe(422)
+      expect(error.title).toBe('Limite de valores da conta atingido')
+      expect(error.description).toBe(
+        'Esta alteração ultrapassa o volume máximo suportado para a conta. Informe um valor menor ou escolha outra conta.'
+      )
+      expect(error.recovery).toBe('correct-fields')
+
+      const renderedCopy = `${error.title} ${error.description}`
+      expect(renderedCopy).not.toContain('mensagem técnica')
+      expect(renderedCopy).not.toContain('/transactions/')
+      expect(renderedCopy).not.toContain('ACCOUNT_AMOUNT_LIMIT_EXCEEDED')
+    }
+  )
+
+  it.each(['accounts.summary', 'transactions.list', 'budgets.overview'] as const)(
+    'resolve 422 AGGREGATE_AMOUNT_OUT_OF_RANGE no contexto %s com recovery none sem vazar mensagem bruta',
+    (context) => {
+      expect(
+        isKnownApiErrorCode(API_ERROR_CODES.aggregateAmountOutOfRange)
+      ).toBe(true)
+
+      const error = resolveApiError(
+        makeApiError(API_ERROR_CODES.aggregateAmountOutOfRange, 422),
+        context
+      )
+
+      expect(error.code).toBe(API_ERROR_CODES.aggregateAmountOutOfRange)
+      expect(error.statusCode).toBe(422)
+      expect(error.title).toBe('Não foi possível calcular os totais')
+      expect(error.description).toBe(
+        'A soma dos valores excede o limite suportado para exibição. Reduza ou remova lançamentos de valor muito alto.'
+      )
+      expect(error.recovery).toBe('none')
+
+      const renderedCopy = `${error.title} ${error.description}`
+      expect(renderedCopy).not.toContain('mensagem técnica')
+      expect(renderedCopy).not.toContain('/transactions/')
+      expect(renderedCopy).not.toContain('AGGREGATE_AMOUNT_OUT_OF_RANGE')
+    }
+  )
+})

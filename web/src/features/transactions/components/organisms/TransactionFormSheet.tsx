@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useQueryClient } from '@tanstack/react-query'
-import { useForm, type UseFormReturn } from 'react-hook-form'
+import { useForm, type Resolver, type UseFormReturn } from 'react-hook-form'
 import {
   CheckCircle2,
   Clock3,
@@ -52,7 +52,7 @@ import {
 import { TRANSACTION_QUERY_KEYS } from '../../constants/transaction.constants'
 import {
   type TransactionFormValues,
-  transactionFormSchema,
+  createTransactionFormSchema,
 } from '../../schemas/transaction.schema'
 import { ATTACHMENT_MAX_FILES } from '../../types/transaction-attachment.types'
 import type { TransactionFormSheetState } from '../../types/transaction-ui.types'
@@ -129,10 +129,25 @@ export function TransactionFormSheet({
     }
   }, [])
 
+  const originalAmountCents =
+    state?.mode === 'edit' ? state.transaction.amountCents : undefined
+  const originalAmountCentsRef = useRef<number | undefined>(originalAmountCents)
+  originalAmountCentsRef.current = originalAmountCents
+
+  const resolver = useCallback<Resolver<TransactionFormValues>>(
+    (values, context, options) =>
+      zodResolver(createTransactionFormSchema(originalAmountCentsRef.current))(
+        values,
+        context,
+        options
+      ),
+    []
+  )
+
   const initialType =
     state?.mode === 'create' ? state.type : (state?.transaction.type ?? 'EXPENSE')
   const form = useForm<TransactionFormValues>({
-    resolver: zodResolver(transactionFormSchema),
+    resolver,
     defaultValues:
       state?.mode === 'edit'
         ? getTransactionFormDefaults(state.transaction.type, state.transaction)

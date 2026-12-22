@@ -6,6 +6,7 @@ export const API_ERROR_CODES = {
   internalServer: 'INTERNAL_SERVER_ERROR',
   databaseUnavailable: 'DATABASE_UNAVAILABLE',
   serviceUnavailable: 'SERVICE_UNAVAILABLE',
+  aggregateAmountOutOfRange: 'AGGREGATE_AMOUNT_OUT_OF_RANGE',
   payloadTooLarge: 'PAYLOAD_TOO_LARGE',
   unsupportedMediaType: 'UNSUPPORTED_MEDIA_TYPE',
 
@@ -82,6 +83,7 @@ export const API_ERROR_CODES = {
   technicalCategoryCannotBeCreated: 'TECHNICAL_CATEGORY_CANNOT_BE_CREATED',
 
   invalidTransaction: 'INVALID_TRANSACTION',
+  accountAmountLimitExceeded: 'ACCOUNT_AMOUNT_LIMIT_EXCEEDED',
   balanceAdjustmentNoDifference: 'BALANCE_ADJUSTMENT_NO_DIFFERENCE',
   transactionAccountUnavailable: 'TRANSACTION_ACCOUNT_UNAVAILABLE',
   transactionAlreadyEffective: 'TRANSACTION_ALREADY_EFFECTIVE',

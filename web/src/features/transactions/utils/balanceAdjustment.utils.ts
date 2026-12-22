@@ -1,3 +1,4 @@
+import { MAX_MONETARY_AMOUNT_CENTS } from '@/shared/config/monetary'
 import { getTodayDateOnly } from '@/shared/utils/dateOnly'
 import type {
   ManualBalanceAdjustmentFormValues,
@@ -11,6 +12,7 @@ import type {
 import { normalizeOptionalText } from './transaction.utils'
 
 const MAX_SAFE_BIGINT = BigInt(Number.MAX_SAFE_INTEGER)
+const MAX_ADJUSTMENT_DELTA_BIGINT = BigInt(MAX_MONETARY_AMOUNT_CENTS)
 
 export type TargetBalanceDelta =
   | { kind: 'no-change' }
@@ -33,7 +35,7 @@ export const computeTargetBalanceDelta = (
 
   const absDelta = delta < 0n ? -delta : delta
 
-  if (absDelta > MAX_SAFE_BIGINT) {
+  if (absDelta > MAX_ADJUSTMENT_DELTA_BIGINT) {
     return { kind: 'overflow' }
   }
 

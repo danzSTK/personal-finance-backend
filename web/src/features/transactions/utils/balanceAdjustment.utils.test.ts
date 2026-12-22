@@ -1,4 +1,8 @@
 import { describe, expect, it } from 'vitest'
+import {
+  MAX_MONETARY_AMOUNT_CENTS,
+  MAX_MONETARY_AMOUNT_ERROR_MESSAGE,
+} from '@/shared/config/monetary'
 import { getTodayDateOnly } from '@/shared/utils/dateOnly'
 import {
   manualBalanceAdjustmentSchema,
@@ -48,11 +52,47 @@ describe('balanceAdjustment.utils', () => {
     })
   })
 
-  it('retorna no-change quando saldo alvo é igual ao atual e overflow acima de MAX_SAFE_INTEGER', () => {
+  it('retorna no-change quando saldo alvo é igual ao atual e overflow acima do teto de R$ 1 bilhão', () => {
     expect(computeTargetBalanceDelta(45000, 45000)).toEqual({
       kind: 'no-change',
     })
+    expect(computeTargetBalanceDelta(0, MAX_MONETARY_AMOUNT_CENTS)).toEqual({
+      kind: 'increase',
+      amountCents: MAX_MONETARY_AMOUNT_CENTS,
+    })
+    expect(computeTargetBalanceDelta(0, -MAX_MONETARY_AMOUNT_CENTS)).toEqual({
+      kind: 'decrease',
+      amountCents: MAX_MONETARY_AMOUNT_CENTS,
+    })
+    expect(computeTargetBalanceDelta(0, MAX_MONETARY_AMOUNT_CENTS + 1)).toEqual({
+      kind: 'overflow',
+    })
+    expect(
+      computeTargetBalanceDelta(0, -(MAX_MONETARY_AMOUNT_CENTS + 1))
+    ).toEqual({
+      kind: 'overflow',
+    })
     expect(computeTargetBalanceDelta(-1000, Number.MAX_SAFE_INTEGER)).toEqual({
+      kind: 'overflow',
+    })
+  })
+
+  it('permite reajustar conta com saldo atual acima de R$ 1 bilhão quando o delta está dentro do teto', () => {
+    expect(
+      computeTargetBalanceDelta(150_000_000_000, 160_000_000_000)
+    ).toEqual({
+      kind: 'increase',
+      amountCents: 10_000_000_000,
+    })
+    expect(
+      computeTargetBalanceDelta(150_000_000_000, 50_000_000_000)
+    ).toEqual({
+      kind: 'decrease',
+      amountCents: MAX_MONETARY_AMOUNT_CENTS,
+    })
+    expect(
+      computeTargetBalanceDelta(150_000_000_000, 49_999_999_999)
+    ).toEqual({
       kind: 'overflow',
     })
   })
@@ -159,6 +199,36 @@ describe('balanceAdjustment.schema & transaction.schema (ADJUSTMENT)', () => {
         description: 'Motivo válido',
       }).success
     ).toBe(false)
+  })
+
+  it('aplica teto de R$ 1 bilhão no amountCents do modo manual', () => {
+    expect(
+      manualBalanceAdjustmentSchema.safeParse({
+        accountId: 'acc-1',
+        direction: 'INCREASE',
+        amountCents: MAX_MONETARY_AMOUNT_CENTS,
+        status: 'EFFECTIVE',
+        description: 'Reajuste no limite',
+      }).success
+    ).toBe(true)
+
+    const exceeded = manualBalanceAdjustmentSchema.safeParse({
+      accountId: 'acc-1',
+      direction: 'INCREASE',
+      amountCents: MAX_MONETARY_AMOUNT_CENTS + 1,
+      status: 'EFFECTIVE',
+      description: 'Reajuste acima do limite',
+    })
+
+    expect(exceeded.success).toBe(false)
+    expect(exceeded.error?.issues).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          path: ['amountCents'],
+          message: MAX_MONETARY_AMOUNT_ERROR_MESSAGE,
+        }),
+      ])
+    )
   })
 
   it('exige description obrigatória até 500 caracteres ao validar ADJUSTMENT em transactionFormSchema', () => {

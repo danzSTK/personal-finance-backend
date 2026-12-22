@@ -75,8 +75,8 @@ export function BalanceAdjustmentPreview(props: BalanceAdjustmentPreviewProps) {
           <div className="space-y-1 text-sm">
             <p className="font-semibold text-foreground">Limite excedido</p>
             <p className="text-muted-foreground">
-              A diferença entre o saldo atual e o informado ultrapassa o limite
-              suportado.
+              A diferença entre o saldo atual e o informado ultrapassa o limite de
+              R$ 1.000.000.000,00 por ajuste.
             </p>
           </div>
         </div>

@@ -1,4 +1,8 @@
 import { z } from 'zod'
+import {
+  MAX_MONETARY_AMOUNT_CENTS,
+  MAX_MONETARY_AMOUNT_ERROR_MESSAGE,
+} from '@/shared/config/monetary'
 import { isValidDateOnly } from '@/shared/utils/dateOnly'
 import { FISCAL_NOTE_DESCRIPTION_MAX_LENGTH } from '../constants/fiscal-notes.constants'
 
@@ -12,7 +16,7 @@ export const fiscalNoteImportSchema = z.object({
     })
     .int('Informe um valor válido em centavos.')
     .positive('Informe um valor maior que zero.')
-    .max(Number.MAX_SAFE_INTEGER, 'Informe um valor menor.'),
+    .max(MAX_MONETARY_AMOUNT_CENTS, MAX_MONETARY_AMOUNT_ERROR_MESSAGE),
   date: z.string().refine(isValidDateOnly, 'Informe uma data válida.'),
   description: z
     .string()

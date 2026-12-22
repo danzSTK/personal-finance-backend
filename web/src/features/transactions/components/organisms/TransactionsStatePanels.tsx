@@ -19,18 +19,22 @@ export function TransactionsErrorState({
   error,
   onRetry,
 }: TransactionsErrorStateProps) {
+  const resolvedError = resolveApiError(error, 'transactions.list')
+
   return (
     <div className="rounded-2xl border border-border bg-card p-4">
-      <ApiErrorAlert error={resolveApiError(error, 'transactions.list')} />
-      <Button
-        type="button"
-        variant="outline"
-        className="mt-4 h-10 rounded-xl border-border bg-secondary text-foreground hover:bg-accent hover:text-foreground"
-        onClick={onRetry}
-      >
-        <RotateCcw className="h-4 w-4" />
-        Tentar novamente
-      </Button>
+      <ApiErrorAlert error={resolvedError} />
+      {resolvedError.recovery === 'retry' ? (
+        <Button
+          type="button"
+          variant="outline"
+          className="mt-4 h-10 rounded-xl border-border bg-secondary text-foreground hover:bg-accent hover:text-foreground"
+          onClick={onRetry}
+        >
+          <RotateCcw className="h-4 w-4" />
+          Tentar novamente
+        </Button>
+      ) : null}
     </div>
   )
 }

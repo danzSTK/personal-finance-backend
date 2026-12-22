@@ -18,6 +18,10 @@ export const shouldRetryApiQuery = (
   error: unknown,
   maxRetries = 1
 ): boolean => {
+  if (isApiErrorCode(error, API_ERROR_CODES.aggregateAmountOutOfRange)) {
+    return false
+  }
+
   if (isServiceUnavailableRetryError(error)) {
     const retryAfterSeconds = parseRetryAfterSeconds(error)
 

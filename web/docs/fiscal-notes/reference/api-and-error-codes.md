@@ -2,7 +2,7 @@
 area: fiscal-notes
 type: reference
 status: current
-last_reviewed: 2026-12-01
+last_reviewed: 2026-12-22
 related:
   - ../README.md
   - ../flows/import-link-and-unlink.md
@@ -10,6 +10,7 @@ related:
   - ../components/surfaces-and-api.md
   - ../../architecture/api-error-handling.md
   - ../../architecture/module-boundaries.md
+  - ../../specs/transactions/amount-limits/specs/requirements.md
 ---
 
 # Referência de API, Rotas, Query Keys, Schemas e Erros — `fiscal-notes`
@@ -83,7 +84,7 @@ Referência de contrato backend: `personal-finance-backend:docs/fiscal-notes/ref
 ## Schemas de Validação Local (`src/features/fiscal-notes/schemas/`)
 
 - **`fiscalNoteInputSchema` (`fiscalNoteInput.schema.ts`):** valida string não vazia até `1024` caracteres usando `parseFiscalNoteInput` (URL com parâmetro `p`, payload `p` ou chave 44d, QR v2 normal/contingência — normalizando QR v2 em contingência sem `digVal` para a chave de 44 dígitos — ou v3, ambiente `'1'`, modelo `'65'` e DV Módulo 11 válido, sem bloqueio local de UF; a allowlist de UFs é controlada exclusivamente pelo backend).
-- **`fiscalNoteImportSchema` (`fiscalNoteImport.schema.ts`):** valida `accountId` (UUID), `categoryId` (UUID), `amountCents` (inteiro positivo `>= 1`, `<= Number.MAX_SAFE_INTEGER`), `date` (`isValidDateOnly`), `description` (1 a 500 caracteres) e `status` (`'EFFECTIVE' | 'PENDING'`).
+- **`fiscalNoteImportSchema` (`fiscalNoteImport.schema.ts`):** valida `accountId` (UUID), `categoryId` (UUID), `amountCents` (inteiro positivo `>= 1`, `<= MAX_MONETARY_AMOUNT_CENTS = 100_000_000_000` — R$ 1 bilhão, de `src/shared/config/monetary.ts`, com `MAX_MONETARY_AMOUNT_ERROR_MESSAGE`), `date` (`isValidDateOnly`), `description` (1 a 500 caracteres) e `status` (`'EFFECTIVE' | 'PENDING'`).
 
 ## Contextos e Códigos de Erro (`src/shared/errors/`)
 
@@ -95,7 +96,7 @@ Referência de contrato backend: `personal-finance-backend:docs/fiscal-notes/ref
 - `'fiscal-notes.get'`
 - `'fiscal-notes.unlink'`
 
-### Matriz dos 15 Códigos (`API_ERROR_CODES` e `resolveApiError.ts`)
+### Matriz dos 15 Códigos de `fiscal-notes` + Limite de Volume na Importação (`API_ERROR_CODES` e `resolveApiError.ts`)
 
 | Código Backend | HTTP | Superfície / Tratamento UX | Recuperação |
 | --- | --- | --- | --- |
@@ -106,6 +107,7 @@ Referência de contrato backend: `personal-finance-backend:docs/fiscal-notes/ref
 | `FISCAL_NOTE_ALREADY_IMPORTED` | `409` | `FiscalNoteDuplicateBanner` via `parseFiscalNoteAlreadyImportedDetails` + CTA *"Ver despesa existente"* | `'none'` |
 | `TRANSACTION_ALREADY_HAS_FISCAL_NOTE` | `409` | `ApiErrorAlert` (*"Esta despesa já possui uma nota fiscal"*) | `'none'` |
 | `TRANSACTION_TYPE_DOES_NOT_SUPPORT_FISCAL_NOTE` | `409` | No vínculo: *"Apenas despesas aceitam NFC-e"*; em `transactions.update` / `transactions.confirm`: *"Tipo da transação não pode ser alterado"* | `'none'` |
+| `ACCOUNT_AMOUNT_LIMIT_EXCEEDED` | `422` | Na importação (`POST /fiscal-notes/import`): `ApiErrorAlert` inline (*"Limite de valores da conta atingido"*), mantendo o formulário preenchido | `'correct-fields'` |
 | `FISCAL_NOTE_UNSUPPORTED_UF` | `422` | `ApiErrorAlert` (*"Estado ainda não suportado"* — copy multi-UF neutra; alimenta `fiscal_notes.unsupported_uf.total{uf}` no backend) | `'none'` |
 | `FISCAL_NOTE_HOMOLOGATION_NOT_ALLOWED` | `422` | `ApiErrorAlert` (*"Nota de teste não permitida"*) | `'none'` |
 | `FISCAL_NOTE_CANCELLED_OR_DENIED` | `422` | `ApiErrorAlert` (*"Nota fiscal cancelada ou denegada"*) | `'none'` |

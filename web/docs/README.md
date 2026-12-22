@@ -2,7 +2,7 @@
 area: documentation
 type: index
 status: current
-last_reviewed: 2026-12-16
+last_reviewed: 2026-12-22
 related:
   - ./architecture/module-boundaries.md
   - ./architecture/api-error-handling.md
@@ -47,6 +47,7 @@ Cada módulo segue a estrutura modular A1 (`README.md`, `concepts/`, `flows/`, `
   - [Orçamentos Mensais, Pacing e Safe-to-Spend (`budgets/monthly-budgets`)](./specs/budgets/monthly-budgets/specs/requirements.md) — Spec completa (`requirements.md`, `design.md`, `tasks.md`, `decisions.md`).
   - [Modo de Privacidade de Valores Monetários (`shared/money-privacy-mode`)](./specs/shared/money-privacy-mode/specs/requirements.md) — Spec completa (`requirements.md`, `design.md`, `tasks.md`, `decisions.md`).
   - [Tratamento de Indisponibilidade 503 (`shared/service-unavailable-handling`)](./specs/shared/service-unavailable-handling/specs/requirements.md) — Spec completa (`requirements.md`, `design.md`, `tasks.md`, `decisions.md`).
+  - [Teto de R$ 1 Bilhão e Códigos 422 de Limite de Valores (`transactions/amount-limits`)](./specs/transactions/amount-limits/specs/requirements.md) — Spec completa (`requirements.md`, `design.md`, `tasks.md`, `decisions.md`).
 
 ## Convenções de Metadados (`status` e `type`)
 
