@@ -208,6 +208,8 @@ jobs:
 
   deploy-sefaz-relay:
     name: Deploy SEFAZ BR Relay
+    needs:
+      - publish-manifest
     if: ${{ !github.event.release.prerelease }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -217,7 +219,7 @@ jobs:
     permissions:
       contents: read
     environment:
-      name: production
+      name: sefaz-relay-production
       url: ${{ vars.SEFAZ_RELAY_PRODUCTION_URL }}
     env:
       RELEASE_TAG: ${{ github.event.release.tag_name }}

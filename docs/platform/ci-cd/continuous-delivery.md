@@ -2,7 +2,7 @@
 area: platform
 type: operations
 status: current
-last_reviewed: 2026-12-17
+last_reviewed: 2026-12-22
 related:
   - ../../specs/platform/release-automation/specs/design.md
   - ../../specs/platform/container-publication/specs/design.md
@@ -36,7 +36,10 @@ tag vX.Y.Z + GitHub Release
 build e scan AMD64/ARM64
     |
     v
-manifest OCI publicado por digest  +  deploy do sefaz-relay (Vercel gru1, em paralelo)
+manifest OCI publicado por digest
+    |
+    v
+deploy do sefaz-relay (Vercel gru1, Environment sefaz-relay-production)
     |
     v
 aprovação do Environment production
@@ -97,7 +100,7 @@ API e worker usam exatamente a mesma imagem.
 
 ## 3b. Deploy controlado do SEFAZ BR Relay
 
-Na mesma release, o job `deploy-sefaz-relay` publica o micro-serviço `sefaz-relay/` na Vercel (`gru1`). Ele roda em paralelo ao build das imagens, usa o Environment `production` e uma `concurrency` própria (`production-sefaz-relay-deploy`, sem cancelar execuções em andamento), e é **pré-requisito** de `deploy-production` (`needs: [publish-manifest, deploy-sefaz-relay]`).
+Na mesma release, o job `deploy-sefaz-relay` publica o micro-serviço `sefaz-relay/` na Vercel (`gru1`). Ele executa **após** a publicação do manifest multi-arquitetura (`needs: [publish-manifest]`), usa o Environment dedicado `sefaz-relay-production` (evitando que o Environment `production` apareça como concluído com sucesso quando o build/scan da imagem ou o deploy da VPS falhar) e uma `concurrency` própria (`production-sefaz-relay-deploy`, sem cancelar execuções em andamento), sendo **pré-requisito** de `deploy-production` (`needs: [publish-manifest, deploy-sefaz-relay]`).
 
 Passos do job:
 
@@ -215,8 +218,8 @@ O fluxo depende, no mínimo, de:
 - `PRODUCTION_HOST`;
 - `PRODUCTION_SSH_USER`;
 - `PRODUCTION_URL`;
-- `VERCEL_TOKEN`, `VERCEL_ORG_ID` e `VERCEL_PROJECT_ID` (secrets do Environment `production`, usados por `deploy-sefaz-relay`);
-- `SEFAZ_RELAY_PRODUCTION_URL` (variable do Environment `production`, `https://…`);
-- regras e aprovadores do Environment `production`.
+- `VERCEL_TOKEN`, `VERCEL_ORG_ID` e `VERCEL_PROJECT_ID` (secrets do Environment `sefaz-relay-production`, usados por `deploy-sefaz-relay`);
+- `SEFAZ_RELAY_PRODUCTION_URL` (variable do Environment `sefaz-relay-production`, `https://…`);
+- regras e aprovadores dos Environments `sefaz-relay-production` e `production`.
 
 Os nomes e o local exato — variable ou secret — devem continuar coerentes com os workflows versionados.
