@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.3](https://github.com/danzSTK/personal-finance-backend/compare/v0.4.2...v0.4.3) (2026-12-22)
+
+
+### Bug Fixes
+
+* **ci:** isola environment do sefaz-relay, adiciona Trivy na CI e atualiza parse5 ([#199](https://github.com/danzSTK/personal-finance-backend/issues/199)) ([b5db983](https://github.com/danzSTK/personal-finance-backend/commit/b5db98327f2509b48baf53814e3b76d1130a3b64))
+
 ## [0.4.2](https://github.com/danzSTK/personal-finance-backend/compare/v0.4.1...v0.4.2) (2026-12-17)
 
 
