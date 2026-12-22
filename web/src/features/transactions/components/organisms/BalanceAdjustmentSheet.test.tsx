@@ -528,4 +528,90 @@ describe('BalanceAdjustmentSheet', () => {
     )
     expect(screen.getAllByLabelText(MASKED_MONEY_ARIA_LABEL)).toHaveLength(3)
   })
+
+  it('bloqueia envio e exibe mensagem de teto de R$ 1 bilhão quando delta no modo saldo alvo ultrapassa o limite', async () => {
+    const user = userEvent.setup()
+    const account = makeAccount({
+      balance: {
+        currentCents: 0,
+        projectedCents: 0,
+        projectedUntil: getTodayDateOnly(),
+      },
+    })
+
+    renderWithClient(
+      <BalanceAdjustmentSheet
+        state={{ account }}
+        accounts={[account]}
+        onOpenChange={vi.fn()}
+      />
+    )
+
+    const input = screen.getByRole('textbox', { name: 'Novo saldo' })
+    await user.click(input)
+    await user.keyboard('100000000001')
+
+    expect(screen.getByText('Limite excedido')).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        'A diferença entre o saldo atual e o informado ultrapassa o limite de R$ 1.000.000.000,00 por ajuste.'
+      )
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'Aplicar reajuste' })
+    ).toBeDisabled()
+    expect(api.post).not.toHaveBeenCalled()
+  })
+
+  it('exibe copy específica para 422 ACCOUNT_AMOUNT_LIMIT_EXCEEDED e preserva o formulário preenchido', async () => {
+    const user = userEvent.setup()
+    const onOpenChange = vi.fn()
+    const account = makeAccount()
+
+    vi.mocked(api.post).mockRejectedValueOnce({
+      isAxiosError: true,
+      response: {
+        status: 422,
+        data: {
+          statusCode: 422,
+          code: 'ACCOUNT_AMOUNT_LIMIT_EXCEEDED',
+          message: 'raw account limit exceeded',
+          path: '/transactions/balance-adjustments',
+          timestamp: '2026-12-22T12:00:00.000Z',
+          details: null,
+        },
+      },
+    })
+
+    renderWithClient(
+      <BalanceAdjustmentSheet
+        state={{ account }}
+        accounts={[account]}
+        onOpenChange={onOpenChange}
+      />
+    )
+
+    const input = screen.getByRole('textbox', { name: 'Novo saldo' })
+    const reasonInput = screen.getByLabelText('Motivo (opcional)')
+
+    await user.click(input)
+    await user.keyboard('75000')
+    await user.type(reasonInput, 'Conferência trimestral')
+    await user.click(screen.getByRole('button', { name: 'Aplicar reajuste' }))
+
+    expect(
+      await screen.findByText('Limite de valores da conta atingido')
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        'Esta alteração ultrapassa o volume máximo suportado para a conta. Informe um valor menor ou escolha outra conta.'
+      )
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByText('raw account limit exceeded')
+    ).not.toBeInTheDocument()
+    expect(onOpenChange).not.toHaveBeenCalledWith(false)
+    expect(input).toHaveValue(formatCurrencyFromCents(75000))
+    expect(reasonInput).toHaveValue('Conferência trimestral')
+  })
 })

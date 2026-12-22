@@ -1,4 +1,8 @@
 import { z } from 'zod'
+import {
+  MAX_ACCOUNT_INITIAL_BALANCE_ERROR_MESSAGE,
+  MAX_MONETARY_AMOUNT_CENTS,
+} from '@/shared/config/monetary'
 
 const emptyStringToUndefined = (value: unknown) =>
   value === '' ? undefined : value
@@ -17,7 +21,7 @@ const initialBalanceCentsSchema = z.preprocess(
     .number({ invalid_type_error: 'Informe um valor válido.' })
     .int('Informe um valor válido em centavos.')
     .min(0, 'O saldo inicial não pode ser negativo.')
-    .max(Number.MAX_SAFE_INTEGER, 'Informe um valor menor.')
+    .max(MAX_MONETARY_AMOUNT_CENTS, MAX_ACCOUNT_INITIAL_BALANCE_ERROR_MESSAGE)
     .optional()
 )
 

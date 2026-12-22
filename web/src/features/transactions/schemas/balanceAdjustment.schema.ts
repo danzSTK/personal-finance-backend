@@ -1,4 +1,8 @@
 import { z } from 'zod'
+import {
+  MAX_MONETARY_AMOUNT_CENTS,
+  MAX_MONETARY_AMOUNT_ERROR_MESSAGE,
+} from '@/shared/config/monetary'
 
 export const BALANCE_ADJUSTMENT_DESCRIPTION_MAX_LENGTH = 500
 
@@ -24,7 +28,7 @@ const positiveAdjustmentAmountCentsSchema = z
   })
   .int('Informe um valor válido em centavos.')
   .positive('Informe um valor maior que zero.')
-  .max(Number.MAX_SAFE_INTEGER, 'Informe um valor menor.')
+  .max(MAX_MONETARY_AMOUNT_CENTS, MAX_MONETARY_AMOUNT_ERROR_MESSAGE)
 
 export const targetBalanceAdjustmentSchema = z
   .object({

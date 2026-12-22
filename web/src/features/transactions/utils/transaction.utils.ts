@@ -255,15 +255,50 @@ export const buildConfirmTransactionDto = (
   values: Pick<
     TransactionFormValues,
     'accountId' | 'amountCents' | 'date' | 'destinationAccountId' | 'type'
+  >,
+  original?: Pick<
+    Transaction,
+    'accountId' | 'amountCents' | 'date' | 'destinationAccountId' | 'type'
   >
-): ConfirmTransactionDto => ({
-  amountCents: values.amountCents ?? 0,
-  date: values.date,
-  accountId: values.accountId,
-  ...(values.type === 'TRANSFER' && values.destinationAccountId
-    ? { destinationAccountId: values.destinationAccountId }
-    : {}),
-})
+): ConfirmTransactionDto => {
+  if (!original) {
+    return {
+      amountCents: values.amountCents ?? 0,
+      date: values.date,
+      accountId: values.accountId,
+      ...(values.type === 'TRANSFER' && values.destinationAccountId
+        ? { destinationAccountId: values.destinationAccountId }
+        : {}),
+    }
+  }
+
+  const dto: ConfirmTransactionDto = {}
+
+  if (
+    values.amountCents !== undefined &&
+    values.amountCents !== original.amountCents
+  ) {
+    dto.amountCents = values.amountCents
+  }
+
+  if (values.date !== original.date) {
+    dto.date = values.date
+  }
+
+  if (values.accountId !== original.accountId) {
+    dto.accountId = values.accountId
+  }
+
+  if (
+    values.type === 'TRANSFER' &&
+    values.destinationAccountId &&
+    values.destinationAccountId !== original.destinationAccountId
+  ) {
+    dto.destinationAccountId = values.destinationAccountId
+  }
+
+  return dto
+}
 
 export const buildUpdateTransactionDto = (
   values: TransactionFormValues,

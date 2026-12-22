@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { render, screen, waitFor } from '@testing-library/react'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { api } from '@/features/auth/api/auth.api'
+import { formatCurrencyFromCents } from '@/shared/utils/formatters'
 import type { Transaction } from '../../types/transaction.types'
 import { TransactionFormSheet } from './TransactionFormSheet'
 
@@ -484,5 +485,232 @@ describe('TransactionFormSheet', () => {
       )
       expect(onOpenChange).toHaveBeenCalledWith(false)
     })
+  })
+
+  it('permite editar apenas a descrição de lançamento legado acima de R$ 1 bilhão omitindo amountCents no PATCH', async () => {
+    const user = userEvent.setup()
+    const onOpenChange = vi.fn()
+    const legacyExpense: Transaction = {
+      ...mockExpense,
+      id: 'tx-legacy-1',
+      amountCents: 200_000_000_000,
+      description: 'Lançamento antigo',
+    }
+
+    vi.mocked(api.patch).mockResolvedValueOnce({
+      data: {
+        ...legacyExpense,
+        description: 'Lançamento antigo revisado',
+      },
+    })
+
+    const { rerender } = render(
+      <TransactionFormSheet
+        state={null}
+        accounts={[
+          {
+            object: 'account.item',
+            id: 'acc-1',
+            name: 'Conta principal',
+            type: 'BANK',
+            initialBalanceCents: 100000,
+            templateId: null,
+            template: null,
+            color: null,
+            icon: null,
+            includeInTotal: true,
+            isDefault: true,
+            isArchived: false,
+            balance: { currentCents: 100000 },
+            createdAt: '2026-11-01T10:00:00.000Z',
+            updatedAt: '2026-11-01T10:00:00.000Z',
+          },
+        ]}
+        categories={[
+          {
+            object: 'category.item',
+            id: 'cat-1',
+            parentId: null,
+            name: 'alimentacao',
+            displayName: 'Alimentação',
+            description: null,
+            type: 'EXPENSE',
+            colorToken: 'orange',
+            iconKey: 'utensils',
+            isSystem: false,
+            includeInReports: true,
+            isArchived: false,
+            archivedAt: null,
+            sortOrder: 1,
+            isEditable: true,
+            isVisibleInManagement: true,
+            createdAt: '2026-10-01T10:00:00.000Z',
+            updatedAt: '2026-10-01T10:00:00.000Z',
+          },
+        ]}
+        onOpenChange={onOpenChange}
+      />,
+      { wrapper: createWrapper() }
+    )
+
+    rerender(
+      <TransactionFormSheet
+        state={{ mode: 'edit', transaction: legacyExpense }}
+        accounts={[
+          {
+            object: 'account.item',
+            id: 'acc-1',
+            name: 'Conta principal',
+            type: 'BANK',
+            initialBalanceCents: 100000,
+            templateId: null,
+            template: null,
+            color: null,
+            icon: null,
+            includeInTotal: true,
+            isDefault: true,
+            isArchived: false,
+            balance: { currentCents: 100000 },
+            createdAt: '2026-11-01T10:00:00.000Z',
+            updatedAt: '2026-11-01T10:00:00.000Z',
+          },
+        ]}
+        categories={[
+          {
+            object: 'category.item',
+            id: 'cat-1',
+            parentId: null,
+            name: 'alimentacao',
+            displayName: 'Alimentação',
+            description: null,
+            type: 'EXPENSE',
+            colorToken: 'orange',
+            iconKey: 'utensils',
+            isSystem: false,
+            includeInReports: true,
+            isArchived: false,
+            archivedAt: null,
+            sortOrder: 1,
+            isEditable: true,
+            isVisibleInManagement: true,
+            createdAt: '2026-10-01T10:00:00.000Z',
+            updatedAt: '2026-10-01T10:00:00.000Z',
+          },
+        ]}
+        onOpenChange={onOpenChange}
+      />
+    )
+
+    const descriptionInput = await screen.findByLabelText('Descrição')
+    await user.clear(descriptionInput)
+    await user.type(descriptionInput, 'Lançamento antigo revisado')
+    await user.click(screen.getByRole('button', { name: 'Salvar alterações' }))
+
+    await waitFor(() => {
+      expect(api.patch).toHaveBeenCalledWith('/transactions/tx-legacy-1', {
+        description: 'Lançamento antigo revisado',
+      })
+      expect(onOpenChange).toHaveBeenCalledWith(false)
+    })
+  })
+
+  it('exibe copy específica para 422 ACCOUNT_AMOUNT_LIMIT_EXCEEDED mantendo o sheet aberto e os campos preenchidos', async () => {
+    const user = userEvent.setup()
+    const onOpenChange = vi.fn()
+
+    vi.mocked(api.post).mockRejectedValueOnce({
+      isAxiosError: true,
+      response: {
+        status: 422,
+        data: {
+          statusCode: 422,
+          code: 'ACCOUNT_AMOUNT_LIMIT_EXCEEDED',
+          message: 'raw account volume overflow',
+          path: '/transactions',
+          timestamp: '2026-12-22T12:00:00.000Z',
+          details: null,
+        },
+      },
+    })
+
+    render(
+      <TransactionFormSheet
+        state={{ mode: 'create', type: 'EXPENSE' }}
+        accounts={[
+          {
+            object: 'account.item',
+            id: 'acc-1',
+            name: 'Conta principal',
+            type: 'BANK',
+            initialBalanceCents: 100000,
+            templateId: null,
+            template: null,
+            color: null,
+            icon: null,
+            includeInTotal: true,
+            isDefault: true,
+            isArchived: false,
+            balance: { currentCents: 100000 },
+            createdAt: '2026-11-01T10:00:00.000Z',
+            updatedAt: '2026-11-01T10:00:00.000Z',
+          },
+        ]}
+        categories={[
+          {
+            object: 'category.item',
+            id: 'cat-1',
+            parentId: null,
+            name: 'alimentacao',
+            displayName: 'Alimentação',
+            description: null,
+            type: 'EXPENSE',
+            colorToken: 'orange',
+            iconKey: 'utensils',
+            isSystem: false,
+            includeInReports: true,
+            isArchived: false,
+            archivedAt: null,
+            sortOrder: 1,
+            isEditable: true,
+            isVisibleInManagement: true,
+            createdAt: '2026-10-01T10:00:00.000Z',
+            updatedAt: '2026-10-01T10:00:00.000Z',
+          },
+        ]}
+        onOpenChange={onOpenChange}
+      />,
+      { wrapper: createWrapper() }
+    )
+
+    const amountInput = screen.getByLabelText('Valor')
+    const descriptionInput = screen.getByLabelText('Descrição')
+
+    await user.type(amountInput, '50000')
+    await user.type(descriptionInput, 'Despesa de alto volume')
+
+    await user.click(screen.getByRole('combobox', { name: 'Conta' }))
+    await user.click(
+      await screen.findByRole('option', { name: /Conta principal/i })
+    )
+
+    await user.click(screen.getByRole('combobox', { name: 'Categoria' }))
+    await user.click(await screen.findByRole('option', { name: /Alimentação/i }))
+
+    await user.click(screen.getByRole('button', { name: 'Salvar despesa' }))
+
+    expect(
+      await screen.findByText('Limite de valores da conta atingido')
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        'Esta alteração ultrapassa o volume máximo suportado para a conta. Informe um valor menor ou escolha outra conta.'
+      )
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByText('raw account volume overflow')
+    ).not.toBeInTheDocument()
+    expect(onOpenChange).not.toHaveBeenCalledWith(false)
+    expect(amountInput).toHaveValue(formatCurrencyFromCents(50000))
+    expect(descriptionInput).toHaveValue('Despesa de alto volume')
   })
 })

@@ -1,7 +1,7 @@
-import { useEffect, useMemo } from 'react'
+import { useCallback, useEffect, useMemo, useRef } from 'react'
 import type { ReactNode } from 'react'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useForm } from 'react-hook-form'
+import { useForm, type Resolver } from 'react-hook-form'
 import type { Account } from '@/features/accounts/types/account.types'
 import { CurrencyInput } from '@/shared/components/atoms/CurrencyInput'
 import { ApiErrorAlert } from '@/shared/components/molecules/ApiErrorAlert'
@@ -27,7 +27,7 @@ import {
 import { useConfirmTransaction } from '../../api/mutations'
 import {
   type TransactionConfirmValues,
-  transactionConfirmSchema,
+  createTransactionConfirmSchema,
 } from '../../schemas/transaction.schema'
 import type { TransactionConfirmSheetState } from '../../types/transaction-ui.types'
 import {
@@ -61,8 +61,20 @@ export function TransactionConfirmSheet({
         : null,
     [confirmMutation.error]
   )
+  const originalAmountCents = transaction?.amountCents
+  const originalAmountCentsRef = useRef<number | undefined>(originalAmountCents)
+  originalAmountCentsRef.current = originalAmountCents
+
+  const resolver = useCallback<Resolver<TransactionConfirmValues>>(
+    (values, context, options) =>
+      zodResolver(
+        createTransactionConfirmSchema(originalAmountCentsRef.current)
+      )(values, context, options),
+    []
+  )
+
   const form = useForm<TransactionConfirmValues>({
-    resolver: zodResolver(transactionConfirmSchema),
+    resolver,
     defaultValues: {
       type: transaction?.type ?? 'EXPENSE',
       amountCents: transaction?.amountCents,
@@ -107,7 +119,7 @@ export function TransactionConfirmSheet({
   const handleSubmit = form.handleSubmit((values) => {
     if (!transaction) return
 
-    const dto = buildConfirmTransactionDto(values)
+    const dto = buildConfirmTransactionDto(values, transaction)
 
     confirmMutation.mutate(
       {

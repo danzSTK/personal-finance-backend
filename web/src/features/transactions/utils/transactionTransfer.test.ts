@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import {
+  MAX_MONETARY_AMOUNT_CENTS,
+  MAX_MONETARY_AMOUNT_ERROR_MESSAGE,
+} from '@/shared/config/monetary'
+import {
+  createTransactionConfirmSchema,
+  createTransactionFormSchema,
   transactionConfirmSchema,
   transactionFormSchema,
 } from '../schemas/transaction.schema'
@@ -206,5 +212,201 @@ describe('transfer transaction contract', () => {
     expect(
       parseTransactionCreateIntent(new URLSearchParams('create=UNKNOWN'))
     ).toBeNull()
+  })
+})
+
+describe('transaction monetary amount limits & legacy compatibility', () => {
+  const legacyAmountCents = 200_000_000_000
+
+  it('aplica teto de R$ 1 bilhão em transactionFormSchema e transactionConfirmSchema', () => {
+    expect(
+      transactionFormSchema.safeParse({
+        ...validTransferValues,
+        amountCents: MAX_MONETARY_AMOUNT_CENTS,
+      }).success
+    ).toBe(true)
+
+    const formExceeded = transactionFormSchema.safeParse({
+      ...validTransferValues,
+      amountCents: MAX_MONETARY_AMOUNT_CENTS + 1,
+    })
+    expect(formExceeded.success).toBe(false)
+    expect(formExceeded.error?.issues).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          path: ['amountCents'],
+          message: MAX_MONETARY_AMOUNT_ERROR_MESSAGE,
+        }),
+      ])
+    )
+
+    const confirmBase = {
+      type: 'TRANSFER' as const,
+      date: '2026-07-23',
+      accountId: 'origin-account-id',
+      destinationAccountId: 'destination-account-id',
+    }
+
+    expect(
+      transactionConfirmSchema.safeParse({
+        ...confirmBase,
+        amountCents: MAX_MONETARY_AMOUNT_CENTS,
+      }).success
+    ).toBe(true)
+
+    const confirmExceeded = transactionConfirmSchema.safeParse({
+      ...confirmBase,
+      amountCents: MAX_MONETARY_AMOUNT_CENTS + 1,
+    })
+    expect(confirmExceeded.success).toBe(false)
+    expect(confirmExceeded.error?.issues).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          path: ['amountCents'],
+          message: MAX_MONETARY_AMOUNT_ERROR_MESSAGE,
+        }),
+      ])
+    )
+  })
+
+  it('permite manter valor legado inalterado em createTransactionFormSchema e rejeita alteração acima do teto', () => {
+    const legacySchema = createTransactionFormSchema(legacyAmountCents)
+
+    expect(
+      legacySchema.safeParse({
+        ...validTransferValues,
+        amountCents: legacyAmountCents,
+      }).success
+    ).toBe(true)
+
+    expect(
+      legacySchema.safeParse({
+        ...validTransferValues,
+        amountCents: MAX_MONETARY_AMOUNT_CENTS,
+      }).success
+    ).toBe(true)
+
+    const alteredAboveCap = legacySchema.safeParse({
+      ...validTransferValues,
+      amountCents: legacyAmountCents + 1,
+    })
+    expect(alteredAboveCap.success).toBe(false)
+    expect(alteredAboveCap.error?.issues).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          path: ['amountCents'],
+          message: MAX_MONETARY_AMOUNT_ERROR_MESSAGE,
+        }),
+      ])
+    )
+  })
+
+  it('permite manter valor legado inalterado em createTransactionConfirmSchema e rejeita alteração acima do teto', () => {
+    const legacyConfirmSchema = createTransactionConfirmSchema(legacyAmountCents)
+    const confirmBase = {
+      type: 'TRANSFER' as const,
+      date: '2026-07-23',
+      accountId: 'origin-account-id',
+      destinationAccountId: 'destination-account-id',
+    }
+
+    expect(
+      legacyConfirmSchema.safeParse({
+        ...confirmBase,
+        amountCents: legacyAmountCents,
+      }).success
+    ).toBe(true)
+
+    const alteredAboveCap = legacyConfirmSchema.safeParse({
+      ...confirmBase,
+      amountCents: legacyAmountCents + 1,
+    })
+    expect(alteredAboveCap.success).toBe(false)
+    expect(alteredAboveCap.error?.issues).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          path: ['amountCents'],
+          message: MAX_MONETARY_AMOUNT_ERROR_MESSAGE,
+        }),
+      ])
+    )
+  })
+
+  it('omite amountCents em buildUpdateTransactionDto quando valor legado não muda', () => {
+    const legacyTransaction: Transaction = {
+      ...existingTransfer,
+      amountCents: legacyAmountCents,
+    }
+
+    const dto = buildUpdateTransactionDto(
+      {
+        ...validTransferValues,
+        status: 'PENDING',
+        amountCents: legacyAmountCents,
+        description: 'Descrição ajustada',
+      },
+      legacyTransaction
+    )
+
+    expect(dto).toEqual({
+      description: 'Descrição ajustada',
+    })
+    expect(dto).not.toHaveProperty('amountCents')
+  })
+
+  it('monta payload diff-only em buildConfirmTransactionDto quando original é informado', () => {
+    const legacyPendingTransfer: Transaction = {
+      ...existingTransfer,
+      amountCents: legacyAmountCents,
+    }
+
+    expect(
+      buildConfirmTransactionDto(
+        {
+          type: 'TRANSFER',
+          amountCents: legacyAmountCents,
+          date: legacyPendingTransfer.date,
+          accountId: legacyPendingTransfer.accountId,
+          destinationAccountId: legacyPendingTransfer.destinationAccountId,
+        },
+        legacyPendingTransfer
+      )
+    ).toEqual({})
+
+    expect(
+      buildConfirmTransactionDto(
+        {
+          type: 'TRANSFER',
+          amountCents: legacyAmountCents,
+          date: '2026-07-25',
+          accountId: legacyPendingTransfer.accountId,
+          destinationAccountId: 'new-destination-account-id',
+        },
+        legacyPendingTransfer
+      )
+    ).toEqual({
+      date: '2026-07-25',
+      destinationAccountId: 'new-destination-account-id',
+    })
+
+    expect(
+      buildConfirmTransactionDto(
+        {
+          type: 'EXPENSE',
+          amountCents: 99_000,
+          date: legacyPendingTransfer.date,
+          accountId: 'new-account-id',
+          destinationAccountId: 'ignored-destination-id',
+        },
+        {
+          ...legacyPendingTransfer,
+          type: 'EXPENSE',
+          destinationAccountId: null,
+        }
+      )
+    ).toEqual({
+      amountCents: 99_000,
+      accountId: 'new-account-id',
+    })
   })
 })
