@@ -108,6 +108,16 @@ describe('queryRetry', () => {
       expect(shouldRetryApiQuery(1, serverError, 2)).toBe(true)
       expect(shouldRetryApiQuery(2, serverError, 2)).toBe(false)
     })
+
+    it('não faz retry automático em 422 AGGREGATE_AMOUNT_OUT_OF_RANGE', () => {
+      const aggregateError = makeApiError(
+        API_ERROR_CODES.aggregateAmountOutOfRange,
+        422
+      )
+
+      expect(shouldRetryApiQuery(0, aggregateError)).toBe(false)
+      expect(shouldRetryApiQuery(0, aggregateError, 2)).toBe(false)
+    })
   })
 
   describe('getApiQueryRetryDelay', () => {

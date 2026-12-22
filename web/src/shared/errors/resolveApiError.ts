@@ -22,6 +22,12 @@ const codeCopy: Partial<Record<ApiErrorCode, Copy>> = {
   [API_ERROR_CODES.internalServer]: serviceUnavailable(),
   [API_ERROR_CODES.databaseUnavailable]: temporaryServiceUnavailable(),
   [API_ERROR_CODES.serviceUnavailable]: temporaryServiceUnavailable(),
+  [API_ERROR_CODES.aggregateAmountOutOfRange]: {
+    title: 'Não foi possível calcular os totais',
+    description:
+      'A soma dos valores excede o limite suportado para exibição. Reduza ou remova lançamentos de valor muito alto.',
+    recovery: 'none',
+  },
   [API_ERROR_CODES.payloadTooLarge]: {
     title: 'Conteúdo grande demais',
     description:
@@ -366,6 +372,12 @@ const codeCopy: Partial<Record<ApiErrorCode, Copy>> = {
     title: 'Revise os dados da transação',
     description:
       'Alguma informação não combina com as regras financeiras. Corrija os campos e tente novamente.',
+    recovery: 'correct-fields',
+  },
+  [API_ERROR_CODES.accountAmountLimitExceeded]: {
+    title: 'Limite de valores da conta atingido',
+    description:
+      'Esta alteração ultrapassa o volume máximo suportado para a conta. Informe um valor menor ou escolha outra conta.',
     recovery: 'correct-fields',
   },
   [API_ERROR_CODES.balanceAdjustmentNoDifference]: {
