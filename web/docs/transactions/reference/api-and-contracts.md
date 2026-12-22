@@ -2,7 +2,7 @@
 area: transactions
 type: reference
 status: current
-last_reviewed: 2026-12-04
+last_reviewed: 2026-12-22
 related:
   - ../README.md
   - ../concepts/transaction-model-and-types.md
@@ -16,6 +16,7 @@ related:
   - ../../fiscal-notes/reference/api-and-error-codes.md
   - ../../architecture/api-error-handling.md
   - ../../architecture/module-boundaries.md
+  - ../../specs/transactions/amount-limits/specs/requirements.md
 ---
 
 # Referência de API, Contratos, Erros e Gaps — `transactions`
@@ -36,10 +37,10 @@ Referência do contrato backend: `personal-finance-backend:docs/transactions/ref
 | --- | --- | --- | --- |
 | `GET` | `/transactions` | `getTransactions` / `useTransactions` (aceita `includeSubcategories?: boolean` em `ListTransactionsParams`), `usePendingTransactionRange` | Query key `TRANSACTION_QUERY_KEYS.list(params)` (`['transactions', 'list', params]`) |
 | `GET` | `/transactions/:id` | `getTransactionById` / `useTransaction` *(hook sem consumidor na UI; `getTransactionById` é usado em `TransactionsPage` para recuperar despesa duplicada de NFC-e e atender ao deep-link `?openTransaction=<id>`)* | Query key `TRANSACTION_QUERY_KEYS.detail(id)` (`['transactions', 'detail', id]`) |
-| `POST` | `/transactions` | `createTransaction` / `useCreateTransaction` | Invalida `TRANSACTION_QUERY_KEYS.transactions` e `ACCOUNT_QUERY_KEYS.accounts` |
-| `POST` | `/transactions/balance-adjustments` | `useCreateBalanceAdjustment` | Invalida `TRANSACTION_QUERY_KEYS.transactions` e `ACCOUNT_QUERY_KEYS.accounts` |
-| `PATCH` | `/transactions/:id` | `updateTransaction` / `useUpdateTransaction` | Invalida `TRANSACTION_QUERY_KEYS.transactions` e `ACCOUNT_QUERY_KEYS.accounts` |
-| `PATCH` | `/transactions/:id/confirm` | `confirmTransaction` / `useConfirmTransaction` | Invalida `TRANSACTION_QUERY_KEYS.all` e `ACCOUNT_QUERY_KEYS.all` |
+| `POST` | `/transactions` | `createTransaction` / `useCreateTransaction` (`0 < amountCents <= 100_000_000_000`) | Invalida `TRANSACTION_QUERY_KEYS.transactions` e `ACCOUNT_QUERY_KEYS.accounts` |
+| `POST` | `/transactions/balance-adjustments` | `useCreateBalanceAdjustment` (`targetBalanceCents` em inteiro seguro; delta em módulo `<= 100_000_000_000`) | Invalida `TRANSACTION_QUERY_KEYS.transactions` e `ACCOUNT_QUERY_KEYS.accounts` |
+| `PATCH` | `/transactions/:id` | `updateTransaction` / `useUpdateTransaction` (payload **diff-only** via `buildUpdateTransactionDto`, omitindo `amountCents` quando inalterado — inclusive em registros legados `> R$ 1 bilhão`) | Invalida `TRANSACTION_QUERY_KEYS.transactions` e `ACCOUNT_QUERY_KEYS.accounts` |
+| `PATCH` | `/transactions/:id/confirm` | `confirmTransaction` / `useConfirmTransaction` (payload **diff-only** via `buildConfirmTransactionDto(values, original)`, enviando apenas campos alterados ou `{}` quando nada mudou) | Invalida `TRANSACTION_QUERY_KEYS.all` e `ACCOUNT_QUERY_KEYS.all` |
 | `DELETE` | `/transactions/:id` | `deleteTransaction` / `useDeleteTransaction` | Remove `FISCAL_NOTES_QUERY_KEYS.byTransaction(id)` e invalida `FISCAL_NOTES_QUERY_KEYS.lists()`, `FISCAL_NOTES_QUERY_KEYS.details()`, `TRANSACTION_QUERY_KEYS.transactions` e `ACCOUNT_QUERY_KEYS.accounts` |
 | `GET` | `/transactions/:id/attachments` | `getTransactionAttachments` / `useTransactionAttachments` | Query key `TRANSACTION_QUERY_KEYS.attachments(id)` (`['transactions', 'attachments', id]`), `staleTime: 240_000` (4 min) |
 | `POST` | `/transactions/:id/attachments` | `uploadTransactionAttachment` / `useUploadTransactionAttachment` | `multipart/form-data`; invalida `attachments(id)` e `TRANSACTION_QUERY_KEYS.all` |
@@ -55,16 +56,18 @@ Referência do contrato backend: `personal-finance-backend:docs/transactions/ref
 
 ## Schemas de Validação Local (`src/features/transactions/schemas/`)
 
-- **`transactionFormSchema` (`transaction.schema.ts`):** valida `type`, `description` (até 500 caracteres; obrigatória quando `ADJUSTMENT`), `amountCents` (`> 0`), `date` (`DateOnly` `YYYY-MM-DD`), `status`, `accountId`, `destinationAccountId` (obrigatório e diferente de `accountId` quando `TRANSFER`), `categoryId` (obrigatório quando `INCOME` ou `EXPENSE`), `direction` (obrigatória quando `ADJUSTMENT`).
-- **`transactionConfirmSchema` (`transaction.schema.ts`):** valida `amountCents`, `date` (`DateOnly` `YYYY-MM-DD`), `accountId` e `destinationAccountId` na efetivação de lançamentos `PENDING`.
-- **`targetBalanceAdjustmentSchema` (`balanceAdjustment.schema.ts`):** valida `accountId`, `targetBalanceCents` (inteiro seguro negativo, `0` ou positivo) e `description` opcional até 500 caracteres (`date` é preenchido automaticamente no submit via `getTodayDateOnly()`).
-- **`manualBalanceAdjustmentSchema` (`balanceAdjustment.schema.ts`):** valida `accountId`, `direction` (`INCREASE` \| `DECREASE`), `amountCents` (`> 0`), `status` (`PENDING` \| `EFFECTIVE`), `date` (`DateOnly`) e `description` obrigatória (1 a 500 caracteres).
+- **`createTransactionFormSchema(originalAmountCents?)` / `transactionFormSchema` (`transaction.schema.ts`):** valida `type`, `description` (até 500 caracteres; obrigatória quando `ADJUSTMENT`), `amountCents` (`> 0` e `<= MAX_MONETARY_AMOUNT_CENTS = 100_000_000_000` — R$ 1 bilhão — exceto quando `amountCents === originalAmountCents` em edição de registro legado sem alteração de valor, ainda limitado a `Number.MAX_SAFE_INTEGER`), `date` (`DateOnly` `YYYY-MM-DD`), `status`, `accountId`, `destinationAccountId` (obrigatório e diferente de `accountId` quando `TRANSFER`), `categoryId` (obrigatório quando `INCOME` ou `EXPENSE`), `direction` (obrigatória quando `ADJUSTMENT`).
+- **`createTransactionConfirmSchema(originalAmountCents?)` / `transactionConfirmSchema` (`transaction.schema.ts`):** valida `amountCents` (mesma regra de teto de R$ 1 bilhão e preservação de valor legado inalterado), `date` (`DateOnly` `YYYY-MM-DD`), `accountId` e `destinationAccountId` na efetivação de lançamentos `PENDING`.
+- **`targetBalanceAdjustmentSchema` (`balanceAdjustment.schema.ts`):** valida `accountId`, `targetBalanceCents` (inteiro seguro negativo, `0` ou positivo em `Number.MIN_SAFE_INTEGER`..`Number.MAX_SAFE_INTEGER`) e `description` opcional até 500 caracteres (`date` é preenchido automaticamente no submit via `getTodayDateOnly()`). O delta `|targetBalanceCents - currentCents|` é validado em `computeTargetBalanceDelta` contra `MAX_MONETARY_AMOUNT_CENTS` (`100_000_000_000`).
+- **`manualBalanceAdjustmentSchema` (`balanceAdjustment.schema.ts`):** valida `accountId`, `direction` (`INCREASE` \| `DECREASE`), `amountCents` (`> 0` e `<= MAX_MONETARY_AMOUNT_CENTS = 100_000_000_000`), `status` (`PENDING` \| `EFFECTIVE`), `date` (`DateOnly`) e `description` obrigatória (1 a 500 caracteres).
 
 ## Códigos de Erro do Domínio (`src/shared/errors/apiErrorCodes.ts`)
 
-### Transações e Reajuste de Saldo (10 códigos)
+### Transações e Reajuste de Saldo (12 códigos) + Agregação Global
 | Código | Significado / Tratamento Esperado |
 | --- | --- |
+| `ACCOUNT_AMOUNT_LIMIT_EXCEEDED` | `422` (`details: null`) em criação, edição, confirmação ou reajuste: o volume acumulado da conta ultrapassaria `Number.MAX_SAFE_INTEGER`. Exibido inline via `ApiErrorAlert` (`recovery: 'correct-fields'`), mantendo o formulário aberto e preservando os valores digitados. |
+| `AGGREGATE_AMOUNT_OUT_OF_RANGE` | `422` global (`details: null`) em `GET /transactions`: soma agregada entre contas excede a faixa segura. Exibido via `ApiErrorAlert` com `recovery: 'none'` (sem botão *"Tentar novamente"*), sem logout e com `shouldRetryApiQuery` retornando `false` imediatamente. |
 | `BALANCE_ADJUSTMENT_NO_DIFFERENCE` | `409` no contexto `transactions.balance-adjustment`: informa que o saldo atual já corresponde ao informado e invalida `ACCOUNT_QUERY_KEYS.accounts` para sincronizar a UI. |
 | `INVALID_TRANSACTION` | Dados inválidos no lançamento; exibido inline no formulário ou via `ApiErrorAlert`. |
 | `TRANSACTION_ACCOUNT_UNAVAILABLE` | Conta arquivada, inexistente ou inacessível para o lançamento. |

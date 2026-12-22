@@ -2,12 +2,14 @@
 area: transactions
 type: concept
 status: current
+last_reviewed: 2026-12-22
 related:
   - ../README.md
   - ../flows/list-filter-and-kpis.md
   - ../flows/create-edit-and-transfer.md
   - ../flows/confirm-and-delete-transaction.md
   - ../decisions/transfer-cannot-be-deleted.md
+  - ../../specs/transactions/amount-limits/specs/requirements.md
 ---
 
 # Modelo de Transação, Tipos, Status, Centavos e `DateOnly`
@@ -38,8 +40,9 @@ Uma transação representa um lançamento financeiro vinculado a uma conta (`acc
 
 ## Valor Monetário (`amountCents` e `targetBalanceCents`)
 
-- Em transações (`INCOME`, `EXPENSE`, `TRANSFER`, `ADJUSTMENT`), `amountCents` é sempre inteiro seguro estritamente positivo (`> 0`, `<= Number.MAX_SAFE_INTEGER`), editado via `CurrencyInput` cent-first (`123` → `R$ 1,23`). A direção financeira é dada pelo `type` (e `direction` em `ADJUSTMENT`), nunca por valor negativo no payload.
-- Em `POST /transactions/balance-adjustments`, `targetBalanceCents` aceita inteiros seguros **negativos, zero (`0`) ou positivos** via `CurrencyInput` com `allowNegative` e controle explícito de sinal `+`/`−`.
+- Em transações (`INCOME`, `EXPENSE`, `TRANSFER`, `ADJUSTMENT`), `amountCents` é sempre inteiro seguro estritamente positivo (`> 0`), editado via `CurrencyInput` cent-first (`123` → `R$ 1,23`), com teto de **`100_000_000_000` centavos (R$ 1 bilhão — `MAX_MONETARY_AMOUNT_CENTS` em `src/shared/config/monetary.ts`)** para qualquer valor novo ou alterado. A direção financeira é dada pelo `type` (e `direction` em `ADJUSTMENT`), nunca por valor negativo no payload.
+- **Compatibilidade com registros legados acima de R$ 1 bilhão:** ao editar (`TransactionFormSheet`) ou confirmar (`TransactionConfirmSheet`) uma transação já persistida com `amountCents > 100_000_000_000` sem alterar o campo de valor, `createTransactionFormSchema(originalAmountCents)` e `createTransactionConfirmSchema(originalAmountCents)` permitem o envio (mantendo a faixa de inteiro seguro positivo) e os payloads diff-only (`PATCH /transactions/:id` e `PATCH /transactions/:id/confirm`) **omitem `amountCents`**. Se o usuário alterar o valor para outro montante acima de R$ 1 bilhão, o formulário bloqueia o envio com a mensagem de teto máximo (`MAX_MONETARY_AMOUNT_ERROR_MESSAGE`).
+- Em `POST /transactions/balance-adjustments`, `targetBalanceCents` aceita inteiros seguros **negativos, zero (`0`) ou positivos** (`Number.MIN_SAFE_INTEGER`..`Number.MAX_SAFE_INTEGER`) via `CurrencyInput` com `allowNegative` e controle explícito de sinal `+`/`−`, enquanto a diferença (`|targetBalanceCents - currentCents|`) respeita o teto de `100_000_000_000` centavos.
 - Exibição: `.numeric` obrigatório; `INCOME` usa `text-state-income` com prefixo `+`, `EXPENSE` usa `text-state-expense`, `TRANSFER` usa `text-foreground`, e `ADJUSTMENT` usa `direction`: `INCREASE` (`+`, `text-state-income`, `Acréscimo`) ou `DECREASE` (`−`, `text-state-expense`, `Redução`).
 
 ## Contrato Temporal (`DateOnly` vs. `Instant`)

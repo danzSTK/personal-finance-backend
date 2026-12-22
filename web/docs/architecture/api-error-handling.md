@@ -2,13 +2,14 @@
 area: architecture
 type: reference
 status: current
-last_reviewed: 2026-12-16
+last_reviewed: 2026-12-22
 related:
   - ../README.md
   - ./module-boundaries.md
   - ../auth/reference/api-and-routes.md
   - ../specs/auth/auth-error-contract-v2/specs/requirements.md
   - ../specs/shared/service-unavailable-handling/specs/requirements.md
+  - ../specs/transactions/amount-limits/specs/requirements.md
 ---
 
 # Tratamento de erros da API
@@ -31,7 +32,7 @@ operação e defina a superfície, a mensagem e a recuperação de cada um.
 - `apiErrorCodes.ts`: catálogo central dos códigos aceitos.
 - `parseApiError.ts`: valida a resposta Axios sem assumir payloads aninhados e classifica indisponibilidade de plataforma (`isPlatformServiceUnavailableError`).
 - `resolveApiError.ts`: converte código, contexto e status em texto e recuperação.
-- `queryRetry.ts`: política centralizada de retentativa para TanStack Query (`shouldRetryApiQuery`, `getApiQueryRetryDelay`) respeitando `Retry-After` em `503`.
+- `queryRetry.ts`: política centralizada de retentativa para TanStack Query (`shouldRetryApiQuery`, `getApiQueryRetryDelay`) respeitando `Retry-After` em `503` e bloqueando retry imediato para `AGGREGATE_AMOUNT_OUT_OF_RANGE`.
 - `applyApiFieldErrors.ts`: aplica `details.fields` em formulários React Hook Form.
 - `showApiErrorToast.ts`: feedback complementar para ações não bloqueantes.
 - `ApiErrorAlert.tsx`: erro persistente próximo ao formulário ou painel afetado.
@@ -56,21 +57,30 @@ Conflitos que mudam o fluxo devem verificar o código exato, como
 
 ## Erros globais de plataforma
 
-Falhas transversais da plataforma (geradas antes do roteamento ou por
-indisponibilidade temporária de infraestrutura) valem para qualquer rota e têm
-`details: null`. O frontend decide pelo `code` e nunca exibe `message`:
+Falhas transversais da plataforma (geradas antes do roteamento, por
+indisponibilidade temporária de infraestrutura ou por estouro de agregação)
+valem para múltiplas rotas e têm `details: null`. O frontend decide pelo `code`
+e nunca exibe `message`:
 
 | `code` | Status | Título | Descrição | Recuperação |
 | --- | --- | --- | --- | --- |
 | `PAYLOAD_TOO_LARGE` | `413` | Conteúdo grande demais | Os dados enviados passam do limite permitido. Reduza o conteúdo e tente novamente. | `correct-fields` |
 | `UNSUPPORTED_MEDIA_TYPE` | `415` | Não foi possível enviar estes dados | Atualize a página e tente novamente. | `retry` |
 | `BAD_REQUEST` | `400` (malformada, antes do roteamento) | Não foi possível enviar estes dados | Atualize a página e tente novamente. | `retry` |
+| `AGGREGATE_AMOUNT_OUT_OF_RANGE` | `422` | Não foi possível calcular os totais | A soma dos valores excede o limite suportado para exibição. Reduza ou remova lançamentos de valor muito alto. | `none` |
 | `DATABASE_UNAVAILABLE` | `503` | Serviço temporariamente indisponível | Aguarde alguns instantes e tente novamente. Seus dados continuam nesta tela. | `retry` |
 | `SERVICE_UNAVAILABLE` | `503` | Serviço temporariamente indisponível | Aguarde alguns instantes e tente novamente. Seus dados continuam nesta tela. | `retry` |
 
 `PAYLOAD_TOO_LARGE` vive no bloco global do catálogo (não é mais um código de
 avatar). O upload de avatar mantém a copy própria de `AVATAR_FILE_TOO_LARGE`
 (5 MB) e de `UNSUPPORTED_AVATAR_FILE`.
+
+### Limites de volume e agregação (`422`)
+
+Dois códigos `422` (`details: null`) tratam limites de volume financeiro do backend sem jamais disparar logout nem expor texto técnico:
+
+- **`ACCOUNT_AMOUNT_LIMIT_EXCEEDED` (`422`, bloco de transações):** retornado quando uma escrita (criação/edição/confirmação de transação, reajuste de saldo ou importação de NFC-e) levaria o volume acumulado da conta acima de `Number.MAX_SAFE_INTEGER`. Resolve para *"Limite de valores da conta atingido"* / *"Esta alteração ultrapassa o volume máximo suportado para a conta. Informe um valor menor ou escolha outra conta."* com `recovery: 'correct-fields'`. Exibido inline via `ApiErrorAlert`, mantendo o formulário/sheet aberto com todos os dados preenchidos preservados.
+- **`AGGREGATE_AMOUNT_OUT_OF_RANGE` (`422`, bloco global):** retornado por leituras agregadas (`accounts.summary`, `transactions.list`, `budgets.overview` e cards do Dashboard) quando a soma entre contas excede a faixa segura. Resolve com `recovery: 'none'` (ocultando o botão *"Tentar novamente"* no `ApiErrorAlert`) e `shouldRetryApiQuery` retorna `false` imediatamente (zero retentativas automáticas no TanStack Query).
 
 ### `VALIDATION_ERROR` sem campos em contextos de leitura
 
@@ -91,6 +101,8 @@ mantêm a copy de campos.
   mantêm suas copies próprias e **não** acionam a tela dedicada de
   indisponibilidade.
 - **Política de retentativa (`queryRetry.ts` e `QueryProvider.tsx`):**
+  - Em `422 AGGREGATE_AMOUNT_OUT_OF_RANGE`, `shouldRetryApiQuery` retorna
+    `false` imediatamente (zero retentativas automáticas).
   - Em `503`, queries executam no máximo **1 retentativa automática**, com
     atraso `>= Retry-After` segundos (fallback de `5s` quando o header não
     estiver presente; sem auto-retry quando `Retry-After > 30s`).
@@ -123,5 +135,8 @@ sign-in ([DEC-AUTH-015](../auth/decisions/sign-in-notice-and-security-session-en
 Valores de URL acima dos limites do backend são tratados como inválidos antes da
 requisição (ex.: `page > API_MAX_PAGE = 10000` de
 `src/shared/config/pagination.ts` cai na primeira página), evitando `400`
-previsível. Limites de campo de formulário (ex.: `sortOrder <= 2147483647` em
-categorias) são validados em Zod com mensagem em português.
+previsível. Limites de campo de formulário — incluindo o teto monetário
+compartilhado `MAX_MONETARY_AMOUNT_CENTS = 100_000_000_000` (R$ 1 bilhão) em
+`src/shared/config/monetary.ts` para transações, saldo inicial de conta,
+importação de NFC-e e delta de reajuste de saldo, além de `sortOrder <= 2147483647`
+em categorias — são validados em Zod com mensagem em português.
