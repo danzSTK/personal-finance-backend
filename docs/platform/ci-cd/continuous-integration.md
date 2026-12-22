@@ -2,6 +2,7 @@
 area: platform
 type: operations
 status: current
+last_reviewed: 2026-12-22
 related:
   - ../specs/platform/backend-ci/specs/requirements.md
   - ../specs/platform/backend-ci/specs/design.md
@@ -89,13 +90,14 @@ Este job verifica o mesmo tipo de artefato usado em produção:
 2. valida o merge do Compose base com `docker-compose.dev.yml`;
 3. executa `.github/compose/check-published-ports.sh`, que renderiza o Compose (`config --format json` + `jq`) e falha se alguma porta for publicada fora de `127.0.0.1` ou se o `bullmq-redis` publicar porta no Compose base;
 4. constrói a imagem pelo `api/Dockerfile`;
-5. inicia PostgreSQL, Redis de cache e Redis dedicado do BullMQ;
-6. executa migrations pela imagem construída;
-7. inicia API e worker como processos separados;
-8. valida liveness e readiness da API;
-9. executa o health check do worker;
-10. imprime status e logs quando há falha;
-11. remove containers, redes e volumes em qualquer resultado.
+5. analisa a imagem construída com Trivy (`aquasecurity/trivy-action`, vulnerabilidades corrigíveis `HIGH` e `CRITICAL` em pacotes do sistema operacional e bibliotecas, falhando o job se houver achados);
+6. inicia PostgreSQL, Redis de cache e Redis dedicado do BullMQ;
+7. executa migrations pela imagem construída;
+8. inicia API e worker como processos separados;
+9. valida liveness e readiness da API;
+10. executa o health check do worker;
+11. imprime status e logs quando há falha;
+12. remove containers, redes e volumes em qualquer resultado.
 
 O projeto Compose recebe um nome único por execução e a API usa porta efêmera, evitando colisões no runner.
 
@@ -107,14 +109,14 @@ Resultado esperado: nenhuma violação de supply chain ou hardening — como act
 
 ## Como interpretar falhas
 
-| Job                  | Investigue primeiro                                                                                       |
-| -------------------- | --------------------------------------------------------------------------------------------------------- |
-| Quality              | formatação, templates de e-mail, regra ESLint, erro TypeScript ou compilação                              |
-| SEFAZ Relay quality  | formatação, lint, tipos, build ou teste unitário em `sefaz-relay/`                                        |
-| Unit and E2E tests   | suite e cenário indicados pelo Jest                                                                       |
-| Integration tests    | Docker disponível, startup dos Testcontainers e logs da dependência                                       |
-| Container smoke test | merge do Compose, portas fora de loopback, build da imagem, migrations, logs de API/worker e health checks |
-| Workflow security    | violações do `zizmor` em `.github/workflows/*.yml` ou `.github/dependabot.yml` (SHA, `persist-credentials`, cache, cooldown) |
+| Job                  | Investigue primeiro                                                                                                                          |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| Quality              | formatação, templates de e-mail, regra ESLint, erro TypeScript ou compilação                                                                 |
+| SEFAZ Relay quality  | formatação, lint, tipos, build ou teste unitário em `sefaz-relay/`                                                                           |
+| Unit and E2E tests   | suite e cenário indicados pelo Jest                                                                                                          |
+| Integration tests    | Docker disponível, startup dos Testcontainers e logs da dependência                                                                          |
+| Container smoke test | merge do Compose, portas fora de loopback, build da imagem, vulnerabilidades `HIGH`/`CRITICAL` corrigíveis no Trivy, migrations, logs de API/worker e health checks |
+| Workflow security    | violações do `zizmor` em `.github/workflows/*.yml` ou `.github/dependabot.yml` (SHA, `persist-credentials`, cache, cooldown)                 |
 
 Não reexecute repetidamente uma falha determinística. Reproduza o comando local, corrija a causa e envie uma nova alteração.
 

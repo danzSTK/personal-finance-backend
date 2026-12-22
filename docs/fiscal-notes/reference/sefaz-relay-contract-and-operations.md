@@ -106,7 +106,7 @@ URL e segredo são validados em conjunto no boot: informar só um dos dois falha
 | `RELAY_UPSTREAM_TIMEOUT_MS` | Não | `6000` | Timeout para a SEFAZ (`1000..8000`) |
 | `VERCEL_REGION` | Não | `local` | Injetada pela Vercel (`gru1`) |
 
-### GitHub Environment `production` (job `deploy-sefaz-relay`)
+### GitHub Environment `sefaz-relay-production` (job `deploy-sefaz-relay`)
 
 | Nome | Tipo | Uso |
 | --- | --- | --- |
@@ -121,7 +121,7 @@ O job falha antes de qualquer deploy se algum deles estiver ausente ou se a URL 
 
 - **Fonte da verdade:** Bitwarden — itens de `danfy-finance-dev` (desenvolvimento) e `Danfy Production` (produção). O mesmo valor de `FISCAL_NOTES_BR_RELAY_SECRET` precisa existir na Vercel (variável de **Production**, marcada como sensível) e no env file de produção da API gerenciado pelo executor de deploy (repositório `danfy-infra`; ver [Deploy](../../deploy.md)).
 - Gere com ≥ 32 caracteres aleatórios (por exemplo `openssl rand -base64 48`). Nunca comite valores reais; `.env.exemple` mantém a linha comentada e com placeholder.
-- `VERCEL_*` ficam apenas no GitHub Environment `production`; nunca em logs, argumentos de comando ou artefatos.
+- `VERCEL_*` ficam apenas no GitHub Environment `sefaz-relay-production`; nunca em logs, argumentos de comando ou artefatos.
 - **Rotação:** (1) gere o novo valor e salve no Bitwarden; (2) atualize a variável na Vercel e faça redeploy do relay (painel Vercel → *Redeploy*, ou nova release); (3) atualize o env file da VPS e reinicie a API pelo executor. Entre (2) e (3) as consultas recebem `401` do relay: a API responde `503`, emite o alerta `CRITICAL` `FISCAL_NOTE_RELAY_MISCONFIGURED` e **não** abre o Circuit Breaker. Faça (2) e (3) em sequência curta.
 
 ## 5. Observabilidade
@@ -140,7 +140,7 @@ O job falha antes de qualquer deploy se algum deles estiver ausente ou se a URL 
 3. **Desative o auto-deploy por push.** Prefira não conectar o repositório Git ao projeto; se já estiver conectado, desconecte-o em *Settings → Git* ou configure um *Ignored Build Step* que sempre cancele o build (`exit 0`). Os nomes de menu podem variar; o critério de aceite é que **nenhum push gere deployment de produção** — todo deploy sai do `backend-cd.yml`.
 4. Cadastre `FISCAL_NOTES_BR_RELAY_SECRET` (e, se necessário, `RELAY_UPSTREAM_TIMEOUT_MS`) como variáveis do ambiente **Production** do projeto.
 5. Obtenha `VERCEL_ORG_ID` e `VERCEL_PROJECT_ID` (por exemplo via `vercel link` local ou em *Project Settings*), e crie um token dedicado e de escopo mínimo (`VERCEL_TOKEN`).
-6. No GitHub, em *Settings → Environments → production*, cadastre os secrets `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID` e a variable `SEFAZ_RELAY_PRODUCTION_URL` (URL pública do relay, sem barra final obrigatória).
+6. No GitHub, em *Settings → Environments → sefaz-relay-production*, cadastre os secrets `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID` e a variable `SEFAZ_RELAY_PRODUCTION_URL` (URL pública do relay, sem barra final obrigatória).
 7. No env file de produção da API (via executor de deploy), defina `FISCAL_NOTES_BR_RELAY_URL` (mesma URL pública) e `FISCAL_NOTES_BR_RELAY_SECRET`.
 8. Faça a primeira release e confirme o health e o smoke test da seção 9.
 
@@ -153,15 +153,17 @@ O gatilho é `release: published` não-prerelease (`vX.Y.Z`) em `.github/workflo
 
 ```text
 Release vX.Y.Z
-  ├── build-and-scan -> publish-manifest ─────────────┐
-  └── deploy-sefaz-relay (em paralelo ao build)       ├─> deploy-production (VPS)
-        valida tag e secrets/vars                     │   (needs: publish-manifest + deploy-sefaz-relay)
-        npm ci, typecheck, npm test em sefaz-relay    │
-        npx --no-install vercel pull/build/deploy ────┘
-        GET <SEFAZ_RELAY_PRODUCTION_URL>/api/v1/health (retry)
+  └── build-and-scan -> publish-manifest
+                          ├──> deploy-sefaz-relay (Environment sefaz-relay-production)
+                          │      valida tag e secrets/vars
+                          │      npm ci, typecheck, npm test em sefaz-relay
+                          │      npx --no-install vercel pull/build/deploy
+                          │      GET <SEFAZ_RELAY_PRODUCTION_URL>/api/v1/health (retry)
+                          └──> deploy-production (VPS, Environment production)
+                                 (needs: publish-manifest + deploy-sefaz-relay)
 ```
 
-- O job `deploy-sefaz-relay` usa o Environment `production` e `concurrency` própria (`production-sefaz-relay-deploy`, sem cancelar execuções em andamento). Regras de proteção do Environment (aprovação) valem também para ele.
+- O job `deploy-sefaz-relay` depende de `publish-manifest` (`needs: [publish-manifest]`), usa o GitHub Environment dedicado `sefaz-relay-production` (isolado de `production` para não marcar `production` como verde quando o build/scan da imagem ou o deploy da VPS falhar) e `concurrency` própria (`production-sefaz-relay-deploy`, sem cancelar execuções em andamento). Regras de proteção do Environment `sefaz-relay-production` (aprovação, quando configuradas) valem para ele.
 - A Vercel CLI é fixada em `devDependencies` de `sefaz-relay/package.json` (`vercel@68.0.0`) com integridade verificada em `sefaz-relay/package-lock.json`, instalada via `npm ci` (em step sem segredos de deploy e com cache desabilitado via `package-manager-cache: false`) e executada por `npx --no-install vercel` — sem `npm install --global`. Atualizações são acompanhadas via Dependabot (`/sefaz-relay`).
 - **Ordem segura:** se o deploy ou o health do relay falhar, `deploy-production` **não executa** e a VPS permanece na versão anterior. Como o contrato `v1` é aditivo, relay novo + API antiga e relay novo + API nova são compatíveis (inclusive durante rollback da API).
 - O CI (`sefaz-relay-quality` em `backend-ci.yml`) valida formatação, lint, tipos, build e testes unitários em PRs/pushes que toquem `sefaz-relay/**`.
