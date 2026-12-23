@@ -1,36 +1,16 @@
 name: Backend CI
 
+# Sem filtro de `paths`: o workflow sempre inicia e o job `changes` decide o que roda.
+# O check agregado `CI` sempre reporta, entao pode ser exigido na ruleset de develop e main.
 on:
   pull_request:
     branches:
       - develop
       - main
-    paths:
-      - "api/**"
-      - "sefaz-relay/**"
-      - "docker-compose.yml"
-      - "docker-compose.dev.yml"
-      - ".env.exemple"
-      - ".github/compose/backend-ci.override.yml"
-      - ".github/compose/check-published-ports.sh"
-      - ".github/dependabot.yml"
-      - ".github/workflows/*.yml"
-      - "!**/*.md"
   push:
     branches:
       - develop
       - main
-    paths:
-      - "api/**"
-      - "sefaz-relay/**"
-      - "docker-compose.yml"
-      - "docker-compose.dev.yml"
-      - ".env.exemple"
-      - ".github/compose/backend-ci.override.yml"
-      - ".github/compose/check-published-ports.sh"
-      - ".github/dependabot.yml"
-      - ".github/workflows/*.yml"
-      - "!**/*.md"
   workflow_dispatch:
 
 concurrency:
@@ -49,10 +29,42 @@ defaults:
     working-directory: api
 
 jobs:
+  # Job 0: decide quais categorias (api, relay) precisam rodar, pelos arquivos alterados.
+  # Sem base confiavel de comparacao, todas as categorias rodam.
+  changes:
+    name: Detect changes
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    defaults:
+      run:
+        shell: bash
+        working-directory: .
+    outputs:
+      api: ${{ steps.detect.outputs.api }}
+      relay: ${{ steps.detect.outputs.relay }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Historico completo: o merge base do PR e o `before` do push precisam existir localmente.
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Detect changed categories
+        id: detect
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: bash .github/scripts/detect-changes.sh
+
   # Job 1: verificacoes estaticas e compilacao.
   # Ele nao inicia banco, Redis ou a aplicacao.
   quality:
     name: Quality
+    needs: changes
+    if: ${{ needs.changes.outputs.api == 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
 
@@ -90,6 +102,8 @@ jobs:
   # Job 1b: verificacoes estaticas, compilacao e testes unitarios do micro-servico sefaz-relay.
   sefaz-relay-quality:
     name: SEFAZ Relay quality
+    needs: changes
+    if: ${{ needs.changes.outputs.relay == 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     defaults:
@@ -131,6 +145,8 @@ jobs:
   # Job 2: testes que nao dependem de Docker nem de servicos externos reais.
   tests:
     name: Unit and E2E tests
+    needs: changes
+    if: ${{ needs.changes.outputs.api == 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     env:
@@ -193,6 +209,8 @@ jobs:
   # Job 3: testes com infraestrutura real e descartavel.
   integration:
     name: Integration tests
+    needs: changes
+    if: ${{ needs.changes.outputs.api == 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
 
@@ -218,6 +236,8 @@ jobs:
   # Job 4: valida o artefato implantavel e a composicao real dos processos.
   container-smoke:
     name: Container smoke test
+    needs: changes
+    if: ${{ needs.changes.outputs.api == 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
@@ -329,12 +349,20 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: read
+    defaults:
+      run:
+        shell: bash
+        working-directory: .
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
+      # Testes dos scripts da CI e do check de titulo da PR; inclui ShellCheck (ja instalado no runner).
+      - name: Test CI scripts
+        run: bash .github/scripts/tests/run.sh
 
       - name: Audit GitHub Actions workflows with zizmor
         uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
@@ -343,3 +371,37 @@ jobs:
           annotations: true
           online-audits: false
           strict-collection: true
+
+  # Job final: unico check exigido na ruleset de develop e main (`CI`).
+  # Sempre reporta. Falha se `changes` falhou, se algum job falhou ou foi cancelado, ou se um job foi
+  # pulado embora sua categoria tenha mudado. Job pulado por categoria sem mudanca conta como sucesso.
+  ci:
+    name: CI
+    if: ${{ always() }}
+    needs:
+      - changes
+      - quality
+      - sefaz-relay-quality
+      - tests
+      - integration
+      - container-smoke
+      - workflow-security
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    defaults:
+      run:
+        shell: bash
+        working-directory: .
+
+    steps:
+      # Somente o script de agregacao; nenhum codigo do produto e baixado.
+      - name: Checkout CI scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+
+      - name: Evaluate job results
+        env:
+          NEEDS_JSON: ${{ toJSON(needs) }}
+        run: bash .github/scripts/aggregate-ci.sh
