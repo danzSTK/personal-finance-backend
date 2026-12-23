@@ -64,6 +64,8 @@ Essa PR mantém:
 
 O repositório é tratado como um único componente e as tags seguem `vX.Y.Z`. Não há merge automático: a PR passa por CI e revisão normal. Quando ela é mesclada, a automação publica a tag e a GitHub Release.
 
+A branch padrão do repositório é `develop`, mas releases saem somente de `main`: o workflow fixa `target-branch: main`. Não crie release ou tag `v*` manualmente, porque a interface do GitHub e o `gh release create` partem da branch padrão e o Backend CD publicaria código não promovido. Workflows manuais que usam o Environment `production`, como `Production connectivity`, precisam ser executados com a branch `main` selecionada.
+
 A autenticação usa uma GitHub App de curta duração. Isso permite que o evento da release inicie o workflow seguinte sem armazenar um personal access token.
 
 ## 2. Build e análise da imagem
