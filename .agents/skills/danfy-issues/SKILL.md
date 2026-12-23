@@ -17,7 +17,7 @@ Responda em português por padrão e trate `docs/platform/standards/` como a fon
 6. Revisar título, comportamento observável, critérios, riscos e ausência de segredos.
 7. Publicar apenas quando o usuário pedir para abrir ou criar a issue no GitHub. Se ele pedir apenas um rascunho, não publicar.
 
-Ao publicar, usar o repositório indicado pelo usuário ou confirmar pelo remote Git. Consultar as labels existentes e reutilizar seus nomes exatos; não criar labels, milestones ou projetos sem solicitação explícita.
+Ao publicar, usar o repositório indicado pelo usuário ou confirmar pelo remote Git. Consultar as labels existentes e reutilizar seus nomes exatos; não criar labels, milestones, projetos, campos ou views sem solicitação explícita.
 
 ## Classificação
 
@@ -94,7 +94,15 @@ Antes de abrir a issue:
 - aplicar somente labels existentes e relevantes;
 - preservar links úteis para specs, logs sanitizados, commits ou incidentes relacionados.
 
-Depois de publicar, informar número, título, labels e URL da issue.
+Depois de publicar, concluir o cadastro no board conforme `docs/platform/standards/board-workflow.md`:
+
+- definir o tipo nativo (`Bug`, `Feature` ou `Task`);
+- garantir que a issue está no board (a adição automática cobre somente o backend);
+- preencher `Priority` e `Module`, sem usar label de prioridade.
+
+Ao trabalhar na issue, mover para `In Progress` ao começar e para `In Review` quando a PR estiver pronta. Se o `gh` não tiver o escopo `project`, informar o usuário.
+
+Por fim, informar número, título, tipo, prioridade, módulo e URL da issue.
 
 ## Vínculo com Branch e Pull Request
 

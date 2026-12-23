@@ -89,7 +89,7 @@ Para evitar leitura desnecessária e sobrecarga de contexto, **nunca leia todas 
 | **Tratamento de datas, fusos ou instantes** | `docs/platform/dates-and-times/` | Regras para `DateOnly` vs `Instant` |
 | **Contratos de resposta da API (`object`)** | `docs/platform/response-objects/` | Padrão discriminador e serialização de DTOs |
 | **Logs, correlação, métricas ou alertas operacionais** | `docs/platform/observability/` | Logs estruturados Pino, correlação API/Worker, Zero-PII, métricas leves e alertas Telegram |
-| **Classificação ou abertura de issues** | `docs/platform/standards/` | Padrões de issues e taxonomia da plataforma |
+| **Classificação, abertura ou acompanhamento de issues** | `docs/platform/standards/` | Padrões de issues, taxonomia e fluxo do board |
 | **Ciclo de vida de arquivos ou storage** | `docs/assets/` e `docs/storage/` | Gerenciamento de assets, R2 público e R2 privado |
 ### Escopo das instruções
 - Instruções locais complementam as regras globais.
@@ -119,6 +119,15 @@ Skills genéricas de terceiros (MIT, copiadas de `jeffallan/claude-skills`, com 
 - `debugging-wizard`: investigação de bugs por hipóteses, stack traces e correlação de logs.
 - `the-fool`: crítica estruturada (devil's advocate, pre-mortem) de specs, designs e decisões.
 - `spec-miner`: extração de comportamento a partir de código legado ou pouco documentado (útil antes de escrever specs/`AGENTS.md`).
+
+### Board e Issues
+
+Regra completa: `docs/platform/standards/board-workflow.md`. O board [Danfy Personal Finance App](https://github.com/users/danzSTK/projects/1) reúne o trabalho de backend, frontend e infra.
+
+- Toda issue nova entra no board com `Priority`, `Module` e tipo nativo (`Bug`, `Feature`, `Task`). Prioridade fica somente no board, nunca em label.
+- Mova para `In Progress` ao começar e para `In Review` quando a PR estiver pronta. `Done` é automático ao fechar a issue.
+- No máximo 2 issues em `In Progress`; havendo duas, avise antes de começar outra.
+- Sem acesso ao board (escopo `project` do `gh`), informe o usuário em vez de pular a etapa.
 
 ### Pull Requests e Vínculo com Issues
 
