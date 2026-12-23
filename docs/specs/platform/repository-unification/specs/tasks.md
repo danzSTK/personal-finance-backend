@@ -2,7 +2,7 @@
 area: platform
 feature: repository-unification
 type: spec-tasks
-status: draft
+status: current
 last_reviewed: 2026-12-23
 related:
   - ./requirements.md
@@ -16,20 +16,24 @@ Cada fase termina com aprovação do usuário.
 
 ## Fase 0 - Preparação
 
-- [ ] Fechar as questões abertas e aprovar a spec.
-- [ ] Confirmar que o frontend não tem PR aberta nem trabalho local pendente.
+- [x] Fechar as questões abertas e aprovar a spec.
+- [x] Confirmar que o frontend não tem PR aberta nem trabalho local pendente (repetir no dia da importação).
 - [x] Registrar a configuração atual da Cloudflare Pages: branch de produção, comando de build, pasta de saída, variáveis e domínio.
-- [ ] Criar a tag `pre-unificacao` nos dois repositórios.
+- [x] Criar a tag `pre-unificacao` nos dois repositórios.
 
 ## Fase 1 - Ensaio
 
 - [x] Executar a importação em um clone descartável.
 - [x] Conferir histórico, mensagens reescritas e build de `web/`.
-- [ ] Simular o Release Please com `last-release-sha`.
+- [x] Simular o Release Please com `last-release-sha`.
 
 ## Fase 2 - Importação E Instruções
 
+- [ ] Confirmar que a `develop` não tem `feat`, `fix`, `perf` ou `revert` sem release. Se tiver, publicar antes.
+- [ ] Congelar o repositório antigo: a partir da importação, mudança de frontend só em `web/`.
 - [ ] Importar `web/` com merge commit.
+- [ ] Definir `last-release-sha` com o commit da importação, antes de promover para `main`.
+- [ ] Adicionar os jobs de `web/` na mesma entrega, para nenhuma mudança de frontend passar sem teste.
 - [ ] Separar `AGENTS.md` e skills entre raiz, `api/` e `web/`.
 - [ ] Fundir as duas skills repetidas.
 - [ ] Trocar referências `personal-finance-backend:docs/...` por caminhos locais.
@@ -37,8 +41,7 @@ Cada fase termina com aprovação do usuário.
 
 ## Fase 3 - CI
 
-- [ ] Criar o job final `CI` e exigi-lo na `develop` e na `main` (feito antes da unificação).
-- [ ] Adicionar jobs de `web/` ao resultado final.
+- [x] Criar o job final `CI` e exigi-lo na `develop` e na `main` (feito antes da unificação).
 - [ ] Incluir `web/` no Dependabot.
 - [ ] Incluir as pastas de `web/` na validação do título da PR.
 

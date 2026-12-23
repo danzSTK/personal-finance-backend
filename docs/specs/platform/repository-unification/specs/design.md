@@ -2,7 +2,7 @@
 area: platform
 feature: repository-unification
 type: spec-design
-status: draft
+status: current
 last_reviewed: 2026-12-23
 related:
   - ./requirements.md
@@ -93,9 +93,22 @@ Hoje o gatilho da CI filtra por `paths`, e a ruleset da `main` exige cinco check
 Versão única de produto, `vX.Y.Z`, para API e interface (DEC-002).
 
 - O Release Please continua com um componente e passa a atualizar também `web/package.json` e seu lockfile.
-- `last-release-sha` aponta para o merge da importação na primeira release e é removido depois dela.
+- `last-release-sha` aponta para o merge da importação e é removido depois da primeira release.
+- A importação não gera versão sozinha. A primeira release unificada sai com o próximo `fix` ou `feat`, ou com `Release-As` por decisão do usuário.
 - O catálogo de novidades (`changelog.entries.ts`) já usa a versão do produto e não muda.
 - O tipo no título da PR define o número (DEC-009). O escopo indica o lado ou o módulo alterado, por exemplo `fix(web)`, e não influencia a versão.
+
+Simulação em 2026-12-23, com a biblioteca `release-please` 17.13.1 lendo um clone local. A calibração reproduziu a `v0.4.3` real.
+
+| Cenário | Resultado |
+|---|---|
+| Importação sem `last-release-sha`, histórico por data (ordem atual do GitHub) | nenhuma release |
+| Importação sem `last-release-sha`, histórico em ordem topológica | `0.5.0` com todo o passado do frontend no changelog |
+| Importação com `last-release-sha`, nas duas ordens | nenhuma release |
+| Depois dela, um `fix(web)`, nas duas ordens | `0.4.4`, só com esse item |
+| `fix` na `develop` ainda sem release, anterior à importação, com `last-release-sha` | **o `fix` some:** nenhuma release |
+
+Por isso `last-release-sha` é obrigatório, e a importação só acontece com a `develop` sem mudança de produto pendente de release.
 
 ## Deploy
 

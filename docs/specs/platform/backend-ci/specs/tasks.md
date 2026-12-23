@@ -23,4 +23,4 @@
 - [x] 21. Criar o job agregador `CI` com `aggregate-ci.sh`.
 - [x] 22. Criar o workflow `PR title` com `check-pr-title.sh`.
 - [x] 23. Cobrir os tres scripts em `.github/scripts/tests/run.sh` e executa-lo no job `Workflow security`.
-- [ ] 24. Configurar as rulesets de `develop` e `main` com `CI` e `PR title` como unicos checks obrigatorios e remover os checks individuais.
+- [x] 24. Configurar as rulesets de `develop` e `main` com `CI` e `PR title` como unicos checks obrigatorios e remover os checks individuais.
