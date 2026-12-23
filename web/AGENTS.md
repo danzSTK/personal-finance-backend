@@ -151,6 +151,17 @@ Lower levels must not import higher levels.
 - Import aliases: `@/` maps to `src/`, with `@/features` and `@/shared` as common roots.
 - Use Conventional Commits in Portuguese with `<type>(<scope>): <description>` (e.g., `feat(transactions)`, `fix(auth)`, `docs(categories)`).
 
+## Tipo da Mudança e Versão
+
+Regra completa e casos que confundem: `personal-finance-backend:docs/platform/standards/commits-and-versioning.md`. Leia antes de definir o título de uma PR. A versão é uma só para backend e frontend, e quem define o número é o **tipo no título da PR**.
+
+- `fix` e `perf` geram patch; `feat` gera minor; `refactor`, `chore`, `build`, `docs`, `test`, `ci` e `style` não geram versão.
+- **Ajuste de layout, espaçamento, cor ou texto da tela é `fix`.** `style` é formatação de código, nunca visual.
+- Use `feat` somente quando o usuário passa a poder algo que não podia: tela, filtro ou ação nova. Redesenhar uma tela com as mesmas funções é `fix`. Na dúvida, use `fix`.
+- Mudança só de documentação, teste ou instrução de agente nunca usa `feat` nem `fix`.
+- Major e `!` exigem confirmação do usuário. Nunca troque o tipo para forçar ou evitar uma versão.
+- Ao abrir a PR, informe ao usuário o tipo escolhido e o efeito na versão.
+
 ## Board e Issues
 
 Regra completa: `personal-finance-backend:docs/platform/standards/board-workflow.md`. O board [Danfy Personal Finance App](https://github.com/users/danzSTK/projects/1) reúne o trabalho de backend, frontend e infra.
