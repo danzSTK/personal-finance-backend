@@ -89,7 +89,7 @@ Para evitar leitura desnecessária e sobrecarga de contexto, **nunca leia todas 
 | **Tratamento de datas, fusos ou instantes** | `docs/platform/dates-and-times/` | Regras para `DateOnly` vs `Instant` |
 | **Contratos de resposta da API (`object`)** | `docs/platform/response-objects/` | Padrão discriminador e serialização de DTOs |
 | **Logs, correlação, métricas ou alertas operacionais** | `docs/platform/observability/` | Logs estruturados Pino, correlação API/Worker, Zero-PII, métricas leves e alertas Telegram |
-| **Classificação, abertura ou acompanhamento de issues** | `docs/platform/standards/` | Padrões de issues, taxonomia e fluxo do board |
+| **Issues, título de PR ou versão** | `docs/platform/standards/` | Padrões de issues, fluxo do board e tipo de mudança x versão |
 | **Ciclo de vida de arquivos ou storage** | `docs/assets/` e `docs/storage/` | Gerenciamento de assets, R2 público e R2 privado |
 ### Escopo das instruções
 - Instruções locais complementam as regras globais.
@@ -128,6 +128,16 @@ Regra completa: `docs/platform/standards/board-workflow.md`. O board [Danfy Pers
 - Mova para `In Progress` ao começar e para `In Review` quando a PR estiver pronta. `Done` é automático ao fechar a issue.
 - No máximo 2 issues em `In Progress`; havendo duas, avise antes de começar outra.
 - Sem acesso ao board (escopo `project` do `gh`), informe o usuário em vez de pular a etapa.
+
+### Tipo da Mudança e Versão
+
+Regra completa e casos que confundem: `docs/platform/standards/commits-and-versioning.md`. Leia antes de definir o título de uma PR. A versão é uma só para backend e frontend, e quem define o número é o **tipo no título da PR**.
+
+- `fix` e `perf` geram patch; `feat` gera minor; `refactor`, `chore`, `build`, `docs`, `test`, `ci` e `style` não geram versão.
+- Use `feat` somente quando o usuário passa a poder algo que não podia. Na dúvida entre `feat` e `fix`, use `fix`. Ajuste de layout é `fix`; `style` é formatação de código.
+- Mudança só de CI, documentação, teste ou instrução de agente nunca usa `feat` nem `fix`.
+- Major e `!` exigem confirmação do usuário. Nunca troque o tipo para forçar ou evitar uma versão.
+- Ao abrir a PR, informe ao usuário o tipo escolhido e o efeito na versão.
 
 ### Pull Requests e Vínculo com Issues
 
@@ -423,7 +433,7 @@ If code contradicts an applicable documented decision in a way that can affect c
 
 - Use Conventional Commits in Portuguese with `<type>(<scope>): <description>`.
 - Prefer module or bounded-context scopes, such as `feat(assets)`, `fix(auth)` and `docs(accounts)`.
-- Use standard types such as `feat`, `fix`, `docs`, `refactor`, `test`, `chore`, `build`, `ci` and `perf`.
+- Choose the type by its effect on the product version, following `docs/platform/standards/commits-and-versioning.md`.
 - Keep the description concise, lowercase, without a trailing period, and separate independent code/docs contexts into distinct commits.
 - Avoid `any`.
 - Handle promises deliberately; do not leave floating promises.
