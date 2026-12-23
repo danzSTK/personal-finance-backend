@@ -95,7 +95,7 @@ Versão única de produto, `vX.Y.Z`, para API e interface (DEC-002).
 - O Release Please continua com um componente e passa a atualizar também `web/package.json` e seu lockfile.
 - `last-release-sha` aponta para o merge da importação na primeira release e é removido depois dela.
 - O catálogo de novidades (`changelog.entries.ts`) já usa a versão do produto e não muda.
-- Escopos dos commits indicam o lado alterado, por exemplo `feat(web)`.
+- O tipo no título da PR define o número (DEC-009). O escopo indica o lado ou o módulo alterado, por exemplo `fix(web)`, e não influencia a versão.
 
 ## Deploy
 

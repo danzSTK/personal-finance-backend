@@ -85,7 +85,39 @@ O repositório passa a se chamar `danfy` na Fase 6. "Personal Finance App" fica 
 Reason:
 É o nome da marca, combina com `danfy.app` e `danfy-infra`, é curto e não limita o produto.
 
+## DEC-007 - Merge Da PR De Release É A Aprovação De Produção
+
+Status: accepted (2026-12-23)
+
+Decision:
+Não exigir revisor no Environment `production`. O merge da PR de release publica direto.
+
+Reason:
+Uma pessoa mantém o projeto. Uma segunda aprovação repetiria a mesma decisão.
+
+Impact:
+Nenhum agente faz merge da PR de release sem autorização explícita do usuário.
+
+## DEC-008 - CI Obrigatória Na `develop` E Na `main`
+
+Status: accepted (2026-12-23)
+
+Decision:
+A ruleset das duas branches exige o job final `CI`. A mudança é feita antes da unificação, porque independe dela.
+
+Reason:
+Os agentes entregam na `develop`, que hoje aceita merge com CI vermelha.
+
+## DEC-009 - O Tipo No Título Da PR Define A Versão
+
+Status: accepted (2026-12-23)
+
+Decision:
+Backend e frontend seguem a mesma regra de tipos: `fix` e `perf` geram patch, `feat` gera minor e os demais não geram versão. A versão `1.0.0` só sai por decisão do usuário. Um check valida o título da PR.
+
+Reason:
+O squash usa o título da PR como commit, e é ele que o Release Please lê. A `v0.4.1` e parte do histórico mostram versões e mudanças de número causadas por tipo errado ou por release travada, sem mudança no produto.
+
 ## Questões Abertas
 
-1. **Aprovação antes da produção:** o merge da PR de release publica direto, porque o Environment `production` não exige revisor. Sugestão: manter.
-2. **CI obrigatória na `develop`:** hoje somente a `main` bloqueia merge com CI vermelha. Sugestão: exigir também na `develop`.
+Nenhuma.

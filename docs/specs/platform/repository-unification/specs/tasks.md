@@ -37,9 +37,10 @@ Cada fase termina com aprovação do usuário.
 
 ## Fase 3 - CI
 
-- [ ] Adicionar jobs de `web/` e o job final `CI`.
+- [ ] Criar o job final `CI` e exigi-lo na `develop` e na `main` (feito antes da unificação).
+- [ ] Adicionar jobs de `web/` ao resultado final.
 - [ ] Incluir `web/` no Dependabot.
-- [ ] Trocar os checks obrigatórios da ruleset da `main`.
+- [ ] Incluir as pastas de `web/` na validação do título da PR.
 
 ## Fase 4 - Release E Deploy
 
