@@ -1,0 +1,64 @@
+name: PR title
+
+# O merge em develop e squash: o titulo da PR vira o commit que o Release Please le para
+# calcular a versao do produto. Este check valida formato e tipo (ver
+# docs/platform/standards/commits-and-versioning.md).
+#
+# `pull_request` (nunca `pull_request_target`): o workflow roda sem secrets e com token de leitura.
+# O script vem do checkout da propria PR; isso e aceito porque o repositorio so recebe PRs de
+# contribuidores autorizados e o merge e feito pelo mantenedor.
+#
+# Em push para main nao ha titulo a validar: o job so reporta sucesso. Depois de cada release,
+# develop avanca por push ate o commit de main, e a ruleset exige este check nesse commit.
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    types:
+      - opened
+      - edited
+      - reopened
+      - synchronize
+    branches:
+      - develop
+      - main
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read # checkout dos scripts
+  pull-requests: read # lista de arquivos da PR
+
+jobs:
+  pr-title:
+    name: PR title
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - name: Checkout CI scripts
+        if: ${{ github.event_name == 'pull_request' }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+
+      - name: List changed files
+        if: ${{ github.event_name == 'pull_request' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: gh api --paginate "repos/${REPOSITORY}/pulls/${PR_NUMBER}/files" -q '.[].filename' >"$RUNNER_TEMP/changed-files.txt"
+
+      - name: Check PR title
+        if: ${{ github.event_name == 'pull_request' }}
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: bash .github/scripts/check-pr-title.sh "$RUNNER_TEMP/changed-files.txt"

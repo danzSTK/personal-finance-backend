@@ -13,12 +13,12 @@ Closes #<numero-da-issue>
 
 ## Tipo de mudança
 
-- [ ] Funcionalidade
-- [ ] Correção
-- [ ] Refatoração
-- [ ] Testes
-- [ ] Documentação
-- [ ] Infraestrutura, CI ou CD
+<!-- O tipo no TÍTULO da PR define a versão do produto. Guia: docs/platform/standards/commits-and-versioning.md. Marque um. -->
+
+- [ ] `feat`: o usuário passa a poder algo novo (minor)
+- [ ] `fix` ou `perf`: corrige, ajusta ou acelera o que já existia (patch)
+- [ ] `refactor`, `chore` ou `build`: sem efeito percebido (não gera versão)
+- [ ] `docs`, `test`, `ci` ou `style`: não muda o que roda em produção (não gera versão)
 
 ## Alterações
 
