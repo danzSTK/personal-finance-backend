@@ -18,7 +18,7 @@ Cada fase termina com aprovação do usuário.
 
 - [ ] Fechar as questões abertas e aprovar a spec.
 - [ ] Confirmar que o frontend não tem PR aberta nem trabalho local pendente.
-- [ ] Registrar a configuração atual da Cloudflare Pages: branch de produção, comando de build, pasta de saída, variáveis e domínio.
+- [x] Registrar a configuração atual da Cloudflare Pages: branch de produção, comando de build, pasta de saída, variáveis e domínio.
 - [ ] Criar a tag `pre-unificacao` nos dois repositórios.
 
 ## Fase 1 - Ensaio

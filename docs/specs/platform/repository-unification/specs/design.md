@@ -109,9 +109,23 @@ flowchart TD
   W -->|não| F[Fim]
 ```
 
+Configuração atual da Cloudflare Pages, lida em 2026-12-23:
+
+| Item | Valor |
+|---|---|
+| Projeto | `personal-finance-frontend` |
+| Domínio | `app.danfy.app` |
+| Branch de produção | `main`, com deploy automático a cada push |
+| Prévia | todas as branches |
+| Build | `npm run build`, saída em `dist`, pasta raiz do repositório |
+| Variáveis | `VITE_API_URL` (`https://api.danfy.app` em produção) |
+| Pages Functions | não usa |
+
+Hoje o frontend é publicado assim que chega à `main`, enquanto o backend ainda espera a PR de release e o deploy. Com um repositório só, a mesma PR levaria os dois lados à `main` e o frontend sairia primeiro. Por isso a publicação passa a ser feita pelo CD.
+
 - A comparação usa a tag do último deploy bem-sucedido de cada lado, não a release anterior.
 - O projeto atual da Pages é mantido. O deploy automático de produção é desligado e o CD publica com `wrangler pages deploy`.
-- `VITE_API_URL` e as demais variáveis de build da Pages precisam ser reproduzidas no CD.
+- `VITE_API_URL`, única variável de build, passa a ser definida no CD. O build roda em `web/` com `npm run build` e publica `web/dist`.
 - O CD passa a exigir um token da Cloudflare restrito a Pages, no Environment `production`.
 - O backend precisa continuar compatível com a interface anterior, porque ela segue no ar durante o deploy.
 
