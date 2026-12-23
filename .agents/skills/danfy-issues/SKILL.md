@@ -99,6 +99,6 @@ Depois de publicar, informar número, título, labels e URL da issue.
 ## Vínculo com Branch e Pull Request
 
 - Toda PR associada a uma issue deve incluir `Closes #<numero>` no corpo da PR.
-- Além do texto `Closes #<numero>`, **garanta o vínculo real no painel lateral `Development` da Issue** (priorizando vincular a PR aberta logo após criá-la via `addCloseIssueReferences` na API GraphQL do GitHub ou pela UI), pois PRs direcionadas a `develop` quando a branch padrão é `main` não são auto-vinculadas apenas pelo texto.
+- A branch padrão é `develop`: em PR para `develop`, `Closes #<numero>` cria o vínculo no painel `Development` e fecha a issue no merge. O limite é de 10 issues por PR. Em PR direto para `main` (hotfix), o texto é ignorado e a issue deve ser fechada manualmente.
 - **Não** crie outra branch quando o trabalho já estiver em um worktree/branch existente; use `gh issue develop <N> --base develop --name <branch>` apenas se ainda não existir branch criada para a issue.
-- Antes de marcar a PR pronta ou concluir o merge em `develop`, verifique via `gh pr view <PR> --json closingIssuesReferences` se a issue consta vinculada e acompanhe o fechamento da issue ao concluir a entrega em `develop`.
+- Antes de marcar a PR pronta ou concluir o merge em `develop`, verifique via `gh pr view <PR> --json closingIssuesReferences` se a issue consta vinculada e, depois do merge, confirme que ela foi fechada.

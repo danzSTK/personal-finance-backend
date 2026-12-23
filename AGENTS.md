@@ -123,8 +123,10 @@ Skills genéricas de terceiros (MIT, copiadas de `jeffallan/claude-skills`, com 
 ### Pull Requests e Vínculo com Issues
 
 - Toda PR que resolve uma issue deve seguir `.github/PULL_REQUEST_TEMPLATE.md` e incluir `Closes #<numero>` na seção `## Issue vinculada`.
-- Como a branch padrão do repositório no GitHub é `main` e PRs de entrega miram `develop`, apenas `Closes #<numero>` na descrição **não** vincula automaticamente a PR no painel `Development` da issue nem fecha a issue ao fazer merge em `develop`.
-- Garanta o vínculo real logo após criar a PR, vinculando-a diretamente no painel `Development` da issue via GraphQL `addCloseIssueReferences` (ou GitHub UI), e confirme antes de marcar a PR pronta com `gh pr view <PR> --json closingIssuesReferences`.
+- A branch padrão do repositório no GitHub é `develop`. Em PR para `develop`, `Closes #<numero>` na descrição vincula a PR no painel `Development` da issue e a fecha no merge. Issue fechada significa "integrada em `develop`", não "em produção".
+- Uma PR vincula no máximo 10 issues; acima disso, divida a entrega. Confirme o vínculo antes de marcar a PR pronta com `gh pr view <PR> --json closingIssuesReferences`.
+- Em PR direto para `main` (hotfix), o GitHub ignora `Closes #<numero>`: feche a issue manualmente depois do merge e leve a correção para `develop`.
+- Releases e tags `v*` são criadas somente pelo Release Please a partir de `main`. Nunca crie release ou tag manualmente: a interface e o `gh release create` partem da branch padrão (`develop`) e publicariam código não promovido.
 - **Não** crie outra branch quando o trabalho já estiver em um worktree/branch existente; use `gh issue develop <N> --base develop --name <branch>` apenas se ainda não existir branch criada para a issue.
 - **Política de merge (obrigatória, sem alternativas):**
   - PRs de feature/fix/chore/docs → `develop`: sempre **Squash and Merge**, com título em Conventional Commits seguido de `(#<PR>)`. Nunca use rebase merge ou merge commit nesse fluxo, mesmo que a branch tenha commits organizados.
