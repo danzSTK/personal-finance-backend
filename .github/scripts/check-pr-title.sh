@@ -168,7 +168,8 @@ if in_list "$type" "${VERSIONING_TYPES[@]}"; then
     for part in "${scope_parts[@]}"; do
       part=${part// /}
       if in_list "$part" "${NON_PRODUCT_SCOPES[@]}"; then
-        fail "O escopo '$part' indica trabalho fora do produto e não combina com '$type', que gera versão. Use '$(suggest_for_scope "$part")($part)' ou outro tipo sem versão; se a mudança altera o produto, escolha o escopo do módulo afetado."
+        suggestion=$(suggest_for_scope "$part")
+        fail "O escopo '$part' indica trabalho fora do produto e não combina com '$type', que gera versão. Use o tipo '$suggestion' ou outro sem versão; se a mudança altera o produto, escolha o escopo do módulo afetado."
       fi
     done
   fi

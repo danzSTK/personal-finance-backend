@@ -295,8 +295,8 @@ test_pr_title() {
   done
   title_case "escopo misto com ci" fail "fix(api,ci): x" "$API" "escopo 'ci'"
   title_case "escopo misto com barra e espaco" fail "fix(api, docs): x" "$API" "escopo 'docs'"
-  title_case "escopo sugere tipo ci" fail "fix(actions): x" "$API" "Use 'ci\(actions\)'"
-  title_case "escopo sugere tipo test" fail "feat(tests): x" "$API" "Use 'test\(tests\)'"
+  title_case "escopo sugere tipo ci" fail "fix(actions): x" "$API" "Use o tipo 'ci'"
+  title_case "escopo sugere tipo test" fail "feat(tests): x" "$API" "Use o tipo 'test'"
   title_case "escopo similar mas valido" pass "fix(ci-cd-metrics): x" "$API"
   title_case "escopo deps e permitido" pass "fix(deps): x" "api/package.json" "patch"
   title_case "ci com escopo ci passa" pass "ci(ci): x" ".github/workflows/a.yml" "nenhuma versão"
