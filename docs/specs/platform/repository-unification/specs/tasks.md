@@ -1,0 +1,63 @@
+---
+area: platform
+feature: repository-unification
+type: spec-tasks
+status: draft
+last_reviewed: 2026-12-23
+related:
+  - ./requirements.md
+  - ./design.md
+  - ./decisions.md
+---
+
+# Unificação Do Frontend E Do Backend — Tarefas
+
+Cada fase termina com aprovação do usuário.
+
+## Fase 0 - Preparação
+
+- [ ] Fechar as questões abertas e aprovar a spec.
+- [ ] Confirmar que o frontend não tem PR aberta nem trabalho local pendente.
+- [x] Registrar a configuração atual da Cloudflare Pages: branch de produção, comando de build, pasta de saída, variáveis e domínio.
+- [ ] Criar a tag `pre-unificacao` nos dois repositórios.
+
+## Fase 1 - Ensaio
+
+- [x] Executar a importação em um clone descartável.
+- [x] Conferir histórico, mensagens reescritas e build de `web/`.
+- [ ] Simular o Release Please com `last-release-sha`.
+
+## Fase 2 - Importação E Instruções
+
+- [ ] Importar `web/` com merge commit.
+- [ ] Separar `AGENTS.md` e skills entre raiz, `api/` e `web/`.
+- [ ] Fundir as duas skills repetidas.
+- [ ] Trocar referências `personal-finance-backend:docs/...` por caminhos locais.
+- [ ] Repetir o teste de descoberta nos três agentes.
+
+## Fase 3 - CI
+
+- [ ] Criar o job final `CI` e exigi-lo na `develop` e na `main` (feito antes da unificação).
+- [ ] Adicionar jobs de `web/` ao resultado final.
+- [ ] Incluir `web/` no Dependabot.
+- [ ] Incluir as pastas de `web/` na validação do título da PR.
+
+## Fase 4 - Release E Deploy
+
+- [ ] Configurar a versão única no Release Please.
+- [ ] Tornar os deploys do relay e do backend condicionais, ignorando a troca de versão nos `package.json`.
+- [ ] Testar a detecção com release só de `web/`, só de `api/` e só de `sefaz-relay/`.
+- [ ] Corrigir `continuous-delivery.md`, que cita uma aprovação manual do Environment `production` que não está configurada.
+- [ ] Publicar o frontend pelo CD e desligar o deploy automático da Pages.
+- [ ] Validar uma release com os dois lados e uma só de frontend.
+
+## Fase 5 - Encerramento
+
+- [ ] Apontar o README do repositório antigo para o novo endereço e arquivá-lo.
+- [ ] Atualizar a regra do board e a documentação.
+
+## Fase 6 - Nome Do Repositório (Opcional)
+
+- [ ] Criar a credencial do Tailscale para o nome novo.
+- [ ] Renomear, trocar os secrets e executar `Production connectivity`.
+- [ ] Atualizar links e remotes locais.
