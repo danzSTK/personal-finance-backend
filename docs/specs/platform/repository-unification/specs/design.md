@@ -14,6 +14,8 @@ related:
 
 # Unificação Do Frontend E Do Backend — Design
 
+Desenho de CI, versão e CD: [ci-cd-e-versionamento.excalidraw](../../../../Excalidraw/ci-cd-e-versionamento.excalidraw).
+
 ## Estrutura Alvo
 
 ```text
@@ -97,17 +99,22 @@ Versão única de produto, `vX.Y.Z`, para API e interface (DEC-002).
 
 ## Deploy
 
+São três sistemas com deploy próprio: `sefaz-relay/` (Vercel), `api/` (API e worker na VM) e `web/` (Cloudflare Pages). Cada um só é publicado se mudou desde o próprio último deploy, sempre nesta ordem:
+
 ```mermaid
-flowchart TD
-  R[Release publicada] --> Q{Backend mudou desde o último deploy?}
-  Q -->|sim| B[Build e deploy do backend]
-  Q -->|não| W{Frontend mudou?}
-  B --> S{Readiness ok?}
-  S -->|sim| W
-  S -->|não| X[Rollback e para]
-  W -->|sim| P[Build e publicação na Cloudflare Pages]
-  W -->|não| F[Fim]
+flowchart LR
+  R[Release publicada] --> P[Compara e monta o que mudou]
+  P --> L[1. SEFAZ Relay]
+  L -->|saudável| A[2. API e worker]
+  A -->|saudável| W[3. Frontend]
+  W --> F[No ar]
+  P -->|falhou| X1[Nada é publicado]
+  L -->|falhou| X2[Para; API e frontend não mudam]
+  A -->|falhou| X3[Rollback da API; frontend não é publicado]
+  W -->|falhou| X4[Frontend anterior continua no ar]
 ```
+
+A API depende do relay, e o frontend depende da API. O relay já é publicado antes do backend hoje, mas em toda release; passa a ser condicional.
 
 Configuração atual da Cloudflare Pages, lida em 2026-12-23:
 
@@ -123,7 +130,8 @@ Configuração atual da Cloudflare Pages, lida em 2026-12-23:
 
 Hoje o frontend é publicado assim que chega à `main`, enquanto o backend ainda espera a PR de release e o deploy. Com um repositório só, a mesma PR levaria os dois lados à `main` e o frontend sairia primeiro. Por isso a publicação passa a ser feita pelo CD.
 
-- A comparação usa a tag do último deploy bem-sucedido de cada lado, não a release anterior.
+- A comparação usa a tag do último deploy bem-sucedido de cada sistema, não a release anterior.
+- A comparação ignora o campo `version` de `package.json` e `package-lock.json`. O Release Please altera esses arquivos em `api/` e `web/` a cada release; sem essa exceção, os dois pareceriam alterados sempre.
 - O projeto atual da Pages é mantido. O deploy automático de produção é desligado e o CD publica com `wrangler pages deploy`.
 - `VITE_API_URL`, única variável de build, passa a ser definida no CD. O build roda em `web/` com `npm run build` e publica `web/dist`.
 - O CD passa a exigir um token da Cloudflare restrito a Pages, no Environment `production`.

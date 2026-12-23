@@ -75,6 +75,17 @@ Executar a unificação antes da #190.
 Reason:
 A #190 altera API e interface. Com o repositório único, ela usa uma issue e uma PR.
 
+## DEC-006 - Nome Do Repositório
+
+Status: accepted (2026-12-23)
+
+Decision:
+O repositório passa a se chamar `danfy` na Fase 6. "Personal Finance App" fica na descrição.
+
+Reason:
+É o nome da marca, combina com `danfy.app` e `danfy-infra`, é curto e não limita o produto.
+
 ## Questões Abertas
 
-1. **Nome do repositório:** qual será adotado na Fase 6.
+1. **Aprovação antes da produção:** o merge da PR de release publica direto, porque o Environment `production` não exige revisor. Sugestão: manter.
+2. **CI obrigatória na `develop`:** hoje somente a `main` bloqueia merge com CI vermelha. Sugestão: exigir também na `develop`.

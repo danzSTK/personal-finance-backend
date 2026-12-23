@@ -49,7 +49,7 @@ Reunir `personal-finance-frontend` e `personal-finance-backend` em um repositór
 - **R4:** um agente iniciado na raiz é instruído a ler o `AGENTS.md` da pasta antes de editá-la.
 - **R5:** mudança só em `web/` não executa os testes do backend, e vice-versa, sem deixar check obrigatório pendente.
 - **R6:** uma release que não altera o backend não recria os containers de produção.
-- **R7:** quando os dois mudam, o frontend só é publicado depois que o backend está saudável.
+- **R7:** a publicação segue a ordem relay, backend e frontend; cada um só começa depois que o anterior alterado está saudável.
 - **R8:** a primeira release unificada não lista o histórico antigo do frontend no changelog.
 - **R9:** até o arquivamento, é possível voltar a publicar o frontend pelo repositório antigo.
 

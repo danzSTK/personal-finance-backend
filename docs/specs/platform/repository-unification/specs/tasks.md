@@ -44,7 +44,9 @@ Cada fase termina com aprovação do usuário.
 ## Fase 4 - Release E Deploy
 
 - [ ] Configurar a versão única no Release Please.
-- [ ] Tornar o deploy do backend condicional.
+- [ ] Tornar os deploys do relay e do backend condicionais, ignorando a troca de versão nos `package.json`.
+- [ ] Testar a detecção com release só de `web/`, só de `api/` e só de `sefaz-relay/`.
+- [ ] Corrigir `continuous-delivery.md`, que cita uma aprovação manual do Environment `production` que não está configurada.
 - [ ] Publicar o frontend pelo CD e desligar o deploy automático da Pages.
 - [ ] Validar uma release com os dois lados e uma só de frontend.
 
