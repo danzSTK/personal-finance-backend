@@ -23,8 +23,8 @@ Cada fase termina com aprovação do usuário.
 
 ## Fase 1 - Ensaio
 
-- [ ] Executar a importação em um clone descartável.
-- [ ] Conferir histórico, mensagens reescritas e build de `web/`.
+- [x] Executar a importação em um clone descartável.
+- [x] Conferir histórico, mensagens reescritas e build de `web/`.
 - [ ] Simular o Release Please com `last-release-sha`.
 
 ## Fase 2 - Importação E Instruções

@@ -39,6 +39,7 @@ Reunir `personal-finance-frontend` e `personal-finance-backend` em um repositór
 - Código compartilhado entre `api/` e `web/`.
 - Unir o `danfy-infra`, que é privado enquanto este repositório é público.
 - Mudança de comportamento da API ou da interface.
+- Prévia da interface por PR.
 
 ## Requisitos
 

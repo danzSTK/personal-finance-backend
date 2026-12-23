@@ -68,6 +68,13 @@ Distribuição inicial das skills:
 
 `git subtree add` foi descartado porque o histórico anterior não aparece em `git log -- web/<arquivo>`.
 
+Ensaio em 2026-12-23, em clone descartável, com `git-filter-repo` 2.47.0:
+
+- 121 commits e 744 arquivos importados, sem conflito com a `develop` do backend;
+- histórico por arquivo e autoria preservados, desde o commit inicial de 2026-04-19;
+- nenhuma referência `#N` solta e nenhuma palavra de fechamento de issue nas mensagens importadas;
+- em `web/`, com Node 24: `npm ci`, lint, 720 testes e build passaram sem alteração de código.
+
 A PR de importação precisa de **merge commit**. O squash, obrigatório para `develop`, apagaria o histórico. É uma exceção única, com autorização explícita.
 
 ## CI

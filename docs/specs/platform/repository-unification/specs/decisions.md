@@ -27,7 +27,7 @@ CI e deploy precisam distinguir as pastas alteradas.
 
 ## DEC-002 - Versão Única De Produto
 
-Status: proposed
+Status: accepted (2026-12-23)
 
 Decision:
 Usar uma versão para API e interface. Cada lado só é publicado quando muda.
@@ -52,9 +52,29 @@ Renomear somente depois da unificação estável, mantendo o nome da imagem no G
 Reason:
 A troca afeta a autorização do deploy. Fazer as duas mudanças juntas dificultaria identificar a causa de uma falha.
 
+## DEC-004 - Sem Prévia Da Interface Por PR
+
+Status: accepted (2026-12-23)
+
+Decision:
+O CD publica somente produção. A prévia que a Cloudflare Pages gera hoje em cada PR do frontend deixa de existir.
+
+Reason:
+O mantenedor não usa a prévia, e mantê-la exigiria publicar cada PR pelo CD.
+
+Impact:
+A validação visual acontece no ambiente local antes do merge.
+
+## DEC-005 - Unificar Antes Da Recuperação De Senha
+
+Status: accepted (2026-12-23)
+
+Decision:
+Executar a unificação antes da #190.
+
+Reason:
+A #190 altera API e interface. Com o repositório único, ela usa uma issue e uma PR.
+
 ## Questões Abertas
 
-1. **Versão:** confirmar DEC-002.
-2. **Nome do repositório:** qual, e se a troca será feita.
-3. **Prévia por PR:** manter a prévia da interface em cada PR ou publicar somente produção.
-4. **Momento:** antes ou depois da recuperação de senha (#190), que altera os dois lados.
+1. **Nome do repositório:** qual será adotado na Fase 6.
