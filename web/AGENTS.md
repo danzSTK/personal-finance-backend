@@ -151,6 +151,16 @@ Lower levels must not import higher levels.
 - Import aliases: `@/` maps to `src/`, with `@/features` and `@/shared` as common roots.
 - Use Conventional Commits in Portuguese with `<type>(<scope>): <description>` (e.g., `feat(transactions)`, `fix(auth)`, `docs(categories)`).
 
+## Board e Issues
+
+Regra completa: `personal-finance-backend:docs/platform/standards/board-workflow.md`. O board [Danfy Personal Finance App](https://github.com/users/danzSTK/projects/1) reúne o trabalho de backend, frontend e infra.
+
+- Toda issue nova entra no board com `Priority`, `Module` e tipo nativo (`Bug`, `Feature`, `Task`). A adição automática não cobre este repositório: use `gh project item-add 1 --owner danzSTK --url <url-da-issue>`. Prioridade fica somente no board, nunca em label.
+- Mova para `In Progress` ao começar e para `In Review` quando a PR estiver pronta. `Done` é automático ao fechar a issue.
+- No máximo 2 issues em `In Progress`; havendo duas, avise antes de começar outra.
+- A branch padrão deste repositório é `main`: em PR para `develop`, `Closes #<numero>` é ignorado. Feche a issue manualmente depois do merge.
+- Sem acesso ao board (escopo `project` do `gh`), informe o usuário em vez de pular a etapa.
+
 ## Quality Checks
 
 - Run `npm run lint` after meaningful TypeScript or React changes.
