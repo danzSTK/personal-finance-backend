@@ -42,7 +42,7 @@ manifest OCI publicado por digest
 deploy do sefaz-relay (Vercel gru1, Environment sefaz-relay-production)
     |
     v
-aprovação do Environment production
+validação da política do Environment production (main, v*)
     |
     v
 deploy privado via Tailscale
@@ -113,9 +113,9 @@ Passos do job:
 
 O auto-deploy por push da Vercel deve permanecer desativado: toda publicação de produção do relay vem desta esteira. Se o job falhar, `deploy-production` não executa e a VPS permanece na versão anterior. Como o contrato `v1` do relay é estritamente aditivo, relay novo + API antiga (rollout ou rollback da API) é compatível. O rollback do relay é independente (promover o deployment anterior na Vercel). Setup inicial, segredos e runbook: [SEFAZ Relay: Contrato e Operação](../../fiscal-notes/reference/sefaz-relay-contract-and-operations.md).
 
-## 4. Aprovação e acesso à produção
+## 4. Autorização e acesso à produção
 
-O job `deploy-production` usa o GitHub Environment `production`. As regras desse Environment controlam aprovação e acesso aos secrets.
+O job `deploy-production` usa o GitHub Environment `production`. Esse Environment **não tem aprovadores**: ele só aplica uma política de branch/tag (`main`, `v*`) que limita quem acessa os secrets. A aprovação da publicação é o merge da PR de release; depois disso o deploy segue sem etapa manual.
 
 Antes de conectar, o workflow valida:
 
@@ -222,6 +222,6 @@ O fluxo depende, no mínimo, de:
 - `PRODUCTION_URL`;
 - `VERCEL_TOKEN`, `VERCEL_ORG_ID` e `VERCEL_PROJECT_ID` (secrets do Environment `sefaz-relay-production`, usados por `deploy-sefaz-relay`);
 - `SEFAZ_RELAY_PRODUCTION_URL` (variable do Environment `sefaz-relay-production`, `https://…`);
-- regras e aprovadores dos Environments `sefaz-relay-production` e `production`.
+- política de branch/tag (`main`, `v*`) do Environment `production` e regras do Environment `sefaz-relay-production`.
 
 Os nomes e o local exato — variable ou secret — devem continuar coerentes com os workflows versionados.

@@ -19,32 +19,21 @@
 name: Backend CI
 
 # "on" define quais eventos iniciam o workflow.
-# Os filtros evitam executar a CI em mudancas somente de documentacao.
-# Se os jobs virarem checks obrigatorios, essa decisao precisa ser revisada:
-# um workflow ignorado por filtro pode permanecer pendente no pull request.
+# Aqui nao ha filtro de "paths": um workflow ignorado por filtro fica pendente no
+# pull request e travaria um check obrigatorio. O workflow real
+# (.github/workflows/backend-ci.yml) sempre inicia, usa o job "changes" para
+# decidir quais jobs rodam pelos arquivos alterados e termina com o job agregador
+# "CI", unico check exigido nas rulesets de develop e main. Ver
+# docs/platform/ci-cd/continuous-integration.md.
 on:
   pull_request:
     branches:
       - develop
       - main
-    paths:
-      - "api/**"
-      - "docker-compose.yml"
-      - ".env.exemple"
-      - ".github/compose/backend-ci.override.yml"
-      - ".github/workflows/backend-ci.yml"
-      - "!**/*.md"
   push:
     branches:
       - develop
       - main
-    paths:
-      - "api/**"
-      - "docker-compose.yml"
-      - ".env.exemple"
-      - ".github/compose/backend-ci.override.yml"
-      - ".github/workflows/backend-ci.yml"
-      - "!**/*.md"
   workflow_dispatch:
 
 # Se novos commits chegarem ao mesmo PR/branch, a execucao antiga da CI e
