@@ -1,0 +1,135 @@
+---
+area: platform
+feature: repository-unification
+type: spec-design
+status: draft
+last_reviewed: 2026-12-23
+related:
+  - ./requirements.md
+  - ./tasks.md
+  - ./decisions.md
+  - ../../release-automation/specs/design.md
+  - ../../production-deploy/specs/design.md
+---
+
+# Unificação Do Frontend E Do Backend — Design
+
+## Estrutura Alvo
+
+```text
+/
+├── AGENTS.md              regras comuns, curto
+├── CLAUDE.md              symlink para AGENTS.md
+├── .agents/skills/        skills comuns
+├── api/
+│   ├── AGENTS.md          regras atuais do backend
+│   ├── CLAUDE.md
+│   └── .agents/skills/    skills do backend
+├── web/
+│   ├── AGENTS.md          regras atuais do frontend
+│   ├── CLAUDE.md
+│   ├── .agents/skills/    skills do frontend
+│   └── docs/              documentação do frontend
+├── sefaz-relay/           parte do sistema backend
+└── docs/                  documentação do backend e contratos
+```
+
+`api/` e `web/` mantêm `package.json` e lockfile próprios.
+
+## Instruções E Skills Dos Agentes
+
+Teste em 2026-12-23, com um repositório descartável contendo `AGENTS.md` e skills na raiz, em `api/` e em `web/`:
+
+| Agente | Iniciado em `web/` | Iniciado na raiz, lendo arquivo de `web/` |
+|---|---|---|
+| Claude Code 2.1.340 | recebe raiz e `web/`; a raiz exige symlink | recebe raiz e `web/` |
+| OMP 19.8.11 | recebe raiz e `web/` | recebe só a raiz |
+| Antigravity CLI 1.6.0 | recebe raiz e `web/` | recebe só a raiz |
+
+Nenhum recebeu as instruções ou a skill de `api/` ao iniciar em `web/`.
+
+- **Raiz do Claude:** com `CLAUDE.md` contendo `@AGENTS.md`, o conteúdo da raiz não foi carregado a partir de `web/`. Com symlink, foi. Os `CLAUDE.md` das pastas continuam com `@AGENTS.md`.
+- **Uso recomendado:** iniciar o agente em `api/` ou `web/`. O Orca abre o worktree na raiz, então o terminal precisa entrar na pasta antes.
+- **Proteção:** o `AGENTS.md` da raiz começa com a ordem de ler `api/AGENTS.md` ou `web/AGENTS.md` antes de editar a pasta.
+
+Distribuição inicial das skills:
+
+- **Raiz:** `danfy-issues`, `spec-driven-development`, `modular-documentation`, `the-fool`, `typescript-pro`, `debugging-wizard`, `spec-miner`.
+- **`api/`:** as demais skills atuais do backend.
+- **`web/`:** `danfy-api-error-handling`, `danfy-finance-design-system`, `frontend-design`, `material-3-ui-guidance`, `shadcn`.
+
+`spec-driven-development` e `modular-documentation` existem nos dois repositórios com conteúdo diferente e precisam ser fundidas.
+
+## Importação Do Histórico
+
+1. Clonar o frontend em diretório descartável.
+2. Reescrever com `git filter-repo`: mover tudo para `web/` e trocar `#N` por `danzSTK/personal-finance-frontend#N` nas mensagens.
+3. Integrar com merge de históricos não relacionados.
+
+`git subtree add` foi descartado porque o histórico anterior não aparece em `git log -- web/<arquivo>`.
+
+A PR de importação precisa de **merge commit**. O squash, obrigatório para `develop`, apagaria o histórico. É uma exceção única, com autorização explícita.
+
+## CI
+
+Hoje o gatilho da CI filtra por `paths`, e a ruleset da `main` exige cinco checks do backend. Uma PR só de `web/` não os executaria e ficaria bloqueada.
+
+- Remover o filtro `paths` do gatilho e decidir por job quais pastas mudaram.
+- Adicionar jobs de `web/`: lint, testes e build.
+- Criar um job final `CI`, que falha se algum job necessário falhar.
+- Na ruleset da `main`, exigir `CI` no lugar dos cinco checks, depois que o job existir na `main`.
+
+## Versão E Release
+
+Versão única de produto, `vX.Y.Z`, para API e interface (DEC-002).
+
+- O Release Please continua com um componente e passa a atualizar também `web/package.json` e seu lockfile.
+- `last-release-sha` aponta para o merge da importação na primeira release e é removido depois dela.
+- O catálogo de novidades (`changelog.entries.ts`) já usa a versão do produto e não muda.
+- Escopos dos commits indicam o lado alterado, por exemplo `feat(web)`.
+
+## Deploy
+
+```mermaid
+flowchart TD
+  R[Release publicada] --> Q{Backend mudou desde o último deploy?}
+  Q -->|sim| B[Build e deploy do backend]
+  Q -->|não| W{Frontend mudou?}
+  B --> S{Readiness ok?}
+  S -->|sim| W
+  S -->|não| X[Rollback e para]
+  W -->|sim| P[Build e publicação na Cloudflare Pages]
+  W -->|não| F[Fim]
+```
+
+- A comparação usa a tag do último deploy bem-sucedido de cada lado, não a release anterior.
+- O projeto atual da Pages é mantido. O deploy automático de produção é desligado e o CD publica com `wrangler pages deploy`.
+- `VITE_API_URL` e as demais variáveis de build da Pages precisam ser reproduzidas no CD.
+- O CD passa a exigir um token da Cloudflare restrito a Pages, no Environment `production`.
+- O backend precisa continuar compatível com a interface anterior, porque ela segue no ar durante o deploy.
+
+## Troca Do Nome Do Repositório
+
+Etapa independente. O GitHub redireciona links, issues, `clone`, `fetch` e `push`.
+
+| Dependência | Efeito | Ação |
+|---|---|---|
+| Autorização do deploy no Tailscale | **quebra**: valida `repo:danzSTK/personal-finance-backend:environment:production` | criar a credencial do nome novo antes e trocar os secrets logo após renomear |
+| Imagem no GHCR | nenhum: nome fixo em `IMAGE_NAME` | manter o nome da imagem |
+| Allowlist do executor de deploy | nenhum enquanto a imagem não mudar | nenhuma |
+| Links em docs e templates | redirecionados | atualizar depois |
+| Clones e worktrees locais | redirecionados | `git remote set-url` |
+
+Depois de renomear, executar `Production connectivity` pela `main` valida o acesso sem fazer deploy. O nome antigo nunca pode ser reutilizado, ou os redirecionamentos param.
+
+## Volta
+
+| Momento | Como voltar |
+|---|---|
+| Antes do merge da importação | fechar a PR |
+| Depois do merge, antes de publicar | reverter o merge |
+| Depois de publicar | religar o deploy automático da Pages no repositório antigo |
+| Depois de arquivar | desarquivar o repositório antigo e repetir a linha anterior |
+| Nome do repositório | renomear de volta e restaurar os secrets |
+
+O repositório antigo só é arquivado após duas releases bem-sucedidas, uma delas somente de frontend.
