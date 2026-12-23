@@ -2,7 +2,7 @@
 area: platform
 feature: repository-unification
 type: spec-decisions
-status: draft
+status: current
 last_reviewed: 2026-12-23
 related:
   - ./requirements.md

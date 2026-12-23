@@ -2,7 +2,7 @@
 area: platform
 feature: repository-unification
 type: spec-requirements
-status: draft
+status: current
 last_reviewed: 2026-12-23
 related:
   - ./design.md
@@ -12,7 +12,7 @@ related:
 
 # Unificação Do Frontend E Do Backend — Requisitos
 
-> **Rascunho.** Nada pode ser movido antes da aprovação do usuário e do fechamento das questões abertas em [decisions.md](./decisions.md).
+> Aprovada em 2026-12-23. Cada fase de [tasks.md](./tasks.md) só começa com autorização do usuário.
 
 ## Objetivo
 
