@@ -91,6 +91,57 @@ describe('useTransactions', () => {
     )
     expect(result.current.data?.summary).toEqual(response.summary)
   })
+
+  it('mantém a resposta anterior só quando apenas a busca muda', async () => {
+    vi.mocked(api.get).mockResolvedValueOnce({ data: response })
+
+    const { result, rerender } = renderHook(
+      (hookParams: ListTransactionsParams) =>
+        useTransactions(hookParams, { keepPreviousOnSearch: true }),
+      { initialProps: params, wrapper: createWrapper() }
+    )
+    await waitFor(() => expect(result.current.isSuccess).toBe(true))
+
+    vi.mocked(api.get).mockReturnValueOnce(new Promise(() => {}))
+    rerender({ ...params, page: 1, search: 'mercado' })
+
+    await waitFor(() => expect(api.get).toHaveBeenCalledTimes(2))
+    expect(result.current.data).toEqual(response)
+    expect(result.current.isPlaceholderData).toBe(true)
+
+    vi.mocked(api.get).mockReturnValueOnce(new Promise(() => {}))
+    rerender({ ...params, search: 'mercado', type: 'EXPENSE' })
+
+    await waitFor(() => expect(api.get).toHaveBeenCalledTimes(3))
+    expect(result.current.data).toBeUndefined()
+  })
+
+  it('envia a busca textual e omite a busca em branco', async () => {
+    vi.mocked(api.get).mockResolvedValue({ data: response })
+
+    const { result, rerender } = renderHook(
+      ({ search }) => useTransactions({ ...params, search }),
+      {
+        initialProps: { search: 'mercado' },
+        wrapper: createWrapper(),
+      }
+    )
+    await waitFor(() => expect(result.current.isSuccess).toBe(true))
+
+    expect(api.get).toHaveBeenLastCalledWith(
+      TRANSACTION_API_ENDPOINTS.transactions,
+      { params: { ...params, search: 'mercado' } }
+    )
+
+    rerender({ search: '   ' })
+    await waitFor(() => expect(api.get).toHaveBeenCalledTimes(2))
+
+    expect(api.get).toHaveBeenLastCalledWith(
+      TRANSACTION_API_ENDPOINTS.transactions,
+      { params }
+    )
+  })
+
   describe('usePendingTransactionRange', () => {
     beforeEach(() => vi.clearAllMocks())
 

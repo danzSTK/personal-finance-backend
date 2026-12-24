@@ -14,6 +14,8 @@ import type {
 
 interface UseTransactionsOptions {
   enabled?: boolean
+  /** Mantém a resposta anterior visível quando só a busca (e a página) mudou. */
+  keepPreviousOnSearch?: boolean
 }
 
 export const useTransactions = (
@@ -23,6 +25,13 @@ export const useTransactions = (
   useQuery({
     queryKey: TRANSACTION_QUERY_KEYS.list(params),
     enabled: options.enabled ?? true,
+    placeholderData: options.keepPreviousOnSearch
+      ? (previousData, previousQuery) =>
+          previousQuery &&
+          isSearchOnlyChange(previousQuery.queryKey[2] as typeof params, params)
+            ? previousData
+            : undefined
+      : undefined,
     queryFn: async () => {
       const { data } = await api.get<TransactionListResponse>(
         TRANSACTION_API_ENDPOINTS.transactions,
@@ -34,6 +43,23 @@ export const useTransactions = (
     staleTime: 30 * 1000,
     retry: (failureCount, error) => shouldRetryApiQuery(failureCount, error, 2),
   })
+const isSearchOnlyChange = (
+  previous: ListTransactionsParams,
+  next: ListTransactionsParams
+): boolean => {
+  if ((previous.search ?? '') === (next.search ?? '')) return false
+
+  const keys = new Set([...Object.keys(previous), ...Object.keys(next)])
+  keys.delete('search')
+  keys.delete('page')
+
+  return [...keys].every(
+    (key) =>
+      previous[key as keyof ListTransactionsParams] ===
+      next[key as keyof ListTransactionsParams]
+  )
+}
+
 type PendingTransactionType = Extract<TransactionType, 'INCOME' | 'EXPENSE'>
 
 export const usePendingTransactionRange = (type: PendingTransactionType) => {
@@ -100,6 +126,7 @@ const compactParams = (params: ListTransactionsParams) => {
   }
   if (!compacted.dateFrom) delete compacted.dateFrom
   if (!compacted.dateTo) delete compacted.dateTo
+  if (!compacted.search?.trim()) delete compacted.search
 
   return compacted
 }

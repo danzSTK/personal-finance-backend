@@ -66,6 +66,55 @@ const mockExpense: Transaction = {
   updatedAt: '2026-10-25T12:00:00.000Z',
 }
 
+interface EditTypeCase {
+  name: string
+  transaction: Transaction
+  typeLabel: string
+  descriptionLabel: string
+}
+
+const editCases: EditTypeCase[] = [
+  {
+    name: 'despesa',
+    transaction: mockExpense,
+    typeLabel: 'Despesa',
+    descriptionLabel: 'Descrição',
+  },
+  {
+    name: 'despesa com NFC-e vinculada',
+    transaction: { ...mockExpense, hasFiscalNote: true },
+    typeLabel: 'Despesa',
+    descriptionLabel: 'Descrição',
+  },
+  {
+    name: 'receita',
+    transaction: { ...mockExpense, type: 'INCOME' },
+    typeLabel: 'Receita',
+    descriptionLabel: 'Descrição',
+  },
+  {
+    name: 'transferência',
+    transaction: {
+      ...mockExpense,
+      type: 'TRANSFER',
+      destinationAccountId: 'acc-2',
+    },
+    typeLabel: 'Transferência',
+    descriptionLabel: 'Descrição',
+  },
+  {
+    name: 'ajuste',
+    transaction: {
+      ...mockExpense,
+      type: 'ADJUSTMENT',
+      categoryId: 'tech-adj',
+      direction: 'INCREASE',
+    },
+    typeLabel: 'Ajuste',
+    descriptionLabel: 'Motivo',
+  },
+]
+
 describe('TransactionFormSheet', () => {
   it('renderiza seção de comprovantes na criação de despesa sem placeholder em breve', () => {
     render(
@@ -260,8 +309,11 @@ describe('TransactionFormSheet', () => {
     )
 
     expect(await screen.findByText('Editar ajuste')).toBeInTheDocument()
-    expect(screen.getAllByRole('combobox')[0]).toHaveTextContent('Ajuste')
-    expect(screen.getAllByRole('combobox')[0]).toBeDisabled()
+    expect(screen.getByText('Tipo')).toBeInTheDocument()
+    expect(screen.getByText('Ajuste')).toBeInTheDocument()
+    expect(
+      screen.queryByRole('combobox', { name: /tipo/i })
+    ).not.toBeInTheDocument()
     expect(screen.queryByText(/Invalid enum value/i)).not.toBeInTheDocument()
     expect(screen.queryByText('Categoria')).not.toBeInTheDocument()
     expect(screen.queryByText('Comprovantes')).not.toBeInTheDocument()
@@ -327,28 +379,65 @@ describe('TransactionFormSheet', () => {
     ).not.toBeInTheDocument()
   })
 
-  it('bloqueia troca de type e exibe nota explicativa ao editar EXPENSE com hasFiscalNote true', () => {
-    render(
-      <TransactionFormSheet
-        state={{
-          mode: 'edit',
-          transaction: { ...mockExpense, hasFiscalNote: true },
-        }}
-        accounts={[]}
-        categories={[]}
-        onOpenChange={vi.fn()}
-      />,
-      { wrapper: createWrapper() }
-    )
+  it.each(editCases)(
+    'exibe o tipo como informação fixa e nunca o envia ao editar $name',
+    async ({ transaction, typeLabel, descriptionLabel }) => {
+      const user = userEvent.setup()
+      const buildAccount = (id: string, name: string) => ({
+        object: 'account.item' as const,
+        id,
+        name,
+        type: 'BANK' as const,
+        initialBalanceCents: 100000,
+        templateId: null,
+        template: null,
+        color: null,
+        icon: null,
+        includeInTotal: true,
+        isDefault: id === 'acc-1',
+        isArchived: false,
+        balance: { currentCents: 100000 },
+        createdAt: '2026-11-01T10:00:00.000Z',
+        updatedAt: '2026-11-01T10:00:00.000Z',
+      })
 
-    expect(screen.getAllByRole('combobox')[0]).toBeDisabled()
-    expect(screen.getAllByRole('combobox')[0]).toHaveTextContent('Despesa')
-    expect(
-      screen.getByText(
-        'Esta despesa possui NFC-e vinculada. Desvincule a nota antes de alterar o tipo.'
+      vi.mocked(api.patch).mockResolvedValueOnce({ data: transaction })
+
+      render(
+        <TransactionFormSheet
+          state={{ mode: 'edit', transaction }}
+          accounts={[
+            buildAccount('acc-1', 'Conta principal'),
+            buildAccount('acc-2', 'Reserva'),
+          ]}
+          categories={[]}
+          onOpenChange={vi.fn()}
+        />,
+        { wrapper: createWrapper() }
       )
-    ).toBeInTheDocument()
-  })
+
+      expect(screen.getByText('Tipo')).toBeInTheDocument()
+      expect(screen.getByText(typeLabel)).toBeInTheDocument()
+      expect(
+        screen.queryByRole('combobox', { name: /tipo/i })
+      ).not.toBeInTheDocument()
+      expect(screen.queryByText(/alterar o tipo/i)).not.toBeInTheDocument()
+
+      const descriptionInput = screen.getByLabelText(descriptionLabel)
+      await user.clear(descriptionInput)
+      await user.type(descriptionInput, 'Descrição nova')
+      await user.click(
+        screen.getByRole('button', { name: 'Salvar alterações' })
+      )
+
+      await waitFor(() => {
+        expect(api.patch).toHaveBeenCalledWith(
+          `/transactions/${transaction.id}`,
+          { description: 'Descrição nova' }
+        )
+      })
+    }
+  )
 
   it('permite buscar e selecionar uma subcategoria ativa no combobox ao criar despesa', async () => {
     const user = userEvent.setup()

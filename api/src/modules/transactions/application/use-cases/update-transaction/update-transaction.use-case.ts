@@ -11,12 +11,6 @@ import {
   UpdateTransactionUseCaseInput,
   UpdateTransactionUseCaseOutput,
 } from '@/modules/transactions/application/use-cases/update-transaction/update-transaction.dto';
-import { Transaction } from '@/modules/transactions/domain/entities/transaction.entity';
-import {
-  TransactionTypeDoesNotSupportAttachmentsError,
-  TransactionTypeDoesNotSupportFiscalNoteError,
-} from '@/modules/transactions/domain/errors';
-import { ITransactionAttachmentRepository } from '@/modules/transactions/domain/repositories/transaction-attachment.repository.interface';
 import { ITransactionRepository } from '@/modules/transactions/domain/repositories/transaction.repository.interface';
 import { Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
@@ -28,7 +22,6 @@ export class UpdateTransactionUseCase {
     @InjectDataSource()
     private readonly dataSource: DataSource,
     private readonly transactionRepository: ITransactionRepository,
-    private readonly attachmentRepository: ITransactionAttachmentRepository,
     private readonly accountBalanceLockPort: AccountBalanceLockPort,
     private readonly transactionReferenceValidator: TransactionReferenceValidator,
     private readonly fiscalNoteLifecyclePort: FiscalNoteTransactionLifecyclePort,
@@ -57,30 +50,9 @@ export class UpdateTransactionUseCase {
         options,
       );
 
-      if (
-        input.patch.type !== undefined &&
-        !Transaction.supportsFiscalNoteForType(input.patch.type) &&
-        hasActiveFiscalNote
-      ) {
-        throw new TransactionTypeDoesNotSupportFiscalNoteError();
-      }
-
-      if (input.patch.type !== undefined && !Transaction.supportsAttachmentsForType(input.patch.type)) {
-        await this.attachmentRepository.deleteInactiveByTransactionId(input.transactionId, options);
-        const activeAttachmentsCount = await this.attachmentRepository.countActiveByTransactionId(
-          input.transactionId,
-          options,
-        );
-
-        if (activeAttachmentsCount > 0) {
-          throw new TransactionTypeDoesNotSupportAttachmentsError();
-        }
-      }
-
-      const nextType = input.patch.type ?? transaction.type;
       const nextAccountId = input.patch.accountId ?? transaction.accountId;
       const nextDestinationAccountId =
-        nextType === TransactionType.TRANSFER
+        transaction.type === TransactionType.TRANSFER
           ? (input.patch.destinationAccountId ?? transaction.destinationAccountId)
           : null;
 
@@ -105,7 +77,7 @@ export class UpdateTransactionUseCase {
           accountId: nextAccountId,
           destinationAccountId: nextDestinationAccountId,
           categoryId: input.patch.categoryId ?? transaction.categoryId,
-          type: nextType,
+          type: transaction.type,
         },
         options,
       );

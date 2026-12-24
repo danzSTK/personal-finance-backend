@@ -182,5 +182,40 @@ describe('TransactionRepository', () => {
         totalCents: 300,
       });
     });
+
+    it('applies the escaped description search to the page and summary queries', async () => {
+      const listQb = createMockQueryBuilder<TransactionOrmEntity>();
+      const typeSummaryQb = createMockQueryBuilder<TransactionOrmEntity>({
+        getRawOne: jest.fn().mockResolvedValue({ pendingCents: '0', effectiveCents: '0' }),
+      });
+      ormRepo.createQueryBuilder.mockReturnValueOnce(listQb).mockReturnValueOnce(typeSummaryQb);
+
+      await repository.list({
+        userId,
+        type: TransactionType.EXPENSE,
+        search: '50%_\\',
+        page: 1,
+        limit: 20,
+        sort: TRANSACTION_LIST_SORT_DATE_DESC,
+      });
+
+      for (const qb of [listQb, typeSummaryQb]) {
+        expect(qb.andWhere).toHaveBeenCalledWith(`transaction.description ILIKE :searchPattern ESCAPE '\\'`, {
+          searchPattern: '%50\\%\\_\\\\%',
+        });
+      }
+    });
+
+    it('does not apply the description search when search is omitted', async () => {
+      const listQb = createMockQueryBuilder<TransactionOrmEntity>();
+      const summaryQb = createMockQueryBuilder<TransactionOrmEntity>();
+      ormRepo.createQueryBuilder.mockReturnValueOnce(listQb).mockReturnValueOnce(summaryQb);
+
+      await repository.list({ userId, page: 1, limit: 20, sort: TRANSACTION_LIST_SORT_DATE_DESC });
+
+      for (const qb of [listQb, summaryQb]) {
+        expect(qb.andWhere).not.toHaveBeenCalledWith(expect.stringContaining('description'), expect.anything());
+      }
+    });
   });
 });

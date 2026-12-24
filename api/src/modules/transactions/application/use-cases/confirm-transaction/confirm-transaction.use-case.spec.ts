@@ -11,11 +11,6 @@ import { AccountVolumeLimitService } from '@/modules/transactions/application/se
 import { TransactionReferenceValidator } from '@/modules/transactions/application/services/transaction-reference-validator.service';
 import { ConfirmTransactionUseCase } from '@/modules/transactions/application/use-cases/confirm-transaction/confirm-transaction.use-case';
 import { Transaction } from '@/modules/transactions/domain/entities/transaction.entity';
-import {
-  TransactionTypeDoesNotSupportAttachmentsError,
-  TransactionTypeDoesNotSupportFiscalNoteError,
-} from '@/modules/transactions/domain/errors';
-import { ITransactionAttachmentRepository } from '@/modules/transactions/domain/repositories/transaction-attachment.repository.interface';
 import { ITransactionRepository } from '@/modules/transactions/domain/repositories/transaction.repository.interface';
 import { DataSource, EntityManager } from 'typeorm';
 
@@ -31,18 +26,21 @@ describe('ConfirmTransactionUseCase', () => {
   let dataSource: jest.Mocked<DataSource>;
   let manager: jest.Mocked<EntityManager>;
   let transactionRepository: jest.Mocked<ITransactionRepository>;
-  let attachmentRepository: jest.Mocked<ITransactionAttachmentRepository>;
   let accountBalanceLockPort: jest.Mocked<AccountBalanceLockPort>;
   let referenceValidator: jest.Mocked<TransactionReferenceValidator>;
   let fiscalNoteLifecyclePort: jest.Mocked<FiscalNoteTransactionLifecyclePort>;
   let accountVolumeLimitService: jest.Mocked<AccountVolumeLimitService>;
 
-  const createMockTransaction = (overrides?: { type?: TransactionType; isEffective?: boolean }) =>
+  const createMockTransaction = (overrides?: {
+    type?: TransactionType;
+    isEffective?: boolean;
+    destinationAccountId?: string;
+  }) =>
     ({
       id: transactionId,
       userId,
       accountId,
-      destinationAccountId: null,
+      destinationAccountId: overrides?.destinationAccountId ?? null,
       categoryId,
       type: overrides?.type ?? TransactionType.EXPENSE,
       isEffective: overrides?.isEffective ?? false,
@@ -64,20 +62,6 @@ describe('ConfirmTransactionUseCase', () => {
       list: jest.fn(),
       save: jest.fn().mockImplementation(tx => Promise.resolve(tx)),
     } as unknown as jest.Mocked<ITransactionRepository>;
-
-    attachmentRepository = {
-      findByTransactionId: jest.fn(),
-      findByIdAndTransactionId: jest.fn(),
-      findReadyByTransactionId: jest.fn(),
-      countActiveByTransactionId: jest.fn().mockResolvedValue(0),
-      countActiveByTransactionIds: jest.fn(),
-      save: jest.fn(),
-      saveAll: jest.fn(),
-      delete: jest.fn(),
-      deleteByIds: jest.fn(),
-      deleteInactiveByTransactionId: jest.fn().mockResolvedValue(undefined),
-      reorderPositions: jest.fn(),
-    } as unknown as jest.Mocked<ITransactionAttachmentRepository>;
 
     accountBalanceLockPort = {
       lockAccountsForBalanceMutation: jest.fn().mockResolvedValue(undefined),
@@ -104,7 +88,6 @@ describe('ConfirmTransactionUseCase', () => {
     useCase = new ConfirmTransactionUseCase(
       dataSource,
       transactionRepository,
-      attachmentRepository,
       accountBalanceLockPort,
       referenceValidator,
       fiscalNoteLifecyclePort,
@@ -112,7 +95,7 @@ describe('ConfirmTransactionUseCase', () => {
     );
   });
 
-  it('locks transaction and account when confirming a pending transaction without changing type', async () => {
+  it('locks transaction and account when confirming a pending transaction', async () => {
     const tx = createMockTransaction();
     transactionRepository.findByIdAndUserIdForUpdate.mockResolvedValue(tx);
 
@@ -128,7 +111,6 @@ describe('ConfirmTransactionUseCase', () => {
       { userId, accountIds: [accountId, accountId] },
       { manager },
     );
-    expect(attachmentRepository.countActiveByTransactionId).not.toHaveBeenCalled();
     expect(referenceValidator.validate).toHaveBeenCalledWith(
       {
         userId,
@@ -159,84 +141,37 @@ describe('ConfirmTransactionUseCase', () => {
     expect(transactionRepository.save).toHaveBeenCalledWith(tx, { manager });
   });
 
-  it.each([TransactionType.INCOME, TransactionType.TRANSFER, TransactionType.ADJUSTMENT])(
-    'blocks confirming and converting EXPENSE with active fiscal note to %s',
-    async nextType => {
-      const tx = createMockTransaction({ type: TransactionType.EXPENSE });
-      transactionRepository.findByIdAndUserIdForUpdate.mockResolvedValue(tx);
-      fiscalNoteLifecyclePort.hasActiveByTransactionId.mockResolvedValue(true);
-
-      await expect(
-        useCase.execute({
-          userId,
-          transactionId,
-          patch: {
-            type: nextType,
-            destinationAccountId: nextType === TransactionType.TRANSFER ? destinationAccountId : undefined,
-          },
-        }),
-      ).rejects.toThrow(TransactionTypeDoesNotSupportFiscalNoteError);
-
-      expect(fiscalNoteLifecyclePort.hasActiveByTransactionId).toHaveBeenCalledWith(transactionId, { manager });
-      expect(accountBalanceLockPort.lockAccountsForBalanceMutation).not.toHaveBeenCalled();
-      expect(transactionRepository.save).not.toHaveBeenCalled();
-    },
-  );
-
-  it('blocks confirming and converting to TRANSFER when transaction has active attachments', async () => {
-    const tx = createMockTransaction({ type: TransactionType.EXPENSE });
+  it('keeps the stored type and locks origin and destination accounts when confirming a TRANSFER with a patch', async () => {
+    const tx = createMockTransaction({ type: TransactionType.TRANSFER, destinationAccountId });
     transactionRepository.findByIdAndUserIdForUpdate.mockResolvedValue(tx);
-    attachmentRepository.countActiveByTransactionId.mockResolvedValue(1);
 
-    await expect(
-      useCase.execute({
-        userId,
-        transactionId,
-        patch: { type: TransactionType.TRANSFER, destinationAccountId },
-      }),
-    ).rejects.toThrow(TransactionTypeDoesNotSupportAttachmentsError);
-
-    expect(transactionRepository.findByIdAndUserIdForUpdate).toHaveBeenCalledWith(transactionId, userId, { manager });
-    expect(attachmentRepository.deleteInactiveByTransactionId).toHaveBeenCalledWith(transactionId, { manager });
-    expect(attachmentRepository.countActiveByTransactionId).toHaveBeenCalledWith(transactionId, { manager });
-    expect(accountBalanceLockPort.lockAccountsForBalanceMutation).not.toHaveBeenCalled();
-    expect(transactionRepository.save).not.toHaveBeenCalled();
-  });
-
-  it('allows confirming and converting to ADJUSTMENT when no active attachments exist', async () => {
-    const tx = createMockTransaction({ type: TransactionType.EXPENSE });
-    transactionRepository.findByIdAndUserIdForUpdate.mockResolvedValue(tx);
-    attachmentRepository.countActiveByTransactionId.mockResolvedValue(0);
-
-    const result = await useCase.execute({
-      userId,
-      transactionId,
-      patch: { type: TransactionType.ADJUSTMENT },
-    });
+    const result = await useCase.execute({ userId, transactionId, patch: { amountCents: 500 } });
 
     expect(result).toBe(tx);
     expect(accountBalanceLockPort.lockAccountsForBalanceMutation).toHaveBeenCalledWith(
-      { userId, accountIds: [accountId, accountId] },
+      { userId, accountIds: [accountId, destinationAccountId, accountId, destinationAccountId] },
       { manager },
     );
-    expect(tx.confirm).toHaveBeenCalledWith({
-      type: TransactionType.ADJUSTMENT,
-      categoryId: technicalCategoryId,
-    });
-    expect(transactionRepository.save).toHaveBeenCalledWith(tx, { manager });
+    expect(referenceValidator.validate).toHaveBeenCalledWith(
+      {
+        userId,
+        accountId,
+        destinationAccountId,
+        categoryId,
+        type: TransactionType.TRANSFER,
+      },
+      { manager },
+    );
+    expect(tx.confirm).toHaveBeenCalledWith({ amountCents: 500, categoryId: technicalCategoryId });
   });
 
-  it('rejects when transaction is already effective during type conversion', async () => {
+  it('rejects when transaction is already effective', async () => {
     const tx = createMockTransaction({ isEffective: true });
     transactionRepository.findByIdAndUserIdForUpdate.mockResolvedValue(tx);
 
-    await expect(
-      useCase.execute({
-        userId,
-        transactionId,
-        patch: { type: TransactionType.TRANSFER, destinationAccountId },
-      }),
-    ).rejects.toThrow(TransactionAlreadyEffectiveError);
+    await expect(useCase.execute({ userId, transactionId, patch: { amountCents: 500 } })).rejects.toThrow(
+      TransactionAlreadyEffectiveError,
+    );
 
     expect(accountBalanceLockPort.lockAccountsForBalanceMutation).not.toHaveBeenCalled();
   });
@@ -248,7 +183,7 @@ describe('ConfirmTransactionUseCase', () => {
       useCase.execute({
         userId,
         transactionId,
-        patch: { type: TransactionType.TRANSFER, destinationAccountId },
+        patch: { amountCents: 500 },
       }),
     ).rejects.toThrow(TransactionNotFoundError);
   });

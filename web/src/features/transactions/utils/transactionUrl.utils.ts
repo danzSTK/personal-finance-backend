@@ -4,6 +4,7 @@ import {
   TRANSACTION_DEFAULT_PAGE,
   TRANSACTION_OPEN_ID_QUERY_PARAM,
   TRANSACTION_PAGE_SIZE_OPTIONS,
+  TRANSACTION_SEARCH_MAX_LENGTH,
 } from '../constants/transaction.constants'
 import type { TransactionView } from '../types/transaction-ui.types'
 import type { TransactionStatus } from '../types/transaction.types'
@@ -136,7 +137,7 @@ export const parseTransactionUrlState = (
     period,
     page: parsePage(searchParams.get('page')) ?? TRANSACTION_DEFAULT_PAGE,
     limit: parseLimit(searchParams.get('limit')),
-    search: searchParams.get('q')?.trim() ?? '',
+    search: normalizeSearch(searchParams.get('q')),
     filters: {
       accountId: parseNullableString(searchParams.get('accountId')),
       categoryId,
@@ -196,7 +197,9 @@ export const buildTransactionSearchParams = (
     hasPatchKey(patch, 'limit') && typeof patch.limit === 'number'
       ? patch.limit
       : state.limit
-  const nextSearch = hasPatchKey(patch, 'search') ? patch.search : state.search
+  const nextSearch = hasPatchKey(patch, 'search')
+    ? normalizeSearch(patch.search)
+    : state.search
   const params = new URLSearchParams()
 
   setPeriodParam(params, nextPeriod)
@@ -244,6 +247,9 @@ export const buildTransactionsUrl = (
 
   return query ? `${basePath}?${query}` : basePath
 }
+
+export const normalizeSearch = (value: string | null | undefined): string =>
+  value?.trim().slice(0, TRANSACTION_SEARCH_MAX_LENGTH).trimEnd() ?? ''
 
 const parseView = (value: string | null): TransactionView =>
   value && isTransactionView(value) ? value : 'ALL'

@@ -47,6 +47,7 @@ export const TRANSACTION_PAGE_SIZE_OPTIONS = [10, 20, 50, 100] as const
 export const TRANSACTION_DEFAULT_PAGE = 1
 export const TRANSACTION_DEFAULT_LIMIT = 20
 export const TRANSACTION_SEARCH_DEBOUNCE_MS = 300
+export const TRANSACTION_SEARCH_MAX_LENGTH = 120
 
 export const TRANSACTION_TYPE_LABELS: Record<TransactionType, string> = {
   INCOME: 'Receita',

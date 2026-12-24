@@ -48,7 +48,6 @@ function buildPatch(body: UpdateTransactionDto | undefined): UpdateTransactionPa
     accountId: body?.accountId,
     destinationAccountId: body?.destinationAccountId,
     categoryId: body?.categoryId,
-    type: body?.type,
     amountCents: body?.amountCents,
     date: body?.date,
     description: body?.description,
@@ -138,7 +137,7 @@ export class TransactionsController {
   @ApiOperation({
     summary: 'Listar transactions',
     description:
-      'Lista transactions não deletadas do usuário autenticado com paginação e filtros básicos. Quando categoryId é informado, inclui por padrão transações de suas subcategorias (controlado por includeSubcategories).',
+      'Lista transactions não deletadas do usuário autenticado com paginação e filtros básicos, incluindo busca textual na descrição (search). Quando categoryId é informado, inclui por padrão transações de suas subcategorias (controlado por includeSubcategories).',
   })
   @ApiOkResponse({ description: 'Lista paginada de transactions', type: ListTransactionsResponseDto })
   @ApiBadRequestResponse({ description: 'Query inválida', type: PlatformErrorResponseDto })
@@ -155,6 +154,7 @@ export class TransactionsController {
       includeSubcategories: query.includeSubcategories,
       dateFrom: query.dateFrom,
       dateTo: query.dateTo,
+      search: query.search,
       page: query.page,
       limit: query.limit,
       sort: query.sort,
@@ -186,7 +186,7 @@ export class TransactionsController {
   @ApiOperation({
     summary: 'Atualizar transaction',
     description:
-      'Atualiza dados editáveis da transaction. Status não é alterado por esta rota; use /confirm para efetivar pendências.',
+      'Atualiza dados editáveis da transaction. Status e type não são alterados por esta rota (o type é imutável após a criação); use /confirm para efetivar pendências.',
   })
   @ApiParam({ name: 'id', description: 'ID da transaction', format: 'uuid' })
   @ApiBody({ type: UpdateTransactionDto })
@@ -216,7 +216,7 @@ export class TransactionsController {
   @ApiOperation({
     summary: 'Confirmar transaction pendente',
     description:
-      'Transforma uma transaction PENDING em EFFECTIVE. O body pode ajustar dados finais antes da confirmação.',
+      'Transforma uma transaction PENDING em EFFECTIVE. O body pode ajustar dados finais (exceto o type, imutável) antes da confirmação.',
   })
   @ApiParam({ name: 'id', description: 'ID da transaction', format: 'uuid' })
   @ApiBody({ type: ConfirmTransactionDto })

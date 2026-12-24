@@ -35,6 +35,7 @@ export class ListTransactionsUseCase {
       categoryIds,
       dateFrom: input.dateFrom,
       dateTo: input.dateTo,
+      search: input.search,
       page,
       limit,
       sort,

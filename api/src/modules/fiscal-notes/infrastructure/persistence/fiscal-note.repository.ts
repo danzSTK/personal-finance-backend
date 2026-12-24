@@ -1,4 +1,5 @@
 import { IRepositoryOptions } from '@/common/models/interfaces/repository-options.interface';
+import { toContainsLikePattern } from '@/common/utils/like-pattern.util';
 import {
   FiscalNoteListSort,
   FiscalNoteListSorts,
@@ -230,8 +231,7 @@ export class FiscalNoteRepository implements IFiscalNoteRepository {
 
     const trimmedSearch = input.search?.trim();
     if (trimmedSearch) {
-      const escaped = trimmedSearch.replace(/[\\%_]/g, '\\$&');
-      const searchPattern = `%${escaped}%`;
+      const searchPattern = toContainsLikePattern(trimmedSearch);
       qb.andWhere(
         new Brackets(nested => {
           nested.where(`fn.issuerName ILIKE :searchPattern ESCAPE '\\'`, { searchPattern }).orWhere(

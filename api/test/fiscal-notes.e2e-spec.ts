@@ -1369,21 +1369,6 @@ describe('Fiscal notes HTTP contract (e2e)', () => {
         hasFiscalNote: true,
       });
     });
-
-    it('returns 409 TRANSACTION_TYPE_DOES_NOT_SUPPORT_FISCAL_NOTE on PATCH /transactions/:id when changing type with active fiscal note', async () => {
-      updateTransactionExecute.mockRejectedValueOnce(new TransactionTypeDoesNotSupportFiscalNoteError());
-
-      const response = await request(getServer())
-        .patch(`/transactions/${TEST_TRANSACTION_ID}`)
-        .set('Authorization', TEST_BEARER_TOKEN)
-        .send({ type: TransactionType.INCOME })
-        .expect(409);
-
-      expect(response.body).toMatchObject({
-        statusCode: 409,
-        code: TRANSACTION_TYPE_DOES_NOT_SUPPORT_FISCAL_NOTE_CODE,
-      });
-    });
   });
 
   describe('Health liveness isolation', () => {
