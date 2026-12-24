@@ -21,6 +21,7 @@ Lista transactions não deletadas do usuário autenticado.
 | `includeSubcategories` | `boolean` | Opcional, default `true`. Controla a expansão hierárquica quando `categoryId` é informado; ignorado sem `categoryId`. |
 | `dateFrom` | `YYYY-MM-DD` | Data inicial inclusiva. |
 | `dateTo` | `YYYY-MM-DD` | Data final inclusiva. |
+| `search` | `string` | Opcional, até `120` caracteres após `trim`. Busca por trecho da `description`, sem diferenciar maiúsculas de minúsculas. Em branco equivale a não enviar; acima do limite retorna `400 VALIDATION_ERROR`. |
 | `page` | `number` | Página, default `1`, máximo `10000` (acima disso retorna `400 VALIDATION_ERROR`). |
 | `limit` | `number` | Limite por página, default `20`, máximo `100`. |
 | `sort` | `date:desc \| date:asc` | Ordenação por data. Default `date:desc`. |
@@ -32,6 +33,14 @@ Lista transactions não deletadas do usuário autenticado.
 - Quando `categoryId` for uma **subcategoria**, a consulta retorna apenas transações dessa subcategoria (sem expandir para o pai ou irmãs).
 - Quando `categoryId` não for informado, `includeSubcategories` é ignorado.
 - O payload de cada item em `data[]` permanece plano (`categoryId` apenas, sem embutir objeto `category` nem `parentCategoryId`).
+
+## Busca Textual
+
+- `search` casa se a `description` **contém** o texto, ignorando maiúsculas e minúsculas. Acentos contam: `cafe` não encontra `Café`.
+- `%`, `_` e `\` são tratados como texto comum, não como curingas.
+- Transações sem `description` nunca casam.
+- Combina com `AND` com todos os outros filtros (`status`, `type`, `accountId`, `categoryId`, `dateFrom`, `dateTo`) e é refletida de forma consistente em `data`, `meta` e `summary`: o `summary` resume só as transactions que casam.
+- A busca não procura em category, account ou valor.
 
 ## Response Sem `type`
 

@@ -34,6 +34,8 @@ related:
 - [x] 37. Implementar summary agrupado sem `type` com `income`, `expense` e `balance`.
 - [x] 38. Remover `currentBalanceCents` do summary agrupado.
 - [x] 39. Atualizar response DTO para representar os dois shapes de summary.
+- [x] 45. Criar `TRANSACTION_LIST_SEARCH_MAX_LENGTH` e aceitar `search` (trim, vazio como ausente, máx. 120) em `ListTransactionsQueryDto`, controller, use case e `ITransactionRepository.list`.
+- [x] 46. Aplicar `search` em `applyListFilters` com `ILIKE ... ESCAPE '\'`, compartilhando `toContainsLikePattern` com `categories` e `fiscal-notes`.
 
 ## Validação
 
@@ -51,6 +53,8 @@ related:
 - [ ] 25. Testar que `summary` ignora `page` e `limit`.
 - [ ] 26. Testar que transactions deletadas não aparecem nem entram no `summary`.
 - [ ] 27. Testar isolamento por usuário.
+- [x] 47. Testar `search` no DTO, no use case e no repository (página e summary).
+- [x] 48. Integração PostgreSQL de `search` (`transactions-list-search-postgres.integration-spec.ts`) e página em `docs/tests/integration/`.
 - [x] 28. Rodar `npm run build`.
 - [x] 29. Rodar testes relevantes.
 - [ ] 30. Testar manualmente `GET /transactions` com filtros, sort e summary.
@@ -64,3 +68,4 @@ related:
 - [x] 33. Revisar `docs/integrations/transactions/README.md`; nenhuma alteração necessária.
 - [x] 34. Registrar decisões novas em `decisions.md` se surgirem durante a implementação.
 - [x] 44. Atualizar docs de integração para o contrato dinâmico de summary.
+- [x] 49. Documentar `search` em `docs/integrations/transactions/list-transactions.md`.

@@ -2,7 +2,7 @@
 area: transactions
 type: concept
 status: current
-last_reviewed: 2026-12-22
+last_reviewed: 2026-12-24
 related:
   - ../README.md
   - ../flows/list-filter-and-kpis.md
@@ -37,6 +37,7 @@ Uma transação representa um lançamento financeiro vinculado a uma conta (`acc
 | `OVERDUE` | Derivado em `getTransactionDerivedStatus(transaction, today)` | `status !== 'EFFECTIVE' && effectiveAt === null && isPastDateOnly(date, today)` (`Atrasada`) |
 
 - `PATCH /transactions/:id` **nunca** altera `status`; somente `PATCH /transactions/:id/confirm` promove `PENDING` → `EFFECTIVE`.
+- O `type` é imutável depois da criação: `PATCH /transactions/:id` e `PATCH /transactions/:id/confirm` não aceitam `type` (`400 VALIDATION_ERROR`). Para corrigir um tipo errado, exclua o lançamento e crie outro; uma `TRANSFER` não pode ser excluída e é corrigida com uma transferência no sentido contrário.
 
 ## Valor Monetário (`amountCents` e `targetBalanceCents`)
 

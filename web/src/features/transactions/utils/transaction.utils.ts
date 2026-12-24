@@ -312,10 +312,6 @@ export const buildUpdateTransactionDto = (
     dto.accountId = values.accountId
   }
 
-  if (values.type !== original.type) {
-    dto.type = values.type
-  }
-
   if (
     values.amountCents !== undefined &&
     values.amountCents !== original.amountCents

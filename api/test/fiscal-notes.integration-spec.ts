@@ -72,7 +72,6 @@ import { CreateTransactionUseCase } from '@/modules/transactions/application/use
 import { DeleteTransactionUseCase } from '@/modules/transactions/application/use-cases/delete-transaction/delete-transaction.use-case';
 import { GetTransactionUseCase } from '@/modules/transactions/application/use-cases/get-transaction/get-transaction.use-case';
 import { ListTransactionsUseCase } from '@/modules/transactions/application/use-cases/list-transactions/list-transactions.use-case';
-import { UpdateTransactionUseCase } from '@/modules/transactions/application/use-cases/update-transaction/update-transaction.use-case';
 import {
   InvalidTransactionError,
   TransactionTypeDoesNotSupportFiscalNoteError,
@@ -346,15 +345,6 @@ describe('Fiscal notes PostgreSQL + Redis + HTTP stub integration', () => {
       fiscalNoteLifecyclePort,
       new CategoryHierarchyQueryAdapter(categoryRepository),
     );
-    const updateTransactionUseCase = new UpdateTransactionUseCase(
-      dataSource!,
-      transactionRepository,
-      attachmentRepository,
-      accountBalanceLockPort,
-      transactionReferenceValidator,
-      fiscalNoteLifecyclePort,
-      accountVolumeLimitService,
-    );
     const deleteTransactionUseCase = new DeleteTransactionUseCase(
       dataSource!,
       transactionRepository,
@@ -368,7 +358,6 @@ describe('Fiscal notes PostgreSQL + Redis + HTTP stub integration', () => {
       createTransactionUseCase,
       getTransactionUseCase,
       listTransactionsUseCase,
-      updateTransactionUseCase,
       deleteTransactionUseCase,
     };
   }
@@ -977,7 +966,7 @@ describe('Fiscal notes PostgreSQL + Redis + HTTP stub integration', () => {
     expect(reimported.fiscalNote.id).not.toBe(linkedNote.id);
   });
 
-  it('blocks type change to non-EXPENSE and soft-deletes fiscal note atomically with DeleteTransactionUseCase', async () => {
+  it('soft-deletes fiscal note atomically with DeleteTransactionUseCase', async () => {
     const user = await seedUserFixtures('tx-sync');
     const stack = buildFiscalNoteStack();
     const txUseCases = buildTransactionUseCases();
@@ -989,17 +978,6 @@ describe('Fiscal notes PostgreSQL + Redis + HTTP stub integration', () => {
       accountId: user.accountId,
       categoryId: user.expenseCategoryId,
     });
-
-    await expect(
-      txUseCases.updateTransactionUseCase.execute({
-        userId: user.userId,
-        transactionId: imported.transaction.id,
-        patch: {
-          type: TransactionType.INCOME,
-          categoryId: user.incomeCategoryId,
-        },
-      }),
-    ).rejects.toBeInstanceOf(TransactionTypeDoesNotSupportFiscalNoteError);
 
     await txUseCases.deleteTransactionUseCase.execute({
       userId: user.userId,

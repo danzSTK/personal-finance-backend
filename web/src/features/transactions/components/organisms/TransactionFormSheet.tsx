@@ -30,13 +30,6 @@ import {
 } from '@/shared/errors'
 import { getTodayDateOnly, getYesterdayDateOnly } from '@/shared/utils/dateOnly'
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/shared/components/ui/select'
-import {
   Sheet,
   SheetContent,
   SheetDescription,
@@ -144,14 +137,14 @@ export function TransactionFormSheet({
     []
   )
 
-  const initialType =
+  const transactionType =
     state?.mode === 'create' ? state.type : (state?.transaction.type ?? 'EXPENSE')
   const form = useForm<TransactionFormValues>({
     resolver,
     defaultValues:
       state?.mode === 'edit'
         ? getTransactionFormDefaults(state.transaction.type, state.transaction)
-        : getTransactionFormDefaults(initialType),
+        : getTransactionFormDefaults(transactionType),
   })
   const resetForm = form.reset
   const resetCreate = createMutation.reset
@@ -187,7 +180,6 @@ export function TransactionFormSheet({
         destinationAccountId: 'destinationAccountId',
         categoryId: 'categoryId',
         description: 'description',
-        type: 'type',
         status: 'status',
         direction: 'direction',
       },
@@ -196,30 +188,16 @@ export function TransactionFormSheet({
     })
   }, [errorPresentation, form.setError, form.setFocus])
 
-  const selectedType = form.watch('type')
-  const isEditingAdjustment =
-    state?.mode === 'edit' && state.transaction.type === 'ADJUSTMENT'
-  const isEditingFiscalNote =
-    state?.mode === 'edit' && Boolean(state.transaction.hasFiscalNote)
-  const effectiveType: TransactionFormValues['type'] = isEditingAdjustment
-    ? 'ADJUSTMENT'
-    : isEditingFiscalNote
-      ? state.transaction.type
-      : state?.mode === 'edit' && selectedType === 'ADJUSTMENT'
-        ? state.transaction.type
-        : state?.mode === 'create' && selectedType === 'ADJUSTMENT'
-          ? state.type
-          : selectedType
   const selectedDate = form.watch('date')
   const selectedStatus = form.watch('status')
   const supportsAttachments =
-    effectiveType === 'INCOME' || effectiveType === 'EXPENSE'
+    transactionType === 'INCOME' || transactionType === 'EXPENSE'
   const availableCategories = useMemo(
     () =>
-      effectiveType === 'INCOME' || effectiveType === 'EXPENSE'
-        ? filterActiveCategoryTree(categories, effectiveType)
+      transactionType === 'INCOME' || transactionType === 'EXPENSE'
+        ? filterActiveCategoryTree(categories, transactionType)
         : [],
-    [categories, effectiveType]
+    [categories, transactionType]
   )
   const activeAccounts = accounts.filter((account) => !account.isArchived)
   const destinationAccounts = activeAccounts.filter(
@@ -228,28 +206,28 @@ export function TransactionFormSheet({
   const todayDate = getTodayDateOnly()
   const yesterdayDate = getYesterdayDateOnly()
   const effectiveStatusLabel =
-    effectiveType === 'INCOME'
+    transactionType === 'INCOME'
       ? 'Foi recebida'
-      : effectiveType === 'EXPENSE'
+      : transactionType === 'EXPENSE'
         ? 'Foi paga'
-        : effectiveType === 'TRANSFER'
+        : transactionType === 'TRANSFER'
           ? 'Foi transferida'
           : 'Foi efetivada'
   const submitLabel = isEditing
     ? 'Salvar alterações'
-    : effectiveType === 'INCOME'
+    : transactionType === 'INCOME'
       ? 'Salvar receita'
-      : effectiveType === 'EXPENSE'
+      : transactionType === 'EXPENSE'
         ? 'Salvar despesa'
-        : effectiveType === 'TRANSFER'
+        : transactionType === 'TRANSFER'
           ? 'Salvar transferência'
           : 'Salvar transação'
   const submitClassName = cn(
     'h-10 rounded-xl px-4 text-primary-foreground',
-    effectiveType === 'INCOME' && 'bg-state-income hover:bg-state-income/90',
-    effectiveType === 'EXPENSE' && 'bg-state-expense hover:bg-state-expense/90',
-    effectiveType !== 'INCOME' &&
-      effectiveType !== 'EXPENSE' &&
+    transactionType === 'INCOME' && 'bg-state-income hover:bg-state-income/90',
+    transactionType === 'EXPENSE' && 'bg-state-expense hover:bg-state-expense/90',
+    transactionType !== 'INCOME' &&
+      transactionType !== 'EXPENSE' &&
       'bg-primary text-primary-foreground hover:bg-primary/90'
   )
 
@@ -363,17 +341,17 @@ export function TransactionFormSheet({
         <SheetHeader className="p-0 pr-8 text-left">
           <SheetTitle className="text-foreground">
             {isEditing
-              ? effectiveType === 'TRANSFER'
+              ? transactionType === 'TRANSFER'
                 ? 'Editar transferência'
-                : effectiveType === 'ADJUSTMENT'
+                : transactionType === 'ADJUSTMENT'
                   ? 'Editar ajuste'
                   : 'Editar transação'
-              : `Nova ${getTransactionTypeLabel(initialType).toLowerCase()}`}
+              : `Nova ${getTransactionTypeLabel(transactionType).toLowerCase()}`}
           </SheetTitle>
           <SheetDescription className="text-muted-foreground">
-            {effectiveType === 'TRANSFER'
+            {transactionType === 'TRANSFER'
               ? 'Mova dinheiro entre suas contas sem registrar receita ou despesa.'
-              : effectiveType === 'ADJUSTMENT'
+              : transactionType === 'ADJUSTMENT'
                 ? 'Atualize valor, direção, data, conta ou motivo do ajuste.'
                 : isEditing
                   ? 'Atualize os dados permitidos pelo lançamento.'
@@ -383,7 +361,7 @@ export function TransactionFormSheet({
 
         <form className="mt-6 space-y-5" onSubmit={handleSubmit} noValidate>
           {!isEditing &&
-          effectiveType === 'EXPENSE' &&
+          transactionType === 'EXPENSE' &&
           onImportFiscalNote ? (
             <div className="flex flex-col gap-3 rounded-2xl border border-brand/30 bg-brand/10 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="min-w-0">
@@ -411,66 +389,14 @@ export function TransactionFormSheet({
           ) : null}
 
           {isEditing ? (
-            <TransactionFormField
-              label="Tipo"
-              error={form.formState.errors.type?.message}
-            >
-              {isEditingAdjustment ? (
-                <Select key="adjustment-type" value="ADJUSTMENT" disabled>
-                  <SelectTrigger className={inputClassName}>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent className="border-border bg-card text-foreground">
-                    <SelectItem
-                      value="ADJUSTMENT"
-                      hideIndicator
-                      className="focus:bg-accent focus:text-foreground"
-                    >
-                      {getTransactionTypeLabel('ADJUSTMENT')}
-                    </SelectItem>
-                  </SelectContent>
-                </Select>
-              ) : (
-                <Select
-                  key="standard-type"
-                  value={effectiveType}
-                  disabled={isEditingFiscalNote}
-                  onValueChange={(value) => {
-                    if (!value || isEditingFiscalNote) return
-
-                    form.setValue(
-                      'type',
-                      value as TransactionFormValues['type'],
-                      { shouldDirty: true, shouldValidate: true }
-                    )
-                  }}
-                >
-                  <SelectTrigger className={inputClassName}>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent className="border-border bg-card text-foreground">
-                    {(['EXPENSE', 'INCOME', 'TRANSFER'] as const).map(
-                      (type) => (
-                        <SelectItem
-                          key={type}
-                          value={type}
-                          hideIndicator
-                          className="focus:bg-accent focus:text-foreground"
-                        >
-                          {getTransactionTypeLabel(type)}
-                        </SelectItem>
-                      )
-                    )}
-                  </SelectContent>
-                </Select>
-              )}
-              {isEditingFiscalNote ? (
-                <span className="block text-xs leading-5 text-muted-foreground">
-                  Esta despesa possui NFC-e vinculada. Desvincule a nota antes
-                  de alterar o tipo.
-                </span>
-              ) : null}
-            </TransactionFormField>
+            <div className="rounded-2xl border border-border bg-secondary p-4">
+              <p className="text-xs font-medium uppercase tracking-normal text-muted-foreground">
+                Tipo
+              </p>
+              <p className="mt-1 text-sm font-semibold text-foreground">
+                {getTransactionTypeLabel(transactionType)}
+              </p>
+            </div>
           ) : null}
 
           <TransactionFormField
@@ -491,7 +417,7 @@ export function TransactionFormSheet({
             />
           </TransactionFormField>
 
-          {effectiveType === 'ADJUSTMENT' ? (
+          {transactionType === 'ADJUSTMENT' ? (
             <div className="space-y-2">
               <span className="block text-sm font-medium text-foreground">
                 Direção
@@ -567,9 +493,9 @@ export function TransactionFormSheet({
                     <CheckCircle2
                       className={cn(
                         'h-4 w-4',
-                        effectiveType === 'EXPENSE'
+                        transactionType === 'EXPENSE'
                           ? 'text-state-expense'
-                          : effectiveType === 'TRANSFER'
+                          : transactionType === 'TRANSFER'
                             ? 'text-state-info'
                             : 'text-state-income'
                       )}
@@ -583,9 +509,9 @@ export function TransactionFormSheet({
                   className={cn(
                     'relative h-5 w-9 rounded-full transition',
                     selectedStatus === 'EFFECTIVE'
-                      ? effectiveType === 'EXPENSE'
+                      ? transactionType === 'EXPENSE'
                         ? 'bg-state-expense'
-                        : effectiveType === 'TRANSFER'
+                        : transactionType === 'TRANSFER'
                           ? 'bg-state-info'
                           : 'bg-state-income'
                       : 'bg-accent'
@@ -640,12 +566,12 @@ export function TransactionFormSheet({
             </div>
           </TransactionFormField>
 
-          {effectiveType !== 'TRANSFER' ? (
+          {transactionType !== 'TRANSFER' ? (
             <TransactionDescriptionField
               form={form}
-              label={effectiveType === 'ADJUSTMENT' ? 'Motivo' : 'Descrição'}
+              label={transactionType === 'ADJUSTMENT' ? 'Motivo' : 'Descrição'}
               placeholder={
-                effectiveType === 'ADJUSTMENT'
+                transactionType === 'ADJUSTMENT'
                   ? 'Ex.: Conferência com extrato bancário'
                   : undefined
               }
@@ -654,7 +580,7 @@ export function TransactionFormSheet({
           ) : null}
 
           <TransactionFormField
-            label={effectiveType === 'TRANSFER' ? 'Conta de origem' : 'Conta'}
+            label={transactionType === 'TRANSFER' ? 'Conta de origem' : 'Conta'}
             error={form.formState.errors.accountId?.message}
           >
             <TransactionAccountSelect
@@ -662,19 +588,19 @@ export function TransactionFormSheet({
               value={form.watch('accountId')}
               onValueChange={setOriginAccount}
               placeholder={
-                effectiveType === 'TRANSFER'
+                transactionType === 'TRANSFER'
                   ? 'Escolha a origem'
                   : 'Escolha uma conta'
               }
               ariaLabel={
-                effectiveType === 'TRANSFER' ? 'Conta de origem' : 'Conta'
+                transactionType === 'TRANSFER' ? 'Conta de origem' : 'Conta'
               }
               invalid={Boolean(form.formState.errors.accountId)}
               triggerClassName={inputClassName}
             />
           </TransactionFormField>
 
-          {effectiveType === 'TRANSFER' ? (
+          {transactionType === 'TRANSFER' ? (
             <TransactionFormField
               label="Conta de destino"
               error={form.formState.errors.destinationAccountId?.message}
@@ -696,7 +622,7 @@ export function TransactionFormSheet({
             </TransactionFormField>
           ) : null}
 
-          {effectiveType === 'TRANSFER' ? (
+          {transactionType === 'TRANSFER' ? (
             <>
               {activeAccounts.length < 2 ? (
                 <div
@@ -714,7 +640,7 @@ export function TransactionFormSheet({
             </>
           ) : null}
 
-          {effectiveType === 'INCOME' || effectiveType === 'EXPENSE' ? (
+          {transactionType === 'INCOME' || transactionType === 'EXPENSE' ? (
             <TransactionFormField
               label="Categoria"
               error={form.formState.errors.categoryId?.message}
@@ -748,12 +674,7 @@ export function TransactionFormSheet({
               </div>
 
               {state?.mode === 'edit' ? (
-                <TransactionAttachmentsGallery
-                  transaction={{
-                    ...state.transaction,
-                    type: effectiveType,
-                  }}
-                />
+                <TransactionAttachmentsGallery transaction={state.transaction} />
               ) : (
                 <TransactionStagedAttachmentsField
                   items={stagedAttachments}
@@ -785,7 +706,7 @@ export function TransactionFormSheet({
               className={submitClassName}
               disabled={
                 isPending ||
-                (effectiveType === 'TRANSFER' && activeAccounts.length < 2)
+                (transactionType === 'TRANSFER' && activeAccounts.length < 2)
               }
             >
               {isUploadingStaged

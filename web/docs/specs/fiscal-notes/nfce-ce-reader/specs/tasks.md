@@ -74,8 +74,8 @@ As tarefas estão ordenadas em blocos autocontidos para delegação sequencial/p
 - [x] **10. Integrar NFC-e na listagem, detalhes, formulários e exclusão de `transactions`**
   - `TransactionsTable.tsx`: renderizar `FiscalNoteBadge` e ação *"Vincular NFC-e"* no menu `...` (apenas `EXPENSE` com `!hasFiscalNote`).
   - `TransactionDetailsSheet.tsx`: seção **Nota fiscal** (`EXPENSE`) com busca lazy (`useTransactionFiscalNote`), `FiscalNoteSummaryCard`, ação *"Vincular NFC-e"*, abertura de `FiscalNoteDetailsSheet` e `FiscalNoteUnlinkDialog`.
-  - `TransactionFormSheet.tsx`: atalho *"Importar via NFC-e"* na criação de `EXPENSE`; bloqueio de troca de `type` quando `mode === 'edit'` e `hasFiscalNote === true`.
-  - `TransactionConfirmSheet.tsx`: garantir proteção de `type` quando `hasFiscalNote === true`.
+  - `TransactionFormSheet.tsx`: atalho *"Importar via NFC-e"* na criação de `EXPENSE`; `type` exibido como informação fixa quando `mode === 'edit'` (imutável, com ou sem nota).
+  - `TransactionConfirmSheet.tsx`: exibir `type` como informação fixa (imutável, com ou sem nota).
   - `TransactionDeleteDialog.tsx`: exibir aviso de remoção sincronizada da nota e liberação da chave quando `hasFiscalNote === true`.
   - `TransactionsPage.tsx`: botão *"Ler NFC-e"* no header/menu mobile, consumo de `?create=FISCAL_NOTE`, orquestração de `FiscalNoteReaderSheet` (incluindo staging de anexos no `import` via slot e abertura de `existingTransactionId` via `GET /transactions/:id`), `FiscalNoteDetailsSheet` e `FiscalNoteUnlinkDialog`.
   - Atualizar/expandir testes em `TransactionsTable.test.tsx`, `TransactionDetailsSheet.test.tsx` e `TransactionFormSheet.test.tsx`.

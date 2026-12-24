@@ -191,7 +191,7 @@ Erros `413`, `415` e `400` gerados antes do roteamento usam mensagem fixa (`Requ
 | `TRANSACTION_NOT_FOUND`                |  `404` | Transaction não existe, foi deletada ou não pertence ao usuário  |
 | `TRANSACTION_UPDATE_EMPTY`             |  `409` | PATCH não trouxe nenhum campo editável                           |
 | `TRANSACTION_ATTACHMENT_FILES_EMPTY`            | `400` | Nenhum arquivo foi informado para upload de anexo            |
-| `TRANSACTION_TYPE_DOES_NOT_SUPPORT_ATTACHMENTS` | `409` | Tipo de transação (`TRANSFER` ou `ADJUSTMENT`) não aceita anexos ou a transação possui anexos ativos ao tentar converter de tipo |
+| `TRANSACTION_TYPE_DOES_NOT_SUPPORT_ATTACHMENTS` | `409` | Tipo de transação (`TRANSFER` ou `ADJUSTMENT`) não aceita anexos |
 | `TRANSACTION_ATTACHMENT_LIMIT_EXCEEDED`         | `409` | Transação atingiu o teto máximo de 3 anexos ativos           |
 | `TRANSACTION_ATTACHMENT_NOT_FOUND`              | `404` | Anexo não existe ou não pertence a esta transação            |
 | `INVALID_ATTACHMENT_POSITION`                   | `400` | Reordenação enviou posições fora de 0..N-1 ou duplicadas     |
@@ -209,7 +209,7 @@ Erros `413`, `415` e `400` gerados antes do roteamento usam mensagem fixa (`Requ
 | `FISCAL_NOTE_SEFAZ_NOT_FOUND` | `404` | SEFAZ (CE ou PI) retornou erro de nota inexistente ou QR Code inválido |
 | `FISCAL_NOTE_ALREADY_IMPORTED` | `409` | Usuário já possui `FiscalNote` ativa com a mesma `accessKey` (`details: { existingTransactionId, existingFiscalNoteId }`) |
 | `TRANSACTION_ALREADY_HAS_FISCAL_NOTE` | `409` | Transação já possui `FiscalNote` ativa vinculada (`details: { existingFiscalNoteId }`) |
-| `TRANSACTION_TYPE_DOES_NOT_SUPPORT_FISCAL_NOTE` | `409` | Tentativa de vincular nota a transação não-`EXPENSE` ou de mudar `type` de uma transação com nota ativa |
+| `TRANSACTION_TYPE_DOES_NOT_SUPPORT_FISCAL_NOTE` | `409` | Tentativa de vincular nota a transação não-`EXPENSE` |
 | `FISCAL_NOTE_UNSUPPORTED_UF` | `422` | UF extraída da chave não é suportada (apenas `22` PI e `23` CE) |
 | `FISCAL_NOTE_HOMOLOGATION_NOT_ALLOWED` | `422` | Nota emitida em ambiente de homologação (`ambiente = 2`) |
 | `FISCAL_NOTE_CANCELLED_OR_DENIED` | `422` | Nota cancelada ou denegada segundo retorno da SEFAZ |

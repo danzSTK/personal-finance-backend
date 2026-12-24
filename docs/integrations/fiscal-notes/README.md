@@ -383,7 +383,7 @@ Sem body.
 
 ## Regras de Ciclo de Vida e Cache no Frontend
 
-- **Alteração de tipo da transação:** uma transação com `hasFiscalNote: true` não pode ter seu `type` alterado para `INCOME`, `TRANSFER` ou `ADJUSTMENT` (`409 TRANSACTION_TYPE_DOES_NOT_SUPPORT_FISCAL_NOTE`); desvincule a nota antes se necessário.
+- **Tipo da transação:** o `type` é imutável depois da criação (`PATCH /transactions/:id` e `/confirm` rejeitam `type` com `400 VALIDATION_ERROR`), então uma despesa com nota nunca muda de tipo.
 - **Exclusão da transação (`DELETE /transactions/:id`):** remove também (via *soft delete* na mesma transação do banco) a nota fiscal vinculada, liberando a chave de acesso para eventual reimportação.
 - **Invalidação de cache:** após `import`, `POST /transactions/:id/fiscal-note`, `DELETE /transactions/:id/fiscal-note` ou `DELETE /transactions/:id`, invalide as queries de transações (`['transactions']`) e de notas fiscais (`['fiscal-notes']`) para manter `hasFiscalNote`, saldos e listagens sincronizados.
 
@@ -404,7 +404,7 @@ Todos os erros seguem o contrato global documentado em [Error Contract](../error
 | `TRANSACTION_NOT_FOUND` | `404` | `details: null` | Transação inexistente, deletada ou de outro usuário. |
 | `FISCAL_NOTE_ALREADY_IMPORTED` | `409` | `{ existingTransactionId, existingFiscalNoteId }` | Usuário já possui `FiscalNote` ativa com a mesma `accessKey`. |
 | `TRANSACTION_ALREADY_HAS_FISCAL_NOTE` | `409` | `{ existingFiscalNoteId }` | Transação já possui uma `FiscalNote` ativa vinculada. |
-| `TRANSACTION_TYPE_DOES_NOT_SUPPORT_FISCAL_NOTE` | `409` | `details: null` | Tentativa de vincular nota a transação não-`EXPENSE` ou de mudar o `type` de uma transação com nota ativa. |
+| `TRANSACTION_TYPE_DOES_NOT_SUPPORT_FISCAL_NOTE` | `409` | `details: null` | Tentativa de vincular nota a transação não-`EXPENSE`. |
 | `TRANSACTION_ACCOUNT_UNAVAILABLE` | `409` | `details: null` | Account informada no `import` não existe, está arquivada ou indisponível. |
 | `TRANSACTION_CATEGORY_UNAVAILABLE` | `409` | `details: null` | Categoria informada no `import` não existe, está arquivada ou indisponível. |
 | `ACCOUNT_AMOUNT_LIMIT_EXCEEDED` | `422` | `details: null` | `import` levaria o total movimentado da account acima de `9007199254740991` centavos; nada é criado. |

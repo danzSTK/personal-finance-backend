@@ -58,8 +58,8 @@ a perna de origem e a de destino de `TRANSFER`).
 
 **THE SYSTEM SHALL** aplicar REQ-003 dentro da mesma transação de banco, depois do
 lock das contas e antes de persistir, em: criar lançamento (incluindo importação de
-NFC-e), editar lançamento (aumento de valor, troca de conta, troca de tipo para
-`TRANSFER`), confirmar pendência **com patch** que aumente o volume, criar transferência
+NFC-e), editar lançamento (aumento de valor, troca de conta; o tipo é imutável, ver
+DEC-012 de `core`), confirmar pendência **com patch** que aumente o volume, criar transferência
 (ambas as contas) e criar reajuste de saldo. Confirmar sem patch não altera o volume e
 não consulta o volume.
 

@@ -217,7 +217,7 @@ Em `TransactionsPage`:
 | `FISCAL_NOTE_SEFAZ_NOT_FOUND` | `404` | `ApiErrorAlert` | "Nota fiscal não encontrada na SEFAZ" — verifique se a nota já foi autorizada ou se a chave está correta (`recovery: 'correct-fields'`). |
 | `FISCAL_NOTE_ALREADY_IMPORTED` | `409` | `FiscalNoteDuplicateBanner` | "Esta nota fiscal já foi importada" — exibe CTA *"Ver despesa existente"* lendo `details.existingTransactionId` (`recovery: 'none'`). |
 | `TRANSACTION_ALREADY_HAS_FISCAL_NOTE` | `409` | `ApiErrorAlert` | "Esta despesa já possui uma nota fiscal vinculada" — desvincule a nota atual antes de anexar outra (`recovery: 'none'`). |
-| `TRANSACTION_TYPE_DOES_NOT_SUPPORT_FISCAL_NOTE` | `409` | `ApiErrorAlert` | No contexto de vínculo: "Apenas despesas aceitam NFC-e". No contexto de edição/confirmação de transação: "Desvincule a nota fiscal antes de alterar o tipo desta transação." (`recovery: 'none'`). |
+| `TRANSACTION_TYPE_DOES_NOT_SUPPORT_FISCAL_NOTE` | `409` | `ApiErrorAlert` | No contexto de vínculo: "Apenas despesas aceitam NFC-e". Não há contexto próprio em edição/confirmação, pois o `type` é imutável (2026-12-24). |
 | `FISCAL_NOTE_UNSUPPORTED_UF` | `422` | `ApiErrorAlert` | "Estado ainda não suportado" — a leitura automática de NFC-e para o estado desta nota fiscal ainda não está disponível (`recovery: 'none'`). |
 | `FISCAL_NOTE_HOMOLOGATION_NOT_ALLOWED` | `422` | `ApiErrorAlert` | "Nota de teste não permitida" — apenas notas fiscais emitidas em ambiente de produção podem ser importadas (`recovery: 'none'`). |
 | `FISCAL_NOTE_CANCELLED_OR_DENIED` | `422` | `ApiErrorAlert` | "Nota fiscal cancelada ou denegada" — a SEFAZ informou que este documento não é mais válido (`recovery: 'none'`). |
@@ -261,8 +261,8 @@ Em `TransactionsPage`:
 | `src/features/transactions/utils/transactionUrl.utils.ts` | Aceitar `'FISCAL_NOTE'` em `TransactionCreateIntent` |
 | `src/features/transactions/components/organisms/TransactionsTable.tsx` | Exibir `FiscalNoteBadge` quando `transaction.hasFiscalNote` e item *"Vincular NFC-e"* no menu `...` (quando `EXPENSE` e `!hasFiscalNote`) |
 | `src/features/transactions/components/organisms/TransactionDetailsSheet.tsx` | Seção **Nota fiscal** (`EXPENSE`) com `FiscalNoteSummaryCard` (lazy query) / botão *"Vincular NFC-e"*, gatilhos para `FiscalNoteDetailsSheet` e `FiscalNoteUnlinkDialog` |
-| `src/features/transactions/components/organisms/TransactionFormSheet.tsx` | (1) Atalho *"Importar via NFC-e"* em modo `create` + `EXPENSE`; (2) Bloqueio de troca de `type` quando `mode === 'edit'` e `transaction.hasFiscalNote === true` |
-| `src/features/transactions/components/organisms/TransactionConfirmSheet.tsx` | Bloqueio de troca de `type` quando `transaction.hasFiscalNote === true` (se aplicável no formulário) |
+| `src/features/transactions/components/organisms/TransactionFormSheet.tsx` | (1) Atalho *"Importar via NFC-e"* em modo `create` + `EXPENSE`; (2) Em `mode === 'edit'`, o `type` é exibido como informação fixa (imutável, com ou sem nota) |
+| `src/features/transactions/components/organisms/TransactionConfirmSheet.tsx` | Exibe o `type` como informação fixa (imutável) |
 | `src/features/transactions/components/organisms/TransactionDeleteDialog.tsx` | Aviso adicional quando `transaction.hasFiscalNote === true` |
 | `src/features/transactions/components/pages/TransactionsPage.tsx` | Botão *"Ler NFC-e"* (header + menu mobile `...`), consumo de `?create=FISCAL_NOTE`, orquestração de `FiscalNoteReaderSheet` (modos `import` e `link`), `FiscalNoteDetailsSheet`, `FiscalNoteUnlinkDialog`, staging de anexos e abertura de transação duplicada via `GET /transactions/:id` |
 

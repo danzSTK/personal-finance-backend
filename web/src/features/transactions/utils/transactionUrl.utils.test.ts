@@ -218,3 +218,28 @@ describe('transactionUrl.utils (limite de página do backend)', () => {
     ).toBe('3')
   })
 })
+
+describe('transactionUrl.utils (busca q)', () => {
+  it('apara o texto e limita q a 120 caracteres sem deixar espaço no fim', () => {
+    const longValue = `${'a'.repeat(119)} ${'b'.repeat(50)}`
+
+    expect(
+      parseTransactionUrlState(new URLSearchParams({ q: `  ${longValue}  ` }))
+        .search
+    ).toBe('a'.repeat(119))
+    expect(
+      parseTransactionUrlState(new URLSearchParams({ q: '   ' })).search
+    ).toBe('')
+  })
+
+  it('grava q já limitado e remove o parâmetro quando a busca fica em branco', () => {
+    const state = parseTransactionUrlState(new URLSearchParams('q=mercado'))
+
+    expect(
+      buildTransactionSearchParams(state, { search: 'x'.repeat(130) }).get('q')
+    ).toBe('x'.repeat(120))
+    expect(
+      buildTransactionSearchParams(state, { search: '  ' }).has('q')
+    ).toBe(false)
+  })
+})

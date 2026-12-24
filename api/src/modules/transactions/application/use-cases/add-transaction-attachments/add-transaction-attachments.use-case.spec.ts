@@ -35,7 +35,7 @@ describe('AddTransactionAttachmentsUseCase', () => {
       id: transactionId,
       userId,
       type,
-      supportsAttachments: () => Transaction.supportsAttachmentsForType(type),
+      supportsAttachments: () => type === TransactionType.INCOME || type === TransactionType.EXPENSE,
     }) as unknown as Transaction;
 
   let useCase: AddTransactionAttachmentsUseCase;

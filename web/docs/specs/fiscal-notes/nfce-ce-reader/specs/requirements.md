@@ -239,9 +239,9 @@ Permitir que o usuário da **Danfy Finance** leia uma **Nota Fiscal de Consumido
 
 ### 4.6 Invariantes nos Fluxos Existentes de `transactions`
 
-- **REQ-17 (Bloqueio de mudança de tipo com nota ativa):**
-  WHEN o usuário abrir `TransactionFormSheet` (modo `edit`) ou `TransactionConfirmSheet` para uma transação com `hasFiscalNote === true`
-  THE SYSTEM SHALL desabilitar a alteração do campo `type` para qualquer valor diferente de `EXPENSE` e exibir orientação visível (*"Esta despesa possui uma NFC-e vinculada. Desvincule a nota antes de alterar o tipo."*).
+- **REQ-17 (Tipo imutável, com ou sem nota):**
+  WHEN o usuário abrir `TransactionFormSheet` (modo `edit`) ou `TransactionConfirmSheet` para qualquer transação, inclusive com `hasFiscalNote === true`
+  THE SYSTEM SHALL exibir o tipo apenas como informação fixa e nunca enviá-lo em `PATCH /transactions/:id` ou `PATCH /transactions/:id/confirm`, pois o `type` não muda após a criação (2026-12-24).
 
 - **REQ-18 (Aviso de exclusão sincronizada):**
   WHEN o usuário abrir `TransactionDeleteDialog` para uma transação com `hasFiscalNote === true`
@@ -321,6 +321,6 @@ Permitir que o usuário da **Danfy Finance** leia uma **Nota Fiscal de Consumido
 4. **Duplicata:** preview com `alreadyImported: true` ou `409 FISCAL_NOTE_ALREADY_IMPORTED` bloqueia reenvio e permite abrir o `TransactionDetailsSheet` de `existingTransactionId` via `GET /transactions/:id`.
 5. **Link com divergência:** exibe alerta comparativo quando valor ou data divergem, confirma via `POST /transactions/:id/fiscal-note` sem alterar a transação.
 6. **Lista de compras e Desvínculo:** `TransactionDetailsSheet` carrega nota sob demanda apenas quando `hasFiscalNote === true`, abre `FiscalNoteDetailsSheet` com busca funcional nos itens, copia chave formatada e desvincula com `AlertDialog` + `DELETE /transactions/:id/fiscal-note`.
-7. **Invariantes:** `TransactionFormSheet` bloqueia troca de `type` quando `hasFiscalNote === true`; `TransactionDeleteDialog` exibe aviso de remoção sincronizada.
+7. **Invariantes:** o `type` é imutável (`TransactionFormSheet` e `TransactionConfirmSheet` o exibem como informação fixa); `TransactionDeleteDialog` exibe aviso de remoção sincronizada.
 8. **Listagem `/fiscal-notes` e detalhe direto:** parsing/serialização segura da URL (todo o histórico por padrão, ranges inválidos descartados), busca com debounce, drawer de filtros com presets e validação, chips removíveis, paginação `10/20/50`, detalhe lazy via `GET /fiscal-notes/:id`, ação inline **Ler NFC-e**, deep-link `/transactions?openTransaction=<id>`, desvínculo direto e contexto de erro `'fiscal-notes.list'`.
 9. **Qualidade:** `npm run lint`, `npm test` e `npm run build` passam com 0 erros e 0 warnings, e `src/features/fiscal-notes/` mantém zero imports de outras features.

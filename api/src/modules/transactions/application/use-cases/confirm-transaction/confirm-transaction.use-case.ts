@@ -11,12 +11,6 @@ import {
   ConfirmTransactionUseCaseInput,
   ConfirmTransactionUseCaseOutput,
 } from '@/modules/transactions/application/use-cases/confirm-transaction/confirm-transaction.dto';
-import { Transaction } from '@/modules/transactions/domain/entities/transaction.entity';
-import {
-  TransactionTypeDoesNotSupportAttachmentsError,
-  TransactionTypeDoesNotSupportFiscalNoteError,
-} from '@/modules/transactions/domain/errors';
-import { ITransactionAttachmentRepository } from '@/modules/transactions/domain/repositories/transaction-attachment.repository.interface';
 import { ITransactionRepository } from '@/modules/transactions/domain/repositories/transaction.repository.interface';
 import { Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
@@ -28,7 +22,6 @@ export class ConfirmTransactionUseCase {
     @InjectDataSource()
     private readonly dataSource: DataSource,
     private readonly transactionRepository: ITransactionRepository,
-    private readonly attachmentRepository: ITransactionAttachmentRepository,
     private readonly accountBalanceLockPort: AccountBalanceLockPort,
     private readonly transactionReferenceValidator: TransactionReferenceValidator,
     private readonly fiscalNoteLifecyclePort: FiscalNoteTransactionLifecyclePort,
@@ -59,26 +52,11 @@ export class ConfirmTransactionUseCase {
         options,
       );
 
-      if (patch.type !== undefined && !Transaction.supportsFiscalNoteForType(patch.type) && hasActiveFiscalNote) {
-        throw new TransactionTypeDoesNotSupportFiscalNoteError();
-      }
-
-      if (patch.type !== undefined && !Transaction.supportsAttachmentsForType(patch.type)) {
-        await this.attachmentRepository.deleteInactiveByTransactionId(input.transactionId, options);
-        const activeAttachmentsCount = await this.attachmentRepository.countActiveByTransactionId(
-          input.transactionId,
-          options,
-        );
-
-        if (activeAttachmentsCount > 0) {
-          throw new TransactionTypeDoesNotSupportAttachmentsError();
-        }
-      }
-
-      const nextType = patch.type ?? transaction.type;
       const nextAccountId = patch.accountId ?? transaction.accountId;
       const nextDestinationAccountId =
-        nextType === TransactionType.TRANSFER ? (patch.destinationAccountId ?? transaction.destinationAccountId) : null;
+        transaction.type === TransactionType.TRANSFER
+          ? (patch.destinationAccountId ?? transaction.destinationAccountId)
+          : null;
 
       const accountIdsToLock = [
         transaction.accountId,
@@ -101,7 +79,7 @@ export class ConfirmTransactionUseCase {
           accountId: nextAccountId,
           destinationAccountId: nextDestinationAccountId,
           categoryId: patch.categoryId ?? transaction.categoryId,
-          type: nextType,
+          type: transaction.type,
         },
         options,
       );
@@ -113,7 +91,7 @@ export class ConfirmTransactionUseCase {
         categoryId: references.category.id,
       });
 
-      // Confirmar não altera o volume; o patch opcional (valor, conta, tipo) pode alterar.
+      // Confirmar não altera o volume; o patch opcional (valor, conta) pode alterar.
       await this.accountVolumeLimitService.assertWithinLimit(
         { userId: input.userId, next: transaction, previous: previousVolume },
         options,

@@ -1,4 +1,4 @@
-import { TRANSACTION_LIST_MAX_PAGE } from '@/common/models/constants';
+import { TRANSACTION_LIST_MAX_PAGE, TRANSACTION_LIST_SEARCH_MAX_LENGTH } from '@/common/models/constants';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 import { ListTransactionsQueryDto } from './list-transactions.query.dto';
@@ -57,6 +57,52 @@ describe('ListTransactionsQueryDto', () => {
       expect(atLimit.errors).toHaveLength(0);
       expect(aboveLimit.errors.some(error => error.property === 'page')).toBe(true);
       expect(huge.errors.some(error => error.property === 'page')).toBe(true);
+    });
+  });
+
+  describe('search', () => {
+    it('keeps search undefined when omitted', async () => {
+      const { dto, errors } = await transformAndValidate({});
+
+      expect(errors).toHaveLength(0);
+      expect(dto.search).toBeUndefined();
+    });
+
+    it('trims surrounding whitespace', async () => {
+      const { dto, errors } = await transformAndValidate({ search: '  mercado livre  ' });
+
+      expect(errors).toHaveLength(0);
+      expect(dto.search).toBe('mercado livre');
+    });
+
+    it.each(['', '   ', '\t\n'])('treats blank search %j as absent', async blank => {
+      const { dto, errors } = await transformAndValidate({ search: blank });
+
+      expect(errors).toHaveLength(0);
+      expect(dto.search).toBeUndefined();
+    });
+
+    it('accepts search with exactly the maximum length and rejects one more character', async () => {
+      const atLimit = await transformAndValidate({ search: 'a'.repeat(TRANSACTION_LIST_SEARCH_MAX_LENGTH) });
+      const aboveLimit = await transformAndValidate({ search: 'a'.repeat(TRANSACTION_LIST_SEARCH_MAX_LENGTH + 1) });
+
+      expect(atLimit.errors).toHaveLength(0);
+      expect(aboveLimit.errors.some(error => error.property === 'search')).toBe(true);
+    });
+
+    it('measures the maximum length after trimming', async () => {
+      const { dto, errors } = await transformAndValidate({
+        search: `  ${'a'.repeat(TRANSACTION_LIST_SEARCH_MAX_LENGTH)}  `,
+      });
+
+      expect(errors).toHaveLength(0);
+      expect(dto.search).toHaveLength(TRANSACTION_LIST_SEARCH_MAX_LENGTH);
+    });
+
+    it('rejects repeated search values (array)', async () => {
+      const { errors } = await transformAndValidate({ search: ['a', 'b'] });
+
+      expect(errors.some(error => error.property === 'search')).toBe(true);
     });
   });
 });

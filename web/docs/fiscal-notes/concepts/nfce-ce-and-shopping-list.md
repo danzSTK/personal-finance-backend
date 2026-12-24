@@ -2,7 +2,7 @@
 area: fiscal-notes
 type: concept
 status: current
-last_reviewed: 2026-12-01
+last_reviewed: 2026-12-24
 related:
   - ../README.md
   - ../flows/import-link-and-unlink.md
@@ -75,6 +75,6 @@ Regras estruturais verificadas na chave de 44 dígitos antes de chamar a API:
 
 ## Relação com Outros Módulos
 
-- **`transactions`:** somente transações `EXPENSE` podem exibir ou receber NFC-e (`hasFiscalNote?: boolean`). Enquanto `hasFiscalNote === true`, a edição/confirmação da transação bloqueia alteração de `type` para fora de `EXPENSE`, e a exclusão da transação remove também a nota no backend. A partir de `/fiscal-notes`, o salto para a despesa vinculada ocorre por deep-link `/transactions?openTransaction=<id>`.
+- **`transactions`:** somente transações `EXPENSE` podem exibir ou receber NFC-e (`hasFiscalNote?: boolean`). O `type` de uma transação é imutável após a criação (com ou sem nota; edição e confirmação exibem o tipo como informação fixa), e a exclusão da transação remove também a nota no backend. A partir de `/fiscal-notes`, o salto para a despesa vinculada ocorre por deep-link `/transactions?openTransaction=<id>`.
 - **`app` (`FiscalNotesRoutePage`):** compõe `/fiscal-notes` conectando `FiscalNotesPage` e `FiscalNoteReaderSheet` sem acoplar `fiscal-notes` a `auth`, `accounts`, `categories` ou `transactions`.
 - **`shared`:** erros mapeados em `src/shared/errors/`, formatação temporal em `src/shared/utils/dateOnly.ts` e monetária em `src/shared/utils/formatters.ts`.

@@ -70,6 +70,8 @@ Este documento registra as escolhas técnicas, alternativas avaliadas e impactos
 
 ## DEC-08 — Bloqueio de Mudança de `type` de Transação com Nota Fiscal Ativa
 
+> Superada em 2026-12-24 pela DEC-012 de `transactions/core`: o `type` virou imutável e update/confirm não aceitam mais o campo.
+
 - **Decisão:** Em `UpdateTransactionUseCase` e `ConfirmTransactionUseCase`, caso o patch tente alterar `type` de uma transação para algo diferente de `EXPENSE` enquanto houver `FiscalNote` ativa vinculada, bloquear com `409 TRANSACTION_TYPE_DOES_NOT_SUPPORT_FISCAL_NOTE` (mesmo padrão já aplicado a anexos em `TransactionTypeDoesNotSupportAttachmentsError`).
 - **Alternativas consideradas:**
   - Permitir mudança de tipo deixando uma `INCOME`/`TRANSFER` com `FiscalNote` ativa: rejeitada por violar a invariante de domínio de que apenas despesas possuem nota fiscal.

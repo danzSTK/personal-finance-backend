@@ -120,6 +120,34 @@ describe('Transaction', () => {
     ).toThrow(InvalidTransactionError);
   });
 
+  it('keeps the type and the type-specific fields on applyPatch and confirm', () => {
+    const transfer = createTransaction({
+      type: TransactionType.TRANSFER,
+      status: TransactionStatus.PENDING,
+      effectiveAt: null,
+      destinationAccountId,
+    });
+
+    transfer.applyPatch({ amountCents: 700 });
+    expect(transfer.type).toBe(TransactionType.TRANSFER);
+    expect(transfer.destinationAccountId).toBe(destinationAccountId);
+
+    transfer.confirm({ description: 'Mensalidade' });
+    expect(transfer.type).toBe(TransactionType.TRANSFER);
+    expect(transfer.destinationAccountId).toBe(destinationAccountId);
+    expect(transfer.direction).toBeNull();
+
+    const adjustment = createTransaction({
+      type: TransactionType.ADJUSTMENT,
+      direction: TransactionDirection.INCREASE,
+      description: 'Ajuste',
+    });
+
+    adjustment.applyPatch({ direction: TransactionDirection.DECREASE });
+    expect(adjustment.type).toBe(TransactionType.ADJUSTMENT);
+    expect(adjustment.direction).toBe(TransactionDirection.DECREASE);
+  });
+
   it('requires direction and description for adjustments', () => {
     expect(() =>
       createTransaction({
@@ -191,10 +219,11 @@ describe('Transaction', () => {
     expect(income.supportsFiscalNote()).toBe(false);
     expect(transfer.supportsFiscalNote()).toBe(false);
     expect(adjustment.supportsFiscalNote()).toBe(false);
-    expect(Transaction.supportsFiscalNoteForType(TransactionType.EXPENSE)).toBe(true);
-    expect(Transaction.supportsFiscalNoteForType(TransactionType.INCOME)).toBe(false);
-    expect(Transaction.supportsFiscalNoteForType(TransactionType.TRANSFER)).toBe(false);
-    expect(Transaction.supportsFiscalNoteForType(TransactionType.ADJUSTMENT)).toBe(false);
+
+    expect(expense.supportsAttachments()).toBe(true);
+    expect(income.supportsAttachments()).toBe(true);
+    expect(transfer.supportsAttachments()).toBe(false);
+    expect(adjustment.supportsAttachments()).toBe(false);
 
     const now = new Date('2026-06-23T12:00:00.000Z');
     const reconstituted = Transaction.reconstitute(

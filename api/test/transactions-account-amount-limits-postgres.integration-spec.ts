@@ -28,8 +28,6 @@ import { ConfirmTransactionUseCase } from '@/modules/transactions/application/us
 import { CreateBalanceAdjustmentUseCase } from '@/modules/transactions/application/use-cases/create-balance-adjustment/create-balance-adjustment.use-case';
 import { CreateTransactionUseCase } from '@/modules/transactions/application/use-cases/create-transaction/create-transaction.use-case';
 import { UpdateTransactionUseCase } from '@/modules/transactions/application/use-cases/update-transaction/update-transaction.use-case';
-import { TransactionAttachmentOrmEntity } from '@/modules/transactions/infrastructure/persistence/transaction-attachment-orm.entity';
-import { TransactionAttachmentRepository } from '@/modules/transactions/infrastructure/persistence/transaction-attachment.repository';
 import { TransactionOrmEntity } from '@/modules/transactions/infrastructure/persistence/transaction-orm.entity';
 import { TransactionRepository } from '@/modules/transactions/infrastructure/persistence/transaction.repository';
 import { AggregateAmountOutOfRangeError } from '@/shared/application';
@@ -85,9 +83,6 @@ describe('Transactions account amount limits PostgreSQL 16 integration', () => {
     const accountRepository = new AccountRepository(dataSource.getRepository(AccountOrmEntity));
     const categoryRepository = new CategoryRepository(dataSource.getRepository(CategoryOrmEntity));
     transactionRepository = new TransactionRepository(dataSource.getRepository(TransactionOrmEntity));
-    const attachmentRepository = new TransactionAttachmentRepository(
-      dataSource.getRepository(TransactionAttachmentOrmEntity),
-    );
     accountBalanceRepository = new AccountBalanceRepository(dataSource);
     budgetOverviewQueryRepository = new BudgetOverviewQueryRepository(dataSource);
     budgetRepository = new BudgetRepository(dataSource.getRepository(BudgetOrmEntity));
@@ -110,7 +105,6 @@ describe('Transactions account amount limits PostgreSQL 16 integration', () => {
     updateTransactionUseCase = new UpdateTransactionUseCase(
       dataSource,
       transactionRepository,
-      attachmentRepository,
       accountBalanceLockAdapter,
       referenceValidator,
       fiscalNoteLifecyclePort,
@@ -119,7 +113,6 @@ describe('Transactions account amount limits PostgreSQL 16 integration', () => {
     confirmTransactionUseCase = new ConfirmTransactionUseCase(
       dataSource,
       transactionRepository,
-      attachmentRepository,
       accountBalanceLockAdapter,
       referenceValidator,
       fiscalNoteLifecyclePort,

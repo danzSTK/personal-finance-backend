@@ -1,5 +1,6 @@
 import { CategoryType } from '@/common/models/enums';
 import { IRepositoryOptions } from '@/common/models/interfaces/repository-options.interface';
+import { toContainsLikePattern } from '@/common/utils/like-pattern.util';
 import { Category } from '@/modules/categories/domain/entities/category.entity';
 import {
   CategoryTreeItem,
@@ -15,10 +16,6 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, SelectQueryBuilder } from 'typeorm';
 
 const TECHNICAL_CATEGORY_TYPES = [CategoryType.TRANSFER, CategoryType.ADJUSTMENT] as const;
-
-function escapeLikePattern(value: string): string {
-  return value.replace(/[!%_]/g, match => `!${match}`);
-}
 
 function matchesManagementSearch(category: Category, searchLower: string, normalizedSearch: string | null): boolean {
   if (category.displayName.toLowerCase().includes(searchLower)) {
@@ -159,14 +156,14 @@ export class CategoryRepository implements ICategoryRepository {
     }
 
     if (input.search) {
-      const escapedSearch = `%${escapeLikePattern(input.search)}%`;
-      const escapedNormalizedSearch = input.normalizedSearch ? `%${escapeLikePattern(input.normalizedSearch)}%` : null;
+      const escapedSearch = toContainsLikePattern(input.search);
+      const escapedNormalizedSearch = input.normalizedSearch ? toContainsLikePattern(input.normalizedSearch) : null;
       const rootSearchCondition = escapedNormalizedSearch
-        ? `(root.display_name ILIKE :search ESCAPE '!' OR root.name LIKE :normalizedSearch ESCAPE '!')`
-        : `root.display_name ILIKE :search ESCAPE '!'`;
+        ? `(root.display_name ILIKE :search ESCAPE '\\' OR root.name LIKE :normalizedSearch ESCAPE '\\')`
+        : `root.display_name ILIKE :search ESCAPE '\\'`;
       const childSearchCondition = escapedNormalizedSearch
-        ? `(child.display_name ILIKE :search ESCAPE '!' OR child.name LIKE :normalizedSearch ESCAPE '!')`
-        : `child.display_name ILIKE :search ESCAPE '!'`;
+        ? `(child.display_name ILIKE :search ESCAPE '\\' OR child.name LIKE :normalizedSearch ESCAPE '\\')`
+        : `child.display_name ILIKE :search ESCAPE '\\'`;
       const childArchivedClause = input.includeArchived ? '' : ' AND child.is_archived = false';
       const childExistsCondition = `EXISTS (SELECT 1 FROM categories child WHERE child.user_id = :userId AND child.parent_id = root.id AND child.is_system = false AND child.type NOT IN (:...technicalTypes)${childArchivedClause} AND ${childSearchCondition})`;
 

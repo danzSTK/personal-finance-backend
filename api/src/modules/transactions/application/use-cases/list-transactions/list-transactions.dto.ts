@@ -12,6 +12,7 @@ export interface ListTransactionsUseCaseInput {
   includeSubcategories?: boolean;
   dateFrom?: DateOnlyString;
   dateTo?: DateOnlyString;
+  search?: string;
   page?: number;
   limit?: number;
   sort?: TransactionListSort;

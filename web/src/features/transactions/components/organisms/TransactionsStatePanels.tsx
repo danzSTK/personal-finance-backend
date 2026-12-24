@@ -56,7 +56,7 @@ export function TransactionsEmptyState({
     ? 'Nenhuma transação encontrada'
     : getEmptyTitle(view)
   const description = hasFilters
-    ? 'Ajuste os filtros para ampliar a busca neste período.'
+    ? 'Ajuste a busca ou os filtros para ampliar o resultado neste período.'
     : getEmptyDescription(view)
   const option = getTransactionViewOption(view)
   const Icon = option.icon

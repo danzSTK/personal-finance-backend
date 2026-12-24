@@ -82,6 +82,7 @@ export interface ListTransactionsParams {
   accountId?: string
   categoryId?: string
   includeSubcategories?: boolean
+  search?: string
 }
 
 export interface CreateTransactionDto {
@@ -107,7 +108,6 @@ export interface UpdateTransactionDto {
   accountId?: string
   destinationAccountId?: string | null
   categoryId?: string
-  type?: TransactionType
   amountCents?: number
   date?: string
   description?: string | null

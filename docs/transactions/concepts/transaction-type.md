@@ -25,6 +25,14 @@ O objetivo do transaction type é responder:
 - isso é uma movimentação interna entre accounts?
 - isso é uma correção técnica de saldo?
 
+## Imutável Depois Da Criação
+
+O type é definido na criação e nunca muda. `PATCH /transactions/:id` e `PATCH /transactions/:id/confirm` não aceitam `type` (`400 VALIDATION_ERROR`).
+
+Motivo: a category pertence a um type; trocar o type deixava a transaction com category incompatível, e anexos, nota fiscal e destino de transferência dependem do type.
+
+Quem escolheu o type errado exclui a transaction e cria outra. `TRANSFER` não pode ser excluída: corrija com uma transferência reversa. Veja [Transactions can be deleted](../decisions/transactions-can-be-deleted.md).
+
 ## Tipos Planejados Para V0
 
 ### `INCOME`

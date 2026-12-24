@@ -63,6 +63,7 @@ import {
   TRANSACTION_PAGE_SIZE_OPTIONS,
   TRANSACTION_QUERY_KEYS,
   TRANSACTION_SEARCH_DEBOUNCE_MS,
+  TRANSACTION_SEARCH_MAX_LENGTH,
 } from '../../constants/transaction.constants'
 import type { Transaction } from '../../types/transaction.types'
 import { ATTACHMENT_MAX_FILES } from '../../types/transaction-attachment.types'
@@ -80,6 +81,7 @@ import {
   buildTransactionSearchParams,
   clearTransactionCreateParam,
   clearTransactionOpenParam,
+  normalizeSearch,
   parseTransactionCreateIntent,
   parseTransactionOpenId,
   parseTransactionUrlState,
@@ -157,6 +159,8 @@ export function TransactionsPage() {
   const searchInputRef = useRef<HTMLInputElement>(null)
   const isMountedRef = useRef(true)
   const inFlightOpenTransactionIdRef = useRef<string | null>(null)
+  const setSearchParamsRef = useRef(setSearchParams)
+  setSearchParamsRef.current = setSearchParams
 
   useEffect(() => {
     isMountedRef.current = true
@@ -253,9 +257,33 @@ export function TransactionsPage() {
     }
 
     inFlightOpenTransactionIdRef.current = openTransactionId
-    setSearchParams((prevParams) => clearTransactionOpenParam(prevParams), {
-      replace: true,
-    })
+
+    // O react-router não enfileira atualizações funcionais: toda mudança de URL
+    // do deep link (remover o parâmetro e, se preciso, trocar o mês) sai de uma
+    // única chamada, calculada a partir dos parâmetros mais recentes.
+    const consumeDeepLink = (transactionPeriod: YearMonth | null) =>
+      setSearchParamsRef.current(
+        (prevParams) => {
+          const cleanedParams = clearTransactionOpenParam(prevParams)
+          const latestState = parseTransactionUrlState(cleanedParams)
+
+          if (
+            !transactionPeriod ||
+            (latestState.period.year === transactionPeriod.year &&
+              latestState.period.month === transactionPeriod.month)
+          ) {
+            return cleanedParams
+          }
+
+          return buildTransactionSearchParams(latestState, {
+            period: transactionPeriod,
+            dateFrom: getMonthStartDateOnly(transactionPeriod),
+            dateTo: getMonthEndDateOnly(transactionPeriod),
+            page: TRANSACTION_DEFAULT_PAGE,
+          })
+        },
+        { replace: true }
+      )
 
     const loadDeepLinkedTransaction = async () => {
       try {
@@ -271,35 +299,14 @@ export function TransactionsPage() {
           return
         }
 
-        const transactionPeriod = parseYearMonthFromDateOnly(transaction.date)
-        if (transactionPeriod) {
-          setSearchParams(
-            (prevParams) => {
-              const latestState = parseTransactionUrlState(prevParams)
-              if (
-                latestState.period.year === transactionPeriod.year &&
-                latestState.period.month === transactionPeriod.month
-              ) {
-                return prevParams
-              }
-
-              return buildTransactionSearchParams(latestState, {
-                period: transactionPeriod,
-                dateFrom: getMonthStartDateOnly(transactionPeriod),
-                dateTo: getMonthEndDateOnly(transactionPeriod),
-                page: TRANSACTION_DEFAULT_PAGE,
-              })
-            },
-            { replace: true }
-          )
-        }
-
+        consumeDeepLink(parseYearMonthFromDateOnly(transaction.date))
         setDetailsSheetState({ transaction })
       } catch (fetchError) {
         if (
           isMountedRef.current &&
           inFlightOpenTransactionIdRef.current === openTransactionId
         ) {
+          consumeDeepLink(null)
           showApiErrorToast(fetchError, 'transactions.detail')
         }
       } finally {
@@ -310,14 +317,16 @@ export function TransactionsPage() {
     }
 
     void loadDeepLinkedTransaction()
-  }, [openTransactionId, queryClient, setSearchParams])
+  }, [openTransactionId, queryClient])
 
   useEffect(() => {
-    setSearchDraft(search)
+    setSearchDraft((current) =>
+      normalizeSearch(current) === search ? current : search
+    )
   }, [search])
 
   useEffect(() => {
-    if (searchDraft === search) {
+    if (normalizeSearch(searchDraft) === search) {
       return
     }
 
@@ -351,6 +360,7 @@ export function TransactionsPage() {
       type: viewToTransactionType(view),
       status: filters.status ?? undefined,
       accountId: filters.accountId ?? undefined,
+      search: search || undefined,
       categoryId:
         view === 'TRANSFER' || view === 'ADJUSTMENT'
           ? undefined
@@ -363,17 +373,18 @@ export function TransactionsPage() {
           ? undefined
           : false,
     }),
-    [filters, limit, page, view]
+    [filters, limit, page, search, view]
   )
 
   const {
     data: transactionsResponse,
     isLoading,
     isFetching,
+    isPlaceholderData,
     isError,
     error,
     refetch,
-  } = useTransactions(listParams)
+  } = useTransactions(listParams, { keepPreviousOnSearch: true })
   const { data: accounts = [] } = useAccounts()
   const {
     data: accountSummary,
@@ -442,18 +453,7 @@ export function TransactionsPage() {
       }
     })
   }, [activeExpenseCategories])
-  const transactions = useMemo(() => {
-    const data = transactionsResponse?.data ?? []
-    const normalizedSearch = search.trim().toLowerCase()
-
-    if (!normalizedSearch) {
-      return data
-    }
-
-    return data.filter((transaction) =>
-      (transaction.description ?? '').toLowerCase().includes(normalizedSearch)
-    )
-  }, [search, transactionsResponse?.data])
+  const transactions = transactionsResponse?.data ?? []
   const meta = transactionsResponse?.meta
   const totalPages = Math.max(meta?.totalPages ?? 1, 1)
   const isMutating = false
@@ -466,7 +466,7 @@ export function TransactionsPage() {
     filters.dateTo !== defaultFilters.dateTo
   const hasFilters =
     hasAdvancedFilters ||
-    search.trim() !== '' ||
+    search !== '' ||
     limit !== TRANSACTION_DEFAULT_LIMIT ||
     period.year !== currentPeriod.year ||
     period.month !== currentPeriod.month
@@ -596,6 +596,9 @@ export function TransactionsPage() {
 
   const showFiscalNoteAction = view === 'ALL' || view === 'EXPENSE'
 
+  const changeSearchDraft = (value: string) =>
+    setSearchDraft(value.slice(0, TRANSACTION_SEARCH_MAX_LENGTH))
+
   const clearSearch = () => {
     setSearchDraft('')
     updateUrlState({ search: '', page: TRANSACTION_DEFAULT_PAGE }, true)
@@ -681,7 +684,7 @@ export function TransactionsPage() {
                 closedLabel="Pesquisar transações"
                 activeLabel="Pesquisa ativa em transações"
                 onOpen={() => setIsSearchOpen(true)}
-                onChange={setSearchDraft}
+                onChange={changeSearchDraft}
                 onClear={clearSearch}
                 onBlur={() => setIsSearchOpen(false)}
                 className="hidden md:flex"
@@ -781,20 +784,22 @@ export function TransactionsPage() {
 
         {isLoading ? <TransactionsSkeleton /> : null}
 
-        {!isLoading && isError ? (
-          <TransactionsErrorState error={error} onRetry={() => void refetch()} />
-        ) : null}
+        {!isLoading ? (
+          <section
+            className="space-y-4"
+            aria-label="Lista de transações"
+            aria-busy={isPlaceholderData}
+          >
+            {!isError ? (
+              <TransactionsKpiGrid
+                response={transactionsResponse}
+                view={view}
+                currentBalanceCents={accountSummary?.currentCents}
+                isCurrentBalanceLoading={isAccountSummaryLoading}
+              />
+            ) : null}
 
-        {!isLoading && !isError ? (
-          <section className="space-y-4" aria-label="Lista de transações">
-            <TransactionsKpiGrid
-              response={transactionsResponse}
-              view={view}
-              currentBalanceCents={accountSummary?.currentCents}
-              isCurrentBalanceLoading={isAccountSummaryLoading}
-            />
-
-            {view === 'ALL' && isAccountSummaryError ? (
+            {!isError && view === 'ALL' && isAccountSummaryError ? (
               <ApiErrorAlert
                 error={resolveApiError(accountSummaryError, 'accounts.summary')}
                 onRetry={() => void refetchAccountSummary()}
@@ -806,13 +811,23 @@ export function TransactionsPage() {
               searchDraft={searchDraft}
               searchInputRef={searchInputRef}
               onOpenSearch={() => setIsSearchOpen(true)}
-              onSearchChange={setSearchDraft}
+              onSearchChange={changeSearchDraft}
               onClearSearch={clearSearch}
               onBlurSearch={() => setIsSearchOpen(false)}
             />
 
-            {transactions.length > 0 ? (
-              <div className="w-full min-w-0 max-w-full space-y-4">
+            {isError ? (
+              <TransactionsErrorState
+                error={error}
+                onRetry={() => void refetch()}
+              />
+            ) : transactions.length > 0 ? (
+              <div
+                className={cn(
+                  'w-full min-w-0 max-w-full space-y-4 transition-opacity',
+                  isPlaceholderData && 'opacity-60'
+                )}
+              >
                 <TransactionsTable
                   transactions={transactions}
                   accounts={accounts}
