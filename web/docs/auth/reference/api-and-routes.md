@@ -2,7 +2,7 @@
 area: auth
 type: reference
 status: current
-last_reviewed: 2026-12-16
+last_reviewed: 2026-12-24
 related:
   - ../README.md
   - ../concepts/session-and-cookie-model.md
@@ -122,7 +122,7 @@ Copy completa em [oauth-google](../flows/oauth-google.md); o aviso `session-ende
 - `VALIDATION_ERROR` (`400`) no sign-in: `details.fields` aplicado a `email`/`password`.
 - `EMAIL_VERIFICATION_REQUIRED` (`403`): prevenido na UI para contas pendentes em vínculo e troca de senha (ações ocultas).
 - `PAYLOAD_TOO_LARGE` (`413`), `UNSUPPORTED_MEDIA_TYPE` (`415`) e `BAD_REQUEST` (`400` antes do roteamento): copy genérica em `resolveApiError` ([api-error-handling](../../architecture/api-error-handling.md)).
-- `DATABASE_UNAVAILABLE` e `SERVICE_UNAVAILABLE` (`503`, ou status `503` de plataforma detectado por `isPlatformServiceUnavailableError`): em `GET /users/me` no boot (`AppRoutes`), em `handleEmailVerificationRequired`, em `POST /auth/refresh` ou em `GET /users/me` de `AuthCallbackPage`, **não** encerram a sessão nem redirecionam para `/sign-in` — preservam estado/URL e renderizam `ServiceUnavailableScreen` *in-place* com opção de tentar novamente (respeitando `Retry-After` quando presente); em telas já carregadas exibem `ApiErrorAlert` inline preservando dados ([api-error-handling](../../architecture/api-error-handling.md)).
+- Sem resposta da API, `429` ou `5xx`, como `503 DATABASE_UNAVAILABLE` (`isPlatformServiceUnavailableError`): em `GET /users/me` no boot (`AppRoutes`), em `handleEmailVerificationRequired`, em `POST /auth/refresh` ou em `GET /users/me` de `AuthCallbackPage`, **não** encerram a sessão nem redirecionam para `/sign-in` — preservam estado/URL e renderizam `ServiceUnavailableScreen` *in-place* com opção de tentar novamente (respeitando `Retry-After` quando presente); em telas já carregadas exibem `ApiErrorAlert` inline preservando dados ([api-error-handling](../../architecture/api-error-handling.md)).
 
 ### Verificação de E-mail
 - `EMAIL_VERIFICATION_REQUIRED`, `EMAIL_VERIFICATION_COOLDOWN_ACTIVE`, `EMAIL_VERIFICATION_DAILY_LIMIT_EXCEEDED`, `EMAIL_VERIFICATION_TOKEN_EXPIRED`, `EMAIL_VERIFICATION_TOKEN_INVALID`, `EMAIL_VERIFICATION_USER_BLOCKED`, `EMAIL_VERIFICATION_STATE_UNAVAILABLE`.

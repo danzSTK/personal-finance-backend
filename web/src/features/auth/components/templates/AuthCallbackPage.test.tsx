@@ -6,6 +6,7 @@ import { API_ERROR_CODES } from '@/shared/errors'
 import { api } from '../../api/auth.api'
 import { useAuthStore } from '../../stores/auth.store'
 import { useSignInNoticeStore } from '../../stores/signInNotice.store'
+import { saveGoogleSignInDestination } from '../../utils/postAuthDestination'
 import type { User } from '../../types'
 import { AuthCallbackPage } from './AuthCallbackPage'
 
@@ -29,7 +30,18 @@ const ACTIVE_USER: User = {
 const SignInProbe = () => {
   const location = useLocation()
 
-  return <p>sign-in:{location.pathname}</p>
+  return (
+    <>
+      <p>sign-in:{location.pathname}</p>
+      <output data-testid="from">{JSON.stringify(location.state)}</output>
+    </>
+  )
+}
+
+const BudgetsProbe = () => {
+  const location = useLocation()
+
+  return <p>budgets:{location.pathname + location.search}</p>
 }
 
 const DashboardProbe = () => {
@@ -46,13 +58,42 @@ const renderCallback = (search: string) =>
           <Route path="/auth/callback" element={<AuthCallbackPage />} />
           <Route path="/sign-in" element={<SignInProbe />} />
           <Route path="/dashboard" element={<DashboardProbe />} />
+          <Route path="/budgets" element={<BudgetsProbe />} />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>
   )
 
+describe('AuthCallbackPage — destino depois do login com Google', () => {
+  beforeEach(() => {
+    vi.mocked(api.get).mockReset()
+    useAuthStore.getState().clearAuth()
+    saveGoogleSignInDestination('/budgets?month=2026-11')
+  })
+
+  it('volta para a página que a pessoa pediu', async () => {
+    vi.mocked(api.get).mockResolvedValue({ data: ACTIVE_USER })
+
+    const view = renderCallback('')
+
+    expect(
+      await view.findByText('budgets:/budgets?month=2026-11')
+    ).toBeInTheDocument()
+  })
+
+  it('devolve o destino ao login quando o Google recusa', async () => {
+    const view = renderCallback('?error=account_link_required')
+
+    const state = (await view.findByTestId('from')).textContent ?? ''
+    expect(JSON.parse(state)).toEqual({
+      from: { pathname: '/budgets', search: '?month=2026-11' },
+    })
+  })
+})
+
 describe('AuthCallbackPage — erros do OAuth Google', () => {
   beforeEach(() => {
+    sessionStorage.clear()
     vi.mocked(api.get).mockReset()
     useSignInNoticeStore.setState({ notice: null })
     useAuthStore.getState().clearAuth()

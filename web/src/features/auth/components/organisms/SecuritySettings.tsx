@@ -26,8 +26,8 @@ import {
   AUTH_QUERY_KEYS,
   AUTH_ROUTES,
   AUTH_WINDOW_MESSAGES,
-  GOOGLE_LINK_ERROR_MESSAGES,
 } from '../../constants/auth.constants'
+import { resolveGoogleLinkError } from '../../utils/googleLinkError'
 import { isPendingEmailVerification } from '../../utils/emailVerification'
 import type { AuthProvider } from '../../types'
 
@@ -369,19 +369,3 @@ const isGoogleLinkMessage = (value: unknown): value is GoogleLinkMessage => {
   return true
 }
 
-const isGoogleLinkErrorCode = (
-  value: string
-): value is keyof typeof GOOGLE_LINK_ERROR_MESSAGES =>
-  value in GOOGLE_LINK_ERROR_MESSAGES
-
-const resolveGoogleLinkError = (errorCode: string | undefined): string => {
-  if (!errorCode) {
-    return 'Não foi possível concluir o vínculo da conta Google.'
-  }
-
-  if (isGoogleLinkErrorCode(errorCode)) {
-    return GOOGLE_LINK_ERROR_MESSAGES[errorCode]
-  }
-
-  return 'Não foi possível concluir o vínculo da conta Google.'
-}

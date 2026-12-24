@@ -2,7 +2,7 @@
 area: architecture
 type: reference
 status: current
-last_reviewed: 2026-12-22
+last_reviewed: 2026-12-24
 related:
   - ../README.md
   - ./module-boundaries.md
@@ -91,11 +91,12 @@ resolve para a copy de falha de carregamento do próprio contexto, e não para
 "Corrija os campos destacados" (sem campos a destacar). Contextos de formulário
 mantêm a copy de campos.
 
-## Indisponibilidade temporária da plataforma (503)
+## Indisponibilidade temporária da plataforma (sem resposta, 429 ou 5xx)
 
 - **Classificação de plataforma vs. subsistemas (`isPlatformServiceUnavailableError`):**
-  identifica `DATABASE_UNAVAILABLE`, `SERVICE_UNAVAILABLE` ou HTTP `503` sem
-  código específico de subsistema. Códigos `503` isolados de subsistemas
+  identifica toda falha que não diz nada sobre a sessão: sem resposta da API (fora do
+  ar, deploy, internet do usuário), `429` ou `5xx` sem código específico de
+  subsistema. Códigos `503` isolados de subsistemas
   (`SEFAZ_TEMPORARILY_UNAVAILABLE`, `AVATAR_UPLOAD_FAILED`,
   `EMAIL_VERIFICATION_STATE_UNAVAILABLE`, `PASSWORD_CHANGE_STATE_UNAVAILABLE`)
   mantêm suas copies próprias e **não** acionam a tela dedicada de

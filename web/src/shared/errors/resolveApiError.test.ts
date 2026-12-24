@@ -155,19 +155,34 @@ describe('resolveApiError em transactions.balance-adjustment', () => {
   })
 
   it.each([
-    { code: API_ERROR_CODES.transactionAccountUnavailable, status: 409, expectedRecovery: 'correct-fields' },
-    { code: API_ERROR_CODES.invalidTransaction, status: 400, expectedRecovery: 'correct-fields' },
-    { code: API_ERROR_CODES.validation, status: 400, expectedRecovery: 'correct-fields' },
-  ])('resolve %s no contexto de reajuste', ({ code, status, expectedRecovery }) => {
-    const error = resolveApiError(
-      makeApiError(code, status),
-      'transactions.balance-adjustment'
-    )
+    {
+      code: API_ERROR_CODES.transactionAccountUnavailable,
+      status: 409,
+      expectedRecovery: 'correct-fields',
+    },
+    {
+      code: API_ERROR_CODES.invalidTransaction,
+      status: 400,
+      expectedRecovery: 'correct-fields',
+    },
+    {
+      code: API_ERROR_CODES.validation,
+      status: 400,
+      expectedRecovery: 'correct-fields',
+    },
+  ])(
+    'resolve %s no contexto de reajuste',
+    ({ code, status, expectedRecovery }) => {
+      const error = resolveApiError(
+        makeApiError(code, status),
+        'transactions.balance-adjustment'
+      )
 
-    expect(error.code).toBe(code)
-    expect(error.recovery).toBe(expectedRecovery)
-    expect(error.title).not.toContain('técnica')
-  })
+      expect(error.code).toBe(code)
+      expect(error.recovery).toBe(expectedRecovery)
+      expect(error.title).not.toContain('técnica')
+    }
+  )
 
   it('resolve erro de rede, 500 e fallback de contexto em transactions.balance-adjustment', () => {
     const network = resolveApiError(
@@ -269,19 +284,22 @@ describe('resolveApiError em fiscal-notes', () => {
       status: 504,
       expectedRecovery: 'retry',
     },
-  ])('resolve %s com copy segura e recovery esperado', ({ code, status, expectedRecovery }) => {
-    const error = resolveApiError(
-      makeApiError(code, status),
-      'fiscal-notes.preview'
-    )
+  ])(
+    'resolve %s com copy segura e recovery esperado',
+    ({ code, status, expectedRecovery }) => {
+      const error = resolveApiError(
+        makeApiError(code, status),
+        'fiscal-notes.preview'
+      )
 
-    expect(error.code).toBe(code)
-    expect(error.statusCode).toBe(status)
-    expect(error.recovery).toBe(expectedRecovery)
-    expect(error.title.length).toBeGreaterThan(0)
-    expect(error.description).not.toContain('técnica')
-    expect(error.description).not.toContain('/transactions/')
-  })
+      expect(error.code).toBe(code)
+      expect(error.statusCode).toBe(status)
+      expect(error.recovery).toBe(expectedRecovery)
+      expect(error.title.length).toBeGreaterThan(0)
+      expect(error.description).not.toContain('técnica')
+      expect(error.description).not.toContain('/transactions/')
+    }
+  )
 
   it('inclui retryAfterSeconds na descrição de FISCAL_NOTE_RATE_LIMIT_EXCEEDED e SEFAZ_TEMPORARILY_UNAVAILABLE', () => {
     const rateLimited = resolveApiError(
@@ -344,11 +362,17 @@ describe('resolveApiError em fiscal-notes', () => {
 
   it('contextualiza TRANSACTION_TYPE_DOES_NOT_SUPPORT_FISCAL_NOTE para edição e confirmação', () => {
     const linkError = resolveApiError(
-      makeApiError(API_ERROR_CODES.transactionTypeDoesNotSupportFiscalNote, 409),
+      makeApiError(
+        API_ERROR_CODES.transactionTypeDoesNotSupportFiscalNote,
+        409
+      ),
       'fiscal-notes.link'
     )
     const updateError = resolveApiError(
-      makeApiError(API_ERROR_CODES.transactionTypeDoesNotSupportFiscalNote, 409),
+      makeApiError(
+        API_ERROR_CODES.transactionTypeDoesNotSupportFiscalNote,
+        409
+      ),
       'transactions.update'
     )
 
@@ -1042,7 +1066,8 @@ describe('resolveApiError em erros globais de plataforma e sessão', () => {
           data: {
             statusCode: 503,
             code: API_ERROR_CODES.databaseUnavailable,
-            message: 'Service temporarily unavailable. PostgreSQL connection refused.',
+            message:
+              'Service temporarily unavailable. PostgreSQL connection refused.',
             path: '/budgets',
             timestamp: '2026-12-16T12:00:00.000Z',
             details: null,
@@ -1155,20 +1180,22 @@ describe('resolveApiError em erros globais de plataforma e sessão', () => {
 
     expect(
       isPlatformServiceUnavailableError(
-        makeApiError(API_ERROR_CODES.internalServer, 500)
-      )
-    ).toBe(false)
-    expect(
-      isPlatformServiceUnavailableError(
         makeApiError(API_ERROR_CODES.unauthorized, 401)
       )
     ).toBe(false)
-    expect(
-      isPlatformServiceUnavailableError({
-        isAxiosError: true,
-        message: 'Network Error',
-      })
-    ).toBe(false)
+    expect(isPlatformServiceUnavailableError(new Error('bug'))).toBe(false)
+  })
+
+  it.each([
+    ['sem resposta da API', { isAxiosError: true, message: 'Network Error' }],
+    ['500', makeApiError(API_ERROR_CODES.internalServer, 500)],
+    [
+      '502 do proxy, sem corpo da API',
+      { isAxiosError: true, response: { status: 502, data: '<html></html>' } },
+    ],
+    ['429', { isAxiosError: true, response: { status: 429, data: null } }],
+  ])('trata %s como indisponibilidade, não como fim de sessão', (_, error) => {
+    expect(isPlatformServiceUnavailableError(error)).toBe(true)
   })
 })
 
@@ -1205,7 +1232,11 @@ describe('resolveApiError em limites monetários (422)', () => {
     }
   )
 
-  it.each(['accounts.summary', 'transactions.list', 'budgets.overview'] as const)(
+  it.each([
+    'accounts.summary',
+    'transactions.list',
+    'budgets.overview',
+  ] as const)(
     'resolve 422 AGGREGATE_AMOUNT_OUT_OF_RANGE no contexto %s com recovery none sem vazar mensagem bruta',
     (context) => {
       expect(

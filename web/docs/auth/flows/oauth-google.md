@@ -2,7 +2,7 @@
 area: auth
 type: flow
 status: current
-last_reviewed: 2026-12-16
+last_reviewed: 2026-12-24
 related:
   - ../README.md
   - ../decisions/callback-without-token-query.md
@@ -25,11 +25,16 @@ related:
 4. `AuthCallbackPage` carrega `/users/me`, preenche auth/cache e navega conforme
    status de verificação.
 
+A página pedida antes do login atravessa o redirecionamento no `sessionStorage`
+(`auth:google-sign-in-destination`): `SocialButton` a grava no clique, ou apaga a de
+uma tentativa anterior, e `AuthCallbackPage` a usa no sucesso ou a devolve a
+`/sign-in` na recusa.
+
 O estado visual “Finalizando login” permanece durante a sincronização. Se
 `GET /users/me` falhar após um callback sem `error`:
 
-- Em indisponibilidade temporária da plataforma (`503 DATABASE_UNAVAILABLE` ou
-  outro `503` detectado por `isPlatformServiceUnavailableError`),
+- Em indisponibilidade temporária da plataforma (sem resposta, `429` ou `5xx`,
+  detectados por `isPlatformServiceUnavailableError`),
   `AuthCallbackPage` **não** encerra a sessão, **não** exibe toast genérico e
   **não** redireciona para `/sign-in`: preserva a URL `/auth/callback` e
   renderiza `ServiceUnavailableScreen` *in-place* com opção de tentar novamente
@@ -82,7 +87,7 @@ pelo botão da própria página de sign-in (a URL do callback não é reutilizad
 | --- | --- | --- | --- | --- | --- |
 | `GET /auth/google` | Público | redirect 302 | inicia OAuth | falha: voltar ao sign-in | `../docs/integrations/auth/oauth-google.md` |
 | `GET /auth/google/callback` | Público/state | cookies + redirect sem token; recusa: `302` para `/auth/callback?error=` sem `Set-Cookie` | cria sessão (ou aviso de sign-in) | `account_link_required`, `google_email_not_verified`, `google_oauth_failed`: aviso inline no sign-in | mesma fonte |
-| `GET /users/me` | cookies HttpOnly | perfil/status | Zustand + query `user` | `503` de plataforma (`DATABASE_UNAVAILABLE` etc.): `ServiceUnavailableScreen` *in-place* com retry respeitando `Retry-After` (sem redirect); demais falhas: toast + `/sign-in` | `../docs/integrations/auth/get-me.md` |
+| `GET /users/me` | cookies HttpOnly | perfil/status | Zustand + query `user` | sem resposta, `429` ou `5xx`: `ServiceUnavailableScreen` *in-place* com retry respeitando `Retry-After` (sem redirect); demais falhas: toast + `/sign-in` | `../docs/integrations/auth/get-me.md` |
 
 ## Desenvolvimento local (proxy do Vite)
 

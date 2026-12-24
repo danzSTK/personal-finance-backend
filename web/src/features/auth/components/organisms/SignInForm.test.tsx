@@ -99,10 +99,10 @@ describe('SignInForm', () => {
     await user.type(screen.getByLabelText(/^Senha/), 'secret1')
     await user.click(screen.getByRole('button', { name: 'Entrar' }))
 
-    expect(mutationState.mutate).toHaveBeenCalledWith(
-      { email: 'user@danfy.test', password: 'secret1' },
-      expect.objectContaining({ onSuccess: expect.any(Function) })
-    )
+    expect(mutationState.mutate).toHaveBeenCalledWith({
+      email: 'user@danfy.test',
+      password: 'secret1',
+    })
   })
 
   it('marca os campos do 400 VALIDATION_ERROR em vez do alerta geral', async () => {

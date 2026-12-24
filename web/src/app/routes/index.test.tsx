@@ -17,7 +17,24 @@ vi.mock('@/features/auth/api/queries', () => ({
 }))
 
 vi.mock('@/features/auth/components/templates/LoginPage', () => ({
-  LoginPage: ({ mode }: { mode: string }) => <p>login-page:{mode}</p>,
+  LoginPage: ({ mode }: { mode: string }) => (
+    <>
+      <p>login-page:{mode}</p>
+      <button onClick={() => useAuthStore.getState().setAuth(ACTIVE_USER)}>
+        entrar
+      </button>
+      <button
+        onClick={() =>
+          useAuthStore.getState().setAuth({
+            ...ACTIVE_USER,
+            status: 'PENDING_EMAIL_VERIFICATION',
+          })
+        }
+      >
+        entrar pendente
+      </button>
+    </>
+  ),
 }))
 
 vi.mock('@/features/auth/components/templates/DashboardPage', () => ({
@@ -52,9 +69,12 @@ vi.mock('@/features/auth/components/pages/EmailVerificationPage', () => ({
   EmailVerificationPage: () => <p>email-verification</p>,
 }))
 
-vi.mock('@/features/auth/components/pages/PendingEmailVerificationPage', () => ({
-  PendingEmailVerificationPage: () => <p>pending-email-verification</p>,
-}))
+vi.mock(
+  '@/features/auth/components/pages/PendingEmailVerificationPage',
+  () => ({
+    PendingEmailVerificationPage: () => <p>pending-email-verification</p>,
+  })
+)
 
 vi.mock('@/features/accounts/components/pages/AccountsPage', () => ({
   AccountsPage: () => <p>accounts-page</p>,
@@ -87,9 +107,12 @@ vi.mock('@/features/auth/components/templates/AuthCallbackPage', () => ({
   AuthCallbackPage: () => <p>auth-callback-page</p>,
 }))
 
-vi.mock('@/features/auth/components/templates/LinkProviderCallbackPage', () => ({
-  LinkProviderCallbackPage: () => <p>link-provider-callback-page</p>,
-}))
+vi.mock(
+  '@/features/auth/components/templates/LinkProviderCallbackPage',
+  () => ({
+    LinkProviderCallbackPage: () => <p>link-provider-callback-page</p>,
+  })
+)
 
 const ACTIVE_USER: User = {
   id: 'user-1',
@@ -212,6 +235,69 @@ describe('AppRoutes — boot da sessão com 503 DATABASE_UNAVAILABLE', () => {
     expect(useAuthStore.getState().isAuthenticated).toBe(true)
     expect(document.title).toBe('Danfy | Orçamentos')
     expect(fetchCurrentUserMock).toHaveBeenCalledTimes(2)
+  })
+
+  it.each([
+    ['sem resposta da API', { isAxiosError: true, message: 'Network Error' }],
+    ['com 502 do proxy', { isAxiosError: true, response: { status: 502 } }],
+  ])(
+    'mantém sessão e URL quando o boot fica %s e recupera ao tentar novamente',
+    async (_, error) => {
+      useAuthStore.getState().setAuth(ACTIVE_USER)
+      fetchCurrentUserMock
+        .mockRejectedValueOnce(error)
+        .mockResolvedValueOnce(ACTIVE_USER)
+
+      renderAppRoutes('/budgets?month=2026-12')
+
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Tentar novamente' })
+      )
+
+      expect(
+        await screen.findByText('budgets-page:/budgets?month=2026-12')
+      ).toBeInTheDocument()
+      expect(useAuthStore.getState().isAuthenticated).toBe(true)
+    }
+  )
+
+  it('leva à página pedida, com query, depois do login', async () => {
+    fetchCurrentUserMock.mockRejectedValueOnce(
+      createHttpError(401, API_ERROR_CODES.unauthorized)
+    )
+    renderAppRoutes('/budgets?month=2026-11')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'entrar' }))
+
+    expect(
+      await screen.findByText('budgets-page:/budgets?month=2026-11')
+    ).toBeInTheDocument()
+  })
+
+  it('prioriza a verificação de e-mail sobre a página pedida', async () => {
+    fetchCurrentUserMock.mockRejectedValueOnce(
+      createHttpError(401, API_ERROR_CODES.unauthorized)
+    )
+    renderAppRoutes('/budgets?month=2026-11')
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'entrar pendente' })
+    )
+
+    expect(
+      await screen.findByText('pending-email-verification')
+    ).toBeInTheDocument()
+  })
+
+  it('leva ao painel quando o login foi aberto diretamente', async () => {
+    fetchCurrentUserMock.mockRejectedValueOnce(
+      createHttpError(401, API_ERROR_CODES.unauthorized)
+    )
+    renderAppRoutes('/sign-in')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'entrar' }))
+
+    expect(await screen.findByText('dashboard-page')).toBeInTheDocument()
   })
 
   it('limpa auth e navega para /sign-in quando o boot inicial falha com 401', async () => {

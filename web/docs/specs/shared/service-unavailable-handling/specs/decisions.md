@@ -78,3 +78,16 @@ Remover completamente o wrapper de card e renderizar o estado diretamente sobre 
 
 Consequences:
 A tela de indisponibilidade ganha identidade editorial limpa alinhada ao Apple HIG e ao Danfy Dark, quebra a fadiga visual de cards em estados de página inteira e mantém todos os requisitos de acessibilidade, `Retry-After` e ocultação de detalhes técnicos.
+
+## DEC-006 — Tratar falta de resposta, `429` e `5xx` como indisponibilidade no boot
+
+Status: accepted
+
+Problem:
+A primeira versão cobria só `503`. Com a API fora do ar ou reiniciando em um deploy, o navegador não recebe resposta com CORS e o Axios reporta erro de rede; o boot chamava `clearAuth()` e mostrava o login, como se a sessão tivesse acabado. O mesmo valia para `500`, `502` e `429`.
+
+Decision:
+`isPlatformServiceUnavailableError` passa a cobrir falta de resposta, `429` e `5xx`, mantendo de fora os códigos de subsistemas da DEC-002. No boot, na revalidação e no callback do Google, só as demais respostas, como `401`, encerram a sessão. Substitui o item de "Out of Scope" que mantinha `500` e `429` como estavam nesses três pontos.
+
+Consequences:
+Quem abre o Danfy com a API fora do ar vê a tela de indisponibilidade na URL que pediu e continua conectado quando o serviço volta. Quem não tem sessão também vê essa tela, em vez de um login que não funcionaria. Retentativas de queries e erros em telas já carregadas não mudam.

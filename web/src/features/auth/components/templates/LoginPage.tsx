@@ -1,5 +1,5 @@
 import { ReactNode } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { ShieldCheck, WalletCards } from 'lucide-react'
 import { APP_COPY } from '@/shared/config/brand'
 import { BrandLogo } from '@/shared/components/atoms/BrandLogo'
@@ -37,6 +37,7 @@ const authModeContent = {
 
 export function LoginPage({ mode = 'sign-in' }: LoginPageProps) {
   const navigate = useNavigate()
+  const location = useLocation()
   const copy = authModeContent[mode]
 
   return (
@@ -99,7 +100,9 @@ export function LoginPage({ mode = 'sign-in' }: LoginPageProps) {
                         type="button"
                         variant="link"
                         className="h-auto p-0 text-primary hover:text-primary"
-                        onClick={() => navigate(copy.switchRoute)}
+                        onClick={() =>
+                          navigate(copy.switchRoute, { state: location.state })
+                        }
                       >
                         {copy.switchAction}
                       </Button>

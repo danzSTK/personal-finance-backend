@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useNavigate, useLocation } from 'react-router-dom'
 import { Loader2, Lock, Mail } from 'lucide-react'
 import { ApiErrorAlert } from '@/shared/components/molecules/ApiErrorAlert'
 import { applyApiFieldErrors, resolveApiError } from '@/shared/errors'
@@ -15,8 +14,6 @@ import {
   type SignInNotice,
 } from '../../stores/signInNotice.store'
 import { signInSchema, type SignInFormData } from '../../utils/validation'
-import { AUTH_ROUTES } from '../../constants/auth.constants'
-import { resolvePostAuthRoute } from '../../utils/emailVerification'
 
 const SIGN_IN_FIELD_MAP = { email: 'email', password: 'password' } as const
 
@@ -24,10 +21,7 @@ const inputClassName =
   'h-11 rounded-lg border-border bg-background text-foreground placeholder:text-muted-foreground focus-visible:border-primary focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-secondary'
 
 export const SignInForm = () => {
-  const navigate = useNavigate()
-  const location = useLocation()
   const { mutate: signIn, isPending, error } = useSignIn()
-  const from = resolveRedirectPath(location.state)
   const errorPresentation = useMemo(
     () => (error ? resolveApiError(error, 'auth.sign-in') : null),
     [error]
@@ -75,14 +69,7 @@ export const SignInForm = () => {
   const onSubmit = (data: SignInFormData) => {
     setNotice(null)
     // O backend rejeita propriedades extras: envia só `email` e `password`.
-    signIn(
-      { email: data.email, password: data.password },
-      {
-        onSuccess: (user) => {
-          navigate(resolvePostAuthRoute(user, from), { replace: true })
-        },
-      }
-    )
+    signIn({ email: data.email, password: data.password })
   }
 
   return (
@@ -136,27 +123,4 @@ export const SignInForm = () => {
       </form>
     </div>
   )
-}
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null
-
-const resolveRedirectPath = (state: unknown): string => {
-  if (!isRecord(state)) {
-    return AUTH_ROUTES.dashboard
-  }
-
-  const from = state.from
-
-  if (!isRecord(from)) {
-    return AUTH_ROUTES.dashboard
-  }
-
-  const pathname = from.pathname
-
-  if (typeof pathname === 'string' && pathname.startsWith('/')) {
-    return pathname
-  }
-
-  return AUTH_ROUTES.dashboard
 }

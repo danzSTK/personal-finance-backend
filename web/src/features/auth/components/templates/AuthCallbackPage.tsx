@@ -20,6 +20,10 @@ import {
   SIGN_IN_NOTICES,
 } from '../../constants/auth.constants'
 import { resolvePostAuthRoute } from '../../utils/emailVerification'
+import {
+  buildSignInState,
+  readGoogleSignInDestination,
+} from '../../utils/postAuthDestination'
 
 export function AuthCallbackPage() {
   const navigate = useNavigate()
@@ -45,7 +49,9 @@ export function AuthCallbackPage() {
         setAuth(user)
         await queryClient.invalidateQueries({ queryKey: AUTH_QUERY_KEYS.user })
 
-        navigate(resolvePostAuthRoute(user), { replace: true })
+        navigate(resolvePostAuthRoute(user, readGoogleSignInDestination()), {
+          replace: true,
+        })
       } catch (requestError) {
         if (isPlatformServiceUnavailableError(requestError)) {
           setUnavailable((prev) => ({
@@ -57,7 +63,10 @@ export function AuthCallbackPage() {
 
         showApiErrorToast(requestError, 'auth.sign-in')
 
-        navigate(AUTH_ROUTES.signInAlias, { replace: true })
+        navigate(AUTH_ROUTES.signInAlias, {
+          replace: true,
+          state: buildSignInState(readGoogleSignInDestination()),
+        })
       } finally {
         setIsRetrying(false)
       }
@@ -76,7 +85,10 @@ export function AuthCallbackPage() {
         .getState()
         .setNotice(resolveCallbackNotice(callbackParams.error))
 
-      navigate(AUTH_ROUTES.signInAlias, { replace: true })
+      navigate(AUTH_ROUTES.signInAlias, {
+        replace: true,
+        state: buildSignInState(readGoogleSignInDestination()),
+      })
       return
     }
 
