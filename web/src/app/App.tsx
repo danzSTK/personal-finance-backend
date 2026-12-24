@@ -4,8 +4,8 @@ import { AppRoutes } from './routes'
 
 export function App() {
   return (
-    // Navegação síncrona: login, logout e troca de senha alteram a sessão e navegam
-    // juntos; em transição, a rota antiga renderizaria com a sessão nova.
+    // Sem transições, sessão e rota mudam no mesmo render. Com elas, a troca de senha
+    // renderizaria a rota protegida já sem sessão antes de chegar ao login.
     <BrowserRouter useTransitions={false}>
       <QueryProvider>
         <AppRoutes />

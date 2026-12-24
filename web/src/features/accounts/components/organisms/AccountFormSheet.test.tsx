@@ -169,6 +169,27 @@ describe('AccountFormSheet create', () => {
     )
   })
 
+  it('nomeia o diálogo pela etapa visível', async () => {
+    const user = userEvent.setup()
+    render(
+      <AccountFormSheet state={{ mode: 'create' }} onOpenChange={vi.fn()} />
+    )
+
+    expect(screen.getByRole('dialog')).toHaveAccessibleName(
+      'Escolha como criar'
+    )
+
+    await user.click(
+      screen.getByRole('button', { name: 'Criar conta com Nubank' })
+    )
+
+    expect(screen.getByRole('dialog')).toHaveAccessibleName('Nova conta')
+    expect(screen.getByRole('dialog')).toHaveAccessibleDescription(
+      'Informe os dados para criar sua conta.'
+    )
+    expect(screen.getByRole('heading', { name: 'Nova conta' })).toHaveFocus()
+  })
+
   it('cria uma conta personalizada com os defaults visuais', async () => {
     const user = userEvent.setup()
     render(

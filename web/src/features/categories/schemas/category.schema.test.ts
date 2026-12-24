@@ -31,4 +31,14 @@ describe('categoryFormSchema sortOrder', () => {
       'Use um número de até 2.147.483.647.'
     )
   })
+
+  it.each([
+    [1e21, 'Use um número de até 2.147.483.647.'],
+    [-1e21, 'Use zero ou um número maior.'],
+    [1.5, 'Use um número inteiro.'],
+  ])('explica o motivo certo ao recusar %s', (sortOrder, message) => {
+    const result = categoryFormSchema.safeParse({ ...baseValues, sortOrder })
+
+    expect(result.error?.issues[0]?.message).toBe(message)
+  })
 })
