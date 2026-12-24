@@ -11,7 +11,7 @@
 ## Stack
 
 - Vite 8, React 19, TypeScript 5.
-- React Router 6 for routing.
+- React Router 7 for routing.
 - TanStack Query for server state.
 - Zustand for focused global client state.
 - React Hook Form + Zod for forms and validation.

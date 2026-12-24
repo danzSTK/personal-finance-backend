@@ -11,7 +11,7 @@ Para o mapa completo de arquitetura, módulos e contratos, consulte [docs/README
 - **Vite 8.x** - Build tool e dev server
 - **React 18.x** - Biblioteca UI
 - **TypeScript 5.x** - Tipagem estática
-- **React Router 6.x** - Roteamento
+- **React Router 7.x** - Roteamento
 - **TanStack Query** - Gerenciamento de estado assíncrono (server state)
 - **Zustand** - Gerenciamento de estado global focado
 - **Axios** - Cliente HTTP com sessão por cookies HttpOnly
