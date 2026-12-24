@@ -31,6 +31,10 @@ const proxyConfig = {
     target: 'http://localhost:3000',
     bypass: htmlBypass,
   },
+  '/account-templates': {
+    target: 'http://localhost:3000',
+    bypass: htmlBypass,
+  },
   '/categories': {
     target: 'http://localhost:3000',
     bypass: htmlBypass,
@@ -45,14 +49,17 @@ export default defineConfig({
   plugins: [react(), tailwindcss()],
   resolve: {
     alias: {
-      '@': path.resolve(__dirname, './src'),
+      '@': path.resolve(import.meta.dirname, './src'),
     },
   },
   server: {
     host: true,
     port: 3001,
     fs: {
-      allow: ['..', '/home/daniel/projects/personal-finance-app/personal-finance-frontend'],
+      allow: [
+        '..',
+        '/home/daniel/projects/personal-finance-app/personal-finance-frontend',
+      ],
     },
     proxy: proxyConfig,
   },

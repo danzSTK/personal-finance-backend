@@ -2,7 +2,7 @@
 area: platform
 type: operations
 status: current
-last_reviewed: 2026-12-24
+last_reviewed: 2026-12-23
 related:
   - ../../specs/platform/repository-unification/specs/design.md
   - ../../specs/platform/dependency-updates/specs/requirements.md
@@ -52,15 +52,6 @@ merge, ajuste, adiamento ou fechamento
 ```
 
 Atualizações minor e patch são reunidas em grupos dedicados (`npm-minor-and-patch` em `/api`, `sefaz-relay-npm-minor-and-patch` em `/sefaz-relay` — incluindo a Vercel CLI e demais devDependencies do relay —, `web-npm-minor-and-patch` em `/web`, `actions-minor-and-patch` para Actions e `compose-minor-and-patch` para Docker Compose). Atualizações `semver-major` são ignoradas nas version updates automáticas para receberem revisão e planejamento manual.
-
-Em `/web`, dois pacotes também ficam fora das atualizações de rotina, porque um único conflito de versão reprova o grupo inteiro no `npm ci`:
-
-| Pacote                        | Motivo                                             | Quando remover a exceção            |
-| ----------------------------- | -------------------------------------------------- | ----------------------------------- |
-| `eslint-plugin-react-refresh` | a partir da 0.5 exige ESLint 9; o frontend usa o 8 | na migração para o ESLint 9         |
-| `@vitejs/plugin-react`        | conflita com o Babel 7 trazido pelo `shadcn`       | quando o `shadcn` aceitar o Babel 8 |
-
-As exceções usam `update-types`, que só afeta version updates: security updates desses pacotes continuam chegando.
 
 Imagens do `api/Dockerfile` permanecem em PRs individuais. Uma mudança de imagem pode afetar o build, o runtime ou o smoke test mesmo quando a tag parece pequena.
 
