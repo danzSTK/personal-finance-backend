@@ -360,7 +360,7 @@ describe('resolveApiError em fiscal-notes', () => {
     expect(unavailableWithoutRetry.recovery).toBe('retry')
   })
 
-  it('contextualiza TRANSACTION_TYPE_DOES_NOT_SUPPORT_FISCAL_NOTE para edição e confirmação', () => {
+  it('explica TRANSACTION_TYPE_DOES_NOT_SUPPORT_FISCAL_NOTE no vínculo de NFC-e', () => {
     const linkError = resolveApiError(
       makeApiError(
         API_ERROR_CODES.transactionTypeDoesNotSupportFiscalNote,
@@ -368,16 +368,8 @@ describe('resolveApiError em fiscal-notes', () => {
       ),
       'fiscal-notes.link'
     )
-    const updateError = resolveApiError(
-      makeApiError(
-        API_ERROR_CODES.transactionTypeDoesNotSupportFiscalNote,
-        409
-      ),
-      'transactions.update'
-    )
 
     expect(linkError.description).toContain('despesa')
-    expect(updateError.description).toContain('Desvincule a nota fiscal')
   })
 
   it('contextualiza FISCAL_NOTE_INVALID_INPUT para fiscal-notes.list sem afetar preview/import/link', () => {
@@ -1044,6 +1036,34 @@ describe('resolveApiError em erros globais de plataforma e sessão', () => {
     expect(error.title).toBe('Não foi possível carregar as transações')
     expect(error.recovery).toBe('retry')
   })
+
+  it('explica o link incompleto em VALIDATION_ERROR da confirmação de email', () => {
+    const error = resolveApiError(
+      makeApiError(API_ERROR_CODES.validation, 400, {
+        fields: [{ field: 'token', messages: ['token must be longer'] }],
+      }),
+      'auth.email-verification.confirm'
+    )
+
+    expect(error.title).toBe('Este link está incompleto')
+    expect(error.description).toBe(
+      'Abra o link inteiro que está no e-mail de confirmação ou peça um novo e-mail.'
+    )
+    expect(error.recovery).toBe('sign-in')
+  })
+
+  it.each(['auth.email-verification.resend', 'auth.sign-up', 'generic'] as const)(
+    'mantém a copy de campos em VALIDATION_ERROR no contexto %s',
+    (context) => {
+      const error = resolveApiError(
+        makeApiError(API_ERROR_CODES.validation, 400),
+        context
+      )
+
+      expect(error.title).toBe('Confira os dados informados')
+      expect(error.recovery).toBe('correct-fields')
+    }
+  )
 
   it('mantém a copy de campos em VALIDATION_ERROR sem fields de formulário', () => {
     const error = resolveApiError(

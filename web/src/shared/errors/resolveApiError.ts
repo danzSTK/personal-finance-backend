@@ -1055,6 +1055,18 @@ const resolveCopy = (
   }
 
   if (
+    context === 'auth.email-verification.confirm' &&
+    code === API_ERROR_CODES.validation
+  ) {
+    return {
+      title: 'Este link está incompleto',
+      description:
+        'Abra o link inteiro que está no e-mail de confirmação ou peça um novo e-mail.',
+      recovery: 'sign-in',
+    }
+  }
+
+  if (
     context === 'transactions.balance-adjustment' &&
     code === API_ERROR_CODES.transactionCategoryUnavailable
   ) {
@@ -1063,18 +1075,6 @@ const resolveCopy = (
       description:
         'A configuração técnica de ajuste não está disponível para sua conta no momento.',
       recovery: 'retry',
-    }
-  }
-
-  if (
-    (context === 'transactions.update' || context === 'transactions.confirm') &&
-    code === API_ERROR_CODES.transactionTypeDoesNotSupportFiscalNote
-  ) {
-    return {
-      title: 'Tipo da transação não pode ser alterado',
-      description:
-        'Desvincule a nota fiscal antes de alterar o tipo desta transação.',
-      recovery: 'none',
     }
   }
 
