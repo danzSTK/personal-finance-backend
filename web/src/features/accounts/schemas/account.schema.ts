@@ -4,10 +4,10 @@ import {
   MAX_MONETARY_AMOUNT_CENTS,
 } from '@/shared/config/monetary'
 
-const emptyStringToUndefined = (value: unknown) =>
+const emptyStringToUndefined = <T>(value: T) =>
   value === '' ? undefined : value
 
-const emptyStringToNull = (value: unknown) => (value === '' ? null : value)
+const emptyStringToNull = <T>(value: T) => (value === '' ? null : value)
 
 const accountNameSchema = z
   .string()
@@ -16,9 +16,9 @@ const accountNameSchema = z
   .max(255, 'Use no máximo 255 caracteres.')
 
 const initialBalanceCentsSchema = z.preprocess(
-  emptyStringToUndefined,
+  emptyStringToUndefined<number | undefined>,
   z
-    .number({ invalid_type_error: 'Informe um valor válido.' })
+    .number('Informe um valor válido.')
     .int('Informe um valor válido em centavos.')
     .min(0, 'O saldo inicial não pode ser negativo.')
     .max(MAX_MONETARY_AMOUNT_CENTS, MAX_ACCOUNT_INITIAL_BALANCE_ERROR_MESSAGE)
@@ -26,7 +26,7 @@ const initialBalanceCentsSchema = z.preprocess(
 )
 
 const colorTokenSchema = z.preprocess(
-  emptyStringToNull,
+  emptyStringToNull<string | null | undefined>,
   z
     .string()
     .max(30, 'A cor deve ter no máximo 30 caracteres.')
@@ -35,7 +35,7 @@ const colorTokenSchema = z.preprocess(
 )
 
 const iconKeySchema = z.preprocess(
-  emptyStringToNull,
+  emptyStringToNull<string | null | undefined>,
   z
     .string()
     .max(100, 'O ícone deve ter no máximo 100 caracteres.')
@@ -85,7 +85,7 @@ export const accountFormSchema = z
   .superRefine((values, context) => {
     if (values.creationKind === 'institutional' && !values.templateId) {
       context.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: 'custom',
         path: ['templateId'],
         message: 'Escolha uma instituição.',
       })

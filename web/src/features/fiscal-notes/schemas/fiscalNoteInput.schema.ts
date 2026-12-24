@@ -15,7 +15,7 @@ export const fiscalNoteInputSchema = z.object({
       const result = parseFiscalNoteInput(value)
       if (!result.valid) {
         context.addIssue({
-          code: z.ZodIssueCode.custom,
+          code: 'custom',
           message: result.error,
         })
       }
