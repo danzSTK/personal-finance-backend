@@ -261,7 +261,7 @@ title_case() {
     return
   fi
   # Nenhuma linha pode virar comando de workflow alem das anotacoes do proprio script.
-  if grep -E '^::' <<<"$TITLE_OUT" | grep -Eqv '^::(error|warning) title=PR title::'; then
+  if grep -Eqv '^::(error|warning) title=PR title::' < <(grep -E '^::' <<<"$TITLE_OUT"); then
     fail "check-pr-title: $name (linha de comando de workflow inesperada)" "$TITLE_OUT"
     return
   fi
