@@ -10,7 +10,7 @@ Auditoria de seguranca orientada a ameacas reais do backend Danfy (NestJS 11, Po
 ## Fontes Obrigatorias Antes de Revisar
 
 1. `docs/security/README.md` — baseline tecnico de seguranca e modelo de ameacas da Danfy;
-2. `AGENTS.md` (secoes `Security` e `## Code Review Rules`) e `api/src/modules/<modulo>/AGENTS.md` dos modulos tocados;
+2. `api/AGENTS.md` (secoes `Security` e `## Code Review Rules`) e `api/src/modules/<modulo>/AGENTS.md` dos modulos tocados;
 3. `api/src/app/api/api.module.ts` e `api/src/main.ts` quando o diff tocar guards, pipes, CORS, Helmet, cookies ou bootstrap;
 4. `docs/auth/` quando o diff tocar login, sessoes, tokens, OAuth, troca de senha ou verificacao de e-mail;
 5. a spec da feature em `docs/specs/` para confirmar requisitos e limites de seguranca acordados.
@@ -49,7 +49,7 @@ Se a feature introduzir um novo fluxo de autenticacao, novo decorator de bypass,
 - Para cada achado, informe:
   1. **Severidade (`P0` critico/bloqueador, `P1` alto/importante, `P2` hardening relevante)** e classe de risco (ex.: BOLA/IDOR, Auth Bypass, BOPLA, CSRF, Injection, Data Exposure, DoS, Supply Chain);
   2. **Arquivo e linha**;
-  3. **Controle ou documento violado** (`docs/security/README.md`, `AGENTS.md`, OWASP API Top 10);
+  3. **Controle ou documento violado** (`docs/security/README.md`, `api/AGENTS.md`, OWASP API Top 10);
   4. **Cenario concreto de exploracao** (passo a passo observavel);
   5. **Correcao segura recomendada** (e teste de regressao de seguranca esperado).
 

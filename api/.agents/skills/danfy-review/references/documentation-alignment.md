@@ -22,13 +22,13 @@ Use esta referencia durante o `danfy-review` para comparar as alteracoes feitas 
 | Nova feature ou mudanca relevante de regra de negocio | `docs/specs/<modulo>/<feature>/specs/{requirements.md, design.md, tasks.md, decisions.md}` e `docs/<modulo>/` (`concepts/`, `flows/`, `decisions/`, `reference/invariants.md`, `README.md`) |
 | Regras de fronteira, invariantes ou fluxo principal de um modulo (`api/src/modules/<m>/`) | `api/src/modules/<m>/AGENTS.md` e `docs/<m>/README.md` (mais `docs/architecture/module-boundaries.md` se afetar acoplamento entre modulos ou `DT-01..03`) |
 | Migrations (`api/src/database/migrations/`) ou ORM entities (`*-orm.entity.ts`) | `docs/database/schema.md` (obrigatorio para qualquer tabela, coluna, constraint, indice, trigger, funcao ou enum) e `docs/architecture/compatibility.md` (quando criar/atualizar/aposentar shim N/N+1 ou gate de contract) |
-| Endpoints HTTP, Request/Response DTOs, status HTTP, headers ou `object` discriminators | `docs/integrations/` (contratos do modulo), `docs/<modulo>/reference/endpoints.md` (quando existir) e `docs/platform/response-objects.md` (se criar novo padrao/chave de `object`) |
+| Endpoints HTTP, Request/Response DTOs, status HTTP, headers ou `object` discriminators | `docs/integrations/` (contratos do modulo), `docs/<modulo>/reference/endpoints.md` (quando existir) e `docs/platform/response-objects/README.md` (se criar novo padrao/chave de `object`) |
 | Novos `DomainError` / `ApplicationError` ou mapeamentos em `AppExceptionFilter` | `docs/integrations/errors.md`, `docs/auth/reference/error-codes.md` (quando de auth) e `docs/errors/README.md` (se mudar mecanismo global) |
-| Eventos de dominio, Transactional Outbox ou filas/jobs BullMQ | `docs/events/README.md`, `docs/events/<evento>.md`, `docs/platform/queue-infrastructure.md` e `docs/platform/worker-operations.md` |
+| Eventos de dominio, Transactional Outbox ou filas/jobs BullMQ | `docs/events/README.md`, `docs/events/<evento>.md`, `docs/platform/workers/queue-infrastructure.md` e `docs/platform/workers/worker-operations.md` |
 | Templates de e-mail (`api/email-templates/` ou catalogo de `notifications`) | `docs/notifications/README.md` e `docs/notifications/email-templates/` |
 | Guards globais, decorators de bypass, autenticacao, cookies, throttling, CORS/Helmet, uploads/R2 | `docs/security/README.md` e `docs/auth/` (`concepts/`, `flows/`, `reference/{cookies,throttling,redis-keys}.md`) |
 | Variaveis de ambiente ou arquivos em `api/src/config/` | `.env.exemple`, `docs/configuration.md` e `api/test/fixtures/container-smoke.env` (quando obrigatoria no boot/CI) |
-| Scripts em `api/package.json`, composicao `api`/`worker`, Dockerfiles ou `.github/workflows/` | `docs/commands.md`, `docs/architecture.md`, `docs/platform/continuous-integration.md`, `docs/platform/continuous-delivery.md` e `docs/deploy.md` |
+| Scripts em `api/package.json`, composicao `api`/`worker`, Dockerfiles ou `.github/workflows/` | `docs/commands.md`, `docs/architecture.md`, `docs/platform/ci-cd/continuous-integration.md`, `docs/platform/ci-cd/continuous-delivery.md` e `docs/deploy.md` |
 | Suites E2E ou de integracao (`api/test/*.e2e-spec.ts`, `*.integration-spec.ts`, `jest-*.json`) | `docs/tests/README.md` e o guia correspondente em `docs/tests/e2e/` ou `docs/tests/integration/` (conforme `test-suite-governance`) |
 
 ---

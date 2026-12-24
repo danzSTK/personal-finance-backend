@@ -67,7 +67,7 @@ Na dúvida entre `feat` e `fix`, use `fix`. O tamanho da mudança não importa: 
 
 - `1.0.0` e qualquer major saem **somente por decisão do usuário**. Nenhum agente propõe major pelo tipo do commit.
 - `!` (`feat!`, `fix!`) indica que quem usa a Danfy perde algo ou precisa agir. Exige confirmação do usuário antes de abrir a PR. Enquanto a versão for `0.x`, gera minor.
-- Mudança de contrato entre a API e o próprio frontend não é incompatível para o usuário. Siga a [compatibilidade N/N+1](../../architecture/compatibility.md) e use o tipo normal.
+- Mudança de contrato entre a API e o próprio frontend não é incompatível para o usuário. Siga a [compatibilidade N/N+1](../../architecture/compatibility.md) e use o tipo normal. API, `web/` e `docs/integrations/` seguem na mesma issue e na mesma PR; como a API é publicada antes do frontend, ela precisa continuar compatível com a interface já publicada.
 
 ## Release Que Falhou No CD
 
@@ -85,6 +85,8 @@ O check `PR title` reprova formato inválido e `feat`, `fix` ou `perf` em PR que
 
 Ao abrir a PR, o agente informa ao usuário o tipo escolhido e o efeito na versão.
 
-## Situação Atual Do Frontend
+## Frontend No Mesmo Repositório
 
-Até a unificação dos repositórios, `personal-finance-frontend` não usa Release Please nem o check automático. A escolha do tipo é a mesma, e o número da release segue o da versão do produto. Depois da unificação, use o escopo `web` para mudança somente do frontend, por exemplo `fix(web)`.
+O frontend vive em `web/`, no mesmo repositório da API. Ele usa a mesma regra, o mesmo check `PR title` e a mesma versão do produto: o Release Please atualiza também `web/package.json` e seu lockfile. Use o escopo `web` para mudança somente do frontend, por exemplo `fix(web)`; o escopo indica o lado alterado e não muda o número.
+
+O repositório antigo `personal-finance-frontend` está congelado após a importação e não recebe mais mudanças.

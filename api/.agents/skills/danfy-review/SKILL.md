@@ -22,7 +22,7 @@ Execute as etapas abaixo nesta ordem antes de emitir qualquer parecer:
 1. Liste os arquivos adicionados, modificados ou removidos no escopo revisado.
 2. Identifique os modulos afetados em `api/src/modules/<modulo>/`, `api/src/shared/`, `api/src/app/`, `api/src/database/`, `api/test/`, `docs/` e `.github/`.
 3. Leia obrigatoriamente:
-   - `AGENTS.md` (secao `## Code Review Rules` e invariantes aplicaveis);
+   - `api/AGENTS.md` (secao `## Code Review Rules` e invariantes aplicaveis);
    - o `api/src/modules/<modulo>/AGENTS.md` de **cada** modulo tocado;
    - `docs/architecture/module-boundaries.md` quando houver importacoes ou interacoes entre modulos;
    - a spec correspondente em `docs/specs/<modulo>/<feature>/specs/` (`requirements.md`, `design.md`, `decisions.md`), quando existir.
@@ -61,7 +61,7 @@ Leia `references/documentation-alignment.md` e compare **as mudancas feitas no c
 Para cada achado reportado, informe objetivamente:
 1. **Severidade (`P0` / `P1` / `P2`) e Categoria** (ex.: Seguranca, Banco/SQL, Arquitetura, Corretude, Documentacao, Testes).
 2. **Localizacao:** arquivo e linha afetados (e documento/spec divergente, quando aplicavel).
-3. **Invariante ou documento violado:** cite a regra exata de `AGENTS.md` ou do documento autoritativo.
+3. **Invariante ou documento violado:** cite a regra exata de `api/AGENTS.md` ou do documento autoritativo.
 4. **Cenario concreto de falha:** como o bug, vulnerabilidade, regressao ou drift se manifesta na pratica.
 5. **Caminho seguro:** correcao objetiva alinhada aos padroes do repositorio.
 

@@ -10,9 +10,9 @@ related:
 
 # Board E Fluxo De Issues — Danfy
 
-O board [Danfy Personal Finance App](https://github.com/users/danzSTK/projects/1) é a fonte única do que está pendente, em andamento e concluído na Danfy. Ele é privado, pertence à conta `danzSTK` e reúne issues de `personal-finance-backend`, `personal-finance-frontend` e `danfy-infra`.
+O board [Danfy Personal Finance App](https://github.com/users/danzSTK/projects/1) é a fonte única do que está pendente, em andamento e concluído na Danfy. Ele é privado, pertence à conta `danzSTK` e reúne issues do repositório principal (`api/`, `web/` e `sefaz-relay/`) e de `danfy-infra`.
 
-Esta regra vale para pessoas e agentes nos três repositórios.
+Esta regra vale para pessoas e agentes nos dois repositórios. O repositório `personal-finance-frontend` está congelado após a importação do frontend para `web/`: issues de frontend são abertas no repositório principal, com o prefixo `[WEB]`.
 
 ## Onde Fica Cada Informação
 
@@ -20,7 +20,7 @@ Esta regra vale para pessoas e agentes nos três repositórios.
 |---|---|---|
 | Situação | campo `Status` do board | `Todo`, `In Progress`, `In Review`, `Done` |
 | Prioridade | campo `Priority` do board | `🔴 High`, `🟡 Medium`, `🟢 Low` |
-| Módulo | campo `Module` do board | `Auth`, `User`, `Account`, `Transaction`, `Category`, `Infra`, `Assets`, `Invoices` (módulo `fiscal-notes`), `Observability`, `Budgets` |
+| Módulo | campo `Module` do board, definido pelo domínio (não pelo lado `api` ou `web`) | `Auth`, `User`, `Account`, `Transaction`, `Category`, `Infra`, `Assets`, `Invoices` (módulo `fiscal-notes`), `Observability`, `Budgets` |
 | Tipo | tipo nativo da issue | `Bug`, `Feature`, `Task` |
 | Dependência | issue pai e sub-issues | — |
 
@@ -30,7 +30,7 @@ Não use label de prioridade. Não crie opção, campo ou view no board sem pedi
 
 1. Siga os [padrões de issues](./issue-standards.md).
 2. Defina o tipo nativo.
-3. Garanta que ela está no board. A adição automática cobre somente o backend; nos outros repositórios, adicione manualmente.
+3. Garanta que ela está no board. A adição automática cobre o repositório principal; no `danfy-infra`, adicione manualmente.
 4. Preencha `Priority` e `Module`. Se a prioridade não estiver clara, proponha uma e informe ao usuário.
 
 ## Fluxo
@@ -55,8 +55,7 @@ Não há sprints. O trabalho segue a prioridade, sem prazo semanal. Para retomar
 
 | Repositório | Branch padrão | PR de entrega | Fechamento |
 |---|---|---|---|
-| `personal-finance-backend` | `develop` | para `develop` | automático |
-| `personal-finance-frontend` | `main` | para `develop` | manual, depois do merge |
+| `personal-finance-backend` (`api/`, `web/`, `sefaz-relay/`) | `develop` | para `develop` | automático |
 | `danfy-infra` | `main` | para `main` | automático |
 
 Para fechar issue de outro repositório, use `Closes danzSTK/<repo>#<numero>`.
