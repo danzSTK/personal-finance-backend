@@ -3,7 +3,7 @@ area: platform
 feature: repository-unification
 type: spec-tasks
 status: current
-last_reviewed: 2026-12-23
+last_reviewed: 2026-12-24
 related:
   - ./requirements.md
   - ./design.md
@@ -52,14 +52,15 @@ Cada fase termina com aprovação do usuário.
 - [x] Testar a detecção com release só de `web/`, só de `api/` e só de `sefaz-relay/`.
 - [x] Corrigir `continuous-delivery.md`, que cita uma aprovação manual do Environment `production` que não está configurada.
 - [x] Adicionar o deploy do frontend ao CD e criar o Environment `web-production`.
-- [ ] Cadastrar o secret `CLOUDFLARE_API_TOKEN` no Environment `web-production`.
-- [ ] Desligar o deploy automático da Pages antes da primeira release com o frontend no CD.
+- [x] Cadastrar o secret `CLOUDFLARE_API_TOKEN` no Environment `web-production`.
+- [x] Desligar o deploy automático da Pages antes da primeira release com o frontend no CD.
 - [ ] Validar uma release com os dois lados e uma só de frontend.
 
 ## Fase 5 - Encerramento
 
 - [ ] Apontar o README do repositório antigo para o novo endereço e arquivá-lo.
-- [ ] Atualizar a regra do board e a documentação.
+- [x] Atualizar a regra do board e a documentação.
+- [ ] Remover `last-release-sha` do Release Please depois da primeira release unificada.
 
 ## Fase 6 - Nome Do Repositório (Opcional)
 
