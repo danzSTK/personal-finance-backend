@@ -41,15 +41,12 @@ describe('SignUpForm', () => {
     await user.type(screen.getByLabelText(/Confirmar senha/), 'secret1')
     await user.click(screen.getByRole('button', { name: 'Criar conta' }))
 
-    expect(mutationState.mutate).toHaveBeenCalledWith(
-      {
-        userName: 'danfy_user',
-        email: 'user@danfy.test',
-        password: 'secret1',
-        firstName: undefined,
-        lastName: undefined,
-      },
-      expect.objectContaining({ onSuccess: expect.any(Function) })
-    )
+    expect(mutationState.mutate).toHaveBeenCalledWith({
+      userName: 'danfy_user',
+      email: 'user@danfy.test',
+      password: 'secret1',
+      firstName: undefined,
+      lastName: undefined,
+    })
   })
 })

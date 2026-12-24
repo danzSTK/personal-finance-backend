@@ -134,20 +134,21 @@ const PLATFORM_SUBSYSTEM_UNAVAILABLE_CODES: ReadonlySet<string> = new Set([
   API_ERROR_CODES.passwordChangeStateUnavailable,
 ])
 
+/**
+ * Falha que não diz nada sobre a sessão: sem resposta (API fora do ar, deploy,
+ * internet do usuário), `429` ou `5xx`, exceto os códigos de subsistemas.
+ */
 export const isPlatformServiceUnavailableError = (error: unknown): boolean => {
-  const code = getApiErrorCode(error)
-
-  if (
-    code === API_ERROR_CODES.databaseUnavailable ||
-    code === API_ERROR_CODES.serviceUnavailable
-  ) {
+  if (isApiNetworkError(error)) {
     return true
   }
 
   const statusCode = getApiErrorStatus(error)
+  const code = getApiErrorCode(error)
 
   return (
-    statusCode === 503 &&
+    statusCode !== null &&
+    (statusCode === 429 || statusCode >= 500) &&
     (code === null || !PLATFORM_SUBSYSTEM_UNAVAILABLE_CODES.has(code))
   )
 }

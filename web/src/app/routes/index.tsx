@@ -22,7 +22,11 @@ import {
 } from '@/features/auth/constants/auth.constants'
 import { useAuthStore } from '@/features/auth/stores/auth.store'
 import { fetchCurrentUser } from '@/features/auth/api/queries'
-import { isPendingEmailVerification } from '@/features/auth/utils/emailVerification'
+import {
+  isPendingEmailVerification,
+  resolvePostAuthRoute,
+} from '@/features/auth/utils/emailVerification'
+import { resolvePrivateDestination } from '@/features/auth/utils/postAuthDestination'
 import { LoginPage } from '@/features/auth/components/templates/LoginPage'
 import { DashboardPage } from '@/features/auth/components/templates/DashboardPage'
 import { SettingsLayout } from '@/features/auth/components/templates/SettingsLayout'
@@ -117,11 +121,7 @@ function PrivateRoute({
   return isAuthenticated ? (
     <>{children}</>
   ) : (
-    <Navigate
-      to={AUTH_ROUTES.signInAlias}
-      replace
-      state={{ from: location }}
-    />
+    <Navigate to={AUTH_ROUTES.signInAlias} replace state={{ from: location }} />
   )
 }
 
@@ -134,29 +134,25 @@ function PublicRoute({
 }) {
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated)
   const user = useAuthStore((state) => state.user)
+  const location = useLocation()
+
   if (isBootstrappingAuth) {
     return null
   }
 
+  // Este guard conclui o login: assim que a sessão entra no store, ele desmonta o
+  // formulário antes de qualquer navegação feita por lá.
   return !isAuthenticated ? (
     <>{children}</>
   ) : (
     <Navigate
-      to={
-        isPendingEmailVerification(user)
-          ? AUTH_ROUTES.emailVerificationPending
-          : AUTH_ROUTES.dashboard
-      }
+      to={resolvePostAuthRoute(user, resolvePrivateDestination(location.state))}
       replace
     />
   )
 }
 
-function IndexRoute({
-  isBootstrappingAuth,
-}: {
-  isBootstrappingAuth: boolean
-}) {
+function IndexRoute({ isBootstrappingAuth }: { isBootstrappingAuth: boolean }) {
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated)
   const user = useAuthStore((state) => state.user)
 

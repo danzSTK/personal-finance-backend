@@ -90,6 +90,7 @@ export const AUTH_WINDOW_MESSAGES = {
 export const AUTH_UI_STORAGE_KEYS = {
   sidebarCollapsed: 'auth:sidebar-collapsed',
   signInNotice: 'auth:sign-in-notice',
+  googleSignInDestination: 'auth:google-sign-in-destination',
 } as const
 
 export const AUTH_TAB_SYNC = {

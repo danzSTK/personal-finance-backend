@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useNavigate } from 'react-router-dom'
 import { api } from './auth.api'
 import type {
   ChangePasswordDto,
@@ -24,6 +25,7 @@ import { toast } from '@/shared/hooks/use-toast'
 import {
   AUTH_API_ENDPOINTS,
   AUTH_QUERY_KEYS,
+  AUTH_ROUTES,
 } from '../constants/auth.constants'
 
 export const useSignUp = () => {
@@ -65,6 +67,7 @@ export const useSignIn = () => {
 }
 
 export const useLogout = () => {
+  const navigate = useNavigate()
   const logout = useAuthStore((state) => state.logout)
   const queryClient = useQueryClient()
 
@@ -75,6 +78,9 @@ export const useLogout = () => {
     onSettled: () => {
       logout()
       queryClient.clear()
+      // No mesmo passo do logout: sair por vontade própria não deixa destino para o
+      // próximo login, que pode ser de outra pessoa.
+      navigate(AUTH_ROUTES.signInAlias, { replace: true })
     },
   })
 }

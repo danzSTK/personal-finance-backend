@@ -6,8 +6,8 @@ import type { LinkProviderCallbackParams } from '../../types'
 import {
   AUTH_ROUTES,
   AUTH_WINDOW_MESSAGES,
-  GOOGLE_LINK_ERROR_MESSAGES,
 } from '../../constants/auth.constants'
+import { resolveGoogleLinkError } from '../../utils/googleLinkError'
 
 export function LinkProviderCallbackPage() {
   const navigate = useNavigate()
@@ -36,9 +36,6 @@ export function LinkProviderCallbackPage() {
     }
 
     if (callbackParams.error) {
-      const description =
-        resolveGoogleLinkError(callbackParams.error) ?? callbackParams.error
-
       if (window.opener) {
         window.opener.postMessage(
           {
@@ -54,7 +51,7 @@ export function LinkProviderCallbackPage() {
       toast({
         variant: 'destructive',
         title: 'Falha ao vincular Google',
-        description,
+        description: resolveGoogleLinkError(callbackParams.error),
       })
 
       navigate(AUTH_ROUTES.settingsSecurity, { replace: true })
@@ -83,16 +80,3 @@ const getLinkProviderCallbackParams = (
     error: error ?? undefined,
   }
 }
-
-const resolveGoogleLinkError = (errorCode: string): string | null => {
-  if (isGoogleLinkErrorCode(errorCode)) {
-    return GOOGLE_LINK_ERROR_MESSAGES[errorCode]
-  }
-
-  return null
-}
-
-const isGoogleLinkErrorCode = (
-  value: string
-): value is keyof typeof GOOGLE_LINK_ERROR_MESSAGES =>
-  value in GOOGLE_LINK_ERROR_MESSAGES

@@ -1,6 +1,11 @@
 import { useEffect, useState } from 'react'
+import { useLocation } from 'react-router-dom'
 import { cn } from '@/shared/lib/utils'
 import { AUTH_API_ENDPOINTS, DEFAULT_API_BASE_URL } from '../../constants/auth.constants'
+import {
+  resolvePrivateDestination,
+  saveGoogleSignInDestination,
+} from '../../utils/postAuthDestination'
 import { Button } from '../atoms'
 import { GoogleLogo } from '../atoms/GoogleLogo'
 
@@ -20,6 +25,7 @@ const providerConfig = {
 
 export const SocialButton = ({ provider, onClick, disabled, className }: SocialButtonProps) => {
   const config = providerConfig[provider]
+  const location = useLocation()
   const [isRedirecting, setIsRedirecting] = useState(false)
 
   // Um segundo início de OAuth no mesmo navegador invalida o primeiro (state
@@ -53,6 +59,7 @@ export const SocialButton = ({ provider, onClick, disabled, className }: SocialB
         import.meta.env.VITE_API_BASE_URL ||
         DEFAULT_API_BASE_URL
 
+      saveGoogleSignInDestination(resolvePrivateDestination(location.state))
       window.location.href = `${apiUrl}${AUTH_API_ENDPOINTS.loginGoogle}`
     }
   }
