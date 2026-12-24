@@ -18,7 +18,7 @@ Descreve os fluxos separados de efetivação de lançamentos pendentes (`Transac
 
 - **Pré-condição:** disponível apenas quando `transaction.status === 'PENDING'` (acionado pelo menu da linha ou por `TransactionDetailsSheet`).
 - **Copy adaptativa por tipo:** `Confirmar recebimento` (`INCOME`), `Pagar despesa` (`EXPENSE`), `Confirmar transferência` (`TRANSFER`) ou `Confirmar ajuste` (`ADJUSTMENT`).
-- **Proteção com NFC-e vinculada:** exibe o tipo fixo e, quando `transaction.hasFiscalNote === true`, apresenta aviso explícito de que a despesa possui NFC-e vinculada e exige desvínculo antes de qualquer alteração de tipo (também protegido pelo backend via `TRANSACTION_TYPE_DOES_NOT_SUPPORT_FISCAL_NOTE`).
+- **Tipo fixo:** exibe o tipo como informação (rótulo **Tipo**); `PATCH /transactions/:id/confirm` não aceita `type` e a tela nunca o envia.
 - **Campos ajustáveis antes de efetivar:** `amountCents`, `date` (`DateOnly`), `accountId` e (quando `TRANSFER`) `destinationAccountId` distinta da origem (exigindo ao menos 2 contas ativas).
 - **Validação e envio:** validado por `transactionConfirmSchema` → `PATCH /transactions/:id/confirm` (`useConfirmTransaction`).
 - **Sucesso:** invalida `['transactions']` e `['accounts']` (`exact: false`), exibe toast de sucesso e fecha o sheet.

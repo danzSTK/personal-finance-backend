@@ -2,7 +2,7 @@
 area: transactions
 type: index
 status: current
-last_reviewed: 2026-12-04
+last_reviewed: 2026-12-24
 related:
   - ../README.md
   - ../architecture/module-boundaries.md
@@ -38,9 +38,9 @@ Todo o código proprietário reside em `src/features/transactions/`, com instru�
 - [Modelo de Anexos e Comprovantes](./concepts/transaction-attachments-model.md) — Elegibilidade por tipo, limites técnicos, presigned URLs (300s / `staleTime: 240s`) e staging na criação.
 
 ### Fluxos (`flows/`)
-- [Listagem, Filtros em URL, KPIs e Agrupamento por Dia](./flows/list-filter-and-kpis.md) — Tela `/transactions`, `transactionUrl.utils.ts`, filtro `includeSubcategories`, KPIs overview vs. tipo e deep link `?create=`.
+- [Listagem, Filtros em URL, KPIs e Agrupamento por Dia](./flows/list-filter-and-kpis.md) — Tela `/transactions`, `transactionUrl.utils.ts`, filtro `includeSubcategories`, busca por descrição no servidor (`q` → `search`), KPIs overview vs. tipo e deep links `?create=` e `?openTransaction=`.
 - [Navegação das Pendências da Dashboard](./flows/dashboard-pending-navigation.md) — Consultas `usePendingTransactionRange` e deep link completo de pendências passadas e futuras.
-- [Criar, Editar e Transferir Lançamentos](./flows/create-edit-and-transfer.md) — `TransactionFormSheet`, entrada cent-first, diff-only `PATCH` e regras de `TRANSFER`.
+- [Criar, Editar e Transferir Lançamentos](./flows/create-edit-and-transfer.md) — `TransactionFormSheet`, entrada cent-first, diff-only `PATCH`, tipo imutável na edição e regras de `TRANSFER`.
 - [Reajuste de Saldo (Saldo Alvo e Ajuste Manual)](./flows/balance-adjustment.md) — `BalanceAdjustmentSheet`, modos `target` e `manual`, prévia em `BigInt` e visão `ADJUSTMENT`.
 - [Confirmar Pendência e Excluir Transação](./flows/confirm-and-delete-transaction.md) — `TransactionConfirmSheet`, `TransactionDeleteDialog` e bloqueio de exclusão para `TRANSFER`.
 - [Gerenciamento de Anexos e Comprovantes](./flows/manage-attachments.md) — Galeria, upload (criação/edição/detalhes), reordenação dual e visualizador fullscreen.
@@ -69,13 +69,14 @@ Todo o código proprietário reside em `src/features/transactions/`, com instru�
 ## Estado Atual de Implementação
 
 ### Implementado e Documentado
+- [x] Busca por descrição no servidor (`q` → `search`, até `120` caracteres, combinada com os demais filtros), com lista, paginação e KPIs vindos da resposta.
 - [x] Listagem paginada com filtros sincronizados na URL (incluindo `includeSubcategories` para categorias pai), agrupamento por dia (`dd/MM/yyyy`), tabela desktop e cards mobile com exibição `Pai › Subcategoria` e herança visual.
 - [x] Seletor pesquisável hierárquico (`CategoryCombobox` via `@/features/categories`) no formulário, no sheet de filtros e no slot de NFC-e.
 - [x] KPIs adaptativos (`transaction_summary.overview` com 4 cards; `transaction_summary.type` com 3 cards) e trilha com scroll horizontal responsivo.
 - [x] Criação e edição (`INCOME`, `EXPENSE`, `TRANSFER`, `ADJUSTMENT`), confirmação de `PENDING` e exclusão de lançamentos elegíveis com invalidação conjunta de `transactions` e `accounts`.
 - [x] Reajuste de saldo completo (`BalanceAdjustmentSheet` com modo por saldo alvo `POST /transactions/balance-adjustments` e ajuste manual `POST /transactions` `type=ADJUSTMENT`) e visão `ADJUSTMENT` (`?view=ADJUSTMENT`, `?create=ADJUSTMENT`).
 - [x] Galeria de anexos em detalhes e edição, staging em criação, reordenação otimista dual e lightbox com zoom/pan/teclado.
-- [x] Integração NFC-e (SEFAZ multi-UF) via `@/features/fiscal-notes`: indicador `hasFiscalNote` (`FiscalNoteBadge`), atalho **"Ler NFC-e"** (`?create=FISCAL_NOTE`, barra de ações e `TransactionFormSheet`), deep-link `?openTransaction=<id>` com sincronização automática de período, importação com staging de anexos, vínculo em despesa existente, consulta lazy no `TransactionDetailsSheet`, bloqueio de troca de `type` com nota vinculada e aviso de remoção sincronizada no `TransactionDeleteDialog`.
+- [x] Integração NFC-e (SEFAZ multi-UF) via `@/features/fiscal-notes`: indicador `hasFiscalNote` (`FiscalNoteBadge`), atalho **"Ler NFC-e"** (`?create=FISCAL_NOTE`, barra de ações e `TransactionFormSheet`), deep-link `?openTransaction=<id>` com sincronização automática de período, importação com staging de anexos, vínculo em despesa existente, consulta lazy no `TransactionDetailsSheet`, tipo imutável na edição (exibido como informação fixa) e aviso de remoção sincronizada no `TransactionDeleteDialog`.
 
 ### Gaps Conhecidos / Pendente
 - [ ] `TransactionAttachmentsGallery` usa `enabled: isEligible` em vez de condicionar também a `attachmentsCount > 0` em detalhes, e ainda não exibe `ApiErrorAlert` para falhas da query de listagem de anexos.

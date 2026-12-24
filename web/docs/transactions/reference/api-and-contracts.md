@@ -2,7 +2,7 @@
 area: transactions
 type: reference
 status: current
-last_reviewed: 2026-12-22
+last_reviewed: 2026-12-24
 related:
   - ../README.md
   - ../concepts/transaction-model-and-types.md
@@ -27,7 +27,7 @@ Fonte de verdade dos endpoints consumidos, chaves de cache, parâmetros de URL, 
 
 | Rota | Página | Query Params Suportados (`transactionUrl.utils.ts`) |
 | --- | --- | --- |
-| `/transactions` | `TransactionsPage` | `view` (`ALL` \| `INCOME` \| `EXPENSE` \| `TRANSFER` \| `ADJUSTMENT`), `status` (`PENDING` \| `EFFECTIVE`), `accountId`, `categoryId`, `includeSubcategories` (`false` apenas quando `categoryId` está ativo; omitido quando `true` ou sem `categoryId` / visões técnicas), `q`, `period` (`YYYY-MM`), `dateFrom` (`YYYY-MM-DD`), `dateTo` (`YYYY-MM-DD`), `page` (`1..10000`, `API_MAX_PAGE` em `src/shared/config/pagination.ts`; acima disso cai em `1`), `limit`, `create` (`INCOME` \| `EXPENSE` \| `TRANSFER` \| `ADJUSTMENT` \| `FISCAL_NOTE`), `openTransaction` (ID seguro para abrir `TransactionDetailsSheet` via `GET /transactions/:id` e sincronizar `period`/`dateFrom`/`dateTo`) |
+| `/transactions` | `TransactionsPage` | `view` (`ALL` \| `INCOME` \| `EXPENSE` \| `TRANSFER` \| `ADJUSTMENT`), `status` (`PENDING` \| `EFFECTIVE`), `accountId`, `categoryId`, `includeSubcategories` (`false` apenas quando `categoryId` está ativo; omitido quando `true` ou sem `categoryId` / visões técnicas), `q` (busca por descrição, aparada e limitada a `120` caracteres; enviada como `search`), `period` (`YYYY-MM`), `dateFrom` (`YYYY-MM-DD`), `dateTo` (`YYYY-MM-DD`), `page` (`1..10000`, `API_MAX_PAGE` em `src/shared/config/pagination.ts`; acima disso cai em `1`), `limit`, `create` (`INCOME` \| `EXPENSE` \| `TRANSFER` \| `ADJUSTMENT` \| `FISCAL_NOTE`), `openTransaction` (ID seguro para abrir `TransactionDetailsSheet` via `GET /transactions/:id` e sincronizar `period`/`dateFrom`/`dateTo`) |
 
 ## Endpoints Próprios Consumidos (`src/features/transactions/api/`)
 
@@ -35,12 +35,12 @@ Referência do contrato backend: `../docs/transactions/reference/` e `../docs/in
 
 | Método | Endpoint | Função / Hook | Cache / Invalidação |
 | --- | --- | --- | --- |
-| `GET` | `/transactions` | `getTransactions` / `useTransactions` (aceita `includeSubcategories?: boolean` em `ListTransactionsParams`), `usePendingTransactionRange` | Query key `TRANSACTION_QUERY_KEYS.list(params)` (`['transactions', 'list', params]`) |
+| `GET` | `/transactions` | `getTransactions` / `useTransactions` (aceita `includeSubcategories?: boolean` e `search?: string` em `ListTransactionsParams`; `search` em branco é omitido; a opção `keepPreviousOnSearch` mantém a resposta anterior somente quando apenas `search` (e `page`) mudou), `usePendingTransactionRange` | Query key `TRANSACTION_QUERY_KEYS.list(params)` (`['transactions', 'list', params]`) |
 | `GET` | `/transactions/:id` | `getTransactionById` / `useTransaction` *(hook sem consumidor na UI; `getTransactionById` é usado em `TransactionsPage` para recuperar despesa duplicada de NFC-e e atender ao deep-link `?openTransaction=<id>`)* | Query key `TRANSACTION_QUERY_KEYS.detail(id)` (`['transactions', 'detail', id]`) |
 | `POST` | `/transactions` | `createTransaction` / `useCreateTransaction` (`0 < amountCents <= 100_000_000_000`) | Invalida `TRANSACTION_QUERY_KEYS.transactions` e `ACCOUNT_QUERY_KEYS.accounts` |
 | `POST` | `/transactions/balance-adjustments` | `useCreateBalanceAdjustment` (`targetBalanceCents` em inteiro seguro; delta em módulo `<= 100_000_000_000`) | Invalida `TRANSACTION_QUERY_KEYS.transactions` e `ACCOUNT_QUERY_KEYS.accounts` |
-| `PATCH` | `/transactions/:id` | `updateTransaction` / `useUpdateTransaction` (payload **diff-only** via `buildUpdateTransactionDto`, omitindo `amountCents` quando inalterado — inclusive em registros legados `> R$ 1 bilhão`) | Invalida `TRANSACTION_QUERY_KEYS.transactions` e `ACCOUNT_QUERY_KEYS.accounts` |
-| `PATCH` | `/transactions/:id/confirm` | `confirmTransaction` / `useConfirmTransaction` (payload **diff-only** via `buildConfirmTransactionDto(values, original)`, enviando apenas campos alterados ou `{}` quando nada mudou) | Invalida `TRANSACTION_QUERY_KEYS.all` e `ACCOUNT_QUERY_KEYS.all` |
+| `PATCH` | `/transactions/:id` | `updateTransaction` / `useUpdateTransaction` (payload **diff-only** via `buildUpdateTransactionDto`, omitindo `amountCents` quando inalterado — inclusive em registros legados `> R$ 1 bilhão`; nunca envia `type`, que o backend rejeita com `400 VALIDATION_ERROR`) | Invalida `TRANSACTION_QUERY_KEYS.transactions` e `ACCOUNT_QUERY_KEYS.accounts` |
+| `PATCH` | `/transactions/:id/confirm` | `confirmTransaction` / `useConfirmTransaction` (payload **diff-only** via `buildConfirmTransactionDto(values, original)`, enviando apenas campos alterados ou `{}` quando nada mudou; sem `type`) | Invalida `TRANSACTION_QUERY_KEYS.all` e `ACCOUNT_QUERY_KEYS.all` |
 | `DELETE` | `/transactions/:id` | `deleteTransaction` / `useDeleteTransaction` | Remove `FISCAL_NOTES_QUERY_KEYS.byTransaction(id)` e invalida `FISCAL_NOTES_QUERY_KEYS.lists()`, `FISCAL_NOTES_QUERY_KEYS.details()`, `TRANSACTION_QUERY_KEYS.transactions` e `ACCOUNT_QUERY_KEYS.accounts` |
 | `GET` | `/transactions/:id/attachments` | `getTransactionAttachments` / `useTransactionAttachments` | Query key `TRANSACTION_QUERY_KEYS.attachments(id)` (`['transactions', 'attachments', id]`), `staleTime: 240_000` (4 min) |
 | `POST` | `/transactions/:id/attachments` | `uploadTransactionAttachment` / `useUploadTransactionAttachment` | `multipart/form-data`; invalida `attachments(id)` e `TRANSACTION_QUERY_KEYS.all` |
@@ -77,7 +77,7 @@ Referência do contrato backend: `../docs/transactions/reference/` e `../docs/in
 | `TRANSACTION_CATEGORY_UNAVAILABLE` | Categoria arquivada/inexistente; no contexto `transactions.balance-adjustment`, exibe copy específica sobre configuração técnica de ajuste indisponível. |
 | `TRANSACTION_INVALID_STATE_TRANSITION` | Transição de status inválida para a operação solicitada. |
 | `TRANSACTION_NOT_FOUND` | Transação não encontrada ou já removida. |
-| `TRANSACTION_TYPE_DOES_NOT_SUPPORT_FISCAL_NOTE` | Nos contextos `transactions.update` e `transactions.confirm`, informa que a NFC-e precisa ser desvinculada antes de alterar o tipo da transação. |
+| `TRANSACTION_TYPE_DOES_NOT_SUPPORT_FISCAL_NOTE` | Apenas no vínculo de NFC-e (`fiscal-notes`): só despesas aceitam nota. A UI não o aciona em `transactions.update`/`transactions.confirm`, pois o `type` não é mais enviado. |
 | `TRANSACTION_UPDATE_EMPTY` | Payload `PATCH` enviado sem campos alterados (prevenido na UI por envio diff-only). |
 
 ### Anexos (7 códigos)

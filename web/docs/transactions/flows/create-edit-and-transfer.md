@@ -35,16 +35,20 @@ Descreve o fluxo do `TransactionFormSheet` (`side={isMobile ? 'bottom' : 'right'
 
 ## Fluxo de Edição (`mode: 'edit'`)
 
-1. Expõe seletor de tipo (`EXPENSE`, `INCOME`, `TRANSFER`) — desabilitado para `ADJUSTMENT` ou quando `transaction.hasFiscalNote === true` (exibindo orientação para desvincular a NFC-e antes de alterar o tipo) —, oculta o switch de status (status não é editável por `PATCH`) e incorpora a galeria viva `TransactionAttachmentsGallery` quando o tipo for `INCOME` ou `EXPENSE`.
-2. Constrói payload **diff-only** (`UpdateTransactionDto`) contendo apenas campos alterados; se não houver diferença, fecha o sheet sem chamada HTTP.
+1. Exibe o tipo como informação fixa, com o rótulo **Tipo** e o nome do tipo (`Despesa`, `Receita`, `Transferência` ou `Ajuste`), sem controle operável: o tipo é imutável após a criação (ver [Tipo imutável](#tipo-imutável)). Oculta o switch de status (status não é editável por `PATCH`) e incorpora a galeria viva `TransactionAttachmentsGallery` quando o tipo for `INCOME` ou `EXPENSE`.
+2. Constrói payload **diff-only** (`UpdateTransactionDto`) contendo apenas campos alterados, nunca `type`; se não houver diferença, fecha o sheet sem chamada HTTP.
 3. Envia `PATCH /transactions/:id` (`useUpdateTransaction`), invalidando `['transactions']` e `['accounts']` (`exact: false`) em sucesso.
+
+### Tipo imutável
+
+`PATCH /transactions/:id` e `PATCH /transactions/:id/confirm` não aceitam `type`: o campo não existe em `UpdateTransactionDto`/`ConfirmTransactionDto` e o backend responde `400 VALIDATION_ERROR` se ele chegar. Quem escolheu o tipo errado exclui o lançamento e cria outro. `TRANSFER` não pode ser excluída (`TRANSACTION_CANNOT_DELETE_TRANSFER`) e é corrigida com uma transferência no sentido contrário. Vale também para lançamentos com NFC-e vinculada e para `ADJUSTMENT`.
 
 ## Estados de Interface e Recuperação
 
 | Cenário | Comportamento observado | Recuperação |
 | --- | --- | --- |
 | Pending / upload staged | Botão submit desabilitado preservando valores | Aguarda conclusão |
-| `VALIDATION_ERROR` | `applyApiFieldErrors` mapeia `amountCents`/`amount`, `date`, `accountId`, `destinationAccountId`, `categoryId`, `description`, `type`, `status`, `direction` e foca o primeiro inválido | Corrigir campo e reenviar |
+| `VALIDATION_ERROR` | `applyApiFieldErrors` mapeia `amountCents`/`amount`, `date`, `accountId`, `destinationAccountId`, `categoryId`, `description`, `status`, `direction` e foca o primeiro inválido | Corrigir campo e reenviar |
 | Conflito / indisponibilidade (`TRANSACTION_ACCOUNT_UNAVAILABLE`, `TRANSACTION_CATEGORY_INCOMPATIBLE`, `TRANSACTION_CATEGORY_UNAVAILABLE`, `TRANSACTION_UPDATE_EMPTY`, etc.) | `ApiErrorAlert` inline preservando todos os dados digitados | Ajustar seleção ou tentar novamente |
 
 ## Consumo de Backend
@@ -52,5 +56,5 @@ Descreve o fluxo do `TransactionFormSheet` (`side={isMobile ? 'bottom' : 'right'
 | Operação | Autenticação | Contrato relevante | Efeito / Cache | Erros e recuperação | Fonte |
 | --- | --- | --- | --- | --- | --- |
 | `POST /transactions` | Cookie HttpOnly | `CreateTransactionDto` (`amountCents > 0`, `date` `DateOnly`, `destinationAccountId` para `TRANSFER`) | Invalida `['transactions']` e `['accounts']` + toast | Field errors + `ApiErrorAlert` (`transactions.create`) | `../docs/integrations/transactions/create-transaction.md` |
-| `PATCH /transactions/:id` | Cookie HttpOnly | `UpdateTransactionDto` diff-only (nunca envia `status`) | Invalida `['transactions']` e `['accounts']` + toast | Field errors + `ApiErrorAlert` (`transactions.update`) | `../docs/integrations/transactions/update-transaction.md` |
+| `PATCH /transactions/:id` | Cookie HttpOnly | `UpdateTransactionDto` diff-only (nunca envia `status` nem `type`) | Invalida `['transactions']` e `['accounts']` + toast | Field errors + `ApiErrorAlert` (`transactions.update`) | `../docs/integrations/transactions/update-transaction.md` |
 | `POST /transactions/:id/attachments` | Cookie HttpOnly | `multipart/form-data` (`files`) após `POST /transactions` | Invalida `['transaction-attachments', id]` e `['transactions']` | Toast destrutivo + fecha sheet para não duplicar lançamento | `../docs/integrations/transactions/add-transaction-attachments.md` |

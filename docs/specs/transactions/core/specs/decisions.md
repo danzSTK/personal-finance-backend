@@ -155,3 +155,20 @@ No PostgreSQL, `CHECK` aceita expressões que avaliam para `UNKNOWN`. Sem checar
 
 Impact:
 `CHK_transactions_direction` e `CHK_transactions_adjustment_description` foram recriadas em migration incremental e alinhadas ao contrato de domínio.
+
+## DEC-012 - Type é imutável depois da criação
+
+Status: accepted (2026-12-24)
+
+Decision:
+`type` não pode ser alterado depois da criação. `PATCH /transactions/:id` e `PATCH /transactions/:id/confirm` não aceitam o campo: o `ValidationPipe` global (`whitelist` + `forbidNonWhitelisted`) responde `400 VALIDATION_ERROR`. Quem escolheu o type errado exclui a transaction e cria outra; `TRANSFER` não pode ser excluída e é corrigida com uma transferência reversa. Os demais campos editáveis seguem iguais.
+
+Reason:
+A category pertence a um type. Trocar o type deixava a transaction inconsistente com a category original (ou exigia escolher outra às cegas), e ainda arrastava regras de anexos, nota fiscal, destino de transferência e direção de ajuste.
+
+Alternatives:
+
+- Manter a troca de type e limpar a category: rejeitada, porque a transaction ficaria sem category válida e o fluxo teria de pedir uma nova, o que equivale a recriar o lançamento.
+
+Impact:
+Saem do update e do confirm as checagens de anexos e de nota fiscal na troca de type. A interface publicada só envia `type` quando o usuário o altera, então segue compatível durante o deploy.

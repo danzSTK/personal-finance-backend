@@ -60,7 +60,7 @@ Este documento descreve a persistência de `FiscalNote` na etapa de confirmaçã
 ## 4. Integração com o Ciclo de Vida de `transactions`
 
 - **Indicador `hasFiscalNote` sem N+1:** `ListTransactionsUseCase` consulta `FiscalNoteTransactionLifecyclePort.findActiveTransactionIds(transactionIds)` em uma única query em lote (`IN (...) AND deleted_at IS NULL`). `GetTransactionUseCase`, `UpdateTransactionUseCase`, `ConfirmTransactionUseCase` e `CreateExpenseWithinTransaction` mantêm `hasFiscalNote` coerente em respostas individuais.
-- **Bloqueio de Mudança de Tipo:** `UpdateTransactionUseCase` e `ConfirmTransactionUseCase` consultam `hasActiveByTransactionId` dentro da transação (já sob lock `FOR UPDATE` da `Transaction`); se houver nota ativa e o patch tentar alterar `type` para algo diferente de `EXPENSE`, bloqueiam com `409 TRANSACTION_TYPE_DOES_NOT_SUPPORT_FISCAL_NOTE`.
+- **Tipo imutável:** o `type` de uma transação não muda depois da criação (`PATCH /transactions/:id` e `/confirm` não aceitam `type`), então uma despesa com nota ativa continua `EXPENSE`. `UpdateTransactionUseCase` e `ConfirmTransactionUseCase` consultam `hasActiveByTransactionId` dentro da transação (já sob lock `FOR UPDATE` da `Transaction`) apenas para devolver `hasFiscalNote` coerente.
 - **Soft Delete Sincronizado:** `DeleteTransactionUseCase` executa `fiscalNoteLifecyclePort.softDeleteByTransactionId(transactionId, userId, { manager })` **dentro da mesma transação PostgreSQL** do soft delete da transação. Isso garante atomicidade imediata: a transação deletada não deixa nota ativa órfã nem bloqueia futura reimportação daquela `accessKey`.
 
 ## Idempotência e Concorrência (`23505` -> `409`)
@@ -77,4 +77,4 @@ Ao capturar `QueryFailedError` com código PostgreSQL `23505` (`PG_UNIQUE_VIOLAT
 | Race condition `23505` em `UQ_fiscal_notes_user_access_key_active` | Rollback da transação + busca registro ativo -> `409 FISCAL_NOTE_ALREADY_IMPORTED` | Nenhuma duplicata persistida; retorna IDs conflitantes |
 | Race condition `23505` em `UQ_fiscal_notes_transaction_active` | Rollback da transação + busca nota ativa -> `409 TRANSACTION_ALREADY_HAS_FISCAL_NOTE` | Transação mantém apenas a nota vencedora |
 | Transação de outro usuário ou soft-deletada | `TransactionFiscalNotePort` lança `404 TRANSACTION_NOT_FOUND` | Isolamento multi-tenant preservado |
-| Troca de `type` para `INCOME`/`TRANSFER` com nota ativa | Bloqueia com `409 TRANSACTION_TYPE_DOES_NOT_SUPPORT_FISCAL_NOTE` | Usuário deve desvincular a nota antes de mudar o tipo |
+| Envio de `type` em `PATCH /transactions/:id` ou `/confirm` | `400 VALIDATION_ERROR` (o tipo é imutável) | Transação e nota inalteradas |

@@ -2,7 +2,7 @@
 area: fiscal-notes
 type: reference
 status: current
-last_reviewed: 2026-12-22
+last_reviewed: 2026-12-24
 related:
   - ../README.md
   - ../flows/import-link-and-unlink.md
@@ -106,7 +106,7 @@ Referência de contrato backend: `../docs/fiscal-notes/reference/http-and-error-
 | `FISCAL_NOTE_SEFAZ_NOT_FOUND` | `404` | `ApiErrorAlert` (*"Nota fiscal não encontrada na SEFAZ"*) | `'correct-fields'` |
 | `FISCAL_NOTE_ALREADY_IMPORTED` | `409` | `FiscalNoteDuplicateBanner` via `parseFiscalNoteAlreadyImportedDetails` + CTA *"Ver despesa existente"* | `'none'` |
 | `TRANSACTION_ALREADY_HAS_FISCAL_NOTE` | `409` | `ApiErrorAlert` (*"Esta despesa já possui uma nota fiscal"*) | `'none'` |
-| `TRANSACTION_TYPE_DOES_NOT_SUPPORT_FISCAL_NOTE` | `409` | No vínculo: *"Apenas despesas aceitam NFC-e"*; em `transactions.update` / `transactions.confirm`: *"Tipo da transação não pode ser alterado"* | `'none'` |
+| `TRANSACTION_TYPE_DOES_NOT_SUPPORT_FISCAL_NOTE` | `409` | No vínculo: *"Apenas despesas aceitam NFC-e"* (sem contexto próprio em `transactions.update` / `transactions.confirm`: o tipo é imutável e nunca é enviado) | `'none'` |
 | `ACCOUNT_AMOUNT_LIMIT_EXCEEDED` | `422` | Na importação (`POST /fiscal-notes/import`): `ApiErrorAlert` inline (*"Limite de valores da conta atingido"*), mantendo o formulário preenchido | `'correct-fields'` |
 | `FISCAL_NOTE_UNSUPPORTED_UF` | `422` | `ApiErrorAlert` (*"Estado ainda não suportado"* — copy multi-UF neutra; alimenta `fiscal_notes.unsupported_uf.total{uf}` no backend) | `'none'` |
 | `FISCAL_NOTE_HOMOLOGATION_NOT_ALLOWED` | `422` | `ApiErrorAlert` (*"Nota de teste não permitida"*) | `'none'` |

@@ -15,12 +15,11 @@ Confirma uma transaction pendente como realizada.
 
 ## Entrada
 
-O body pode ser vazio ou conter os mesmos campos editáveis do update:
+O body pode ser vazio ou conter os mesmos campos editáveis do update (o `type` é imutável: enviá-lo retorna `400 VALIDATION_ERROR`):
 
 - `accountId`;
 - `destinationAccountId`;
-- `categoryId`, quando o próximo type for `INCOME` ou `EXPENSE`;
-- `type`;
+- `categoryId`, somente para `INCOME` ou `EXPENSE`;
 - `amountCents`;
 - `date`;
 - `description`;
@@ -30,7 +29,7 @@ O body pode ser vazio ou conter os mesmos campos editáveis do update:
 
 1. Use case busca transaction não deletada do usuário.
 2. Use case rejeita transaction já `EFFECTIVE`.
-3. Use case valida as referências depois dos ajustes opcionais e resolve category técnica para `TRANSFER`/`ADJUSTMENT`.
+3. Use case valida as referências depois dos ajustes opcionais, conforme o `type` armazenado, e resolve category técnica para `TRANSFER`/`ADJUSTMENT`.
 4. Entidade aplica o patch opcional.
 5. Entidade muda status para `EFFECTIVE`.
 6. Entidade preenche `effectiveAt`.

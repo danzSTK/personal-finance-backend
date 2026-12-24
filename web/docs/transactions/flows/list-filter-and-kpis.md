@@ -2,7 +2,7 @@
 area: transactions
 type: flow
 status: current
-last_reviewed: 2026-12-09
+last_reviewed: 2026-12-24
 related:
   - ../README.md
   - ../concepts/transaction-model-and-types.md
@@ -31,13 +31,13 @@ Descreve o funcionamento da tela principal `/transactions`, incluindo sincroniza
 | `period` | `YYYY-MM` (omitido se mês atual) | Define `dateFrom`/`dateTo` padrão do mês |
 | `view` | `ALL \| EXPENSE \| INCOME \| TRANSFER \| ADJUSTMENT` (omitido se `ALL`) | Controla `type` enviado à API e formato dos KPIs |
 | `page` / `limit` | `page: 1` (inteiro `1..10000`; acima de `API_MAX_PAGE = 10000` ou inválido volta à página `1`, e um patch com `page` acima do limite mantém a página atual), `limit: 10 \| 20 \| 50 \| 100` (padrão `20`) | Qualquer alteração de período, visão, filtro, limite ou busca reseta `page` para `1` |
-| `q` | Texto livre (debounce `300ms`) | Filtragem de substring por descrição **no cliente** sobre a página atual (não enviado ao backend) |
+| `q` | Texto livre, aparado e limitado a `120` caracteres (`TRANSACTION_SEARCH_MAX_LENGTH`, `normalizeSearch`; debounce `300ms`) | Enviado ao backend como `search` em `GET /transactions` (contém, sem diferenciar maiúsculas, apenas na descrição; combinado por `AND` com os demais filtros) e omitido quando em branco. Afeta `data`, `meta` e `summary`: lista, paginação e KPIs vêm da resposta, sem filtro local. Alterar ou limpar o texto volta para `page: 1`. Valores acima de `120` caracteres vindos de uma URL manual são cortados na leitura e os campos de busca (desktop e mobile) não aceitam mais que isso |
 | `accountId` / `categoryId` | UUID opcional | Selecionável via `CategoryCombobox` pesquisável com indentação hierárquica (Categoria Pai + Subcategorias). `categoryId` é limpo automaticamente quando `view === 'TRANSFER'` ou `'ADJUSTMENT'` |
 | `includeSubcategories` | `false` *(omitido quando `true` ou sem `categoryId`)* | Exposto no `TransactionFiltersSheet` como controle **`Incluir subcategorias`** (padrão `true`) **exclusivamente** quando `categoryId` corresponde a uma **Categoria Pai** (`parentId === null`). Persistido na URL e enviado em `GET /transactions` apenas como `includeSubcategories=false`. Ocultado e normalizado para `true` ao selecionar `"Todas as categorias"`, uma **Subcategoria** (`parentId !== null`), ao limpar filtros ou ao alternar para `TRANSFER`/`ADJUSTMENT` |
 | `status` | `PENDING \| EFFECTIVE` | Filtra lançamentos pendentes ou efetivados |
 | `dateFrom` / `dateTo` | `DateOnly` (`YYYY-MM-DD`) | Omitidos na URL quando coincidem com início/fim do mês selecionado; `compareDateOnly(dateFrom, dateTo) === 1` bloqueia aplicação no `TransactionFiltersSheet` |
 | `create` *(transitório)* | `INCOME \| EXPENSE \| TRANSFER \| ADJUSTMENT \| FISCAL_NOTE` | Abre `TransactionFormSheet` (`INCOME`/`EXPENSE`/`TRANSFER`), `BalanceAdjustmentSheet` (`ADJUSTMENT`) ou `FiscalNoteReaderSheet` em modo `import` (`FISCAL_NOTE`), removendo `create` da URL com `replace: true` |
-| `openTransaction` *(transitório)* | ID seguro (`/^[a-zA-Z0-9_-]{1,128}$/`, `parseTransactionOpenId`) | Remove `openTransaction` da URL via `clearTransactionOpenParam` (`{ replace: true }`), busca `GET /transactions/:id` (`TRANSACTION_QUERY_KEYS.detail(id)`), sincroniza automaticamente `period`, `dateFrom` e `dateTo` (e reseta `page` para `1`) para o mês de `transaction.date` caso difira do período atual, e abre `TransactionDetailsSheet`. Em falha, exibe `showApiErrorToast(error, 'transactions.detail')` |
+| `openTransaction` *(transitório)* | ID seguro (`/^[a-zA-Z0-9_-]{1,128}$/`, `parseTransactionOpenId`) | Busca `GET /transactions/:id` uma única vez (`TRANSACTION_QUERY_KEYS.detail(id)`) e, na resposta, faz **uma só** atualização de URL (`{ replace: true }`) que remove `openTransaction` (`clearTransactionOpenParam`) e, se o mês de `transaction.date` difere do período exibido, troca `period`, `dateFrom` e `dateTo` (e reseta `page` para `1`) preservando os demais filtros. O parâmetro some da URL no mesmo mês, em outro mês e em falha (a atualização funcional do `react-router` não é enfileirada, por isso nunca há duas). Abre `TransactionDetailsSheet`; em falha, exibe `showApiErrorToast(error, 'transactions.detail')` |
 
 ## Filtros Hierárquicos e Exibição de Subcategorias
 
@@ -56,14 +56,16 @@ Descreve o funcionamento da tela principal `/transactions`, incluindo sincroniza
 
 | Estado | Comportamento observado | Recuperação |
 | --- | --- | --- |
-| Loading | `TransactionsSkeleton` | Aguarda `GET /transactions` |
-| Empty | `TransactionsEmptyState` com copy contextual, ação de limpar filtros e/ou `TransactionCreateButton` | Limpar filtros ou criar lançamento |
-| Error | `TransactionsErrorState` (`ApiErrorAlert` `transactions.list`) | Botão `Tentar novamente` (`refetch`) |
+| Loading | `TransactionsSkeleton` apenas na primeira carga | Aguarda `GET /transactions` |
+| Nova busca | `useTransactions(params, { keepPreviousOnSearch: true })` mantém a resposta anterior esmaecida (`aria-busy`) com o aviso *"Atualizando transações..."* **somente** quando a única diferença para a query anterior é `search` (e `page`); o campo de busca não é remontado e mantém o foco, inclusive no cabeçalho mobile | Aguarda a nova resposta |
+| Mudança de período, visão ou outro filtro | Sem dados anteriores: `TransactionsSkeleton`, para não mostrar linhas e KPIs de outro período ou formato de `summary` | Aguarda a nova resposta |
+| Empty | `TransactionsEmptyState` com copy contextual, ação de limpar filtros (inclui a busca) e/ou `TransactionCreateButton` | Limpar filtros ou criar lançamento |
+| Error | `TransactionsErrorState` (`ApiErrorAlert` `transactions.list`) abaixo do cabeçalho de busca mobile, que continua montado | Botão `Tentar novamente` (`refetch`) |
 
 ## Consumo de Backend
 
 | Operação | Autenticação | Contrato relevante | Efeito / Cache | Erros e recuperação | Fonte |
 | --- | --- | --- | --- | --- | --- |
-| `GET /transactions` | Cookie HttpOnly | `page`, `limit`, `sort`, `dateFrom?`, `dateTo?`, `type?`, `status?`, `accountId?`, `categoryId?`, `includeSubcategories?` (`false` quando desativado na Pai; omitido para default `true`) | `['transactions', 'list', params]` (`staleTime: 30s`, `retry < 2`) | `TransactionsErrorState` (`ApiErrorAlert` + retry) | `../docs/integrations/transactions/list-transactions.md` |
+| `GET /transactions` | Cookie HttpOnly | `page`, `limit`, `sort`, `dateFrom?`, `dateTo?`, `type?`, `status?`, `accountId?`, `categoryId?`, `includeSubcategories?` (`false` quando desativado na Pai; omitido para default `true`), `search?` (texto aparado de até `120` caracteres; omitido quando em branco) | `['transactions', 'list', params]` (`staleTime: 30s`, `retry < 2`) | `TransactionsErrorState` (`ApiErrorAlert` + retry) | `../docs/integrations/transactions/list-transactions.md` |
 | `GET /accounts` + `GET /accounts/summary` *(cross-feature)* | Cookie HttpOnly | Contas ativas + saldo atual para KPI `Saldo atual` | `['accounts', ...]` (`staleTime: 30s`) | Alerta inline `accounts.summary` quando `view === 'ALL'` | `../docs/integrations/accounts/list-accounts.md` |
 | `GET /categories` *(cross-feature via `@/features/categories`)* | Cookie HttpOnly | 2 chamadas em árvore (`EXPENSE` e `INCOME`, `limit: 100`, `includeArchived: true`) para lookup completo de exibição (`Pai › Subcategoria`, inclusive arquivadas); filtrado para ativas nos seletores | `['categories', params]` (`staleTime: 30s`) | Seletores usam árvore ativa disponível | `../docs/integrations/categories/list-categories.md` |

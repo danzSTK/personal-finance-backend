@@ -2,7 +2,7 @@
 area: transactions
 type: component
 status: current
-last_reviewed: 2026-12-09
+last_reviewed: 2026-12-24
 related:
   - ../README.md
   - ../flows/list-filter-and-kpis.md
@@ -77,7 +77,7 @@ TransactionsPage (pages/TransactionsPage.tsx)
 ## Responsabilidades Principais
 
 ### Páginas e Containers
-- **`TransactionsPage` (`pages/TransactionsPage.tsx`):** dona da leitura/escrita da query string via `transactionUrl.utils.ts` (incluindo `includeSubcategories`, `?create=FISCAL_NOTE` e `?openTransaction=<id>` com sincronização automática de período), do estado local dos modais/sheets abertos (`selectedTransaction`, modo `create`/`edit`, sheet de confirmação, diálogo de exclusão, sheet de filtros, `FiscalNoteReaderSheet`, `FiscalNoteDetailsSheet`, `FiscalNoteUnlinkDialog` e `stagedFiscalNoteAttachments`) e da orquestração das queries `useTransactions`, `useAccounts`, `useAccountSummary` e `useCategories` (receitas e despesas com `includeArchived: true` para lookup histórico completo, derivando árvores ativas para seletores e lista achatada ativa para `FiscalNoteReaderSheet`), além da busca imperativa `getTransactionById` ao abrir despesa duplicada de NFC-e ou via deep-link `?openTransaction=<id>`.
+- **`TransactionsPage` (`pages/TransactionsPage.tsx`):** dona da leitura/escrita da query string via `transactionUrl.utils.ts` (incluindo `includeSubcategories`, `q` limitado a `120` caracteres enviado como `search`, `?create=FISCAL_NOTE` e `?openTransaction=<id>` consumido em uma única atualização de URL, com sincronização automática de período), do estado local dos modais/sheets abertos (`selectedTransaction`, modo `create`/`edit`, sheet de confirmação, diálogo de exclusão, sheet de filtros, `FiscalNoteReaderSheet`, `FiscalNoteDetailsSheet`, `FiscalNoteUnlinkDialog` e `stagedFiscalNoteAttachments`) e da orquestração das queries `useTransactions` (com `keepPreviousOnSearch: true`, sem filtro local — lista, paginação e KPIs vêm da resposta — e com os campos de busca, inclusive o cabeçalho mobile, sempre montados), `useAccounts`, `useAccountSummary` e `useCategories` (receitas e despesas com `includeArchived: true` para lookup histórico completo, derivando árvores ativas para seletores e lista achatada ativa para `FiscalNoteReaderSheet`), além da busca imperativa `getTransactionById` ao abrir despesa duplicada de NFC-e ou via deep-link `?openTransaction=<id>`.
 - **`DashboardPage` (`src/features/auth/components/pages/DashboardPage.tsx`):** consome `usePendingTransactionRange` para receitas e despesas e constrói os deep links de pendências via `buildPendingDashboardTransactionsUrl`.
 
 ### Organismos de Listagem e Estado
@@ -89,9 +89,9 @@ TransactionsPage (pages/TransactionsPage.tsx)
 
 ### Organismos de Ação e Formulário
 - **`TransactionFiltersSheet` (`organisms/TransactionFiltersSheet.tsx`):** filtros secundários (período, conta, categoria via `CategoryCombobox` pesquisável e indentado, switch condicional **Incluir subcategorias** quando uma categoria pai está selecionada, status e ordenação) sincronizados com a URL ao aplicar.
-- **`TransactionFormSheet` (`organisms/TransactionFormSheet.tsx`):** cadastro e edição validados por `transactionFormSchema` (`schemas/transaction.schema.ts`), com entrada monetária cent-first, atalho *"Importar via NFC-e"* na criação de `EXPENSE`, bloqueio de alteração de `type` quando `hasFiscalNote === true`, seleção condicional de conta destino (`TRANSFER`) ou categoria/subcategoria (`INCOME`/`EXPENSE` via `TransactionCategorySelect`), payload diff-only em `PATCH` e integração com staging/galeria de anexos.
+- **`TransactionFormSheet` (`organisms/TransactionFormSheet.tsx`):** cadastro e edição validados por `transactionFormSchema` (`schemas/transaction.schema.ts`), com entrada monetária cent-first, atalho *"Importar via NFC-e"* na criação de `EXPENSE`, exibição do tipo como informação fixa (rótulo **Tipo**, sem seletor) na edição, seleção condicional de conta destino (`TRANSFER`) ou categoria/subcategoria (`INCOME`/`EXPENSE` via `TransactionCategorySelect`), payload diff-only em `PATCH` e integração com staging/galeria de anexos.
 - **`TransactionDetailsSheet` (`organisms/TransactionDetailsSheet.tsx`):** leitura detalhada do lançamento (valores, contas, categoria em `Pai › Subcategoria` com herança visual, datas civil/efetivação, observações), galeria sob demanda de anexos, seção **Nota fiscal** para `EXPENSE` (`useTransactionFiscalNote` lazy + `FiscalNoteSummaryCard` ou CTA *"Vincular NFC-e"*) e atalhos para confirmar, editar ou excluir (quando elegível).
-- **`TransactionConfirmSheet` (`organisms/TransactionConfirmSheet.tsx`):** efetivação de `PENDING` validada por `transactionConfirmSchema`, permitindo ajustar valor, data (`DateOnly`) e conta, e exibindo aviso quando `hasFiscalNote === true`.
+- **`TransactionConfirmSheet` (`organisms/TransactionConfirmSheet.tsx`):** efetivação de `PENDING` validada por `transactionConfirmSchema`, permitindo ajustar valor, data (`DateOnly`) e conta, e exibindo o tipo fixo.
 - **`TransactionDeleteDialog` (`organisms/TransactionDeleteDialog.tsx`):** confirmação destrutiva para exclusão de lançamentos não-`TRANSFER`, exibindo aviso de remoção sincronizada da NFC-e quando `hasFiscalNote === true` e `ApiErrorAlert` em caso de falha.
 
 ### Moléculas
@@ -100,11 +100,11 @@ TransactionsPage (pages/TransactionsPage.tsx)
 - **`TransactionCreateButton`:** gatilho principal de criação (aceita tipo inicial).
 - **`TransactionKpiCard`:** card de indicador com valor formatado em `tabular-nums`, variação/legenda e cor semântica Danfy.
 - **`TransactionStatusPill`:** badge semântico para `PENDING`, `EFFECTIVE` e `OVERDUE` (derivado visualmente de `PENDING` vencida).
-- **`TransactionTypeSelect`:** seletor de tipo (`INCOME`, `EXPENSE`, `TRANSFER`) bloqueado durante edição.
+- **`TransactionTypeSelect`:** seletor de visão (`ALL`, `INCOME`, `EXPENSE`, `TRANSFER`, `ADJUSTMENT`) do topo de `TransactionsPage`; não é usado nos formulários, onde o tipo é fixo.
 
 ## Ownership de Estado e Dependências
 
-- **URL (`useSearchParams`):** fonte de verdade para `view`, `status`, `accountId`, `categoryId`, `includeSubcategories` (serializado apenas quando `false` com `categoryId` ativo), `search`, `dateFrom`, `dateTo`, `sort`, `page`, `limit` e gatilhos transitórios `?create=` e `?openTransaction=`.
+- **URL (`useSearchParams`):** fonte de verdade para `view`, `status`, `accountId`, `categoryId`, `includeSubcategories` (serializado apenas quando `false` com `categoryId` ativo), `q` (busca por descrição, até `120` caracteres), `dateFrom`, `dateTo`, `sort`, `page`, `limit` e gatilhos transitórios `?create=` e `?openTransaction=`.
 - **TanStack Query:** dono de todos os dados remotos (`useTransactions`, `usePendingTransactionRange`, `useTransactionAttachments` e mutações); não existe store Zustand em `transactions`.
 - **React Hook Form + Zod:** estado transitório dos formulários `TransactionFormSheet` (`transactionFormSchema`) e `TransactionConfirmSheet` (`transactionConfirmSchema`).
 - **Dependências `shared`:**

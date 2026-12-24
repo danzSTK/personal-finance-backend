@@ -118,3 +118,16 @@ Saldo atual e saldo projetado são responsabilidade do módulo accounts. Transac
 
 Impact:
 O frontend deve consumir `GET /accounts/summary` para saldo atual ou projetado agregado.
+
+## DEC-009 - Busca textual por `search` na description
+
+Status: accepted (2026-12-24)
+
+Decision:
+`GET /transactions` aceita `search` opcional (`trim`, máximo `120` caracteres, vazio equivale a ausente). Casa por "contém", sem diferenciar maiúsculas de minúsculas e sem ignorar acentos, somente em `transaction.description`. Combina por `AND` com todos os outros filtros e vale para `data`, `meta` e `summary`. `%`, `_` e `\` casam literalmente.
+
+Reason:
+O frontend precisa localizar um lançamento sem paginar o histórico inteiro. Usar o mesmo filtro em página, contagem e summary mantém os totais coerentes com a lista, como nos demais filtros. `ILIKE` com escape explícito evita que texto do usuário vire curinga e reaproveita o padrão já usado em `categories` e `fiscal-notes` (helper compartilhado `toContainsLikePattern`).
+
+Impact:
+Sem migration e sem índice novo. A busca roda sobre as linhas já filtradas por usuário e demais filtros. Busca em category, account ou valor, busca sem acento e relevância ficam fora; se a latência piorar com volume real, avaliar índice `pg_trgm` em spec própria.
