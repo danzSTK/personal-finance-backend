@@ -277,7 +277,9 @@ describe('CategoryFormSheet', () => {
       'Padaria'
     )
 
-    await user.click(within(dialog).getByRole('button', { name: 'Cor Vermelho' }))
+    await user.click(
+      within(dialog).getByRole('button', { name: 'Cor Vermelho' })
+    )
     await user.click(within(dialog).getByRole('button', { name: 'Carteira' }))
 
     const inheritColorButton = within(dialog).getByRole('button', {
@@ -376,6 +378,76 @@ describe('CategoryFormSheet', () => {
       iconKey: 'receipt',
       includeInReports: true,
     })
+  })
+
+  it('acompanha os relatórios e o visual herdado a cada troca de categoria pai na criação', async () => {
+    const user = userEvent.setup()
+
+    render(
+      <CategoryFormSheet
+        state={{ mode: 'create', type: 'EXPENSE' }}
+        onOpenChange={vi.fn()}
+      />
+    )
+
+    const dialog = screen.getByRole('dialog')
+    const chooseParent = async (name: RegExp) => {
+      await user.click(
+        within(dialog).getByRole('combobox', { name: 'Categoria pai' })
+      )
+      await user.click(screen.getByRole('option', { name }))
+    }
+
+    await chooseParent(/Alimentação/i)
+    expect(within(dialog).getByRole('checkbox')).not.toBeChecked()
+
+    await chooseParent(/Transporte/i)
+    expect(within(dialog).getByRole('checkbox')).toBeChecked()
+
+    await chooseParent(/Nenhuma \(Categoria principal\)/i)
+    await chooseParent(/Alimentação/i)
+    expect(within(dialog).getByRole('checkbox')).not.toBeChecked()
+    for (const name of [
+      /Herdar da categoria pai para cor/i,
+      /Herdar da categoria pai para ícone/i,
+    ]) {
+      expect(within(dialog).getByRole('button', { name })).toHaveAttribute(
+        'aria-pressed',
+        'true'
+      )
+    }
+  })
+
+  it('preserva cor e relatórios escolhidos pelo usuário antes de selecionar o pai', async () => {
+    const user = userEvent.setup()
+
+    render(
+      <CategoryFormSheet
+        state={{ mode: 'create', type: 'EXPENSE' }}
+        onOpenChange={vi.fn()}
+      />
+    )
+
+    const dialog = screen.getByRole('dialog')
+    await user.click(
+      within(dialog).getByRole('button', { name: 'Cor Vermelho' })
+    )
+    await user.click(within(dialog).getByRole('checkbox'))
+
+    await user.click(
+      within(dialog).getByRole('combobox', { name: 'Categoria pai' })
+    )
+    await user.click(screen.getByRole('option', { name: /Transporte/i }))
+
+    expect(
+      within(dialog).getByRole('button', { name: 'Cor Vermelho' })
+    ).toHaveAttribute('aria-pressed', 'true')
+    expect(
+      within(dialog).getByRole('button', {
+        name: /Herdar da categoria pai para ícone/i,
+      })
+    ).toHaveAttribute('aria-pressed', 'true')
+    expect(within(dialog).getByRole('checkbox')).not.toBeChecked()
   })
 
   it('permite mover subcategoria para outro pai ou promover para categoria principal na edição', async () => {
@@ -503,9 +575,7 @@ describe('CategoryFormSheet', () => {
       await user.type(nameInput, 'Restaurante')
 
       mutationState.createError = makeApiError(errorCode, 409)
-      rerender(
-        <CategoryFormSheet state={sheetState} onOpenChange={vi.fn()} />
-      )
+      rerender(<CategoryFormSheet state={sheetState} onOpenChange={vi.fn()} />)
 
       expect(within(dialog).getByText(expectedTitle)).toBeInTheDocument()
       expect(
@@ -554,10 +624,7 @@ describe('CategoryFormSheet', () => {
       API_ERROR_CODES.categoryMoveBudgetLimitExceeded,
       409,
       {
-        conflicts: [
-          { yearMonth: '2026-12' },
-          { yearMonth: '2027-01' },
-        ],
+        conflicts: [{ yearMonth: '2026-12' }, { yearMonth: '2027-01' }],
       }
     )
     rerender(<CategoryFormSheet state={sheetState} onOpenChange={vi.fn()} />)
