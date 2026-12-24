@@ -1,0 +1,9 @@
+# Exceções temporárias do Trivy. Toda linha precisa de motivo e validade (`exp:`):
+# ao vencer, o scanner volta a bloquear a CI e o CD.
+
+# domutils 3.2.2, trazido por cheerio 1.2.0 (última versão). A correção só existe no
+# domutils 4.1, que removeu `isTag` e quebra o cheerio em execução.
+# Risco aceito: o cheerio só lê respostas dos hosts oficiais da SEFAZ, com tamanho limitado.
+# Remover quando o cheerio publicar versão compatível com domutils >= 4.1.
+CVE-2026-145164 exp:2027-02-28
+CVE-2026-145165 exp:2027-02-28
