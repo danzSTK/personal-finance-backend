@@ -2,7 +2,7 @@
 area: design-system
 type: reference
 status: current
-last_reviewed: 2026-12-09
+last_reviewed: 2026-12-24
 related:
   - ../README.md
   - ./material-3-reference.md
@@ -65,6 +65,7 @@ If a UI cannot answer these questions, simplify it before making it prettier.
 - Field errors appear next to the field.
 - Page or request errors appear close to the affected region, not only in a toast.
 - Toasts are acceptable for short-lived confirmation or supplemental feedback, but they cannot be the only place where a critical failure is explained.
+- Toast position: below `lg` they appear at the top, full width; from `lg` up they appear at the bottom left (max 420px), so they never cover the footer of right-side sheets. They are dismissed by swiping left.
 - Destructive or irreversible failures must preserve the user's input and offer a retry, cancel, or safe next step.
 - Never expose raw technical errors, stack traces, HTTP jargon, or backend codes unless they help support or debugging.
 

@@ -8,7 +8,13 @@ import { cn } from "@/shared/lib/utils"
 function ToastProvider({
   ...props
 }: React.ComponentProps<typeof ToastPrimitives.Provider>) {
-  return <ToastPrimitives.Provider data-slot="toast-provider" {...props} />
+  return (
+    <ToastPrimitives.Provider
+      data-slot="toast-provider"
+      swipeDirection="left"
+      {...props}
+    />
+  )
 }
 
 function ToastViewport({
@@ -19,7 +25,7 @@ function ToastViewport({
     <ToastPrimitives.Viewport
       data-slot="toast-viewport"
       className={cn(
-        "fixed top-0 z-100 flex max-h-screen w-full flex-col-reverse gap-2 p-4 sm:top-auto sm:right-0 sm:bottom-0 sm:flex-col md:max-w-[420px]",
+        "fixed top-0 z-100 flex max-h-screen w-full flex-col-reverse gap-2 p-4 lg:top-auto lg:right-auto lg:bottom-0 lg:left-0 lg:max-w-[420px] lg:flex-col",
         className
       )}
       {...props}
@@ -28,7 +34,7 @@ function ToastViewport({
 }
 
 const toastVariants = cva(
-  "group pointer-events-auto relative flex w-full items-center justify-between gap-4 overflow-hidden rounded-2xl border border-transparent bg-clip-padding p-4 pr-8 text-sm shadow-xl ring-1 ring-foreground/10 transition-all data-[swipe=cancel]:translate-x-0 data-[swipe=end]:translate-x-(--radix-toast-swipe-end-x) data-[swipe=move]:translate-x-(--radix-toast-swipe-move-x) data-[swipe=move]:transition-none data-[state=open]:animate-in data-[state=closed]:animate-out data-[swipe=end]:animate-out data-[state=closed]:fade-out-80 data-[state=closed]:slide-out-to-right-full data-[state=open]:slide-in-from-top-full sm:data-[state=open]:slide-in-from-bottom-full",
+  "group pointer-events-auto relative flex w-full items-center justify-between gap-4 overflow-hidden rounded-2xl border border-transparent bg-clip-padding p-4 pr-8 text-sm shadow-xl ring-1 ring-foreground/10 transition-all data-[swipe=cancel]:translate-x-0 data-[swipe=end]:translate-x-(--radix-toast-swipe-end-x) data-[swipe=move]:translate-x-(--radix-toast-swipe-move-x) data-[swipe=move]:transition-none data-[state=open]:animate-in data-[state=closed]:animate-out data-[swipe=end]:animate-out data-[state=closed]:fade-out-80 data-[state=closed]:slide-out-to-left-full data-[state=open]:slide-in-from-top-full lg:data-[state=open]:slide-in-from-bottom-full",
   {
     variants: {
       variant: {

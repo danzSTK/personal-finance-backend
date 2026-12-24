@@ -91,6 +91,12 @@ resolve para a copy de falha de carregamento do próprio contexto, e não para
 "Corrija os campos destacados" (sem campos a destacar). Contextos de formulário
 mantêm a copy de campos.
 
+Exceção por contexto: em `auth.email-verification.confirm`, `VALIDATION_ERROR`
+(token fora de 20–512 caracteres, normalmente link cortado ao copiar) resolve
+para "Este link está incompleto" / "Abra o link inteiro que está no e-mail de
+confirmação ou peça um novo e-mail." com recuperação `sign-in`, sem botão
+"Tentar novamente". Token inválido, expirado ou usado mantêm suas copies.
+
 ## Indisponibilidade temporária da plataforma (sem resposta, 429 ou 5xx)
 
 - **Classificação de plataforma vs. subsistemas (`isPlatformServiceUnavailableError`):**
