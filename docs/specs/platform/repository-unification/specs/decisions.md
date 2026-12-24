@@ -144,6 +144,19 @@ O conteúdo é específico de cada projeto (caminhos, templates e validação). 
 Impact:
 Mudança de processo comum às duas precisa ser feita nas duas.
 
+## DEC-012 - Cada Sistema Tem O Próprio Registro De Deploy
+
+Status: accepted (2026-12-24)
+
+Decision:
+O CD descobre o último deploy de cada sistema pelos registros de deploy do GitHub, um Environment por sistema: `sefaz-relay-production`, `production` e `web-production`.
+
+Reason:
+O registro já existe, guarda a tag e o resultado e não depende de arquivo ou tag extra para manter. O frontend não pode usar o Environment `production`, porque o último deploy da API seria confundido com o dele.
+
+Impact:
+Rollback feito fora do CD não muda o registro. O token da Cloudflare fica isolado dos secrets de acesso à VM.
+
 ## Questões Abertas
 
 Nenhuma.

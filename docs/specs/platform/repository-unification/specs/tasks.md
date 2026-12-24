@@ -30,8 +30,8 @@ Cada fase termina com aprovação do usuário.
 ## Fase 2 - Importação E Instruções
 
 - [x] Confirmar que a `develop` não tem `feat`, `fix`, `perf` ou `revert` sem release. Se tiver, publicar antes.
-- [ ] Congelar o repositório antigo: a partir da importação, mudança de frontend só em `web/`.
-- [ ] Importar `web/` com merge commit.
+- [x] Congelar o repositório antigo: a partir da importação, mudança de frontend só em `web/`.
+- [x] Importar `web/` com merge commit.
 - [x] Definir `last-release-sha` com o commit da importação, antes de promover para `main`.
 - [x] Adicionar os jobs de `web/` na mesma entrega, para nenhuma mudança de frontend passar sem teste.
 - [x] Separar `AGENTS.md` e skills entre raiz, `api/` e `web/`.
@@ -48,10 +48,12 @@ Cada fase termina com aprovação do usuário.
 ## Fase 4 - Release E Deploy
 
 - [x] Configurar a versão única no Release Please.
-- [ ] Tornar os deploys do relay e do backend condicionais, ignorando a troca de versão nos `package.json`.
-- [ ] Testar a detecção com release só de `web/`, só de `api/` e só de `sefaz-relay/`.
-- [ ] Corrigir `continuous-delivery.md`, que cita uma aprovação manual do Environment `production` que não está configurada.
-- [ ] Publicar o frontend pelo CD e desligar o deploy automático da Pages.
+- [x] Tornar os deploys do relay e do backend condicionais, ignorando a troca de versão nos `package.json`.
+- [x] Testar a detecção com release só de `web/`, só de `api/` e só de `sefaz-relay/`.
+- [x] Corrigir `continuous-delivery.md`, que cita uma aprovação manual do Environment `production` que não está configurada.
+- [x] Adicionar o deploy do frontend ao CD e criar o Environment `web-production`.
+- [ ] Cadastrar o secret `CLOUDFLARE_API_TOKEN` no Environment `web-production`.
+- [ ] Desligar o deploy automático da Pages antes da primeira release com o frontend no CD.
 - [ ] Validar uma release com os dois lados e uma só de frontend.
 
 ## Fase 5 - Encerramento
