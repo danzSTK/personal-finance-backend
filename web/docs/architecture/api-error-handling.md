@@ -19,9 +19,9 @@ do backend não é texto de interface e não deve ser exibido ao usuário.
 
 ## Fonte da verdade
 
-1. `personal-finance-backend:docs/integrations/errors.md`
+1. `../docs/integrations/errors.md`
 2. Documentação completa do recurso em
-   `personal-finance-backend:docs/integrations/<resource>/`
+   `../docs/integrations/<resource>/`
 3. `.agents/skills/danfy-api-error-handling/SKILL.md`
 
 Antes de integrar um endpoint, registre todos os códigos documentados para a

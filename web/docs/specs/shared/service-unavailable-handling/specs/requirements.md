@@ -16,8 +16,8 @@ related:
 # Requisitos — tratamento de `503 DATABASE_UNAVAILABLE` e indisponibilidade temporária da plataforma
 
 Issue frontend: [danzSTK/personal-finance-frontend#20](https://github.com/danzSTK/personal-finance-frontend/issues/20).
-Issues backend relacionadas: [danzSTK/personal-finance-backend#36](https://github.com/danzSTK/personal-finance-backend/issues/36) e [danzSTK/personal-finance-backend#178](https://github.com/danzSTK/personal-finance-backend/issues/178).
-Contrato backend consumido: `personal-finance-backend:docs/integrations/errors.md`.
+Issues backend relacionadas: #36 e #178.
+Contrato backend consumido: `../docs/integrations/errors.md`.
 
 ## Objetivo e contexto
 

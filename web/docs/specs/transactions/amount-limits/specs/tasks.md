@@ -22,4 +22,4 @@ related:
 ## Wave 2 — Documentação viva e verificação final
 
 - [x] 5. Atualizar documentação viva (`src/features/transactions/AGENTS.md`, `src/shared/AGENTS.md`, `docs/architecture/api-error-handling.md`, `docs/README.md`, `docs/transactions/{concepts/transaction-model-and-types,flows/balance-adjustment,reference/api-and-contracts}.md`, `docs/accounts/concepts/balance-and-period-summary.md`, `docs/fiscal-notes/reference/api-and-error-codes.md`)
-- [x] 6. Revisar diffs completos, executar `npm run lint`, suíte completa (`vitest`) e `npm run build`, marcar spec como `current` e finalizar entrega (commits, PRs e fechamento da issue #21)
+- [x] 6. Revisar diffs completos, executar `npm run lint`, suíte completa (`vitest`) e `npm run build`, marcar spec como `current` e finalizar entrega (commits, PRs e fechamento da issue danzSTK/personal-finance-frontend#21)

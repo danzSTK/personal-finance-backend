@@ -11,7 +11,7 @@ const FIRST_NAME_MAX_LENGTH = 50
 const USERNAME_MIN_LENGTH = 3
 const USERNAME_MAX_LENGTH = 50
 
-// Espelha `FIRST_NAME_REGEX` do backend (personal-finance-backend#180): letras e
+// Espelha `FIRST_NAME_REGEX` do backend (#180): letras e
 // marcas Unicode separadas por UM espaço, hífen ou apóstrofo, sem palavras
 // `http`, `https` ou `www`.
 const FIRST_NAME_REGEX =

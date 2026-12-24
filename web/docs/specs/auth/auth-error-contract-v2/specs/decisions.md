@@ -56,7 +56,7 @@ Um caminho único e testável; nenhum dado do usuário ou token no storage. Avis
 Status: accepted
 
 Problem:
-A issue sugere "levar ao login com o e-mail preenchido, se possível". O redirect `GET /auth/google/callback → /auth/callback?error=account_link_required` não carrega o e-mail (`personal-finance-backend:docs/integrations/auth/oauth-google.md`) e o frontend não tem como obtê-lo sem sessão.
+A issue sugere "levar ao login com o e-mail preenchido, se possível". O redirect `GET /auth/google/callback → /auth/callback?error=account_link_required` não carrega o e-mail (`../docs/integrations/auth/oauth-google.md`) e o frontend não tem como obtê-lo sem sessão.
 
 Decision:
 Não pré-preencher. A descrição do aviso orienta a entrar com a senha. Se o backend passar a incluir o e-mail no redirect, avaliar o prefill numa spec própria (em query string, o e-mail seria PII em URL/histórico).

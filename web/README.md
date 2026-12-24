@@ -2,6 +2,8 @@
 
 Frontend da aplicação de finanças pessoais **Danfy Finance**, desenvolvido com Vite, React e TypeScript.
 
+Este é o projeto `web/` do repositório Danfy, ao lado de `api/` (backend) e `sefaz-relay/`. Os comandos abaixo rodam dentro de `web/`; os contratos HTTP do backend ficam em `../docs/integrations/` e as regras comuns do repositório em `../AGENTS.md`.
+
 Para o mapa completo de arquitetura, módulos e contratos, consulte [docs/README.md](./docs/README.md).
 
 ## 🚀 Stack Tecnológica

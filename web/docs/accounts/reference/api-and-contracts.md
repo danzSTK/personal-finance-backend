@@ -41,16 +41,16 @@ related:
 
 ## Fontes de Integração no Backend
 
-- `personal-finance-backend:docs/integrations/accounts/README.md`
-- `personal-finance-backend:docs/integrations/accounts/list-accounts.md`
-- `personal-finance-backend:docs/integrations/accounts/get-account-summary.md`
-- `personal-finance-backend:docs/integrations/accounts/list-account-templates.md`
-- `personal-finance-backend:docs/integrations/accounts/create-account.md`
-- `personal-finance-backend:docs/integrations/accounts/update-account.md`
-- `personal-finance-backend:docs/integrations/accounts/archive-account.md`
-- `personal-finance-backend:docs/integrations/accounts/unarchive-account.md`
-- `personal-finance-backend:docs/integrations/accounts/set-default-account.md`
-- `personal-finance-backend:docs/integrations/transactions/list-transactions.md`
+- `../docs/integrations/accounts/README.md`
+- `../docs/integrations/accounts/list-accounts.md`
+- `../docs/integrations/accounts/get-account-summary.md`
+- `../docs/integrations/accounts/list-account-templates.md`
+- `../docs/integrations/accounts/create-account.md`
+- `../docs/integrations/accounts/update-account.md`
+- `../docs/integrations/accounts/archive-account.md`
+- `../docs/integrations/accounts/unarchive-account.md`
+- `../docs/integrations/accounts/set-default-account.md`
+- `../docs/integrations/transactions/list-transactions.md`
 
 ## Gaps e Divergências Observadas no Código
 

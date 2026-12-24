@@ -51,5 +51,5 @@ Inclua um diagrama Mermaid (`flowchart LR` ou `sequenceDiagram`) quando três ou
 
 | Operação | Autenticação | Contrato relevante | Efeito / Cache | Erros e recuperação | Fonte |
 | --- | --- | --- | --- | --- | --- |
-| `METHOD /caminho` | Cookie HttpOnly / Pública | Params/body principais | Query key ou invalidação | Códigos tratados e ação UX | `personal-finance-backend:docs/integrations/...` |
+| `METHOD /caminho` | Cookie HttpOnly / Pública | Params/body principais | Query key ou invalidação | Códigos tratados e ação UX | `../docs/integrations/...` |
 ```

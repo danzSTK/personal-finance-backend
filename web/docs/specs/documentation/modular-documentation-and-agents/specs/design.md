@@ -14,7 +14,7 @@ related:
 
 ## Arquitetura de Governança
 
-A arquitetura de contexto do repositório passa a operar em **três camadas complementares**, espelhando o padrão consolidado do `personal-finance-backend` e adaptado às especificidades de um frontend React + TypeScript:
+A arquitetura de contexto do repositório passa a operar em **três camadas complementares**, espelhando o padrão consolidado da documentação do backend (`../docs/`) e adaptado às especificidades de um frontend React + TypeScript:
 
 ```mermaid
 flowchart TD
@@ -67,11 +67,11 @@ related:
 
 Para specs em `docs/specs/**`, os tipos permanecem `spec-requirements | spec-design | spec-tasks | spec-decisions` e os status válidos incluem `draft | approved | current | historical | deprecated`.
 
-### Referências Cross-Repo Portáveis
+### Referências Ao Backend
 
-Como o repositório pode ser aberto em diferentes diretórios ou worktrees isolados (ex.: Orca), links relativos com `../../../../../../personal-finance-backend/...` quebram facilmente. Referências a documentos do backend devem usar notação canônica não-relativa:
+Links relativos profundos para o backend quebram facilmente quando o arquivo muda de pasta. Referências a documentos do backend devem usar o caminho relativo a `web/`, em texto, sem link Markdown:
 
-- `` `personal-finance-backend:docs/integrations/<recurso>/<operacao>.md` ``
+- `` `../docs/integrations/<recurso>/<operacao>.md` ``
 
 ## Plano de Migração por Módulo
 
@@ -120,7 +120,7 @@ Migrar `screen/documentacao/*` e `attachments/documentacao/*` (adicionando front
 2. **`.agents/skills/spec-driven-development/`**:
    - Reescrito para o domínio frontend (removendo `docs/database/schema.md`, migrations, ORM, outbox, swagger; adicionando UI/Design System, `apiErrorCodes.ts`, URL state, acessibilidade, fronteiras de feature e atualização de `docs/<modulo>/` + `AGENTS.md`).
 3. **`.agents/skills/danfy-api-error-handling/`**:
-   - Atualizar referências a `personal-finance-backend:docs/integrations/...`.
+   - Atualizar referências a `../docs/integrations/...`.
 4. **`.claude/skills`**:
    - Remover diretório com symlinks parciais e criar symlink único `.claude/skills -> ../.agents/skills`.
 5. **`.github/`**:
@@ -132,7 +132,7 @@ Migrar `screen/documentacao/*` e `attachments/documentacao/*` (adicionando front
    - Ausência total de pastas `documentacao/` em `docs/`;
    - 100% dos arquivos em `docs/<modulo>/**/*.md` com frontmatter YAML válido;
    - Zero links relativos quebrados em `docs/**/*.md`, `AGENTS.md` e `src/**/AGENTS.md`;
-   - Zero referências quebradas a `../../../../../../personal-finance-backend/`;
+   - Zero referências quebradas a `../docs/` (backend);
    - Cobertura de endpoints de `src/features/*/api/*` nos documentos de `docs/<modulo>/`;
    - Integridade do symlink `.claude/skills -> ../.agents/skills`.
 2. Execução de `npm run lint`, `npm test` e `npm run build` para confirmar zero impacto no código-fonte.

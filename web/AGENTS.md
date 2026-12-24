@@ -2,7 +2,11 @@
 
 ## Project Context
 
-This repository is the React + TypeScript frontend for **Danfy Finance** (personal finance workflows: `accounts`, `auth`, `budgets`, `categories`, `fiscal-notes`, `notifications`, and `transactions`). Build for trust, clarity, and efficiency: financial data must be easy to scan, actions must feel predictable, and errors must be explicit and recoverable.
+`web/` is the React + TypeScript frontend project of the Danfy repository, next to `api/` (backend) and `sefaz-relay/`. It is the UI for **Danfy Finance** (personal finance workflows: `accounts`, `auth`, `budgets`, `categories`, `fiscal-notes`, `notifications`, and `transactions`). Build for trust, clarity, and efficiency: financial data must be easy to scan, actions must feel predictable, and errors must be explicit and recoverable.
+
+- **Paths and commands:** every path in this file and in `web/docs` is relative to `web/`, and every command (`npm run lint`, `npm test`, `npm run build`) runs inside `web/`.
+- **Backend contracts:** the HTTP contracts live in `../docs/integrations/` and the platform docs in `../docs/`. Read them before consuming or changing an endpoint; this project never copies backend code.
+- **Common rules:** board, issues, PR title, version, review and merge are defined once in `../AGENTS.md`. Backend rules live in `../api/AGENTS.md` and do not apply here.
 
 ## Stack
 
@@ -46,9 +50,9 @@ Para evitar sobrecarga de contexto, **nunca leia todas as documentações de uma
 | **Utilitários, erros ou UI compartilhados** | `src/shared/AGENTS.md` | Catálogo de componentes padrão Danfy, `MoneyValue`, `MoneyPrivacyToggle`, `useMoneyFormatter`, privacidade monetária, `DateOnly`, `CurrencyInput`, `src/shared/errors` |
 | **Specs ativas ou históricas** | `docs/specs/<modulo>/<feature>/specs/` | Contratos de mudança (`requirements`, `design`, `tasks`, `decisions`) |
 
-## Skills do Repositório
+## Skills do Frontend
 
-As skills canônicas ficam em `.agents/skills/` (espelhadas via symlink `.claude/skills -> ../.agents/skills`). Use a skill adequada ao tipo de tarefa:
+As skills do frontend ficam em `.agents/skills/` (espelhadas via symlink `.claude/skills -> ../.agents/skills`); as skills comuns do repositório ficam em `../.agents/skills/`. Use a skill adequada ao tipo de tarefa:
 
 - `spec-driven-development`: criar ou manter specs em `docs/specs/<modulo>/<feature>/specs/` antes e durante a implementação de features ou mudanças relevantes.
 - `modular-documentation`: criar, atualizar ou revisar documentação viva modular em `docs/<modulo>/`, `docs/README.md`, `docs/architecture/module-boundaries.md` e `AGENTS.md` locais.
@@ -70,7 +74,7 @@ As skills canônicas ficam em `.agents/skills/` (espelhadas via symlink `.claude
 ## Spec-Driven Development
 
 - Follow `.agents/skills/spec-driven-development/SKILL.md` for every new feature, cross-module behavior, materially large change, or request explicitly framed as a feature.
-- Before implementation, inspect every affected module's `AGENTS.md`, live docs (`docs/<modulo>/`), error/design-system docs, and backend integration contract (`personal-finance-backend:docs/integrations/<recurso>/`).
+- Before implementation, inspect every affected module's `AGENTS.md`, live docs (`docs/<modulo>/`), error/design-system docs, and backend integration contract (`../docs/integrations/<recurso>/`).
 - Create or update `docs/specs/<module>/<feature>/specs/{requirements,design,tasks,decisions}.md`.
 - Do not implement feature code until `requirements.md`, `design.md`, and `tasks.md` are reviewed or explicitly approved by the user.
 - Keep the spec alive during implementation. Stop and update it before continuing whenever a business rule, API contract, cross-module impact, or material UX/design decision changes.
@@ -82,7 +86,7 @@ As skills canônicas ficam em `.agents/skills/` (espelhadas via symlink `.claude
 - Keep implementation contracts under `docs/specs/<module>/<feature>/specs/` and implemented behavior under `docs/<module>/{README.md,concepts/,flows/,decisions/,components/,reference/}`.
 - Keep `docs/<module>/README.md` and `src/features/<module>/AGENTS.md` synchronized in the same delivery whenever behavior, endpoints, state ownership, boundaries, or invariants change.
 - Each decision under `docs/<module>/decisions/` is its own file with `Problema`, `Decisão`, and `Consequência`; contradicting decisions must explicitly supersede previous ones (`supersedes` / `superseded-by`).
-- Mark documents `status: current` only when confirmed by implemented code or an active backend contract.
+- Mark documents `status: current` only when confirmed by implemented code or an active backend contract (`../docs/integrations/`).
 
 ## Atomic Design
 
@@ -136,7 +140,7 @@ Lower levels must not import higher levels.
 ### Tooling shadcn/ui v4 (MCP + CLI)
 
 - **Servidores MCP configurados:**
-  - **Claude Code:** `.mcp.json` na raiz do repositório (`npx shadcn@latest mcp`).
+  - **Claude Code:** `.mcp.json` na raiz de `web/` (`npx shadcn@latest mcp`).
   - **Codex:** bloco `[mcp_servers.shadcn]` em `~/.codex/config.toml` (`command = "npx"`, `args = ["shadcn@latest", "mcp"]`).
 - **Comandos críticos da CLI v4 (`4.23.1+`):**
   - `npx shadcn@latest info --json` — diagnóstico do projeto (framework, Tailwind, base, aliases e componentes instalados).
@@ -150,27 +154,7 @@ Lower levels must not import higher levels.
 - Components: `PascalCase.tsx`; Hooks: `useThing.ts`; Stores: `thing.store.ts`; Constants: `UPPER_SNAKE_CASE`.
 - Import aliases: `@/` maps to `src/`, with `@/features` and `@/shared` as common roots.
 - Use Conventional Commits in Portuguese with `<type>(<scope>): <description>` (e.g., `feat(transactions)`, `fix(auth)`, `docs(categories)`).
-
-## Tipo da Mudança e Versão
-
-Regra completa e casos que confundem: `personal-finance-backend:docs/platform/standards/commits-and-versioning.md`. Leia antes de definir o título de uma PR. A versão é uma só para backend e frontend, e quem define o número é o **tipo no título da PR**.
-
-- `fix` e `perf` geram patch; `feat` gera minor; `refactor`, `chore`, `build`, `docs`, `test`, `ci` e `style` não geram versão.
-- **Ajuste de layout, espaçamento, cor ou texto da tela é `fix`.** `style` é formatação de código, nunca visual.
-- Use `feat` somente quando o usuário passa a poder algo que não podia: tela, filtro ou ação nova. Redesenhar uma tela com as mesmas funções é `fix`. Na dúvida, use `fix`.
-- Mudança só de documentação, teste ou instrução de agente nunca usa `feat` nem `fix`.
-- Major e `!` exigem confirmação do usuário. Nunca troque o tipo para forçar ou evitar uma versão.
-- Ao abrir a PR, informe ao usuário o tipo escolhido e o efeito na versão.
-
-## Board e Issues
-
-Regra completa: `personal-finance-backend:docs/platform/standards/board-workflow.md`. O board [Danfy Personal Finance App](https://github.com/users/danzSTK/projects/1) reúne o trabalho de backend, frontend e infra.
-
-- Toda issue nova entra no board com `Priority`, `Module` e tipo nativo (`Bug`, `Feature`, `Task`). A adição automática não cobre este repositório: use `gh project item-add 1 --owner danzSTK --url <url-da-issue>`. Prioridade fica somente no board, nunca em label.
-- Mova para `In Progress` ao começar e para `In Review` quando a PR estiver pronta. `Done` é automático ao fechar a issue.
-- No máximo 2 issues em `In Progress`; havendo duas, avise antes de começar outra.
-- A branch padrão deste repositório é `main`: em PR para `develop`, `Closes #<numero>` é ignorado. Feche a issue manualmente depois do merge.
-- Sem acesso ao board (escopo `project` do `gh`), informe o usuário em vez de pular a etapa.
+- Tipo, versão, board, issues e PR seguem `../AGENTS.md`. Ponto específico do frontend: ajuste de layout, espaçamento, cor ou texto da tela é `fix(web)`; `style` é formatação de código, nunca visual.
 
 ## Quality Checks
 

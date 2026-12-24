@@ -22,7 +22,7 @@ related:
 
 - [x] 1.1 Criar `.agents/skills/modular-documentation/` com `SKILL.md`, `agents/openai.yaml` e templates em `references/` e remover `.agents/skills/platform-feature-documentation/`.
 - [x] 1.2 Adaptar `.agents/skills/spec-driven-development/` (`SKILL.md`, `references/spec-files.md`) para artefatos e governança de frontend.
-- [x] 1.3 Atualizar referências cross-repo em `.agents/skills/danfy-api-error-handling/SKILL.md`.
+- [x] 1.3 Atualizar referências ao backend em `.agents/skills/danfy-api-error-handling/SKILL.md`.
 - [x] 1.4 Substituir `.claude/skills` pelo symlink único `../.agents/skills`.
 - [x] 1.5 Remover artefatos obsoletos do GitHub Copilot (`.github/copilot-instructions.md`, `.github/instructions/`, `.github/skills/`).
 
@@ -43,7 +43,7 @@ related:
 
 ## Fase 4 — Saneamento de Specs e Validação Final
 
-- [x] 4.1 Adicionar frontmatter canônico em `docs/specs/transactions/transaction-attachments/specs/*.md` (e `docs/design-system/*.md`) e corrigir links cross-repo quebrados em `docs/specs/`.
+- [x] 4.1 Adicionar frontmatter canônico em `docs/specs/transactions/transaction-attachments/specs/*.md` (e `docs/design-system/*.md`) e corrigir links quebrados para o backend em `docs/specs/`.
 - [x] 4.2 Executar auditoria automatizada (zero `documentacao/`, zero links relativos quebrados, frontmatter 100% válido, cobertura de endpoints).
 - [x] 4.3 Executar `npm run lint`, `npm test` e `npm run build`.
 - [x] 4.4 Atualizar status das tarefas, fazer commits limpos por escopo, push e atualizar descrição do Draft PR.

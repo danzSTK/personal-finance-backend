@@ -35,5 +35,5 @@ Descreve os fluxos separados de efetivação de lançamentos pendentes (`Transac
 
 | Operação | Autenticação | Contrato relevante | Efeito / Cache | Erros e recuperação | Fonte |
 | --- | --- | --- | --- | --- | --- |
-| `PATCH /transactions/:id/confirm` | Cookie HttpOnly | `ConfirmTransactionDto` (`amountCents`, `date`, `accountId`, `destinationAccountId?`) | Invalida `['transactions']` e `['accounts']` + toast | Field errors + `ApiErrorAlert` (`transactions.confirm`) | `personal-finance-backend:docs/integrations/transactions/confirm-transaction.md` |
-| `DELETE /transactions/:id` | Cookie HttpOnly | Path `:id` (soft delete no backend; proibido para `TRANSFER`) | Invalida `['transactions']` e `['accounts']` + toast | `ApiErrorAlert` no dialog + `showApiErrorToast` (`transactions.delete`) | `personal-finance-backend:docs/integrations/transactions/delete-transaction.md` |
+| `PATCH /transactions/:id/confirm` | Cookie HttpOnly | `ConfirmTransactionDto` (`amountCents`, `date`, `accountId`, `destinationAccountId?`) | Invalida `['transactions']` e `['accounts']` + toast | Field errors + `ApiErrorAlert` (`transactions.confirm`) | `../docs/integrations/transactions/confirm-transaction.md` |
+| `DELETE /transactions/:id` | Cookie HttpOnly | Path `:id` (soft delete no backend; proibido para `TRANSFER`) | Invalida `['transactions']` e `['accounts']` + toast | `ApiErrorAlert` no dialog + `showApiErrorToast` (`transactions.delete`) | `../docs/integrations/transactions/delete-transaction.md` |

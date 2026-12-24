@@ -61,5 +61,5 @@ flowchart LR
 
 | Operação | Autenticação | Contrato relevante | Efeito / Cache | Erros e recuperação | Fonte |
 | --- | --- | --- | --- | --- | --- |
-| `GET /accounts` | Cookie HttpOnly | Query `includeArchived`, `projectedUntil` (`DateOnly`) | `['accounts', { includeArchived, projectedUntil }]` (`staleTime: 30s`, `retry < 2`) | `ApiErrorAlert` inline (`accounts.list`) + retry | `personal-finance-backend:docs/integrations/accounts/list-accounts.md` |
-| `GET /accounts/summary` | Cookie HttpOnly | Query `projectedUntil`, `includeArchived`, `includeExcludedFromTotal` | `['accounts', 'summary', params]` (`staleTime: 30s`, `retry < 2`) | `ApiErrorAlert` inline (`accounts.summary`) + retry | `personal-finance-backend:docs/integrations/accounts/get-account-summary.md` |
+| `GET /accounts` | Cookie HttpOnly | Query `includeArchived`, `projectedUntil` (`DateOnly`) | `['accounts', { includeArchived, projectedUntil }]` (`staleTime: 30s`, `retry < 2`) | `ApiErrorAlert` inline (`accounts.list`) + retry | `../docs/integrations/accounts/list-accounts.md` |
+| `GET /accounts/summary` | Cookie HttpOnly | Query `projectedUntil`, `includeArchived`, `includeExcludedFromTotal` | `['accounts', 'summary', params]` (`staleTime: 30s`, `retry < 2`) | `ApiErrorAlert` inline (`accounts.summary`) + retry | `../docs/integrations/accounts/get-account-summary.md` |

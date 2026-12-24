@@ -68,7 +68,7 @@ related:
 ## Notas de rollout
 
 - Publicar antes ou junto do deploy do backend das issues #90, #171, #174, #186 e #187; a ordem final de deploy é decisão do responsável pelo release.
-- Publicar junto com a coordenação de refresh entre abas (issue #18, [`cross-tab-session-refresh`](../../cross-tab-session-refresh/specs/tasks.md)).
+- Publicar junto com a coordenação de refresh entre abas (issue danzSTK/personal-finance-frontend#18, [`cross-tab-session-refresh`](../../cross-tab-session-refresh/specs/tasks.md)).
 - A validação de `firstName`/`userName` (#180) e o `state` ligado ao navegador (#170) são mudanças de backend independentes das anteriores; o frontend pode ser publicado antes (o `400` já era tratado por `applyApiFieldErrors`) e o botão Google desabilitado é inofensivo sem o #170.
 
 ## Validação em navegador real

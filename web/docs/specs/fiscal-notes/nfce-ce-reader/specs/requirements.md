@@ -26,8 +26,8 @@ Permitir que o usuário da **Danfy Finance** leia uma **Nota Fiscal de Consumido
 ### Referências de Origem
 
 - **Issue Frontend:** `danzSTK/personal-finance-frontend#8`
-- **Issue & PR Backend:** `danzSTK/personal-finance-backend#144` / `danzSTK/personal-finance-backend#146` e `danzSTK/personal-finance-backend#147` / `danzSTK/personal-finance-backend#149` (suporte multi-UF guiado pelo backend + telemetria `fiscal_notes.unsupported_uf.total{uf}`)
-- **Contratos Backend:** `personal-finance-backend:docs/fiscal-notes/reference/http-and-error-contracts.md`, `flows/preview-and-resilience.md`, `flows/import-link-and-lifecycle.md` e `concepts/fiscal-note-aggregate.md`
+- **Issue & PR Backend:** `#144` / `#146` e `#147` / `#149` (suporte multi-UF guiado pelo backend + telemetria `fiscal_notes.unsupported_uf.total{uf}`)
+- **Contratos Backend:** `../docs/fiscal-notes/reference/http-and-error-contracts.md`, `flows/preview-and-resilience.md`, `flows/import-link-and-lifecycle.md` e `concepts/fiscal-note-aggregate.md`
 - **Documentação Frontend Existente:** `docs/transactions/README.md`, `docs/architecture/module-boundaries.md`, `docs/architecture/api-error-handling.md`, `docs/design-system/danfy-finance-design-system.md`
 
 ---

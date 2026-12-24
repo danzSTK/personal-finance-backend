@@ -40,7 +40,7 @@ Propósito: definir **o que** deve acontecer e **por quê**, sem código de impl
 
 Inclua:
 
-- objetivo e contexto (referenciando `docs/<module>/README.md` e contratos backend como `personal-finance-backend:docs/integrations/<recurso>/...`);
+- objetivo e contexto (referenciando `docs/<module>/README.md` e contratos backend como `../docs/integrations/<recurso>/...`);
 - escopo (`In Scope`) e fora de escopo (`Out of Scope`);
 - regras de negócio, capacidades (gates por provider/status/permissão) e invariantes financeiras/temporais (`amountCents`, `DateOnly`);
 - fluxos principais e alternativos do usuário;

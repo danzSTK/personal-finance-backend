@@ -76,6 +76,6 @@ flowchart LR
 
 | Operação | Autenticação | Contrato relevante | Efeito / Cache | Erros e recuperação | Fonte |
 | --- | --- | --- | --- | --- | --- |
-| `GET /account-templates` | Cookie HttpOnly | Catálogo institucional ativo (`logoUrl`, `colorToken`, `iconKey`) | `['account-templates']` (`staleTime: 5m`; não invalidado por mutações de conta) | `ApiErrorAlert` inline (`accounts.templates`) + retry | `personal-finance-backend:docs/integrations/accounts/list-account-templates.md` |
-| `POST /accounts` | Cookie HttpOnly | `CreateAccountDto` (`template` discriminado, `type: 'BANK'`, `initialBalanceCents?`) | Invalida `['accounts']` (`exact: false`) + toast | Field errors + `ApiErrorAlert` inline (`accounts.create`) | `personal-finance-backend:docs/integrations/accounts/create-account.md` |
-| `PATCH /accounts/:id` | Cookie HttpOnly | `UpdateAccountDto` diff-only (sem `initialBalanceCents`) | Invalida `['accounts']` (`exact: false`) + toast | Field errors + `ApiErrorAlert` inline (`accounts.update`) | `personal-finance-backend:docs/integrations/accounts/update-account.md` |
+| `GET /account-templates` | Cookie HttpOnly | Catálogo institucional ativo (`logoUrl`, `colorToken`, `iconKey`) | `['account-templates']` (`staleTime: 5m`; não invalidado por mutações de conta) | `ApiErrorAlert` inline (`accounts.templates`) + retry | `../docs/integrations/accounts/list-account-templates.md` |
+| `POST /accounts` | Cookie HttpOnly | `CreateAccountDto` (`template` discriminado, `type: 'BANK'`, `initialBalanceCents?`) | Invalida `['accounts']` (`exact: false`) + toast | Field errors + `ApiErrorAlert` inline (`accounts.create`) | `../docs/integrations/accounts/create-account.md` |
+| `PATCH /accounts/:id` | Cookie HttpOnly | `UpdateAccountDto` diff-only (sem `initialBalanceCents`) | Invalida `['accounts']` (`exact: false`) + toast | Field errors + `ApiErrorAlert` inline (`accounts.update`) | `../docs/integrations/accounts/update-account.md` |

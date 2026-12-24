@@ -29,7 +29,7 @@ docs/<modulo>/
 
 ## Workflow
 
-1. **Ler contexto antes de editar:** leia `AGENTS.md` raiz, o `AGENTS.md` local do módulo (`src/features/<modulo>/AGENTS.md` ou `src/shared/AGENTS.md`), `docs/<modulo>/README.md`, a spec aplicável, o código-fonte relevante e a documentação de integração do backend (`personal-finance-backend:docs/integrations/<recurso>/`).
+1. **Ler contexto antes de editar:** leia o `AGENTS.md` do frontend e o `../AGENTS.md` comum, o `AGENTS.md` local do módulo (`src/features/<modulo>/AGENTS.md` ou `src/shared/AGENTS.md`), `docs/<modulo>/README.md`, a spec aplicável, o código-fonte relevante e a documentação de integração do backend (`../docs/integrations/<recurso>/`).
 2. **Inventariar evidências:** mapeie rotas frontend, endpoints backend consumidos, query keys/invalidações, schemas Zod, códigos de erro tratados, donos de estado (TanStack Query, URL, Zustand, local), árvore de componentes e dependências cross-feature.
 3. **Consultar templates obrigatórios:** antes de redigir ou revisar arquivos, leia os templates correspondentes em `references/`:
    - `references/frontmatter-spec.md` — metadados YAML e semântica de status;
@@ -48,7 +48,7 @@ docs/<modulo>/
    4. spec aprovada;
    5. documento histórico.
    Quando uma nova decisão contradisser uma decisão aceita, substitua-a explicitamente (`supersedes` / `superseded-by` e `decision-status: superseded`).
-7. **Validar antes de concluir:** verifique frontmatter YAML, links relativos internos válidos, referências cross-repo portáveis (`personal-finance-backend:docs/...`, nunca `../../../../../../personal-finance-backend/...`), cobertura de endpoints contra `src/features/<modulo>/api/*` e atualização do `README.md` do módulo.
+7. **Validar antes de concluir:** verifique frontmatter YAML, links relativos internos válidos, referências ao backend como `../docs/...` (relativo a `web/`, em texto, sem link Markdown) e conferidas no disco, cobertura de endpoints contra `src/features/<modulo>/api/*` e atualização do `README.md` do módulo.
 
 ## Regras Inegociáveis
 

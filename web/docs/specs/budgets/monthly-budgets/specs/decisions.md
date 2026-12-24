@@ -25,7 +25,7 @@ related:
 
 ## DEC-BDG-004 — Proteção suave contra edição acidental em meses encerrados (`PAST`)
 - **Decisão:** Em competências `PAST`, ações mutáveis (`Criar`, `Editar`, `Excluir`, `Copiar`) permanecem bloqueadas por padrão atrás de um banner claro *"Mês encerrado"* com toggle explícito *"Desbloquear edição retroativa"*.
-- **Motivo:** Alinha-se à recomendação explícita da integração do backend (`docs/integrations/budgets/README.md`), protegendo o histórico fechado sem impedir ajustes retroativos ou limpeza de orçamentos para destravar exclusão/merge de categorias.
+- **Motivo:** Alinha-se à recomendação explícita da integração do backend (`../docs/integrations/budgets/README.md`), protegendo o histórico fechado sem impedir ajustes retroativos ou limpeza de orçamentos para destravar exclusão/merge de categorias.
 
 ## DEC-BDG-005 — Módulo `budgets` 100% acíclico e invalidação cross-module por prefixo literal
 - **Decisão:** `src/features/budgets/` consome apenas `@/features/categories` (público) e `@/shared/*`, sendo composto na rota por `src/app/pages/BudgetsRoutePage.tsx`. `transactions`, `accounts`, `categories` e `fiscal-notes` invalidam `['budgets']` por prefixo literal sem importar de `budgets`.

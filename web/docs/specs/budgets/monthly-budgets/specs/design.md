@@ -45,7 +45,7 @@ flowchart TD
 
 ## 2. Contratos HTTP & TanStack Query
 
-Baseados na PR `#161` (`docs/integrations/budgets/`):
+Baseados na PR `#161` (`../docs/integrations/budgets/`):
 
 - **Endpoints (`BUDGET_API_ENDPOINTS`):**
   - `GET /budgets` e `GET /budgets?yearMonth=YYYY-MM` → `BudgetOverviewResponse` (`object: 'budget.overview'`)

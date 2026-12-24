@@ -40,4 +40,4 @@ Permite que o usuário autenticado abra, a partir de `/dashboard`, todas as rece
 
 | Operação | Autenticação | Contrato relevante | Efeito / Cache | Erros e recuperação | Fonte |
 | --- | --- | --- | --- | --- | --- |
-| `GET /transactions` | Cookie HttpOnly | `type`, `status=PENDING`, `sort=date:asc` e `sort=date:desc`, `page=1`, `limit=1`, sem limite de datas (`transaction_summary.type`) | Duas queries cacheadas por conjunto de parâmetros (`staleTime: 30s`) | `ApiErrorAlert` inline com retry conjunto | `personal-finance-backend:docs/integrations/transactions/list-transactions.md` |
+| `GET /transactions` | Cookie HttpOnly | `type`, `status=PENDING`, `sort=date:asc` e `sort=date:desc`, `page=1`, `limit=1`, sem limite de datas (`transaction_summary.type`) | Duas queries cacheadas por conjunto de parâmetros (`staleTime: 30s`) | `ApiErrorAlert` inline com retry conjunto | `../docs/integrations/transactions/list-transactions.md` |

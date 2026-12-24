@@ -40,7 +40,7 @@ A aplicação **nunca** armazena JWTs ou refresh tokens em `localStorage`, `sess
 
 ## Refresh Serializado em `401` (Entre Abas)
 
-O `refreshToken` é um cookie HttpOnly compartilhado por todas as abas do navegador, e o backend rotaciona o token a cada `POST /auth/refresh` (a reapresentação de um token já rotacionado é tratada como sequestro de sessão e revoga todas as sessões do usuário; ver `personal-finance-backend` issue #171). Por isso **existe no máximo um `POST /auth/refresh` em voo entre todas as abas**, coordenado por `createSessionRefreshCoordinator` (`src/features/auth/api/sessionRefreshCoordinator.ts`) e consumido pelo interceptor de `src/features/auth/api/auth.api.ts`:
+O `refreshToken` é um cookie HttpOnly compartilhado por todas as abas do navegador, e o backend rotaciona o token a cada `POST /auth/refresh` (a reapresentação de um token já rotacionado é tratada como sequestro de sessão e revoga todas as sessões do usuário; ver issue #171). Por isso **existe no máximo um `POST /auth/refresh` em voo entre todas as abas**, coordenado por `createSessionRefreshCoordinator` (`src/features/auth/api/sessionRefreshCoordinator.ts`) e consumido pelo interceptor de `src/features/auth/api/auth.api.ts`:
 
 1. **Carimbo de geração:** o interceptor de requisição grava `_authGeneration = coordinator.getGeneration()` em cada requisição. A *geração* é um contador por aba que avança após o refresh bem-sucedido desta aba e a cada `session-refreshed` recebido de outra aba.
 2. **Single-flight por aba:** quando uma requisição protegida retorna `401` e ainda não possui `_retry = true`, o interceptor usa uma única promessa compartilhada (`inFlight`) por aba; todas as requisições `401` concorrentes da aba aguardam o mesmo `refreshSession(generation)`.

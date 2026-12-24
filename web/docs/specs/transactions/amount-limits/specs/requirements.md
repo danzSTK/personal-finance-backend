@@ -18,8 +18,8 @@ related:
 # Requisitos — teto de R$ 1 bilhão e códigos `422` de limite de valores
 
 Issue frontend: [danzSTK/personal-finance-frontend#21](https://github.com/danzSTK/personal-finance-frontend/issues/21).
-Issue backend relacionada: [danzSTK/personal-finance-backend#188](https://github.com/danzSTK/personal-finance-backend/issues/188).
-Contrato backend consumido: `personal-finance-backend:docs/specs/transactions/amount-limits/` e `personal-finance-backend:docs/integrations/errors.md`.
+Issue backend relacionada: #188.
+Contrato backend consumido: `../docs/specs/transactions/amount-limits/` e `../docs/integrations/errors.md`.
 
 ## Objetivo e contexto
 

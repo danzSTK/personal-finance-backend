@@ -27,9 +27,9 @@ Esta spec segue:
 - `.agents/skills/material-3-ui-guidance/SKILL.md`
 - `.agents/skills/danfy-finance-design-system/SKILL.md`
 - `.agents/skills/danfy-api-error-handling/SKILL.md`
-- `../personal-finance-backend/docs/integrations/accounts/*`
-- `../personal-finance-backend/docs/integrations/categories/get-category-metadata.md`
-- `../personal-finance-backend/docs/integrations/errors.md`
+- `../docs/integrations/accounts/*`
+- `../docs/integrations/categories/get-category-metadata.md`
+- `../docs/integrations/errors.md`
 
 ## Objetivo
 

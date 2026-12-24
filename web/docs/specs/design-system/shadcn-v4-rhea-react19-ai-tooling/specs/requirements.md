@@ -18,7 +18,7 @@ related:
 
 ## Objetivo
 
-Modernizar integralmente a base de componentes, estilos e ferramental de IA do frontend da **Danfy Finance** (`personal-finance-frontend`), consolidando:
+Modernizar integralmente a base de componentes, estilos e ferramental de IA do frontend da **Danfy Finance** (`web/`), consolidando:
 
 1. **AI Tooling oficial do shadcn v4:** servidor **MCP** configurado para **Claude Code** e **Codex**, **skill oficial `shadcn`** instalada em `.agents/skills/` (espelhada para `.claude/skills/`) e governança explícita da **CLI v4 (`4.23.1+`)** nos arquivos `AGENTS.md` e `CLAUDE.md`.
 2. **Modernização da plataforma UI:** atualização para **React 19**, **`lucide-react` v1**, pacote unificado **`radix-ui`**, pacote **`cn`**, `shadcn/tailwind.css` e atualização do `components.json` para o estilo moderno **`radix-rhea`** (geometria arredondada suave inspirada em Apple HIG/macOS com densidade compacta ideal para SaaS financeiro).

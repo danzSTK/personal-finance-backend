@@ -48,6 +48,6 @@ Descreve as mutações de ciclo de vida acionadas a partir do `AccountActionsMen
 
 | Operação | Autenticação | Contrato relevante | Efeito / Cache | Erros e recuperação | Fonte |
 | --- | --- | --- | --- | --- | --- |
-| `PATCH /accounts/:id/archive` | Cookie HttpOnly | Path `:id` | Invalida `['accounts']` (`exact: false`) + toast | `ApiErrorAlert` inline no `AlertDialog` (`accounts.archive`) | `personal-finance-backend:docs/integrations/accounts/archive-account.md` |
-| `PATCH /accounts/:id/unarchive` | Cookie HttpOnly | Path `:id` | Invalida `['accounts']` (`exact: false`) + toast | `showApiErrorToast` (`accounts.unarchive`) | `personal-finance-backend:docs/integrations/accounts/unarchive-account.md` |
-| `PATCH /accounts/:id/default` | Cookie HttpOnly | Path `:id` | Invalida `['accounts']` (`exact: false`) + toast | `showApiErrorToast` (`accounts.set-default`) | `personal-finance-backend:docs/integrations/accounts/set-default-account.md` |
+| `PATCH /accounts/:id/archive` | Cookie HttpOnly | Path `:id` | Invalida `['accounts']` (`exact: false`) + toast | `ApiErrorAlert` inline no `AlertDialog` (`accounts.archive`) | `../docs/integrations/accounts/archive-account.md` |
+| `PATCH /accounts/:id/unarchive` | Cookie HttpOnly | Path `:id` | Invalida `['accounts']` (`exact: false`) + toast | `showApiErrorToast` (`accounts.unarchive`) | `../docs/integrations/accounts/unarchive-account.md` |
+| `PATCH /accounts/:id/default` | Cookie HttpOnly | Path `:id` | Invalida `['accounts']` (`exact: false`) + toast | `showApiErrorToast` (`accounts.set-default`) | `../docs/integrations/accounts/set-default-account.md` |

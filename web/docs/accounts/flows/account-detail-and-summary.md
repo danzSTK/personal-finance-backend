@@ -60,4 +60,4 @@ flowchart LR
 
 | Operação | Autenticação | Contrato relevante | Efeito / Cache | Erros e recuperação | Fonte |
 | --- | --- | --- | --- | --- | --- |
-| `GET /transactions` | Cookie HttpOnly | `accountId`, `status=EFFECTIVE`, `dateFrom`, `dateTo`, `limit=1`, sem `type` → `transaction_summary.overview` | `['transactions', 'list', params]` (`staleTime: 30s`, `enabled: isDetailsOpen`) | `ApiErrorAlert` inline (`transactions.list`) com retry | `personal-finance-backend:docs/integrations/transactions/list-transactions.md` |
+| `GET /transactions` | Cookie HttpOnly | `accountId`, `status=EFFECTIVE`, `dateFrom`, `dateTo`, `limit=1`, sem `type` → `transaction_summary.overview` | `['transactions', 'list', params]` (`staleTime: 30s`, `enabled: isDetailsOpen`) | `ApiErrorAlert` inline (`transactions.list`) com retry | `../docs/integrations/transactions/list-transactions.md` |

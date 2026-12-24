@@ -34,9 +34,9 @@ O módulo `notifications` (`src/features/notifications/`) implementa a **Central
 
 ## Contratos Backend Relacionados
 
-- `personal-finance-backend:docs/integrations/auth/get-me.md` (`lastChangelogSeenAt`, `createdAt`, `status`)
-- `personal-finance-backend:docs/integrations/users/mark-changelog-seen.md` (`POST /users/me/changelog-seen`)
-- `personal-finance-backend:docs/specs/users/changelog-seen/specs/decisions.md`
+- `../docs/integrations/auth/get-me.md` (`lastChangelogSeenAt`, `createdAt`, `status`)
+- `../docs/integrations/users/mark-changelog-seen.md` (`POST /users/me/changelog-seen`)
+- `../docs/specs/users/changelog-seen/specs/decisions.md`
 
 ## Gaps / Evoluções Futuras
 

@@ -4,8 +4,8 @@
 
 Before writing a query, mutation, form, or callback:
 
-1. Read `../personal-finance-backend/docs/integrations/errors.md`.
-2. Read the complete resource folder at `../personal-finance-backend/docs/integrations/<resource>/`.
+1. Read `../docs/integrations/errors.md`.
+2. Read the complete resource folder at `../docs/integrations/<resource>/`.
 3. Record every documented error `code` for the exact endpoint and method.
 4. Define the UI surface, copy, recovery action, and test for each code.
 5. Keep an unknown-code and transport fallback even after all known codes are mapped.

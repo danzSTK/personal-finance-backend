@@ -50,7 +50,7 @@ Google recusa com `account_link_required` ([oauth-google](./oauth-google.md)).
 
 | Operação | Autenticação | Contrato relevante | Efeito/cache | Erros e recuperação | Fonte |
 | --- | --- | --- | --- | --- | --- |
-| `GET /users/me` | cookie | `providers[]` | define capacidades | erro: alert/retry sem ações | `personal-finance-backend:docs/integrations/auth/get-me.md` |
-| `POST /auth/providers/link/email` | cookie | email/password | invalida usuário | validação/conflito: corrigir | `personal-finance-backend:docs/integrations/auth/link-providers.md` |
+| `GET /users/me` | cookie | `providers[]` | define capacidades | erro: alert/retry sem ações | `../docs/integrations/auth/get-me.md` |
+| `POST /auth/providers/link/email` | cookie | email/password | invalida usuário | validação/conflito: corrigir | `../docs/integrations/auth/link-providers.md` |
 | `GET /auth/providers/link/google` | cookie | redirect 302 | inicia vínculo | falha: manter método atual | mesma fonte |
 | callback Google | state público | `/auth/link?success|error` (`missing_state`, `invalid_state`, `google_provider_conflict`, `google_oauth_failed`) | mensagem entre janelas e invalidação | código conhecido recebe copy segura | mesma fonte |

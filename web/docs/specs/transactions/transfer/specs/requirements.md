@@ -21,12 +21,12 @@ A entrega também deve corrigir todos os inputs monetários de produto para que 
 
 Esta spec foi derivada das seguintes fontes:
 
-- `personal-finance-backend:docs/integrations/transactions/**`;
-- `personal-finance-backend:docs/integrations/accounts/list-accounts.md`;
-- `personal-finance-backend:docs/integrations/errors.md`;
-- `personal-finance-backend:docs/integrations/date-and-time.md`;
-- `personal-finance-backend:docs/transactions/**`;
-- `personal-finance-backend:docs/specs/transactions/core/specs/**`;
+- `../docs/integrations/transactions/**`;
+- `../docs/integrations/accounts/list-accounts.md`;
+- `../docs/integrations/errors.md`;
+- `../docs/integrations/date-and-time.md`;
+- `../docs/transactions/**`;
+- `../docs/specs/transactions/core/specs/**`;
 - `docs/specs/transactions/screen/specs/design.md`;
 - `docs/design-system/danfy-finance-design-system.md`;
 - `docs/design-system/material-3-reference.md`;

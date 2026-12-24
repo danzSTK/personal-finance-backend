@@ -13,7 +13,7 @@ related:
 
 ## Resumo da solução
 
-A solução aprimora a experiência da rota autenticada `/email-verification-pending` consumindo o endpoint `GET /auth/email-verification/resend/status` via TanStack Query com polling contínuo enquanto a página estiver montada (contrato backend em `personal-finance-backend:docs/integrations/auth/email-verification.md`).
+A solução aprimora a experiência da rota autenticada `/email-verification-pending` consumindo o endpoint `GET /auth/email-verification/resend/status` via TanStack Query com polling contínuo enquanto a página estiver montada (contrato backend em `../docs/integrations/auth/email-verification.md`).
 
 ```mermaid
 flowchart TD

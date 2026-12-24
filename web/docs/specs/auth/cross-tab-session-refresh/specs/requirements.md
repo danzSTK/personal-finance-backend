@@ -14,7 +14,7 @@ related:
 
 # Requisitos — refresh de sessão coordenado entre abas
 
-Issue frontend: [danzSTK/personal-finance-frontend#18](https://github.com/danzSTK/personal-finance-frontend/issues/18). Issue backend relacionada: [danzSTK/personal-finance-backend#171](https://github.com/danzSTK/personal-finance-backend/issues/171).
+Issue frontend: [danzSTK/personal-finance-frontend#18](https://github.com/danzSTK/personal-finance-frontend/issues/18). Issue backend relacionada: #171.
 
 ## Objetivo e contexto
 

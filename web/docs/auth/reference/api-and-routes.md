@@ -20,7 +20,7 @@ related:
 
 Fonte de verdade das rotas frontend, endpoints `/auth/*` e `/users/*`, query keys, eventos de janela e códigos de erro gerenciados em `src/features/auth/`.
 
-Referências do contrato backend: `personal-finance-backend:docs/auth/reference/`, `personal-finance-backend:docs/users/reference/` e `personal-finance-backend:docs/integrations/frontend-error-handling.md`.
+Referências do contrato backend: `../docs/auth/reference/`, `../docs/users/reference/` e `../docs/integrations/errors.md`.
 
 ## Rotas Frontend (`AUTH_ROUTES` em `src/features/auth/constants/auth.constants.ts`)
 

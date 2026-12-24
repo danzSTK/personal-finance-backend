@@ -86,4 +86,4 @@ flowchart LR
 
 | Operação | Autenticação | Contrato relevante | Efeito / Cache | Erros e recuperação | Fonte |
 | --- | --- | --- | --- | --- | --- |
-| `GET /categories` | Cookie HttpOnly | Query `page`, `limit`, `type`, `includeArchived`, `search?`; retorna `CategoryListResponse` com `data: CategoryTreeItem[]` (raízes + `children[]`) | `['categories', params]` (`staleTime: 30s`, `retry < 2`) | `CATEGORY_INVALID_LIST_QUERY`, `401`, `429`, `5xx` → `ApiErrorAlert` + retry | `personal-finance-backend:docs/integrations/categories/list-categories.md` |
+| `GET /categories` | Cookie HttpOnly | Query `page`, `limit`, `type`, `includeArchived`, `search?`; retorna `CategoryListResponse` com `data: CategoryTreeItem[]` (raízes + `children[]`) | `['categories', params]` (`staleTime: 30s`, `retry < 2`) | `CATEGORY_INVALID_LIST_QUERY`, `401`, `429`, `5xx` → `ApiErrorAlert` + retry | `../docs/integrations/categories/list-categories.md` |

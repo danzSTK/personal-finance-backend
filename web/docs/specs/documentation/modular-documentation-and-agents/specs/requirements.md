@@ -15,7 +15,7 @@ related:
 
 ## Objetivo
 
-Evoluir a documentação viva, a hierarquia de `AGENTS.md` e as skills do repositório `personal-finance-frontend` para o padrão **modular por domínio (A1)** alinhado ao `personal-finance-backend`, ampliando o contexto local de cada módulo (`src/features/<modulo>/AGENTS.md` e `src/shared/AGENTS.md`) e garantindo cobertura documental completa de todos os módulos ativos (`accounts`, `auth`, `categories`, `transactions`).
+Evoluir a documentação viva, a hierarquia de `AGENTS.md` e as skills do repositório `personal-finance-frontend` para o padrão **modular por domínio (A1)** alinhado à documentação do backend (`../docs/`), ampliando o contexto local de cada módulo (`src/features/<modulo>/AGENTS.md` e `src/shared/AGENTS.md`) e garantindo cobertura documental completa de todos os módulos ativos (`accounts`, `auth`, `categories`, `transactions`).
 
 ## Contexto e Motivação
 
@@ -26,7 +26,7 @@ A avaliação arquitetural e documental identificou lacunas que reduzem o desemp
 - Ausência de governança explícita de fronteiras (`docs/architecture/module-boundaries.md`) registrando limites e dívidas técnicas reais entre `app`, `shared` e `features`.
 - Estrutura documental anterior (`docs/<modulo>/<feature>/[<subfeature>/]documentacao/{decisions,flow,components}/`) com profundidade excessiva, mistura de idiomas (`documentacao/` vs. `decisions/flow/components`), sem camada de módulo (`concepts/`, `reference/`, `README.md`) e sem templates reutilizáveis.
 - Desalinhamento de skills: `.claude/skills/` incompleto (faltando `spec-driven-development` e a skill documental), `spec-driven-development` com trechos copiados do backend (`docs/database/schema.md`, migrations, ORM entities, outbox, swagger), e arquivos obsoletos do GitHub Copilot (`.github/copilot-instructions.md`, `.github/instructions/`, `.github/skills/`).
-- Cobertura viva desigual (`categories` com 0% de documentação viva; `accounts` e `transactions` parciais; `transactions/attachments` sem frontmatter; 11 links cross-repo quebrados em ambiente de worktree).
+- Cobertura viva desigual (`categories` com 0% de documentação viva; `accounts` e `transactions` parciais; `transactions/attachments` sem frontmatter; 11 links para o backend quebrados em ambiente de worktree).
 
 ## Escopo (In Scope)
 
@@ -41,7 +41,7 @@ A avaliação arquitetural e documental identificou lacunas que reduzem o desemp
 3. **Evolução e higiene das skills**
    - Substituir `.agents/skills/platform-feature-documentation` por `.agents/skills/modular-documentation` com templates completos em `references/` (`frontmatter-spec.md`, `module-index-template.md`, `module-agents-template.md`, `concept-template.md`, `flow-template.md`, `decision-template.md`, `component-template.md`).
    - Adaptar `.agents/skills/spec-driven-development` para ser 100% nativo do frontend.
-   - Ajustar `.agents/skills/danfy-api-error-handling` para referências cross-repo portáveis.
+   - Ajustar `.agents/skills/danfy-api-error-handling` para referências ao backend por caminho relativo a `web/`.
    - Unificar `.claude/skills` como symlink direto para `../.agents/skills`.
    - Remover arquivos obsoletos do GitHub Copilot em `.github/copilot-instructions.md`, `.github/instructions/` e `.github/skills/`.
 4. **Migração para estrutura modular A1 e documentação completa de todos os módulos**
@@ -49,7 +49,7 @@ A avaliação arquitetural e documental identificou lacunas que reduzem o desemp
    - Completar a documentação viva dos módulos `accounts`, `auth`, `categories` e `transactions` com base estrita no código implementado e contratos vigentes.
 5. **Saneamento de higiene documental**
    - Adicionar frontmatter canônico em documentos vivos e specs sem metadados.
-   - Substituir links relativos frágeis `../../../../../../personal-finance-backend/...` por referências portáveis `personal-finance-backend:docs/...`.
+   - Substituir links relativos frágeis para o backend por referências em texto `../docs/...`.
 
 ## Fora de Escopo (Out of Scope)
 

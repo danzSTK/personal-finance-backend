@@ -1175,9 +1175,9 @@ Antes de considerar a feature completa:
 
 ## 🚀 Como Começar
 
-1. **Clone o repositório e instale dependências:**
+1. **Instale as dependências do frontend:**
    ```bash
-   cd personal-finance-frontend
+   cd web
    npm install
    ```
 
@@ -1208,7 +1208,7 @@ Antes de considerar a feature completa:
 ## 📚 Recursos
 
 - [Design Spec](./design.md)
-- Backend API Docs: `personal-finance-backend:docs/integrations/auth/README.md`
+- Backend API Docs: `../docs/integrations/auth/README.md`
 - Referências históricas removidas: `.github/instructions/atomic-design.instructions.md`
   e `.github/instructions/silicon-valley-ux.instructions.md`.
 - Instruções atuais: `AGENTS.md` na raiz do frontend.

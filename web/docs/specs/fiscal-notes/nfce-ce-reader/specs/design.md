@@ -145,7 +145,7 @@ src/features/fiscal-notes/
 
 ### 5.1 Endpoints e Contratos TypeScript
 
-Baseados diretamente nos DTOs Swagger de `personal-finance-backend` (PR `#146`):
+Baseados diretamente nos DTOs Swagger do backend (`../docs/integrations/`, PR `#146`):
 
 | Operação | Método & Rota | Request DTO | Response DTO |
 | --- | --- | --- | --- |

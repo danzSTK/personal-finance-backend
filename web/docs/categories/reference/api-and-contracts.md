@@ -72,18 +72,18 @@ Contextos registrados em `resolveApiError.ts`: `categories.list`, `categories.me
 
 ## Fontes de Integração no Backend
 
-- `personal-finance-backend:docs/categories/decisions/subcategories.md`
-- `personal-finance-backend:docs/integrations/categories/README.md`
-- `personal-finance-backend:docs/integrations/categories/list-categories.md`
-- `personal-finance-backend:docs/integrations/categories/get-category.md`
-- `personal-finance-backend:docs/integrations/categories/get-category-metadata.md`
-- `personal-finance-backend:docs/integrations/categories/create-category.md`
-- `personal-finance-backend:docs/integrations/categories/update-category.md`
-- `personal-finance-backend:docs/integrations/categories/archive-category.md`
-- `personal-finance-backend:docs/integrations/categories/unarchive-category.md`
-- `personal-finance-backend:docs/integrations/categories/delete-category.md`
-- `personal-finance-backend:docs/integrations/categories/delete-category-with-merge.md`
-- `personal-finance-backend:docs/integrations/errors.md`
+- `../docs/categories/decisions/subcategories.md`
+- `../docs/integrations/categories/README.md`
+- `../docs/integrations/categories/list-categories.md`
+- `../docs/integrations/categories/get-category.md`
+- `../docs/integrations/categories/get-category-metadata.md`
+- `../docs/integrations/categories/create-category.md`
+- `../docs/integrations/categories/update-category.md`
+- `../docs/integrations/categories/archive-category.md`
+- `../docs/integrations/categories/unarchive-category.md`
+- `../docs/integrations/categories/delete-category.md`
+- `../docs/integrations/categories/delete-category-with-merge.md`
+- `../docs/integrations/errors.md`
 
 ## Gaps e Símbolos Não Utilizados Observados no Código
 

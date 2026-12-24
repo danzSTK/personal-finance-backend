@@ -17,7 +17,7 @@ related:
 
 Fonte de verdade da rota frontend, dos endpoints consumidos, chaves de cache, parâmetros de listagem, schemas de validação local, constantes de domínio e códigos de erro mapeados para `src/features/fiscal-notes/`.
 
-Referência de contrato backend: `personal-finance-backend:docs/fiscal-notes/reference/http-and-error-contracts.md` e `personal-finance-backend:docs/integrations/frontend-error-handling.md`.
+Referência de contrato backend: `../docs/fiscal-notes/reference/http-and-error-contracts.md` e `../docs/integrations/errors.md`.
 
 ## Rota Frontend
 

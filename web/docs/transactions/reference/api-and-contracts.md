@@ -31,7 +31,7 @@ Fonte de verdade dos endpoints consumidos, chaves de cache, parâmetros de URL, 
 
 ## Endpoints Próprios Consumidos (`src/features/transactions/api/`)
 
-Referência do contrato backend: `personal-finance-backend:docs/transactions/reference/` e `personal-finance-backend:docs/integrations/frontend-error-handling.md`.
+Referência do contrato backend: `../docs/transactions/reference/` e `../docs/integrations/errors.md`.
 
 | Método | Endpoint | Função / Hook | Cache / Invalidação |
 | --- | --- | --- | --- |

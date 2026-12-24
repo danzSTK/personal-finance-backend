@@ -31,15 +31,15 @@ que criam ou alteram credenciais.
 - `.agents/skills/frontend-design/SKILL.md`.
 - `.agents/skills/danfy-finance-design-system/SKILL.md`.
 - `.agents/skills/material-3-ui-guidance/SKILL.md`.
-- `personal-finance-backend:docs/integrations/auth/change-password.md`.
-- `personal-finance-backend:docs/auth/change-password/index.md`.
+- `../docs/integrations/auth/change-password.md`.
+- `../docs/auth/change-password/index.md`.
 - `docs/design-system/danfy-finance-design-system.md`.
 - `docs/design-system/material-3-reference.md`.
-- `../personal-finance-backend/docs/integrations/errors.md`.
-- `../personal-finance-backend/docs/integrations/auth/README.md` e toda a pasta.
-- `../personal-finance-backend/docs/integrations/auth/change-password.md`.
-- `../personal-finance-backend/docs/auth/change-password/**`.
-- `../personal-finance-backend/docs/specs/auth/change-password/specs/**`.
+- `../docs/integrations/errors.md`.
+- `../docs/integrations/auth/README.md` e toda a pasta.
+- `../docs/integrations/auth/change-password.md`.
+- `../docs/auth/change-password/**`.
+- `../docs/specs/auth/change-password/specs/**`.
 - Contratos e implementação atuais de `src/features/auth` e
   `src/shared/errors`.
 

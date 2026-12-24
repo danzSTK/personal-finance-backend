@@ -98,13 +98,11 @@ Para evitar ciclos de importação com `src/features/budgets/`, os demais módul
 
 ## Fontes de Integração no Backend
 
-- `personal-finance-backend:docs/integrations/budgets/README.md`
-- `personal-finance-backend:docs/integrations/budgets/get-budgets-overview.md`
-- `personal-finance-backend:docs/integrations/budgets/create-budget.md`
-- `personal-finance-backend:docs/integrations/budgets/update-budget.md`
-- `personal-finance-backend:docs/integrations/budgets/delete-budget.md`
-- `personal-finance-backend:docs/integrations/budgets/copy-budgets.md`
-- `personal-finance-backend:docs/integrations/categories/delete-category.md`
-- `personal-finance-backend:docs/integrations/categories/delete-category-with-merge.md`
-- `personal-finance-backend:docs/integrations/categories/update-category.md`
-- `personal-finance-backend:docs/integrations/errors.md`
+- `../docs/integrations/budgets/README.md`
+- `../docs/integrations/budgets/get-budgets-overview.md`
+- `../docs/integrations/budgets/manage-budgets.md`
+- `../docs/integrations/budgets/copy-budgets.md`
+- `../docs/integrations/categories/delete-category.md`
+- `../docs/integrations/categories/delete-category-with-merge.md`
+- `../docs/integrations/categories/update-category.md`
+- `../docs/integrations/errors.md`

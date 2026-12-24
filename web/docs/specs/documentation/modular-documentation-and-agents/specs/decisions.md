@@ -26,7 +26,7 @@ Decision:
 Adotar a estrutura modular A1 em todos os módulos de domínio do frontend: `docs/<modulo>/{README.md, concepts/, flows/, decisions/, components/, reference/}`, removendo todas as pastas intermediárias `documentacao/`.
 
 Consequences:
-- Alinhamento cognitivo e estrutural direto entre `personal-finance-backend` e `personal-finance-frontend`.
+- Alinhamento cognitivo e estrutural direto entre a documentação do backend (`../docs/`) e a do frontend (`docs/`).
 - Mantém o eixo `components/` específico de frontend (Atomic Design, estado, shared e cross-feature) ao lado dos 4 pilares do backend (`concepts/`, `flows/`, `decisions/`, `reference/`).
 - Exige migração única dos documentos atuais de `accounts`, `auth` e `transactions`, atualizando todos os links internos.
 
@@ -74,16 +74,16 @@ Consequences:
 - Elimina risco de drift entre `.agents/skills` e `.claude/skills`.
 - Remove ~1.800 linhas de instruções duplicadas e contraditórias em `.github/`.
 
-## DEC-005 — Notação portável para referências cross-repo ao backend
+## DEC-005 — Referências ao backend em texto, sem links relativos
 
-Status: accepted
+Status: accepted. Revisada na unificação do repositório: o backend não é mais um repositório irmão e a notação antiga, com o nome do repositório como prefixo, foi substituída por `../docs/<caminho>`, relativo a `web/`.
 
 Problem:
-Links relativos como `../../../../../../personal-finance-backend/docs/integrations/...` assumem um layout fixo de pasta irmã e quebram em worktrees isolados.
+Links relativos longos para o backend (`../../../../../../docs/integrations/...`) são frágeis e quebram quando o arquivo muda de pasta.
 
 Decision:
-Referenciar documentos do repositório backend com o identificador canônico `personal-finance-backend:docs/<caminho>` em texto e tabelas, mantendo links relativos apenas dentro do próprio repositório frontend.
+Referenciar documentos do backend com `../docs/<caminho>` (relativo a `web/`) em texto e tabelas, sem transformá-los em links Markdown. Links relativos ficam restritos a `web/docs`.
 
 Consequences:
-- Zero falsos positivos ou links quebrados em validações dentro de worktrees.
+- Zero links quebrados por mudança de profundidade de pasta.
 - Mantém rastreabilidade clara para o contrato de integração no backend.

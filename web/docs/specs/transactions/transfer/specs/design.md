@@ -379,7 +379,7 @@ Não há mudança de schema planejada. O backend já possui `destination_account
 Portanto:
 
 - nenhuma migration deve ser criada;
-- `docs/database/schema.md` não precisa ser alterado por esta feature frontend;
+- `../docs/database/schema.md` não precisa ser alterado por esta feature frontend;
 - qualquer descoberta que exija mudança de schema é uma stop condition e exige atualizar esta spec antes de continuar.
 
 ## Estratégia De Testes

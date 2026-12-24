@@ -79,7 +79,7 @@ local. Conta `PENDING_EMAIL_VERIFICATION` continua listando e revogando sessões
 
 | Operação | Autenticação | Contrato relevante | Efeito/cache | Erros e recuperação | Fonte |
 | --- | --- | --- | --- | --- | --- |
-| `POST /auth/refresh` | refresh cookie | rotaciona cookies; reapresentar token rotacionado revoga todas as sessões (backend #171) | um único refresh entre abas (Web Locks), requests repetidas com `_retry = true` | só `401` no refresh encerra a sessão (logout + `session-ended`; `POTENTIAL_SESSION_HIJACKING` usa `logout('security')` com aviso); `503 DATABASE_UNAVAILABLE` e demais erros rejeitam sem logout (no boot, `AppRoutes` exibe `ServiceUnavailableScreen` *in-place* com retry respeitando `Retry-After`) | `personal-finance-backend:docs/integrations/auth/refresh-tokens.md` |
-| `POST /auth/logout` | cookies | sem body | limpa auth/cache em settled | rede não preserva estado local | `personal-finance-backend:docs/integrations/auth/logout.md` |
-| `GET /auth/sessions` | access cookie | array de sessões | query `sessions` | alert + refetch | `personal-finance-backend:docs/integrations/auth/sessions.md` |
+| `POST /auth/refresh` | refresh cookie | rotaciona cookies; reapresentar token rotacionado revoga todas as sessões (backend #171) | um único refresh entre abas (Web Locks), requests repetidas com `_retry = true` | só `401` no refresh encerra a sessão (logout + `session-ended`; `POTENTIAL_SESSION_HIJACKING` usa `logout('security')` com aviso); `503 DATABASE_UNAVAILABLE` e demais erros rejeitam sem logout (no boot, `AppRoutes` exibe `ServiceUnavailableScreen` *in-place* com retry respeitando `Retry-After`) | `../docs/integrations/auth/refresh-tokens.md` |
+| `POST /auth/logout` | cookies | sem body | limpa auth/cache em settled | rede não preserva estado local | `../docs/integrations/auth/logout.md` |
+| `GET /auth/sessions` | access cookie | array de sessões | query `sessions` | alert + refetch | `../docs/integrations/auth/sessions.md` |
 | `DELETE /auth/sessions/:jti` | access cookie | 204 | invalida sessions | toast seguro/atualizar | mesma fonte |

@@ -18,7 +18,7 @@ related:
 Status: accepted
 
 Problem:
-O refresh token (cookie HttpOnly) é compartilhado por todas as abas e o backend (#171) tratará replay de token rotacionado como sequestro de sessão com revogação global. É preciso garantir no máximo um `POST /auth/refresh` em voo entre abas. A issue #18 sugeria, para navegadores sem Web Locks, um lock com expiração em `localStorage`.
+O refresh token (cookie HttpOnly) é compartilhado por todas as abas e o backend (#171) tratará replay de token rotacionado como sequestro de sessão com revogação global. É preciso garantir no máximo um `POST /auth/refresh` em voo entre abas. A issue danzSTK/personal-finance-frontend#18 sugeria, para navegadores sem Web Locks, um lock com expiração em `localStorage`.
 
 Decision:
 Serializar o refresh com `navigator.locks.request(AUTH_TAB_SYNC.refreshLockName, { signal }, cb)`. Quando `navigator.locks` não existe (somente contextos não seguros, como dev por HTTP em IP de LAN), manter o single-flight por aba atual, sem lease em `localStorage`.

@@ -13,7 +13,7 @@ related:
 
 ## Modelo Mental
 
-O conteúdo visual das novidades reside estaticamente no frontend (`CHANGELOG_RELEASES` em `src/features/notifications/data/changelog.entries.ts`), enquanto o backend persiste apenas o cursor monotônico UTC `users.last_changelog_seen_at` (`personal-finance-backend:docs/integrations/users/mark-changelog-seen.md`).
+O conteúdo visual das novidades reside estaticamente no frontend (`CHANGELOG_RELEASES` em `src/features/notifications/data/changelog.entries.ts`), enquanto o backend persiste apenas o cursor monotônico UTC `users.last_changelog_seen_at` (`../docs/integrations/users/mark-changelog-seen.md`).
 
 ## Data de Corte (`cutoff`) e Cálculo de Não Lidas
 

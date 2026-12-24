@@ -41,7 +41,7 @@ fallback seguro.
 
 | Operação | Autenticação | Contrato relevante | Efeito/cache | Erros e recuperação | Fonte |
 | --- | --- | --- | --- | --- | --- |
-| `GET /users/me` | cookie | perfil, status, providers | bootstrap e identidade do shell | 401: sign-in; pending: verificação | `personal-finance-backend:docs/integrations/auth/get-me.md` |
-| `POST /auth/logout` | cookies | encerra sessão atual | limpa store/cache e abas | limpeza local mesmo em falha | `personal-finance-backend:docs/integrations/auth/logout.md` |
+| `GET /users/me` | cookie | perfil, status, providers | bootstrap e identidade do shell | 401: sign-in; pending: verificação | `../docs/integrations/auth/get-me.md` |
+| `POST /auth/logout` | cookies | encerra sessão atual | limpa store/cache e abas | limpeza local mesmo em falha | `../docs/integrations/auth/logout.md` |
 
 > **Nota sobre `/settings/preferences`:** a preferência de privacidade de valores monetários é estritamente local ao dispositivo (`localStorage` via `src/shared/stores/moneyPrivacy.store.ts`) e não dispara requisições HTTP ao backend.

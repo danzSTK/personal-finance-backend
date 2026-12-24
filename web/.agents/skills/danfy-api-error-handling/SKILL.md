@@ -11,9 +11,9 @@ Treat API failures as recoverable product states. Decide behavior from the stabl
 
 Use this priority:
 
-1. Backend global error contract: `personal-finance-backend:docs/integrations/errors.md`.
-2. Resource integration docs in `personal-finance-backend:docs/integrations/<resource>/` for operation-specific errors and recovery.
-3. `docs/architecture/api-error-handling.md` for this repository's implemented error parser and UI conventions.
+1. Backend global error contract: `../docs/integrations/errors.md`.
+2. Resource integration docs in `../docs/integrations/<resource>/` for operation-specific errors and recovery.
+3. `docs/architecture/api-error-handling.md` for this frontend's implemented error parser and UI conventions.
 4. `docs/design-system/danfy-finance-design-system.md` for copy, surfaces, tokens, and accessibility.
 5. `docs/design-system/material-3-reference.md` for text fields, snackbars, dialogs, buttons, and progress behavior.
 

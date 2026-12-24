@@ -28,18 +28,18 @@ Entregar no frontend da Danfy Finance o suporte completo a **Subcategorias em 2 
 
 ## Fontes de Contexto
 
-- Backend Issue `#158` e PR `#160` (`danzSTK/personal-finance-backend`, branch `feature/sub-categorias-n1`)
+- Backend Issue `#158` e PR `#160` (branch `feature/sub-categorias-n1`)
 - Notion: `Subcategorias — Danfy` (Decisões 1 a 18)
-- `personal-finance-backend:docs/categories/decisions/subcategories.md`
-- `personal-finance-backend:docs/integrations/categories/list-categories.md`
-- `personal-finance-backend:docs/integrations/categories/get-category.md`
-- `personal-finance-backend:docs/integrations/categories/create-category.md`
-- `personal-finance-backend:docs/integrations/categories/update-category.md`
-- `personal-finance-backend:docs/integrations/categories/archive-category.md`
-- `personal-finance-backend:docs/integrations/categories/unarchive-category.md`
-- `personal-finance-backend:docs/integrations/categories/delete-category.md`
-- `personal-finance-backend:docs/integrations/categories/delete-category-with-merge.md`
-- `personal-finance-backend:docs/integrations/transactions/list-transactions.md`
+- `../docs/categories/decisions/subcategories.md`
+- `../docs/integrations/categories/list-categories.md`
+- `../docs/integrations/categories/get-category.md`
+- `../docs/integrations/categories/create-category.md`
+- `../docs/integrations/categories/update-category.md`
+- `../docs/integrations/categories/archive-category.md`
+- `../docs/integrations/categories/unarchive-category.md`
+- `../docs/integrations/categories/delete-category.md`
+- `../docs/integrations/categories/delete-category-with-merge.md`
+- `../docs/integrations/transactions/list-transactions.md`
 - `docs/categories/README.md`, `src/features/categories/AGENTS.md`
 - `docs/transactions/README.md`, `src/features/transactions/AGENTS.md`
 - `docs/fiscal-notes/README.md`, `src/features/fiscal-notes/AGENTS.md`
@@ -84,8 +84,8 @@ Entregar no frontend da Danfy Finance o suporte completo a **Subcategorias em 2 
 
 ### Consumidores Cross-Feature (`transactions` e `fiscal-notes` via `FiscalNotesRoutePage`)
 
-- Adaptar [`TransactionCategorySelect`](file:///home/daniel/orca/workspaces/personal-finance-frontend/Subcategorias-de-transações/src/features/transactions/components/molecules/TransactionCategorySelect.tsx) para **Combobox pesquisável (`Popover + Command`)** com agrupamento e indentação hierárquica (Categoria Pai clicável + subcategorias indentadas com herança visual), mantendo compatibilidade de props para `TransactionFormSheet` e `FiscalNotesRoutePage` (`FiscalNoteReaderSheet`).
-- Adaptar [`TransactionFiltersSheet`](file:///home/daniel/orca/workspaces/personal-finance-frontend/Subcategorias-de-transações/src/features/transactions/components/organisms/TransactionFiltersSheet.tsx) para:
+- Adaptar [`TransactionCategorySelect`](../../../../../src/features/transactions/components/molecules/TransactionCategorySelect.tsx) para **Combobox pesquisável (`Popover + Command`)** com agrupamento e indentação hierárquica (Categoria Pai clicável + subcategorias indentadas com herança visual), mantendo compatibilidade de props para `TransactionFormSheet` e `FiscalNotesRoutePage` (`FiscalNoteReaderSheet`).
+- Adaptar [`TransactionFiltersSheet`](../../../../../src/features/transactions/components/organisms/TransactionFiltersSheet.tsx) para:
   - usar o Combobox pesquisável com indentação hierárquica e opção `"Todas as categorias"`;
   - exibir o controle **`Incluir subcategorias`** (`includeSubcategories`, padrão `true`) exclusivamente quando o usuário selecionar uma **Categoria Pai** (`parentId === null`);
   - ocultar e normalizar `includeSubcategories` para `true` quando selecionar `"Todas as categorias"` ou uma **subcategoria** (`parentId !== null`).

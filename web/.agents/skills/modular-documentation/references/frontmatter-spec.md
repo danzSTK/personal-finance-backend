@@ -9,7 +9,7 @@ type: <index | concept | flow | decision | component | reference>
 status: <draft | current | historical | deprecated>
 last_reviewed: YYYY-MM-DD
 related:
-  - <link-relativo-valido-no-mesmo-repo>
+  - <link-relativo-valido-dentro-de-web>
 ---
 ```
 
@@ -53,5 +53,5 @@ superseded-by: ./nova-decisao.md        # obrigatório quando decision-status: s
 - `last_reviewed: YYYY-MM-DD` é obrigatório para rastrear a última conferência contra o código atual.
 
 ### `related`
-- Lista de links relativos válidos **dentro do repositório frontend**.
-- **Nunca** coloque caminhos relativos cross-repo (como `../../../../../../personal-finance-backend/...`) em `related`. Para contratos do backend, cite no corpo ou em tabelas usando a notação portável `personal-finance-backend:docs/<caminho>`.
+- Lista de links relativos válidos **dentro de `web/`**.
+- **Nunca** coloque caminhos que saem de `web/` (como `../../../../docs/...`) em `related`. Para contratos do backend, cite no corpo ou em tabelas o caminho `../docs/<caminho>` (relativo a `web/`), em texto e sem link Markdown.

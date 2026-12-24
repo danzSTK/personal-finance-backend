@@ -31,4 +31,4 @@ related:
 ## Verificação final
 
 - [x] 11. Revisar diffs completos, executar `npm run lint`, suíte de testes (`vitest`) e `npm run build`
-- [x] 12. Validar comportamento real em navegador/ambiente local (incluindo redesign full-canvas sem card conforme `DEC-005`) e finalizar entrega (commits/PRs e fechamento das issues #18, #19 e #20)
+- [x] 12. Validar comportamento real em navegador/ambiente local (incluindo redesign full-canvas sem card conforme `DEC-005`) e finalizar entrega (commits/PRs e fechamento das issues danzSTK/personal-finance-frontend#18, danzSTK/personal-finance-frontend#19 e danzSTK/personal-finance-frontend#20)

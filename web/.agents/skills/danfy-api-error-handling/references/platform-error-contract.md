@@ -2,8 +2,8 @@
 
 Use the backend documentation as the live source of truth:
 
-- `../personal-finance-backend/docs/errors/README.md`
-- `../personal-finance-backend/docs/integrations/errors.md`
+- `../docs/errors/README.md`
+- `../docs/integrations/errors.md`
 
 ## Response Shape
 

@@ -16,7 +16,7 @@ related:
 
 ## 1. Objetivo
 
-Entregar o módulo frontend `budgets` (`/budgets`), o widget de Saldo Livre e Pacing na Dashboard (`/dashboard`), a promoção de **Orçamentos** na navegação mobile (substituindo `Contas` na barra inferior) e a integração completa de lifecycle e cache com `categories`, `transactions`, `accounts` e `fiscal-notes`, consumindo o contrato HTTP da PR `#161` (`danzSTK/personal-finance-backend`, Issue `#159`).
+Entregar o módulo frontend `budgets` (`/budgets`), o widget de Saldo Livre e Pacing na Dashboard (`/dashboard`), a promoção de **Orçamentos** na navegação mobile (substituindo `Contas` na barra inferior) e a integração completa de lifecycle e cache com `categories`, `transactions`, `accounts` e `fiscal-notes`, consumindo o contrato HTTP da PR `#161` (Issue `#159`).
 
 O módulo responde em segundos às 3 perguntas centrais do usuário:
 1. **Quanto ainda posso gastar** em cada categoria/subcategoria neste mês?

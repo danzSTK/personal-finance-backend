@@ -21,7 +21,7 @@ related:
 
 ## Problema
 
-O `refreshToken` é um cookie HttpOnly compartilhado por todas as abas do navegador e o backend o rotaciona a cada `POST /auth/refresh`. A issue backend [#171](https://github.com/danzSTK/personal-finance-backend/issues/171) passa a tratar a reapresentação de um token já rotacionado como sequestro de sessão (`401` + revogação de todas as sessões do usuário). A serialização anterior (`isRefreshing` + fila em memória) valia apenas dentro de uma aba: duas abas com access token expirado enviavam o mesmo refresh token e causavam logout global. Além disso, qualquer erro do refresh (rede, `5xx`, `429`) encerrava a sessão em todas as abas via `localStorage` (`auth_logout`).
+O `refreshToken` é um cookie HttpOnly compartilhado por todas as abas do navegador e o backend o rotaciona a cada `POST /auth/refresh`. A issue backend #171 passa a tratar a reapresentação de um token já rotacionado como sequestro de sessão (`401` + revogação de todas as sessões do usuário). A serialização anterior (`isRefreshing` + fila em memória) valia apenas dentro de uma aba: duas abas com access token expirado enviavam o mesmo refresh token e causavam logout global. Além disso, qualquer erro do refresh (rede, `5xx`, `429`) encerrava a sessão em todas as abas via `localStorage` (`auth_logout`).
 
 ## Decisão
 
