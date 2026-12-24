@@ -18,7 +18,7 @@
 <p align="center">
   <a href="https://app.danfy.app">Aplicação</a>
   ·
-  <a href="https://github.com/danzSTK/personal-finance-frontend">Repositório do frontend</a>
+  <a href="./web/">Frontend</a>
   ·
   <a href="https://api.danfy.app/docs">Documentação da API</a>
   ·
@@ -57,6 +57,18 @@
 </p>
 
 ---
+
+## Projetos do repositório
+
+O repositório reúne três projetos lado a lado, cada um com dependências, instruções para agentes, CI e deploy próprios. Não há workspaces nem código compartilhado entre eles.
+
+| Pasta | O que é | Onde começar | Documentação |
+|---|---|---|---|
+| [`api/`](./api/) | API e worker (NestJS, PostgreSQL, Redis) | [`docs/getting-started.md`](./docs/getting-started.md) | [`docs/`](./docs/) (inclui os contratos HTTP em [`docs/integrations/`](./docs/integrations/README.md)) |
+| [`web/`](./web/) | Frontend (React, Vite) | [`web/README.md`](./web/README.md) | [`web/docs/`](./web/docs/README.md) |
+| [`sefaz-relay/`](./sefaz-relay/) | Relay HTTP regional para consultas à SEFAZ | [`sefaz-relay/README.md`](./sefaz-relay/README.md) | [`docs/fiscal-notes/`](./docs/fiscal-notes/README.md) |
+
+Os comandos npm de cada projeto rodam dentro da própria pasta. Agentes de código devem ser iniciados dentro da pasta do projeto: as regras comuns estão em [`AGENTS.md`](./AGENTS.md), e as de cada projeto em `api/AGENTS.md` e `web/AGENTS.md`.
 
 ## Sobre o projeto
 
@@ -279,12 +291,12 @@ A documentação técnica está organizada em [`docs/`](./docs/README.md). Os pr
 - [Configuração por variáveis de ambiente](./docs/configuration.md);
 - [Comandos principais](./docs/commands.md);
 - [Documentação pública da API](https://api.danfy.app/docs);
-- [Integração contínua](./docs/platform/continuous-integration.md);
-- [Atualizações de dependências](./docs/platform/dependency-updates.md);
-- [Releases e entrega contínua](./docs/platform/continuous-delivery.md);
+- [Integração contínua](./docs/platform/ci-cd/continuous-integration.md);
+- [Atualizações de dependências](./docs/platform/ci-cd/dependency-updates.md);
+- [Releases e entrega contínua](./docs/platform/ci-cd/continuous-delivery.md);
 - [Guia de deploy](./docs/deploy.md);
-- [Operação do worker](./docs/platform/worker-operations.md);
-- [Infraestrutura de filas](./docs/platform/queue-infrastructure.md);
+- [Operação do worker](./docs/platform/workers/worker-operations.md);
+- [Infraestrutura de filas](./docs/platform/workers/queue-infrastructure.md);
 - [Mapa de eventos](./docs/events/README.md);
 - [Schema do banco de dados](./docs/database/schema.md);
 - [Especificações técnicas](./docs/specs/).

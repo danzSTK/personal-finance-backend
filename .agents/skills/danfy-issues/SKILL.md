@@ -12,12 +12,12 @@ Responda em português por padrão e trate `docs/platform/standards/` como a fon
 1. Reunir evidências no código, documentação, logs ou relato fornecido. Não transformar hipótese em fato.
 2. Verificar issues existentes quando houver acesso ao GitHub, evitando duplicatas.
 3. Classificar a issue pelo resultado principal.
-4. Escolher um prefixo de área, como `[API]`, `[WEB]`, `[AUTH]`, `[DATABASE]`, `[INFRA]` ou `[DOCS]`.
+4. Escolher um prefixo de área, como `[API]`, `[WEB]`, `[AUTH]`, `[DATABASE]`, `[INFRA]` ou `[DOCS]`, e identificar o lado afetado: `api/`, `web/`, `sefaz-relay/` ou mais de um. Mudança de contrato HTTP entre API e interface é uma única issue, que cobre `api/`, `web/` e `docs/integrations/`; não abra uma issue por lado.
 5. Redigir somente as seções aplicáveis do template.
 6. Revisar título, comportamento observável, critérios, riscos e ausência de segredos.
 7. Publicar apenas quando o usuário pedir para abrir ou criar a issue no GitHub. Se ele pedir apenas um rascunho, não publicar.
 
-Ao publicar, usar o repositório indicado pelo usuário ou confirmar pelo remote Git. Consultar as labels existentes e reutilizar seus nomes exatos; não criar labels, milestones, projetos, campos ou views sem solicitação explícita.
+Ao publicar, usar o repositório indicado pelo usuário ou confirmar pelo remote Git. Issues de frontend são abertas neste repositório: `personal-finance-frontend` está congelado após a importação para `web/`. Consultar as labels existentes e reutilizar seus nomes exatos; não criar labels, milestones, projetos, campos ou views sem solicitação explícita.
 
 ## Classificação
 
@@ -97,16 +97,16 @@ Antes de abrir a issue:
 Depois de publicar, concluir o cadastro no board conforme `docs/platform/standards/board-workflow.md`:
 
 - definir o tipo nativo (`Bug`, `Feature` ou `Task`);
-- garantir que a issue está no board (a adição automática cobre somente o backend);
-- preencher `Priority` e `Module`, sem usar label de prioridade.
+- garantir que a issue está no board (a adição automática cobre este repositório; no `danfy-infra`, adicionar manualmente);
+- preencher `Priority` e `Module`, sem usar label de prioridade. `Module` é o domínio da mudança (por exemplo `Transaction`), não o lado `api` ou `web`.
 
 Ao trabalhar na issue, mover para `In Progress` ao começar e para `In Review` quando a PR estiver pronta. Se o `gh` não tiver o escopo `project`, informar o usuário.
 
-Por fim, informar número, título, tipo, prioridade, módulo e URL da issue.
+Por fim, informar número, título, tipo, prioridade, módulo, lado afetado (`api`, `web`, `sefaz-relay` ou mais de um) e URL da issue.
 
 ## Vínculo com Branch e Pull Request
 
-- Toda PR associada a uma issue deve incluir `Closes #<numero>` no corpo da PR.
+- Toda PR associada a uma issue deve incluir `Closes #<numero>` no corpo da PR. Mudança só de frontend usa o escopo `web` no título (`fix(web)`); o escopo não muda a versão (`docs/platform/standards/commits-and-versioning.md`).
 - A branch padrão é `develop`: em PR para `develop`, `Closes #<numero>` cria o vínculo no painel `Development` e fecha a issue no merge. O limite é de 10 issues por PR. Em PR direto para `main` (hotfix), o texto é ignorado e a issue deve ser fechada manualmente.
 - **Não** crie outra branch quando o trabalho já estiver em um worktree/branch existente; use `gh issue develop <N> --base develop --name <branch>` apenas se ainda não existir branch criada para a issue.
 - Antes de marcar a PR pronta ou concluir o merge em `develop`, verifique via `gh pr view <PR> --json closingIssuesReferences` se a issue consta vinculada e, depois do merge, confirme que ela foi fechada.

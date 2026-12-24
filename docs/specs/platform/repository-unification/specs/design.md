@@ -54,13 +54,16 @@ Nenhum recebeu as instruções ou a skill de `api/` ao iniciar em `web/`.
 - **Uso recomendado:** iniciar o agente em `api/` ou `web/`. O Orca abre o worktree na raiz, então o terminal precisa entrar na pasta antes.
 - **Proteção:** o `AGENTS.md` da raiz começa com a ordem de ler `api/AGENTS.md` ou `web/AGENTS.md` antes de editar a pasta.
 
+Depois da separação, o teste foi repetido em `api/`, `web/` e na raiz com os três agentes, sem ferramentas: nas nove combinações, as regras comuns foram carregadas e nenhuma regra ou skill de um projeto apareceu no outro.
+
+O Claude Code lê `.claude/settings.json` da pasta em que inicia, não da raiz. Por isso `api/.claude/settings.json` repete a desativação do plugin `fullstack-dev-skills`.
+
 Distribuição inicial das skills:
 
-- **Raiz:** `danfy-issues`, `spec-driven-development`, `modular-documentation`, `the-fool`, `typescript-pro`, `debugging-wizard`, `spec-miner`.
+- **Raiz:** `danfy-issues`, `the-fool`, `typescript-pro`, `debugging-wizard`, `spec-miner`.
 - **`api/`:** as demais skills atuais do backend.
 - **`web/`:** `danfy-api-error-handling`, `danfy-finance-design-system`, `frontend-design`, `material-3-ui-guidance`, `shadcn`.
-
-`spec-driven-development` e `modular-documentation` existem nos dois repositórios com conteúdo diferente e precisam ser fundidas.
+- **Nos dois, com conteúdo próprio (DEC-011):** `spec-driven-development` e `modular-documentation`.
 
 ## Importação Do Histórico
 
@@ -84,7 +87,7 @@ A PR de importação precisa de **merge commit**. O squash, obrigatório para `d
 Hoje o gatilho da CI filtra por `paths`, e a ruleset da `main` exige cinco checks do backend. Uma PR só de `web/` não os executaria e ficaria bloqueada.
 
 - Remover o filtro `paths` do gatilho e decidir por job quais pastas mudaram.
-- Adicionar jobs de `web/`: lint, testes e build.
+- Adicionar o job `Web quality` em `web/`: lint, testes e build.
 - Criar um job final `CI`, que falha se algum job necessário falhar.
 - Na ruleset da `main`, exigir `CI` no lugar dos cinco checks, depois que o job existir na `main`.
 

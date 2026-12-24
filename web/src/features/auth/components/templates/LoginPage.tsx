@@ -1,0 +1,149 @@
+import { ReactNode } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { ShieldCheck, WalletCards } from 'lucide-react'
+import { APP_COPY } from '@/shared/config/brand'
+import { BrandLogo } from '@/shared/components/atoms/BrandLogo'
+import { Toaster } from '@/shared/components/organisms/Toaster'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/shared/components/ui/card'
+import { Button } from '../atoms'
+import { SignInForm } from '../organisms/SignInForm'
+import { SignUpForm } from '../organisms/SignUpForm'
+import { SocialButton } from '../molecules/SocialButton'
+import { Divider } from '../molecules/Divider'
+import { AUTH_ROUTES } from '../../constants/auth.constants'
+
+type AuthMode = 'sign-in' | 'sign-up'
+
+interface LoginPageProps {
+  mode?: AuthMode
+}
+
+const authModeContent = {
+  'sign-in': {
+    title: 'Entrar na sua conta',
+    description: 'Acesse seu painel com segurança e continue de onde parou.',
+    switchPrompt: 'Ainda não possui conta?',
+    switchAction: 'Criar conta',
+    switchRoute: AUTH_ROUTES.signUp,
+  },
+  'sign-up': {
+    title: 'Criar sua conta',
+    description: 'Organize sua vida financeira com um começo simples e seguro.',
+    switchPrompt: 'Já possui conta?',
+    switchAction: 'Entrar',
+    switchRoute: AUTH_ROUTES.signInAlias,
+  },
+} as const
+
+export function LoginPage({ mode = 'sign-in' }: LoginPageProps) {
+  const navigate = useNavigate()
+  const copy = authModeContent[mode]
+
+  return (
+    <div className="dark min-h-screen bg-linear-to-br from-background via-card to-secondary text-foreground">
+      <div className="mx-auto flex min-h-screen w-full max-w-6xl items-center p-4 sm:p-6 lg:p-8">
+        <Card className="w-full gap-0 overflow-hidden rounded-2xl border border-border bg-card py-0 shadow-2xl shadow-background/60">
+          <div className="grid lg:grid-cols-[1fr_minmax(0,30rem)]">
+            <section className="hidden bg-secondary/60 p-8 lg:flex lg:flex-col lg:justify-between xl:p-10">
+              <div className="space-y-5">
+                <BrandLogo className="w-32" />
+                <h1 className="max-w-xl text-4xl font-semibold leading-tight tracking-tight text-foreground">
+                  {APP_COPY.auth.headline}
+                </h1>
+                <p className="max-w-lg text-sm leading-relaxed text-muted-foreground">
+                  {APP_COPY.auth.supporting}
+                </p>
+              </div>
+
+              <div className="grid gap-3">
+                <FeaturePill
+                  icon={<ShieldCheck className="h-4 w-4" />}
+                  title="Segurança em primeiro plano"
+                  description="Fluxo com feedback claro e estados de erro explícitos."
+                />
+                <FeaturePill
+                  icon={<WalletCards className="h-4 w-4" />}
+                  title="Conforto visual consistente"
+                  description="Card focado na ação certa em cada etapa: entrar ou criar conta."
+                />
+              </div>
+            </section>
+
+            <div className="p-5 sm:p-8 lg:p-10">
+              <CardHeader className="p-0">
+                <BrandLogo className="w-28 lg:hidden" />
+              </CardHeader>
+
+              <CardContent className="p-0 pt-4 sm:pt-6">
+                <div
+                  key={mode}
+                  className="animate-in fade-in-0 duration-1000 ease-out"
+                >
+                  <div className="space-y-5 animate-in slide-in-from-bottom-1 duration-500 ease-out">
+                    <div className="space-y-2">
+                      <CardTitle className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
+                        {copy.title}
+                      </CardTitle>
+                      <CardDescription className="text-sm text-muted-foreground">
+                        {copy.description}
+                      </CardDescription>
+                    </div>
+                    {mode === 'sign-in' ? <SignInCardFlow /> : <SignUpCardFlow />}
+
+                    <p className="text-center text-xs text-muted-foreground">
+                      Ao continuar, você aceita os termos e políticas da plataforma.
+                    </p>
+                    <div className="flex items-center justify-center gap-2 border-t border-border pt-4 text-sm text-muted-foreground">
+                      <span>{copy.switchPrompt}</span>
+                      <Button
+                        type="button"
+                        variant="link"
+                        className="h-auto p-0 text-primary hover:text-primary"
+                        onClick={() => navigate(copy.switchRoute)}
+                      >
+                        {copy.switchAction}
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+              </CardContent>
+            </div>
+          </div>
+        </Card>
+      </div>
+      <Toaster />
+    </div>
+  )
+}
+
+const SignInCardFlow = () => (
+  <>
+    <SocialButton provider="google" />
+    <Divider text="ou entre com email" />
+    <SignInForm />
+  </>
+)
+
+const SignUpCardFlow = () => (
+  <>
+    <SocialButton provider="google" />
+    <Divider text="ou crie com email" />
+    <SignUpForm />
+  </>
+)
+
+interface FeaturePillProps {
+  icon: ReactNode
+  title: string
+  description: string
+}
+
+const FeaturePill = ({ icon, title, description }: FeaturePillProps) => (
+  <div className="rounded-xl border border-border bg-background p-4">
+    <div className="mb-2 flex items-center gap-2 text-primary">
+      {icon}
+      <p className="text-sm font-semibold text-foreground">{title}</p>
+    </div>
+    <p className="text-sm text-muted-foreground">{description}</p>
+  </div>
+)

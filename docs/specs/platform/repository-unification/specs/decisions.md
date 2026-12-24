@@ -118,6 +118,32 @@ Backend e frontend seguem a mesma regra de tipos: `fix` e `perf` geram patch, `f
 Reason:
 O squash usa o título da PR como commit, e é ele que o Release Please lê. A `v0.4.1` e parte do histórico mostram versões e mudanças de número causadas por tipo errado ou por release travada, sem mudança no produto.
 
+## DEC-010 - Importação, CI E Instruções Na Mesma PR
+
+Status: accepted (2026-12-23)
+
+Decision:
+A importação, os jobs de `web/`, a configuração do Release Please e a divisão das instruções entram em uma PR, com commits separados e merge commit.
+
+Reason:
+Nenhum commit da `develop` fica com o frontend sem teste ou com agentes lendo regras do outro projeto. O merge commit já é necessário para preservar o histórico, e mantém o SHA da importação usado em `last-release-sha`.
+
+Impact:
+É a única exceção à política de squash. A branch não pode sofrer rebase, porque o SHA mudaria. A volta é um `git revert -m 1` do merge.
+
+## DEC-011 - Skills De Mesmo Nome Ficam Separadas
+
+Status: accepted (2026-12-23)
+
+Decision:
+`spec-driven-development` e `modular-documentation` continuam com uma versão em `api/` e outra em `web/`, em vez de serem fundidas na raiz.
+
+Reason:
+O conteúdo é específico de cada projeto (caminhos, templates e validação). Quem inicia em uma pasta não vê a skill da outra, então não há conflito de nome.
+
+Impact:
+Mudança de processo comum às duas precisa ser feita nas duas.
+
 ## Questões Abertas
 
 Nenhuma.

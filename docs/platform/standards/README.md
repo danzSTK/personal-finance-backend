@@ -16,7 +16,7 @@ Este contexto documenta as convenções de governança do repositório, padrões
 ## Mapa do Contexto
 
 - [Padrões de Issues](./issue-standards.md) — Taxonomia de issues (Bug, Feature, Alteração Técnica, Incidente, Tarefa Simples), prefixos de área e critérios de aceitação observáveis.
-- [Board e fluxo de issues](./board-workflow.md) — Campos do board, status, limite de trabalho em andamento e fechamento de issues nos três repositórios.
+- [Board e fluxo de issues](./board-workflow.md) — Campos do board, status, limite de trabalho em andamento e fechamento de issues no repositório principal e no `danfy-infra`.
 - [Tipo da mudança e versão](./commits-and-versioning.md) — Como escolher o tipo no título da PR e o efeito dele em patch, minor e major.
 
 ## Responsabilidade da Pasta

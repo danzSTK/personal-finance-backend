@@ -29,25 +29,25 @@ Cada fase termina com aprovação do usuário.
 
 ## Fase 2 - Importação E Instruções
 
-- [ ] Confirmar que a `develop` não tem `feat`, `fix`, `perf` ou `revert` sem release. Se tiver, publicar antes.
+- [x] Confirmar que a `develop` não tem `feat`, `fix`, `perf` ou `revert` sem release. Se tiver, publicar antes.
 - [ ] Congelar o repositório antigo: a partir da importação, mudança de frontend só em `web/`.
 - [ ] Importar `web/` com merge commit.
-- [ ] Definir `last-release-sha` com o commit da importação, antes de promover para `main`.
-- [ ] Adicionar os jobs de `web/` na mesma entrega, para nenhuma mudança de frontend passar sem teste.
-- [ ] Separar `AGENTS.md` e skills entre raiz, `api/` e `web/`.
-- [ ] Fundir as duas skills repetidas.
-- [ ] Trocar referências `personal-finance-backend:docs/...` por caminhos locais.
-- [ ] Repetir o teste de descoberta nos três agentes.
+- [x] Definir `last-release-sha` com o commit da importação, antes de promover para `main`.
+- [x] Adicionar os jobs de `web/` na mesma entrega, para nenhuma mudança de frontend passar sem teste.
+- [x] Separar `AGENTS.md` e skills entre raiz, `api/` e `web/`.
+- [x] Decidir sobre as duas skills repetidas (DEC-011: ficam separadas).
+- [x] Trocar referências `personal-finance-backend:docs/...` por caminhos locais.
+- [x] Repetir o teste de descoberta nos três agentes.
 
 ## Fase 3 - CI
 
 - [x] Criar o job final `CI` e exigi-lo na `develop` e na `main` (feito antes da unificação).
-- [ ] Incluir `web/` no Dependabot.
-- [ ] Incluir as pastas de `web/` na validação do título da PR.
+- [x] Incluir `web/` no Dependabot.
+- [x] Incluir as pastas de `web/` na validação do título da PR.
 
 ## Fase 4 - Release E Deploy
 
-- [ ] Configurar a versão única no Release Please.
+- [x] Configurar a versão única no Release Please.
 - [ ] Tornar os deploys do relay e do backend condicionais, ignorando a troca de versão nos `package.json`.
 - [ ] Testar a detecção com release só de `web/`, só de `api/` e só de `sefaz-relay/`.
 - [ ] Corrigir `continuous-delivery.md`, que cita uma aprovação manual do Environment `production` que não está configurada.

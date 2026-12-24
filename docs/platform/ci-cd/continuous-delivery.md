@@ -18,6 +18,8 @@ related:
 
 O fluxo de entrega separa preparação de versão, publicação do artefato e implantação. As fontes executáveis são `.github/workflows/release-please.yml` e `.github/workflows/backend-cd.yml`.
 
+Este CD publica somente o backend (API e worker) e o relay. Até a fase 4 da [unificação dos repositórios](../../specs/platform/repository-unification/specs/design.md), o frontend (`web/`) continua sendo publicado pela Cloudflare Pages a partir do repositório antigo; nada aqui o publica.
+
 ## Visão geral
 
 ```text
@@ -79,7 +81,7 @@ Duas variantes são construídas em runners nativos:
 - `linux/amd64`;
 - `linux/arm64`.
 
-Cada variante é enviada ao GHCR inicialmente apenas por digest e analisada pelo Trivy **sem `.trivyignore`** (removido junto com o `npm` global da imagem final). Vulnerabilidades corrigíveis `HIGH` ou `CRITICAL` em pacotes do sistema ou bibliotecas reprovam o job.
+Cada variante é enviada ao GHCR inicialmente apenas por digest e analisada pelo Trivy. As exceções do `.trivyignore` são temporárias: cada uma tem motivo e validade (`exp:`), e volta a bloquear quando vence. Vulnerabilidades corrigíveis `HIGH` ou `CRITICAL` em pacotes do sistema ou bibliotecas reprovam o job.
 
 As tags oficiais só são criadas quando as duas arquiteturas passam. Isso impede que uma variante não analisada seja exposta como release válida.
 
