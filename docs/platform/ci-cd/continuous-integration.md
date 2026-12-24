@@ -67,7 +67,7 @@ Os jobs de verificação são independentes entre si: uma falha não esconde o r
 
 A base da comparação é o merge base com `base.sha` em pull requests e `before..after` em pushes. Renomeações contam origem e destino, e remoções contam. **Fail-safe:** em `workflow_dispatch`, `before` zerado ou ausente, commit desconhecido (por exemplo após force push) ou qualquer falha do git, todas as categorias ficam `true`.
 
-Jobs que dependem de caminhos fora de `api/`, `sefaz-relay/` e `web/`: o smoke test lê `docker-compose.yml`, `docker-compose.dev.yml`, `.env.exemple` e `.github/compose/*`, e o Trivy lê `.trivyignore` (hoje removido). Todos estão na tabela acima.
+Jobs que dependem de caminhos fora de `api/`, `sefaz-relay/` e `web/`: o smoke test lê `docker-compose.yml`, `docker-compose.dev.yml`, `.env.exemple` e `.github/compose/*`, e o Trivy lê `.trivyignore` (só exceções temporárias, com motivo e validade `exp:`). Todos estão na tabela acima.
 
 ## O check `CI`
 

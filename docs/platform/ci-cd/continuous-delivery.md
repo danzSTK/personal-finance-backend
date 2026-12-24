@@ -81,7 +81,7 @@ Duas variantes são construídas em runners nativos:
 - `linux/amd64`;
 - `linux/arm64`.
 
-Cada variante é enviada ao GHCR inicialmente apenas por digest e analisada pelo Trivy **sem `.trivyignore`** (removido junto com o `npm` global da imagem final). Vulnerabilidades corrigíveis `HIGH` ou `CRITICAL` em pacotes do sistema ou bibliotecas reprovam o job.
+Cada variante é enviada ao GHCR inicialmente apenas por digest e analisada pelo Trivy. As exceções do `.trivyignore` são temporárias: cada uma tem motivo e validade (`exp:`), e volta a bloquear quando vence. Vulnerabilidades corrigíveis `HIGH` ou `CRITICAL` em pacotes do sistema ou bibliotecas reprovam o job.
 
 As tags oficiais só são criadas quando as duas arquiteturas passam. Isso impede que uma variante não analisada seja exposta como release válida.
 
