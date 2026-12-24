@@ -78,10 +78,20 @@ updates:
       - "javascript"
     commit-message:
       prefix: "chore(deps)"
+    # `update-types` só afeta atualizações de rotina: correções de segurança continuam chegando.
     ignore:
       - dependency-name: "*"
         update-types:
           - "version-update:semver-major"
+      # A partir da 0.5 exige ESLint 9; remover quando o frontend sair do ESLint 8.
+      - dependency-name: "eslint-plugin-react-refresh"
+        update-types:
+          - "version-update:semver-minor"
+      # Conflita com o Babel 7 trazido pelo `shadcn`; remover quando ele aceitar o Babel 8.
+      - dependency-name: "@vitejs/plugin-react"
+        update-types:
+          - "version-update:semver-minor"
+          - "version-update:semver-patch"
     groups:
       web-npm-minor-and-patch:
         applies-to: "version-updates"
