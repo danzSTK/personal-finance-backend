@@ -2,7 +2,7 @@
 area: auth
 type: concept
 status: current
-last_reviewed: 2026-12-16
+last_reviewed: 2026-12-24
 related:
   - ../README.md
   - ./verification-and-provider-states.md
@@ -59,7 +59,7 @@ O `refreshToken` é um cookie HttpOnly compartilhado por todas as abas do navega
 
 **Riscos residuais aceitos** ([`DEC-AUTH-014`](../decisions/cross-tab-refresh-coordination.md)): abas ainda executando o bundle anterior (sem lock) e respostas de refresh perdidas (recarregar/fechar a aba ou queda de rede durante o refresh, deixando o navegador com o token antigo).
 
-**Indisponibilidade temporária (`503`) no boot e no callback:** se `GET /users/me` no boot (`AppRoutes`), o `POST /auth/refresh` disparado por ele ou `GET /users/me` em `AuthCallbackPage` responder `503 DATABASE_UNAVAILABLE` (ou outro `503` de plataforma identificado por `isPlatformServiceUnavailableError`), a aplicação **não** chama `clearAuth()`/`logout()` e **não** redireciona para `/sign-in`: preserva o estado e a URL atual (incluindo query string) e renderiza `ServiceUnavailableScreen` *in-place* com opção de tentar novamente (respeitando `Retry-After` quando presente).
+**Indisponibilidade temporária no boot e no callback:** se `GET /users/me` no boot (`AppRoutes`), o `POST /auth/refresh` disparado por ele ou `GET /users/me` em `AuthCallbackPage` ficar sem resposta ou receber `429` ou `5xx` (`isPlatformServiceUnavailableError`), a aplicação **não** chama `clearAuth()`/`logout()` e **não** redireciona para `/sign-in`: preserva o estado e a URL atual (incluindo query string) e renderiza `ServiceUnavailableScreen` *in-place* com opção de tentar novamente (respeitando `Retry-After` quando presente).
 
 **Limitação observada no bootstrap:** todo carregamento anônimo de uma página pública faz `GET /users/me` → `POST /auth/refresh` (`401`), consumindo o throttle de refresh do backend (5 por minuto por IP); um `429` no bootstrap faz uma sessão válida parecer deslogada até o próximo carregamento. Comportamento anterior ao `auth-error-contract-v2`, fora do escopo dele.
 

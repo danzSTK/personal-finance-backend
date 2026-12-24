@@ -2,7 +2,7 @@
 area: auth
 type: flow
 status: current
-last_reviewed: 2026-12-10
+last_reviewed: 2026-12-24
 related:
   - ../README.md
   - ../decisions/session-by-http-only-cookie.md
@@ -26,8 +26,10 @@ revelar política de criação.
    pendente.
 2. `useSignIn` cria a sessão e consulta o perfil atual.
 3. O usuário entra no store/cache e recebe feedback de sucesso.
-4. `resolvePostAuthRoute` leva status pendente à verificação; caso contrário,
-   respeita o destino privado anterior ou usa `/dashboard`.
+4. `PublicRoute` conclui o login: leva status pendente à verificação; caso
+   contrário, à página que a pessoa pediu (`location.state.from`, com query e hash)
+   ou a `/dashboard`. A navegação fica no guard porque o formulário é desmontado
+   assim que a sessão entra no store.
 
 ## Aviso inline
 

@@ -2,7 +2,7 @@
 area: auth
 type: flow
 status: current
-last_reviewed: 2026-12-10
+last_reviewed: 2026-12-24
 related:
   - ../README.md
   - ../decisions/provider-derived-capability.md
@@ -31,7 +31,8 @@ Sem provider `GOOGLE`, a ação "Vincular Google" navega para o endpoint autenti
 backend conclui OAuth e redireciona para `/auth/link`. A página comunica
 sucesso/erro à janela de origem por `postMessage` com mesma origin (e fecha a
 janela) ou, quando não existe opener, mostra um toast (sucesso ou a mensagem de
-`GOOGLE_LINK_ERROR_MESSAGES`) e volta com `replace` a `/settings/security`
+`GOOGLE_LINK_ERROR_MESSAGES`; código desconhecido recebe uma mensagem genérica, e o
+valor de `?error=` nunca é exibido) e volta com `replace` a `/settings/security`
 (`AUTH_ROUTES.settingsSecurity`) — também sem parâmetros —, pois o vínculo começa
 em Segurança e `/settings` cairia em Conta.
 

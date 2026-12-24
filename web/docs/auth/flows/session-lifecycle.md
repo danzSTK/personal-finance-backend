@@ -2,7 +2,7 @@
 area: auth
 type: flow
 status: current
-last_reviewed: 2026-12-16
+last_reviewed: 2026-12-24
 related:
   - ../README.md
   - ../decisions/cookie-lifecycle-and-local-sync.md
@@ -30,14 +30,15 @@ demais abas); rede, `5xx` (incluindo `503 DATABASE_UNAVAILABLE`) ou `429`
 rejeitam a request mantendo a sessão e sem publicar `session-ended`. Sem
 `navigator.locks` (contexto não seguro) há apenas single-flight por aba. Logout
 chama o backend e, em `onSettled`, limpa store/cache mesmo se a rede falhar,
-propagando `session-ended`. Detalhes em
+propagando `session-ended`, e vai a `/sign-in` sem guardar destino: o próximo login
+pode ser de outra pessoa. Detalhes em
 [session-and-cookie-model](../concepts/session-and-cookie-model.md) e
 [DEC-AUTH-014](../decisions/cross-tab-refresh-coordination.md).
 
-## Indisponibilidade temporária (`503`) no boot e na revalidação
+## Indisponibilidade temporária no boot e na revalidação
 
-Quando `GET /users/me` (direto ou via `POST /auth/refresh` com `503`) responde
-`503 DATABASE_UNAVAILABLE` ou outro `503` de plataforma
+Só um `401` prova que a sessão acabou. Quando `GET /users/me` (direto ou via
+`POST /auth/refresh`) fica sem resposta ou recebe `429` ou `5xx`
 (`isPlatformServiceUnavailableError`) durante o boot da aplicação (`AppRoutes`)
 ou na revalidação disparada por `auth:email-verification-required`
 (`handleEmailVerificationRequired`):
