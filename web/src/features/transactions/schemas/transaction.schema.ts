@@ -7,8 +7,10 @@ import { isValidDateOnly } from '@/shared/utils/dateOnly'
 
 const positiveSafeAmountCentsSchema = z
   .number({
-    required_error: 'Informe o valor.',
-    invalid_type_error: 'Informe um valor válido.',
+    error: (issue) =>
+      issue.input === undefined
+        ? 'Informe o valor.'
+        : 'Informe um valor válido.',
   })
   .int('Informe um valor válido em centavos.')
   .positive('Informe um valor maior que zero.')
@@ -20,9 +22,7 @@ export const createTransactionFormSchema = (originalAmountCents?: number) =>
       type: z.enum(['INCOME', 'EXPENSE', 'TRANSFER', 'ADJUSTMENT']),
       status: z.enum(['PENDING', 'EFFECTIVE']),
       amountCents: positiveSafeAmountCentsSchema.optional(),
-      date: z
-        .string()
-        .refine(isValidDateOnly, 'Informe uma data válida.'),
+      date: z.string().refine(isValidDateOnly, 'Informe uma data válida.'),
       description: z.string().max(500, 'Use até 500 caracteres.').nullable(),
       accountId: z.string().min(1, 'Escolha uma conta.'),
       destinationAccountId: z.string().nullable(),
@@ -32,7 +32,7 @@ export const createTransactionFormSchema = (originalAmountCents?: number) =>
     .superRefine((values, context) => {
       if (values.amountCents === undefined) {
         context.addIssue({
-          code: z.ZodIssueCode.custom,
+          code: 'custom',
           path: ['amountCents'],
           message: 'Informe o valor.',
         })
@@ -48,7 +48,7 @@ export const createTransactionFormSchema = (originalAmountCents?: number) =>
         values.amountCents > MAX_MONETARY_AMOUNT_CENTS
       ) {
         context.addIssue({
-          code: z.ZodIssueCode.custom,
+          code: 'custom',
           path: ['amountCents'],
           message: MAX_MONETARY_AMOUNT_ERROR_MESSAGE,
         })
@@ -59,7 +59,7 @@ export const createTransactionFormSchema = (originalAmountCents?: number) =>
         !values.categoryId
       ) {
         context.addIssue({
-          code: z.ZodIssueCode.custom,
+          code: 'custom',
           path: ['categoryId'],
           message: 'Escolha uma categoria.',
         })
@@ -68,7 +68,7 @@ export const createTransactionFormSchema = (originalAmountCents?: number) =>
       if (values.type === 'TRANSFER') {
         if (!values.destinationAccountId) {
           context.addIssue({
-            code: z.ZodIssueCode.custom,
+            code: 'custom',
             path: ['destinationAccountId'],
             message: 'Escolha a conta de destino.',
           })
@@ -79,7 +79,7 @@ export const createTransactionFormSchema = (originalAmountCents?: number) =>
           values.destinationAccountId === values.accountId
         ) {
           context.addIssue({
-            code: z.ZodIssueCode.custom,
+            code: 'custom',
             path: ['destinationAccountId'],
             message: 'A conta de destino precisa ser diferente.',
           })
@@ -89,7 +89,7 @@ export const createTransactionFormSchema = (originalAmountCents?: number) =>
       if (values.type === 'ADJUSTMENT') {
         if (!values.direction) {
           context.addIssue({
-            code: z.ZodIssueCode.custom,
+            code: 'custom',
             path: ['direction'],
             message: 'Escolha a direção do ajuste.',
           })
@@ -97,7 +97,7 @@ export const createTransactionFormSchema = (originalAmountCents?: number) =>
 
         if (!values.description?.trim()) {
           context.addIssue({
-            code: z.ZodIssueCode.custom,
+            code: 'custom',
             path: ['description'],
             message: 'Informe o motivo do ajuste.',
           })
@@ -119,7 +119,7 @@ export const createTransactionConfirmSchema = (originalAmountCents?: number) =>
     .superRefine((values, context) => {
       if (values.amountCents === undefined) {
         context.addIssue({
-          code: z.ZodIssueCode.custom,
+          code: 'custom',
           path: ['amountCents'],
           message: 'Informe o valor.',
         })
@@ -135,7 +135,7 @@ export const createTransactionConfirmSchema = (originalAmountCents?: number) =>
         values.amountCents > MAX_MONETARY_AMOUNT_CENTS
       ) {
         context.addIssue({
-          code: z.ZodIssueCode.custom,
+          code: 'custom',
           path: ['amountCents'],
           message: MAX_MONETARY_AMOUNT_ERROR_MESSAGE,
         })
@@ -147,7 +147,7 @@ export const createTransactionConfirmSchema = (originalAmountCents?: number) =>
 
       if (!values.destinationAccountId) {
         context.addIssue({
-          code: z.ZodIssueCode.custom,
+          code: 'custom',
           path: ['destinationAccountId'],
           message: 'Escolha a conta de destino.',
         })
@@ -156,7 +156,7 @@ export const createTransactionConfirmSchema = (originalAmountCents?: number) =>
 
       if (values.destinationAccountId === values.accountId) {
         context.addIssue({
-          code: z.ZodIssueCode.custom,
+          code: 'custom',
           path: ['destinationAccountId'],
           message: 'A conta de destino precisa ser diferente.',
         })

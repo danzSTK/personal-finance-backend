@@ -90,7 +90,7 @@ export const changePasswordSchema = z
   .superRefine((data, context) => {
     if (data.newPassword === data.currentPassword) {
       context.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: 'custom',
         message: PASSWORD_VALIDATION_MESSAGES.mustDiffer,
         path: ['newPassword'],
       })
@@ -98,7 +98,7 @@ export const changePasswordSchema = z
 
     if (data.confirmNewPassword !== data.newPassword) {
       context.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: 'custom',
         message: PASSWORD_VALIDATION_MESSAGES.confirmation,
         path: ['confirmNewPassword'],
       })

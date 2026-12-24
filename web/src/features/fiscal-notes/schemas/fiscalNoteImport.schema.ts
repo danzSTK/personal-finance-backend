@@ -7,12 +7,14 @@ import { isValidDateOnly } from '@/shared/utils/dateOnly'
 import { FISCAL_NOTE_DESCRIPTION_MAX_LENGTH } from '../constants/fiscal-notes.constants'
 
 export const fiscalNoteImportSchema = z.object({
-  accountId: z.string().uuid('Escolha uma conta válida.'),
-  categoryId: z.string().uuid('Escolha uma categoria válida.'),
+  accountId: z.guid('Escolha uma conta válida.'),
+  categoryId: z.guid('Escolha uma categoria válida.'),
   amountCents: z
     .number({
-      required_error: 'Informe o valor.',
-      invalid_type_error: 'Informe um valor válido.',
+      error: (issue) =>
+        issue.input === undefined
+          ? 'Informe o valor.'
+          : 'Informe um valor válido.',
     })
     .int('Informe um valor válido em centavos.')
     .positive('Informe um valor maior que zero.')

@@ -38,7 +38,10 @@ const renderDialog = () => {
   queryClient.setQueryData(AUTH_QUERY_KEYS.user, { id: 'sensitive-user' })
 
   render(
-    <MemoryRouter initialEntries={['/settings/security']}>
+    <MemoryRouter
+      initialEntries={['/settings/security']}
+      useTransitions={false}
+    >
       <QueryClientProvider client={queryClient}>
         <Routes>
           <Route path="/settings/security" element={<ChangePasswordDialog />} />

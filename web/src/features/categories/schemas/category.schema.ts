@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-const emptyStringToNull = (value: unknown) => (value === '' ? null : value)
+const emptyStringToNull = <T>(value: T) => (value === '' ? null : value)
 
 const displayNameSchema = z
   .string()
@@ -10,30 +10,30 @@ const displayNameSchema = z
 
 export const categoryFormSchema = z.object({
   parentId: z.preprocess(
-    emptyStringToNull,
-    z.string().uuid('Categoria principal inválida.').nullable()
+    emptyStringToNull<string | null>,
+    z.guid('Categoria principal inválida.').nullable()
   ),
   displayName: displayNameSchema,
   description: z.preprocess(
-    emptyStringToNull,
+    emptyStringToNull<string | null | undefined>,
     z.string().max(255, 'Use no máximo 255 caracteres.').nullable().optional()
   ),
   color: z.preprocess(
-    emptyStringToNull,
+    emptyStringToNull<string | null>,
     z.string().max(20, 'A cor deve ter no máximo 20 caracteres.').nullable()
   ),
   icon: z.preprocess(
-    emptyStringToNull,
+    emptyStringToNull<string | null>,
     z.string().max(100, 'O ícone deve ter no máximo 100 caracteres.').nullable()
   ),
   includeInReports: z.boolean(),
+  // `max` antes de `int`: no zod 4, `int` também recusa valores acima do inteiro
+  // seguro e esconderia a mensagem do limite.
   sortOrder: z.coerce
-    .number({
-      invalid_type_error: 'Informe um número válido.',
-    })
+    .number<number>('Informe um número válido.')
+    .max(2147483647, 'Use um número de até 2.147.483.647.')
     .int('Use um número inteiro.')
-    .min(0, 'Use zero ou um número maior.')
-    .max(2147483647, 'Use um número de até 2.147.483.647.'),
+    .min(0, 'Use zero ou um número maior.'),
 })
 
 export type CategoryFormValues = z.infer<typeof categoryFormSchema>
