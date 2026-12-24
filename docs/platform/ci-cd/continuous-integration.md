@@ -115,7 +115,7 @@ O título é tratado como entrada não confiável: chega ao script por variável
 
 ## Testes dos scripts
 
-`bash .github/scripts/tests/run.sh` cobre `detect-changes.sh` (em repositório git temporário), `check-pr-title.sh` (regras, títulos históricos e títulos maliciosos) e `aggregate-ci.sh` (amostras de `needs`), e roda ShellCheck quando disponível. O job `Workflow security` o executa a cada CI.
+`bash .github/scripts/tests/run.sh` cobre `detect-changes.sh` (em repositório git temporário), `check-pr-title.sh` (regras, títulos históricos e títulos maliciosos) `aggregate-ci.sh` (amostras de `needs`) e `detect-deploy.sh`, usado pelo CD (tags e respostas simuladas do GitHub), e roda ShellCheck quando disponível. O job `Workflow security` o executa a cada CI.
 
 ## Como adicionar uma pasta nova
 
@@ -124,7 +124,7 @@ O exemplo segue a categoria `web`, que já existe.
 1. Em `.github/scripts/detect-changes.sh`, inclua a categoria em `CATEGORIES` e a regra `'web/*|web'` em `RULES`, antes das regras mais gerais. Se arquivos compartilhados passarem a afetá-la, acrescente a categoria às regras compartilhadas.
 2. Em `.github/workflows/backend-ci.yml`, exponha o output no job `changes` (`web: ${{ steps.detect.outputs.web }}`) e crie os jobs com `needs: changes` e `if: ${{ needs.changes.outputs.web == 'true' }}`.
 3. Inclua os jobs novos em `needs` do job `ci` e em `JOB_CATEGORIES` de `.github/scripts/aggregate-ci.sh` (job fora do mapa é sempre obrigatório).
-4. Em `.github/scripts/check-pr-title.sh`, confirme que os arquivos de teste e configuração da pasta estão em `NON_PRODUCT_PATHS`; tudo que não está lá conta como produto.
+4. Em `.github/scripts/non-product-paths.sh`, confirme que os arquivos de teste e configuração da pasta estão em `NON_PRODUCT_PATHS`; tudo que não está lá conta como produto. O check do título e a decisão de deploy do CD usam a mesma lista.
 5. Acrescente os casos em `.github/scripts/tests/run.sh` e rode-o.
 
 ## 0. Detect changes

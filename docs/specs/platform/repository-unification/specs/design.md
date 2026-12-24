@@ -150,8 +150,11 @@ Hoje o frontend é publicado assim que chega à `main`, enquanto o backend ainda
 - A comparação ignora o campo `version` de `package.json` e `package-lock.json`. O Release Please altera esses arquivos em `api/` e `web/` a cada release; sem essa exceção, os dois pareceriam alterados sempre.
 - O projeto atual da Pages é mantido. O deploy automático de produção é desligado e o CD publica com `wrangler pages deploy`.
 - `VITE_API_URL`, única variável de build, passa a ser definida no CD. O build roda em `web/` com `npm run build` e publica `web/dist`.
-- O CD passa a exigir um token da Cloudflare restrito a Pages, no Environment `production`.
+- O frontend tem Environment próprio, `web-production`, com um token da Cloudflare restrito a Pages (DEC-012).
+- Os builds da API e do frontend terminam antes do primeiro deploy. Se um deles falhar, nada é publicado.
 - O backend precisa continuar compatível com a interface anterior, porque ela segue no ar durante o deploy.
+
+Verificação em 2026-12-24: o build de `web/` com `VITE_API_URL=https://api.danfy.app` produz `index.html`, JS e CSS idênticos byte a byte aos servidos em `https://app.danfy.app`. A troca de esteira, sozinha, não altera o site.
 
 ## Troca Do Nome Do Repositório
 
