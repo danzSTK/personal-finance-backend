@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Testes dos scripts da CI: detect-changes.sh, check-pr-title.sh e aggregate-ci.sh.
+# Testes dos scripts da CI: detect-changes.sh, check-pr-title.sh, aggregate-ci.sh e detect-deploy.sh.
 # Bash puro, sem framework. Uso: bash .github/scripts/tests/run.sh
 set -uo pipefail
 
@@ -7,6 +7,7 @@ SCRIPTS_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 DETECT="$SCRIPTS_DIR/detect-changes.sh"
 TITLE="$SCRIPTS_DIR/check-pr-title.sh"
 AGGREGATE="$SCRIPTS_DIR/aggregate-ci.sh"
+DEPLOY="$SCRIPTS_DIR/detect-deploy.sh"
 
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
@@ -470,6 +471,288 @@ test_aggregate() {
   if out=$(env -u NEEDS_JSON bash "$AGGREGATE" 2>&1); then fail "aggregate-ci: NEEDS_JSON ausente deveria falhar" "$out"; else pass; fi
 }
 
+# ---------------------------------------------------------------- detect-deploy
+
+GH_DIR="$WORK/gh"
+FAKEBIN="$WORK/fakebin"
+ENV_RELAY=sefaz-relay-production
+ENV_API=production
+ENV_WEB=web-production
+DEP_ID=1000
+DEPLOY_OUT=""
+DEPLOY_ERR=""
+DEPLOY_RC=0
+DEPLOY_SUMMARY=""
+
+# `gh` falso: so entende `gh api <caminho>` e le os deployments e statuses de $FAKE_GH_DIR.
+mkdir -p "$FAKEBIN"
+cat >"$FAKEBIN/gh" <<'FAKE'
+#!/usr/bin/env bash
+mode=$(cat "$FAKE_GH_DIR/mode" 2>/dev/null || echo ok)
+if [[ $mode == fail ]]; then
+  echo "gh: HTTP 500" >&2
+  exit 1
+fi
+if [[ $mode == garbage ]]; then
+  echo "<html>nao e json</html>"
+  exit 0
+fi
+[[ ${1:-} == api ]] || exit 2
+url=$2
+deployments_re='^repos/[^/]+/[^/]+/deployments\?environment=([^&]+)&per_page=([0-9]+)&page=([0-9]+)$'
+statuses_re='^repos/[^/]+/[^/]+/deployments/([0-9]+)/statuses\?per_page=[0-9]+$'
+if [[ $url =~ $deployments_re ]]; then
+  file="$FAKE_GH_DIR/dep-${BASH_REMATCH[1]}.ndjson"
+  if [[ -f $file ]]; then
+    jq -s --argjson per "${BASH_REMATCH[2]}" --argjson page "${BASH_REMATCH[3]}" '.[($page - 1) * $per : $page * $per]' "$file"
+  else
+    echo '[]'
+  fi
+elif [[ $url =~ $statuses_re ]]; then
+  cat "$FAKE_GH_DIR/statuses-${BASH_REMATCH[1]}.json"
+else
+  echo "gh falso: url inesperada: $url" >&2
+  exit 2
+fi
+FAKE
+chmod +x "$FAKEBIN/gh"
+
+# dep <environment> <ref> <status mais novo primeiro>...: adiciona um deployment (cada chamada e mais antiga que a anterior).
+dep() {
+  local environment=$1 ref=$2
+  shift 2
+  DEP_ID=$((DEP_ID + 1))
+  jq -nc --argjson id "$DEP_ID" --arg ref "$ref" '{id: $id, ref: $ref}' >>"$GH_DIR/dep-$environment.ndjson"
+  jq -n '$ARGS.positional | map({state: .})' --args "$@" >"$GH_DIR/statuses-$DEP_ID.json"
+}
+
+# dep_ok <tag> [environment...]: deploy bem-sucedido (e depois substituido) da tag; sem ambiente, nos tres.
+dep_ok() {
+  local tag=$1 environment
+  shift
+  local environments=("$@")
+  ((${#environments[@]} > 0)) || environments=("$ENV_RELAY" "$ENV_API" "$ENV_WEB")
+  for environment in "${environments[@]}"; do
+    dep "$environment" "$tag" inactive success in_progress queued
+  done
+}
+
+jq_edit() { # <arquivo> <filtro>
+  jq "$2" "$1" >"$1.tmp" && mv "$1.tmp" "$1"
+}
+
+new_deploy_repo() {
+  rm -rf "$REPO" "$GH_DIR"
+  mkdir -p "$GH_DIR"
+  git init -q -b main "$REPO"
+  git_in_repo config user.name teste
+  git_in_repo config user.email teste@example.invalid
+  git_in_repo config commit.gpgsign false
+  local dir
+  for dir in api sefaz-relay web; do
+    mkdir -p "$REPO/$dir/src"
+    echo 'x' >"$REPO/$dir/src/main.ts"
+    echo '{"name":"x","version":"0.1.0","dependencies":{"left-pad":"1.0.0"}}' >"$REPO/$dir/package.json"
+    echo '{"name":"x","version":"0.1.0","lockfileVersion":3,"packages":{"":{"name":"x","version":"0.1.0","dependencies":{"left-pad":"1.0.0"}},"node_modules/left-pad":{"version":"1.0.0"}}}' >"$REPO/$dir/package-lock.json"
+  done
+  mkdir -p "$REPO/docs"
+  echo x >"$REPO/docs/a.txt"
+  commit_change inicial
+  git_in_repo tag v0.1.0
+}
+
+# release <tag>: fecha a mudanca pendente como uma release.
+release() {
+  commit_change "release $1"
+  git_in_repo tag "$1"
+}
+
+# bump_versions <versao> [diretorio...]: reescreve so os campos de versao, como o Release Please.
+bump_versions() {
+  local version=$1 dir
+  shift
+  for dir in "$@"; do
+    jq_edit "$REPO/$dir/package.json" ".version = \"$version\""
+    jq_edit "$REPO/$dir/package-lock.json" ".version = \"$version\" | .packages[\"\"].version = \"$version\""
+  done
+}
+
+run_deploy() { # <tag da release>
+  local out="$WORK/deploy-output"
+  : >"$out"
+  : >"$WORK/deploy-summary"
+  DEPLOY_ERR=$(cd "$REPO" && PATH="$FAKEBIN:$PATH" FAKE_GH_DIR=$GH_DIR RELEASE_TAG=$1 REPOSITORY=owner/repo GH_TOKEN=x \
+    GITHUB_OUTPUT=$out GITHUB_STEP_SUMMARY=$WORK/deploy-summary bash "$DEPLOY" 2>&1 >/dev/null)
+  DEPLOY_RC=$?
+  DEPLOY_OUT=$(tr '\n' ' ' <"$out")
+  DEPLOY_SUMMARY=$(<"$WORK/deploy-summary")
+}
+
+# deploy_case <nome> <tag> <relay> <api> <web>
+deploy_case() {
+  local name=$1 want="relay=$3 api=$4 web=$5 "
+  run_deploy "$2"
+  if [[ $DEPLOY_RC -eq 0 && $DEPLOY_OUT == "$want" ]]; then
+    pass
+  else
+    fail "detect-deploy: $name" "rc=$DEPLOY_RC esperado='$want' obtido='$DEPLOY_OUT'"$'\n'"$DEPLOY_ERR"
+  fi
+}
+
+# deploy_fail_case <nome> <tag>: o script deve falhar sem escrever nenhuma saida.
+deploy_fail_case() {
+  run_deploy "$2"
+  if [[ $DEPLOY_RC -ne 0 && -z $DEPLOY_OUT ]]; then
+    pass
+  else
+    fail "detect-deploy: $1" "rc=$DEPLOY_RC saida='$DEPLOY_OUT'"$'\n'"$DEPLOY_ERR"
+  fi
+}
+
+test_detect_deploy() {
+  new_deploy_repo
+  release v0.1.1
+  deploy_case "primeiro deploy: sem deployments" v0.1.1 true true true
+
+  new_deploy_repo
+  dep_ok v0.1.0
+  release v0.1.1
+  deploy_case "nada mudou" v0.1.1 false false false
+  case $DEPLOY_SUMMARY in
+    *"| api | v0.1.0 | false |"*"| web | v0.1.0 | false |"*) pass ;;
+    *) fail "detect-deploy: resumo com tabela" "$DEPLOY_SUMMARY" ;;
+  esac
+
+  new_deploy_repo
+  dep_ok v0.1.0
+  echo x >>"$REPO/web/src/main.ts"
+  release v0.1.1
+  deploy_case "somente web" v0.1.1 false false true
+
+  new_deploy_repo
+  dep_ok v0.1.0
+  echo x >>"$REPO/api/src/main.ts"
+  release v0.1.1
+  deploy_case "somente api" v0.1.1 false true false
+
+  new_deploy_repo
+  dep_ok v0.1.0
+  echo x >>"$REPO/sefaz-relay/src/main.ts"
+  release v0.1.1
+  deploy_case "somente relay" v0.1.1 true false false
+
+  new_deploy_repo
+  dep_ok v0.1.0
+  bump_versions 0.1.1 api web
+  release v0.1.1
+  deploy_case "so a versao de package.json e lock em api e web" v0.1.1 false false false
+
+  new_deploy_repo
+  dep_ok v0.1.0
+  bump_versions 0.1.1 api web
+  jq_edit "$REPO/api/package.json" '.dependencies["left-pad"] = "1.1.0"'
+  jq_edit "$REPO/web/package-lock.json" '.packages["node_modules/left-pad"].version = "1.1.0"'
+  release v0.1.1
+  deploy_case "versao mais dependencia (package.json na api, lock na web)" v0.1.1 false true true
+
+  new_deploy_repo
+  dep_ok v0.1.0
+  jq_edit "$REPO/web/package.json" '.version = "0.1.1" | .scripts = {"build": "vite build"}'
+  release v0.1.1
+  deploy_case "versao mais script no package.json" v0.1.1 false false true
+
+  new_deploy_repo
+  dep_ok v0.1.0
+  echo '{ nao e json' >"$REPO/api/package.json"
+  rm "$REPO/web/package-lock.json"
+  release v0.1.1
+  deploy_case "package.json invalido ou lock removido conta como alterado" v0.1.1 false true true
+
+  new_deploy_repo
+  dep_ok v0.1.0
+  mkdir -p "$REPO/api/test" "$REPO/api/.agents" "$REPO/web/src/tests" "$REPO/web/docs" "$REPO/sefaz-relay/test"
+  echo x >"$REPO/api/README.md"
+  echo x >"$REPO/api/test/a.ts"
+  echo x >"$REPO/api/.agents/skill.txt"
+  echo x >"$REPO/api/src/a.spec.ts"
+  echo x >"$REPO/web/src/tests/a.ts"
+  echo x >"$REPO/web/docs/a.txt"
+  echo x >"$REPO/web/src/b.test.tsx"
+  echo x >"$REPO/sefaz-relay/test/a.ts"
+  echo x >>"$REPO/docs/a.txt"
+  release v0.1.1
+  deploy_case "docs, testes e arquivos de agentes nao disparam" v0.1.1 false false false
+
+  # A base e o ultimo deploy bem-sucedido do proprio sistema, nao a release anterior.
+  new_deploy_repo
+  echo x >>"$REPO/api/src/main.ts"
+  release v0.2.0
+  release v0.3.0
+  release v0.4.0
+  dep_ok v0.3.0 "$ENV_RELAY" "$ENV_WEB"
+  dep "$ENV_API" v0.2.0 failure in_progress queued
+  dep "$ENV_API" v0.1.0 inactive success in_progress queued
+  deploy_case "api: mudanca de release que falhou no deploy continua pendente" v0.4.0 false true false
+
+  new_deploy_repo
+  echo x >>"$REPO/api/src/main.ts"
+  release v0.2.0
+  release v0.3.0
+  dep "$ENV_API" v0.3.0 cancelled queued
+  dep "$ENV_API" v0.2.0 inactive success queued
+  dep "$ENV_API" v0.1.0 inactive success queued
+  deploy_case "api: deploy cancelado ignorado, inactive com success aceito" v0.3.0 true false true
+
+  new_deploy_repo
+  release v0.2.0
+  dep "$ENV_API" main success
+  dep "$ENV_API" v0.1.0 success
+  deploy_case "deployment com ref main e ignorado" v0.2.0 true false true
+
+  new_deploy_repo
+  release v0.2.0
+  dep_ok v9.9.9 "$ENV_API"
+  deploy_case "tag do ultimo deploy ausente no git" v0.2.0 true true true
+
+  new_deploy_repo
+  dep_ok v0.1.0
+  release v0.1.1
+  deploy_case "release igual a ultima publicada (nova execucao da mesma release)" v0.1.0 false false false
+
+  new_deploy_repo
+  dep_ok v0.1.0
+  deploy_case "tag da release ausente no git" v0.9.0 true true true
+
+  new_deploy_repo
+  dep_ok v0.1.0
+  mkdir -p "$REPO/misc"
+  git_in_repo mv api/src/main.ts misc/main.ts
+  release v0.1.1
+  deploy_case "arquivo renomeado para fora do diretorio conta como alterado" v0.1.1 false true false
+
+  # Paginacao: 100 deployments `main` mais novos que o deploy da tag.
+  new_deploy_repo
+  for _ in $(seq 1 100); do dep "$ENV_API" main success; done
+  dep "$ENV_API" v0.1.0 success
+  dep_ok v0.1.0 "$ENV_RELAY" "$ENV_WEB"
+  release v0.1.1
+  deploy_case "ultimo deploy na segunda pagina" v0.1.1 false false false
+
+  new_deploy_repo
+  dep_ok v0.1.0
+  release v0.1.1
+  echo fail >"$GH_DIR/mode"
+  deploy_fail_case "gh com falha nao escreve saida" v0.1.1
+  echo garbage >"$GH_DIR/mode"
+  deploy_fail_case "resposta que nao e JSON nao escreve saida" v0.1.1
+
+  new_deploy_repo
+  local bad
+  for bad in main v1.2 v01.2.3 v1.2.3-rc.1 'v1.2.3 ' ''; do
+    deploy_fail_case "tag da release invalida '$bad'" "$bad"
+  done
+}
+
 # ---------------------------------------------------------------- shellcheck
 
 test_shellcheck() {
@@ -488,6 +771,7 @@ test_shellcheck() {
 test_detect_changes
 test_pr_title
 test_aggregate
+test_detect_deploy
 test_shellcheck
 
 printf '\n%d aprovados, %d reprovados\n' "$passed" "$failed"
