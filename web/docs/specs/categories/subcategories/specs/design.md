@@ -207,7 +207,7 @@ export type CategoryDeleteState =
 Adicionar `parentId`:
 
 ```ts
-parentId: z.preprocess(emptyStringToNull, z.string().uuid().nullable()),
+parentId: z.preprocess(emptyStringToNull, z.guid().nullable()),
 ```
 
 - `color` e `icon` já aceitam `.nullable()`.

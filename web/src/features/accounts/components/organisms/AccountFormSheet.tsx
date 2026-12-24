@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type Ref } from 'react'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { ChevronLeft, Landmark } from 'lucide-react'
 import { Controller, useForm } from 'react-hook-form'
@@ -48,6 +48,44 @@ interface AccountFormSheetProps {
 }
 
 type AccountFormStep = 'picker' | 'form'
+
+interface StepHeadingProps {
+  isActive: boolean
+  titleRef: Ref<HTMLHeadingElement>
+  title: string
+  description: string
+  descriptionClassName: string
+}
+
+// As duas etapas ficam montadas para a animação, mas o diálogo só aceita um título:
+// apenas a etapa ativa usa os componentes que nomeiam o diálogo.
+function StepHeading({
+  isActive,
+  titleRef,
+  title,
+  description,
+  descriptionClassName,
+}: StepHeadingProps) {
+  if (!isActive) {
+    return (
+      <>
+        <h2 className="text-base font-medium text-foreground">{title}</h2>
+        <p className={cn('text-sm', descriptionClassName)}>{description}</p>
+      </>
+    )
+  }
+
+  return (
+    <>
+      <SheetTitle ref={titleRef} tabIndex={-1}>
+        {title}
+      </SheetTitle>
+      <SheetDescription className={descriptionClassName}>
+        {description}
+      </SheetDescription>
+    </>
+  )
+}
 
 export function AccountFormSheet({
   state,
@@ -228,12 +266,13 @@ export function AccountFormSheet({
               aria-hidden={step !== 'picker'}
             >
               <SheetHeader className="shrink-0 p-0 pr-9 text-left">
-                <SheetTitle ref={pickerTitleRef} tabIndex={-1}>
-                  Escolha como criar
-                </SheetTitle>
-                <SheetDescription className="text-app-muted">
-                  Use a identidade de uma instituição ou personalize sua conta.
-                </SheetDescription>
+                <StepHeading
+                  isActive={!showForm}
+                  titleRef={pickerTitleRef}
+                  title="Escolha como criar"
+                  description="Use a identidade de uma instituição ou personalize sua conta."
+                  descriptionClassName="text-app-muted"
+                />
               </SheetHeader>
 
               <AccountTemplatePicker
@@ -268,14 +307,17 @@ export function AccountFormSheet({
                   </Button>
                 ) : null}
                 <div className="min-w-0">
-                  <SheetTitle ref={formTitleRef} tabIndex={-1}>
-                    {formTitle}
-                  </SheetTitle>
-                  <SheetDescription className="sr-only">
-                    {isEditing
-                      ? 'Atualize os dados desta conta.'
-                      : 'Informe os dados para criar sua conta.'}
-                  </SheetDescription>
+                  <StepHeading
+                    isActive={showForm}
+                    titleRef={formTitleRef}
+                    title={formTitle}
+                    description={
+                      isEditing
+                        ? 'Atualize os dados desta conta.'
+                        : 'Informe os dados para criar sua conta.'
+                    }
+                    descriptionClassName="sr-only"
+                  />
                 </div>
               </div>
             </SheetHeader>

@@ -104,7 +104,7 @@ Para suportar tanto o teto de R$ 1 bilhão em valores novos/alterados quanto a e
     values.amountCents > MAX_MONETARY_AMOUNT_CENTS
   ) {
     context.addIssue({
-      code: z.ZodIssueCode.custom,
+      code: 'custom',
       path: ['amountCents'],
       message: MAX_MONETARY_AMOUNT_ERROR_MESSAGE,
     })

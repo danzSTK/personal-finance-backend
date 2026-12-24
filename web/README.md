@@ -9,7 +9,7 @@ Para o mapa completo de arquitetura, módulos e contratos, consulte [docs/README
 ## 🚀 Stack Tecnológica
 
 - **Vite 8.x** - Build tool e dev server
-- **React 18.x** - Biblioteca UI
+- **React 19.x** - Biblioteca UI
 - **TypeScript 5.x** - Tipagem estática
 - **React Router 7.x** - Roteamento
 - **TanStack Query** - Gerenciamento de estado assíncrono (server state)
@@ -92,8 +92,8 @@ VITE_API_URL=http://localhost:8080/api
 
 O Vite está configurado com:
 - Path alias `@/` apontando para `src/`
-- Proxy para `/api` redirecionando para `http://localhost:8080`
-- Porta do dev server: 3000
+- Proxy das rotas da API (`/auth`, `/users`, `/transactions` e outras) para `http://localhost:3000`
+- Porta do dev server: 3001
 
 ## 🔐 Autenticação
 
@@ -133,7 +133,7 @@ Componentes pré-configurados:
 
 Adicione novos componentes com:
 ```bash
-npx shadcn-ui@latest add [component-name]
+npx shadcn@latest add [component-name]
 ```
 
 ## 🎯 Boas Práticas

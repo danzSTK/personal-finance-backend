@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useForm } from 'react-hook-form'
 import { Check, Ellipsis } from 'lucide-react'
@@ -71,6 +71,8 @@ const inputClassName =
   'h-11 rounded-xl border-border bg-secondary text-foreground placeholder:text-muted-foreground focus-visible:ring-ring focus-visible:ring-offset-secondary'
 
 const VISIBLE_METADATA_OPTIONS = 5
+
+const NO_USER_CHOICES = { color: false, icon: false, includeInReports: false }
 
 export function CategoryFormSheet({
   state,
@@ -147,6 +149,9 @@ export function CategoryFormSheet({
     resolver: zodResolver(categoryFormSchema),
     defaultValues: getCategoryFormDefaults(state),
   })
+  // Só o que o usuário escolheu resiste à troca de categoria pai. `dirtyFields` não serve:
+  // também marca valores herdados, por comparar com os valores padrão.
+  const userChoices = useRef(NO_USER_CHOICES)
   const resetCategoryForm = form.reset
   const resetCreateCategory = createCategoryMutation.reset
   const resetUpdateCategory = updateCategoryMutation.reset
@@ -159,6 +164,7 @@ export function CategoryFormSheet({
     resetCreateCategory()
     resetUpdateCategory()
     resetCategoryForm(getCategoryFormDefaults(state))
+    userChoices.current = NO_USER_CHOICES
   }, [resetCategoryForm, resetCreateCategory, resetUpdateCategory, state])
 
   useEffect(() => {
@@ -242,21 +248,26 @@ export function CategoryFormSheet({
     (option) => option.value === selectedIcon
   )
 
-  const setColor = (value: string | null) =>
+  // `null` é "herdar do pai": deixa de ser uma escolha própria.
+  const setColor = (value: string | null) => {
+    userChoices.current = { ...userChoices.current, color: value !== null }
     form.setValue('color', value, {
       shouldDirty: true,
       shouldValidate: true,
     })
+  }
 
-  const setIcon = (value: string | null) =>
+  const setIcon = (value: string | null) => {
+    userChoices.current = { ...userChoices.current, icon: value !== null }
     form.setValue('icon', value, {
       shouldDirty: true,
       shouldValidate: true,
     })
+  }
 
   const handleParentChange = (nextParentId: string | null) => {
     const previousParentId = form.getValues('parentId')
-    const { dirtyFields } = form.formState
+    const chosen = userChoices.current
 
     form.setValue('parentId', nextParentId, {
       shouldDirty: true,
@@ -270,21 +281,14 @@ export function CategoryFormSheet({
 
     if (state?.mode === 'create') {
       if (previousParentId === null && nextParentId !== null) {
-        if (!dirtyFields.color) {
-          form.setValue('color', null, {
-            shouldDirty: false,
-            shouldValidate: true,
-          })
+        if (!chosen.color) {
+          form.setValue('color', null, { shouldValidate: true })
         }
-        if (!dirtyFields.icon) {
-          form.setValue('icon', null, {
-            shouldDirty: false,
-            shouldValidate: true,
-          })
+        if (!chosen.icon) {
+          form.setValue('icon', null, { shouldValidate: true })
         }
-        if (!dirtyFields.includeInReports && nextParent) {
+        if (!chosen.includeInReports && nextParent) {
           form.setValue('includeInReports', nextParent.includeInReports, {
-            shouldDirty: false,
             shouldValidate: true,
           })
         }
@@ -292,9 +296,8 @@ export function CategoryFormSheet({
       }
 
       if (previousParentId !== null && nextParentId !== null) {
-        if (!dirtyFields.includeInReports && nextParent) {
+        if (!chosen.includeInReports && nextParent) {
           form.setValue('includeInReports', nextParent.includeInReports, {
-            shouldDirty: false,
             shouldValidate: true,
           })
         }
@@ -304,21 +307,16 @@ export function CategoryFormSheet({
       if (nextParentId === null) {
         if (form.getValues('color') === null) {
           form.setValue('color', getDefaultCategoryColor(managementType), {
-            shouldDirty: false,
             shouldValidate: true,
           })
         }
         if (form.getValues('icon') === null) {
           form.setValue('icon', getDefaultCategoryIcon(managementType), {
-            shouldDirty: false,
             shouldValidate: true,
           })
         }
-        if (!dirtyFields.includeInReports) {
-          form.setValue('includeInReports', true, {
-            shouldDirty: false,
-            shouldValidate: true,
-          })
+        if (!chosen.includeInReports) {
+          form.setValue('includeInReports', true, { shouldValidate: true })
         }
       }
       return
@@ -735,7 +733,14 @@ export function CategoryFormSheet({
             <input
               type="checkbox"
               className="peer sr-only"
-              {...form.register('includeInReports')}
+              {...form.register('includeInReports', {
+                onChange: () => {
+                  userChoices.current = {
+                    ...userChoices.current,
+                    includeInReports: true,
+                  }
+                },
+              })}
             />
             <span className="min-w-0">
               <span className="block text-sm font-medium text-foreground">

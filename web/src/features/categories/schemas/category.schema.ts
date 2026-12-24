@@ -27,13 +27,13 @@ export const categoryFormSchema = z.object({
     z.string().max(100, 'O ícone deve ter no máximo 100 caracteres.').nullable()
   ),
   includeInReports: z.boolean(),
-  // `max` antes de `int`: no zod 4, `int` também recusa valores acima do inteiro
-  // seguro e esconderia a mensagem do limite.
+  // `int` por último: no zod 4, ele também recusa valores fora do inteiro seguro e
+  // esconderia as mensagens dos limites.
   sortOrder: z.coerce
     .number<number>('Informe um número válido.')
+    .min(0, 'Use zero ou um número maior.')
     .max(2147483647, 'Use um número de até 2.147.483.647.')
-    .int('Use um número inteiro.')
-    .min(0, 'Use zero ou um número maior.'),
+    .int('Use um número inteiro.'),
 })
 
 export type CategoryFormValues = z.infer<typeof categoryFormSchema>
