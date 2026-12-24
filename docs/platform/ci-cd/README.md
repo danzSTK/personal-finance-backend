@@ -17,9 +17,9 @@ Este contexto documenta os pipelines de automação do GitHub Actions, estratég
 
 ## Mapa do Contexto
 
-- [Continuous Integration](./continuous-integration.md) — Workflow da CI, detecção de mudanças, check agregado `CI`, check `PR title`, suítes de teste executadas, governança de gates e matriz de jobs.
-- [Continuous Delivery](./continuous-delivery.md) — Pipeline de CD, build de containers imutáveis, publicação no GHCR e deploy na VPS.
-- [Dependency Updates](./dependency-updates.md) — Política de atualização de dependências via Dependabot e mitigação de vulnerabilidades.
+- [Continuous Integration](./continuous-integration.md) — Workflow da CI (backend, relay e frontend), detecção de mudanças por categoria (`api`, `relay`, `web`), check agregado `CI`, check `PR title`, suítes de teste executadas, governança de gates e matriz de jobs.
+- [Continuous Delivery](./continuous-delivery.md) — Pipeline de CD, build de containers imutáveis, publicação no GHCR e deploy na VPS (backend e relay; o frontend ainda é publicado pela Cloudflare Pages).
+- [Dependency Updates](./dependency-updates.md) — Política de atualização de dependências via Dependabot (`api/`, `sefaz-relay/`, `web/`, Actions e Docker) e mitigação de vulnerabilidades.
 - [Exemplo de Workflow CI](./github-actions-backend-ci.example.yml) — Arquivo de exemplo do GitHub Actions comentado para referência.
 
 ## Responsabilidade da Pasta

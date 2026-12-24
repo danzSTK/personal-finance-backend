@@ -16,6 +16,7 @@ set -euo pipefail
 JOB_CATEGORIES='{
   "quality": "api",
   "sefaz-relay-quality": "relay",
+  "web-quality": "web",
   "tests": "api",
   "integration": "api",
   "container-smoke": "api",

@@ -29,7 +29,7 @@ defaults:
     working-directory: api
 
 jobs:
-  # Job 0: decide quais categorias (api, relay) precisam rodar, pelos arquivos alterados.
+  # Job 0: decide quais categorias (api, relay, web) precisam rodar, pelos arquivos alterados.
   # Sem base confiavel de comparacao, todas as categorias rodam.
   changes:
     name: Detect changes
@@ -42,6 +42,7 @@ jobs:
     outputs:
       api: ${{ steps.detect.outputs.api }}
       relay: ${{ steps.detect.outputs.relay }}
+      web: ${{ steps.detect.outputs.web }}
 
     steps:
       - name: Checkout repository
@@ -141,6 +142,43 @@ jobs:
 
       - name: Run unit tests
         run: npm test
+
+  # Job 1c: lint, testes (execucao unica) e build do frontend.
+  web-quality:
+    name: Web quality
+    needs: changes
+    if: ${{ needs.changes.outputs.web == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+        working-directory: web
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Check lint
+        run: npm run lint
+
+      - name: Run unit tests
+        run: npm test
+
+      - name: Build application
+        run: npm run build
 
   # Job 2: testes que nao dependem de Docker nem de servicos externos reais.
   tests:
@@ -382,6 +420,7 @@ jobs:
       - changes
       - quality
       - sefaz-relay-quality
+      - web-quality
       - tests
       - integration
       - container-smoke

@@ -4,9 +4,10 @@
 
 A CI fica em um workflow separado do CD. O arquivo `.github/workflows/backend-ci.yml` contem:
 
-0. `changes` (`Detect changes`): decide as categorias `api` e `relay` pelos arquivos alterados.
+0. `changes` (`Detect changes`): decide as categorias `api`, `relay` e `web` pelos arquivos alterados.
 1. `quality`: formatacao, lint, typecheck e build (`api`).
 1b. `sefaz-relay-quality`: qualidade e testes do micro-servico (`relay`).
+1c. `web-quality`: lint, testes em execucao unica e build do frontend, com `working-directory: web`, cache em `web/package-lock.json` e timeout de 15 minutos (`web`).
 2. `tests`: testes unitarios com cobertura e teste E2E (`api`).
 3. `integration`: testes com PostgreSQL, Redis e Toxiproxy gerenciados por Testcontainers (`api`).
 4. `container-smoke`: validacao do Compose, build da imagem, migrations e startup real de API e worker (`api`).
@@ -21,7 +22,7 @@ O workflow `.github/workflows/pr-title.yml` (`PR title`) valida o titulo da PR s
 - Runtime da aplicacao: Node.js 24.
 - Instalacao deterministica: `npm ci` com `api/package-lock.json`.
 - Cache: downloads do npm configurados por `actions/setup-node`.
-- Diretorio de execucao dos comandos: `api/`.
+- Diretorio de execucao dos comandos: `api/`; `sefaz-relay/` e `web/` nos jobs proprios, cada um com o lockfile da pasta.
 
 Cada job instala suas proprias dependencias. Isso repete `npm ci`, mas preserva isolamento e permite paralelismo.
 
@@ -32,13 +33,13 @@ pull_request | push | workflow_dispatch
                     |
                  changes
                     |
-   +--------+-------+-------+-------------+-------------------+
-   |        |       |       |             |                   |
-quality  sefaz-   tests  integration  container-smoke   workflow-security
-         relay-                                          (sem needs)
+   +--------+-------+-------+-------+-------------+-------------------+
+   |        |       |       |       |             |                   |
+quality  sefaz-   web-    tests  integration  container-smoke   workflow-security
+         relay-   quality                                       (sem needs)
          quality
-   |        |       |       |             |                   |
-   +--------+-------+-------+-------------+-------------------+
+   |        |       |       |       |             |                   |
+   +--------+-------+-------+-------+-------------+-------------------+
                     |
                    ci
 ```
@@ -76,14 +77,14 @@ O overlay exclusivo da CI remove nomes fixos, remove publicacoes desnecessarias 
 
 ## Deteccao De Mudancas
 
-O workflow nao usa `paths`. `.github/scripts/detect-changes.sh` recebe `EVENT_NAME`, `BASE_SHA` e `HEAD_SHA` e escreve `api=` e `relay=` em `GITHUB_OUTPUT`:
+O workflow nao usa `paths`. `.github/scripts/detect-changes.sh` recebe `EVENT_NAME`, `BASE_SHA` e `HEAD_SHA` e escreve `api=`, `relay=` e `web=` em `GITHUB_OUTPUT`:
 
 - base: merge base com `base.sha` em PR; `before..after` em push; qualquer outro caso, `before` zerado ou desconhecido e falha do git resultam em todas as categorias `true`;
 - `git diff --name-only --no-renames -z` lista origem e destino de renomeacoes e remocoes;
-- regras em ordem (primeira que casa vence): `*.md` nenhuma; `.github/{workflows,scripts,compose,actions}/*` e `.github/dependabot.yml` ambas; `api/*` api; `sefaz-relay/*` relay; `docker-compose*.yml`, `.env.exemple`, `.trivyignore` api; qualquer outro caminho nenhuma;
-- uma pasta nova (ex.: `web/`) entra em `CATEGORIES` e `RULES` do script, no `if:` dos seus jobs, em `needs` do `ci` e em `JOB_CATEGORIES` de `aggregate-ci.sh`.
+- regras em ordem (primeira que casa vence): `*.md` nenhuma; `.github/{workflows,scripts,compose,actions}/*` e `.github/dependabot.yml` todas; `api/.agents/*`, `api/.claude/*`, `web/.agents/*`, `web/.claude/*`, `web/.mcp.json` e `web/docs/*` nenhuma; `api/*` api; `sefaz-relay/*` relay; `web/*` web; `docker-compose*.yml`, `.env.exemple`, `.trivyignore` api; qualquer outro caminho nenhuma;
+- uma pasta nova entra em `CATEGORIES` e `RULES` do script, no `if:` dos seus jobs, em `needs` do `ci` e em `JOB_CATEGORIES` de `aggregate-ci.sh`.
 
-Dependencias fora de `api/` e `sefaz-relay/`: o smoke test usa `docker-compose.yml`, `docker-compose.dev.yml`, `.env.exemple` e `.github/compose/*`; o Trivy da CI nao usa `.trivyignore` hoje. Todos estao nas regras.
+Dependencias fora de `api/`, `sefaz-relay/` e `web/`: o smoke test usa `docker-compose.yml`, `docker-compose.dev.yml`, `.env.exemple` e `.github/compose/*`; o Trivy da CI nao usa `.trivyignore` hoje. Todos estao nas regras.
 
 ## Check Agregado `CI`
 
@@ -91,7 +92,7 @@ Dependencias fora de `api/` e `sefaz-relay/`: o smoke test usa `docker-compose.y
 
 ## PR Title
 
-`.github/scripts/check-pr-title.sh` recebe o titulo por `PR_TITLE` e a lista de arquivos (`gh api --paginate .../pulls/N/files`) por arquivo. O workflow usa `pull_request` (nao `pull_request_target`), `contents: read`, `pull-requests: read` e grupo de concorrencia proprio com cancelamento. Regras: formato `<tipo>(<escopo>)!?: <descricao>`; `feat`/`fix`/`perf` exigem arquivo de produto e escopo de produto; `docs`/`test`/`ci`/`style` com produto e `!` apenas avisam. Todo texto vindo do titulo e neutralizado (controle e `::`) antes de ser impresso. O efeito impresso e `patch` (`fix`, `perf`, `revert`), `minor` (`feat`, e `!` em `0.x`) ou `nenhuma versao`.
+`.github/scripts/check-pr-title.sh` recebe o titulo por `PR_TITLE` e a lista de arquivos (`gh api --paginate .../pulls/N/files`) por arquivo. O workflow usa `pull_request` (nao `pull_request_target`), `contents: read`, `pull-requests: read` e grupo de concorrencia proprio com cancelamento. Regras: formato `<tipo>(<escopo>)!?: <descricao>`; `feat`/`fix`/`perf` exigem arquivo de produto e escopo de produto; `docs`/`test`/`ci`/`style` com produto e `!` apenas avisam. Arquivos de `web/` que nao sao produto: `web/docs/*`, instrucoes e skills de agentes, `web/.mcp.json`, `web/.env.example` e `web/src/tests/*` (setup de testes); o resto de `web/` e produto. Todo texto vindo do titulo e neutralizado (controle e `::`) antes de ser impresso. O efeito impresso e `patch` (`fix`, `perf`, `revert`), `minor` (`feat`, e `!` em `0.x`) ou `nenhuma versao`.
 
 ## Concorrencia
 

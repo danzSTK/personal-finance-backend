@@ -24,3 +24,4 @@
 - [x] 22. Criar o workflow `PR title` com `check-pr-title.sh`.
 - [x] 23. Cobrir os tres scripts em `.github/scripts/tests/run.sh` e executa-lo no job `Workflow security`.
 - [x] 24. Configurar as rulesets de `develop` e `main` com `CI` e `PR title` como unicos checks obrigatorios e remover os checks individuais.
+- [x] 25. Incluir a categoria `web` (job `Web quality`, regras de `detect-changes.sh`, caminhos nao-produto do `PR title`, testes dos scripts e Dependabot para `/web`).

@@ -34,10 +34,16 @@ new_repo() {
   git_in_repo config user.name teste
   git_in_repo config user.email teste@example.invalid
   git_in_repo config commit.gpgsign false
-  mkdir -p "$REPO"/{api/src,sefaz-relay/src,docs,.github/workflows,.github/compose,.agents}
+  mkdir -p "$REPO"/{api/src,api/.agents,sefaz-relay/src,web/src,web/docs,web/.agents,docs,.github/workflows,.github/compose,.agents}
   : >"$REPO/api/src/a.ts"
   : >"$REPO/api/README.md"
+  : >"$REPO/api/.agents/skill.txt"
   : >"$REPO/sefaz-relay/src/b.ts"
+  : >"$REPO/web/src/c.tsx"
+  : >"$REPO/web/README.md"
+  : >"$REPO/web/docs/guide.txt"
+  : >"$REPO/web/.agents/skill.txt"
+  : >"$REPO/web/.mcp.json"
   : >"$REPO/docs/guide.md"
   : >"$REPO/docs/data.txt"
   : >"$REPO/.agents/skill.txt"
@@ -56,37 +62,62 @@ commit_change() { # <mensagem>
   git_in_repo commit -q --allow-empty -m "$1"
 }
 
-# detect <nome> <api esperado> <relay esperado> <evento> <base> <head>
+# detect <nome> <api esperado> <relay esperado> <web esperado> <evento> <base> <head>
 detect() {
-  local name=$1 want_api=$2 want_relay=$3 event=$4 base=$5 head=$6 out
+  local name=$1 want_api=$2 want_relay=$3 want_web=$4 event=$5 base=$6 head=$7 out
   out="$WORK/output"
   : >"$out"
   (cd "$REPO" && EVENT_NAME=$event BASE_SHA=$base HEAD_SHA=$head GITHUB_OUTPUT=$out bash "$DETECT" >/dev/null 2>&1)
   local rc=$?
   local got
   got=$(tr '\n' ' ' <"$out")
-  if [[ $rc -eq 0 && $got == "api=$want_api relay=$want_relay " ]]; then
+  if [[ $rc -eq 0 && $got == "api=$want_api relay=$want_relay web=$want_web " ]]; then
     pass
   else
-    fail "detect-changes: $name" "rc=$rc esperado='api=$want_api relay=$want_relay' obtido='$got'"
+    fail "detect-changes: $name" "rc=$rc esperado='api=$want_api relay=$want_relay web=$want_web' obtido='$got'"
   fi
 }
 
-# push <nome> <api> <relay>: compara a tag `base` com o HEAD atual do repositorio de teste.
+# detect_push <nome> <api> <relay> <web>: compara a tag `base` com o HEAD atual do repositorio de teste.
 detect_push() {
-  detect "$1" "$2" "$3" push "$(git_in_repo rev-parse base)" "$(git_in_repo rev-parse HEAD)"
+  detect "$1" "$2" "$3" "$4" push "$(git_in_repo rev-parse base)" "$(git_in_repo rev-parse HEAD)"
 }
 
 test_detect_changes() {
   new_repo
   echo x >>"$REPO/api/src/a.ts"
   commit_change api
-  detect_push "somente api" true false
+  detect_push "somente api" true false false
 
   new_repo
   echo x >>"$REPO/sefaz-relay/src/b.ts"
   commit_change relay
-  detect_push "somente relay" false true
+  detect_push "somente relay" false true false
+
+  new_repo
+  echo x >>"$REPO/web/src/c.tsx"
+  commit_change web
+  detect_push "somente web" false false true
+
+  new_repo
+  echo x >>"$REPO/api/src/a.ts"
+  echo x >>"$REPO/web/src/c.tsx"
+  commit_change api-web
+  detect_push "api e web" true false true
+
+  new_repo
+  echo x >>"$REPO/web/README.md"
+  echo x >>"$REPO/web/docs/guide.txt"
+  echo x >>"$REPO/web/.agents/skill.txt"
+  echo x >>"$REPO/web/.mcp.json"
+  echo x >>"$REPO/api/.agents/skill.txt"
+  commit_change web-nonproduct
+  detect_push "markdown, docs, agentes e mcp de web/ e agentes de api/ nao disparam" false false false
+
+  new_repo
+  echo x >>"$REPO/web/package-lock.json"
+  commit_change web-lock
+  detect_push "lockfile de web/ dispara web" false false true
 
   new_repo
   echo x >>"$REPO/docs/data.txt"
@@ -96,83 +127,83 @@ test_detect_changes() {
   echo x >>"$REPO/release-please-config.json"
   echo '{}' >"$REPO/.release-please-manifest.json"
   commit_change docs
-  detect_push "docs, agentes, licenca e release-please nao disparam nada" false false
+  detect_push "docs, agentes, licenca e release-please nao disparam nada" false false false
 
   new_repo
   echo x >>"$REPO/api/README.md"
   commit_change md
-  detect_push "markdown dentro de api/ nao dispara" false false
+  detect_push "markdown dentro de api/ nao dispara" false false false
 
   new_repo
   echo x >>"$REPO/.github/workflows/backend-ci.yml"
   commit_change workflow
-  detect_push "workflow dispara tudo" true true
+  detect_push "workflow dispara tudo" true true true
 
   new_repo
   mkdir -p "$REPO/.github/scripts"
   echo x >"$REPO/.github/scripts/detect-changes.sh"
   commit_change scripts
-  detect_push "scripts de CI disparam tudo" true true
+  detect_push "scripts de CI disparam tudo" true true true
 
   new_repo
   echo x >"$REPO/.github/compose/backend-ci.override.yml"
   commit_change compose-ci
-  detect_push ".github/compose dispara tudo" true true
+  detect_push ".github/compose dispara tudo" true true true
 
   new_repo
   echo x >"$REPO/.github/dependabot.yml"
   commit_change dependabot
-  detect_push "dependabot dispara tudo" true true
+  detect_push "dependabot dispara tudo" true true true
 
   new_repo
   echo x >"$REPO/.github/workflows/README.md"
   commit_change workflow-md
-  detect_push "markdown dentro de .github nao dispara" false false
+  detect_push "markdown dentro de .github nao dispara" false false false
 
   new_repo
   git_in_repo mv api/src/a.ts docs/a.ts.txt
   commit_change rename
-  detect_push "renomear de api/ para docs conta a origem" true false
+  detect_push "renomear de api/ para docs conta a origem" true false false
 
   new_repo
   git_in_repo rm -q sefaz-relay/src/b.ts
   commit_change delete
-  detect_push "remocao de arquivo do relay" false true
+  detect_push "remocao de arquivo do relay" false true false
 
   new_repo
   echo x >>"$REPO/docker-compose.yml"
   commit_change compose
-  detect_push "docker-compose dispara api" true false
+  detect_push "docker-compose dispara api" true false false
 
   new_repo
   echo x >>"$REPO/.env.exemple"
   commit_change env
-  detect_push ".env.exemple dispara api" true false
+  detect_push ".env.exemple dispara api" true false false
 
   new_repo
   echo x >"$REPO/.trivyignore"
   commit_change trivyignore
-  detect_push ".trivyignore dispara api" true false
+  detect_push ".trivyignore dispara api" true false false
 
   new_repo
   echo x >"$REPO/api/src/with space.ts"
   commit_change space
-  detect_push "nome com espaco" true false
+  detect_push "nome com espaco" true false false
 
   new_repo
   commit_change empty
-  detect_push "diff vazio" false false
+  detect_push "diff vazio" false false false
 
   new_repo
   echo x >>"$REPO/docs/data.txt"
   commit_change docs
-  detect push-before-zero true true push "$ZERO" "$(git_in_repo rev-parse HEAD)"
-  detect push-before-vazio true true push "" "$(git_in_repo rev-parse HEAD)"
-  detect "base inexistente" true true push 1111111111111111111111111111111111111111 "$(git_in_repo rev-parse HEAD)"
-  detect "head inexistente" true true push "$(git_in_repo rev-parse base)" 1111111111111111111111111111111111111111
-  detect workflow_dispatch true true workflow_dispatch "" ""
-  detect "evento desconhecido" true true schedule "$(git_in_repo rev-parse base)" "$(git_in_repo rev-parse HEAD)"
-  detect "PR sem base" true true pull_request "" "$(git_in_repo rev-parse HEAD)"
+  detect push-before-zero true true true push "$ZERO" "$(git_in_repo rev-parse HEAD)"
+  detect push-before-vazio true true true push "" "$(git_in_repo rev-parse HEAD)"
+  detect "base inexistente" true true true push 1111111111111111111111111111111111111111 "$(git_in_repo rev-parse HEAD)"
+  detect "head inexistente" true true true push "$(git_in_repo rev-parse base)" 1111111111111111111111111111111111111111
+  detect workflow_dispatch true true true workflow_dispatch "" ""
+  detect "evento desconhecido" true true true schedule "$(git_in_repo rev-parse base)" "$(git_in_repo rev-parse HEAD)"
+  detect "PR sem base" true true true pull_request "" "$(git_in_repo rev-parse HEAD)"
 
   # Pull request: a base avancou depois do fork; so valem as mudancas da propria branch (merge base).
   new_repo
@@ -182,11 +213,11 @@ test_detect_changes() {
   git_in_repo checkout -q main
   echo x >>"$REPO/sefaz-relay/src/b.ts"
   commit_change main-relay
-  detect "PR usa o merge base" false false pull_request "$(git_in_repo rev-parse main)" "$(git_in_repo rev-parse feature)"
+  detect "PR usa o merge base" false false false pull_request "$(git_in_repo rev-parse main)" "$(git_in_repo rev-parse feature)"
   git_in_repo checkout -q feature
   echo x >>"$REPO/api/src/a.ts"
   commit_change pr-api
-  detect "PR com mudanca em api" true false pull_request "$(git_in_repo rev-parse main)" "$(git_in_repo rev-parse feature)"
+  detect "PR com mudanca em api" true false false pull_request "$(git_in_repo rev-parse main)" "$(git_in_repo rev-parse feature)"
 
   # Falha do git (fora de repositorio): tudo true.
   local out="$WORK/output-norepo" rc got
@@ -195,11 +226,11 @@ test_detect_changes() {
   (cd "$WORK/norepo" && GIT_CEILING_DIRECTORIES=$WORK EVENT_NAME=push BASE_SHA=$ZERO HEAD_SHA=abc GITHUB_OUTPUT=$out bash "$DETECT" >/dev/null 2>&1)
   rc=$?
   got=$(tr '\n' ' ' <"$out")
-  if [[ $rc -eq 0 && $got == "api=true relay=true " ]]; then pass; else fail "detect-changes: fora de repositorio" "rc=$rc obtido='$got'"; fi
+  if [[ $rc -eq 0 && $got == "api=true relay=true web=true " ]]; then pass; else fail "detect-changes: fora de repositorio" "rc=$rc obtido='$got'"; fi
 
   (cd "$WORK/norepo" && GIT_CEILING_DIRECTORIES=$WORK EVENT_NAME=push BASE_SHA=1111111111111111111111111111111111111111 HEAD_SHA=2222222222222222222222222222222222222222 GITHUB_OUTPUT=$out bash "$DETECT" >/dev/null 2>&1)
-  got=$(tail -n 2 "$out" | tr '\n' ' ')
-  if [[ $got == "api=true relay=true " ]]; then pass; else fail "detect-changes: shas desconhecidos fora de repositorio" "obtido='$got'"; fi
+  got=$(tail -n 3 "$out" | tr '\n' ' ')
+  if [[ $got == "api=true relay=true web=true " ]]; then pass; else fail "detect-changes: shas desconhecidos fora de repositorio" "obtido='$got'"; fi
 }
 
 # ---------------------------------------------------------------- check-pr-title
@@ -278,7 +309,15 @@ test_pr_title() {
     title_case "$type com produto misturado a docs" pass "$type(billing): x" "$DOCS $API"
     title_case "$type com package.json" pass "$type(deps): x" "api/package.json api/package-lock.json"
     title_case "$type no relay" pass "$type(sefaz-relay): x" "sefaz-relay/src/server.ts"
-    title_case "$type em pasta nova" pass "$type(web): x" "web/src/app.tsx"
+    title_case "$type em web/ e produto" pass "$type(web): x" "web/src/app.tsx" "patch|minor"
+    title_case "$type so com teste de web/ ($type)" fail "$type(web): x" "web/src/x.test.tsx" "Use 'ci', 'docs', 'test' ou 'chore'"
+    for files in "web/README.md" "web/docs/x.md" "web/docs/img.png" "web/.agents/skills/x/SKILL.md" "web/.claude/settings.json" "web/.mcp.json" \
+      "web/.env.example" "api/.agents/skills/x/SKILL.md" "api/.claude/settings.json" "web/src/tests/setup.ts" "web/src/tests/utils/render.tsx" \
+      "web/docs/x.md web/src/x.test.tsx web/src/tests/setup.ts"; do
+      title_case "$type sem produto em web/ ($files)" fail "$type(web): x" "$files" "Use 'ci', 'docs', 'test' ou 'chore'"
+    done
+    title_case "$type com web/ e docs de web/" pass "$type(web): x" "web/docs/x.md web/src/x.tsx"
+    title_case "$type com package.json de web/" pass "$type(deps): x" "web/package.json web/package-lock.json"
     title_case "$type com scripts do relay" pass "$type(sefaz-relay): x" "sefaz-relay/scripts/lint-check.mjs"
   done
   title_case "perf gera patch" pass "perf(db): x" "$API" "patch"
@@ -309,6 +348,7 @@ test_pr_title() {
     grep -q '::warning' <<<"$TITLE_OUT" && fail "check-pr-title: $type sem produto nao deve avisar" "$TITLE_OUT"
   done
   title_case "style avisa sobre layout" pass "style(web): ajusta espacamento" "web/src/app.css" "'style' é formatação de código, não layout visual"
+  title_case "style de web/ com produto avisa" pass "style(web): ajusta espacamento" "web/src/x.tsx" "::warning title=PR title::'style' não gera versão"
   title_case "style com produto continua passando" pass "style: prettier" "$API" "nenhuma versão"
   title_case "chore com produto nao avisa" pass "chore(api): x" "$API" "nenhuma versão"
   run_title "chore(api): x" "$API"
@@ -363,15 +403,16 @@ test_pr_title() {
 
 # ---------------------------------------------------------------- aggregate-ci
 
-# needs_json <changes> <api> <relay> <quality> <relay-quality> <tests> <integration> <smoke> <security>
+# needs_json <changes> <api> <relay> <web> <quality> <relay-quality> <web-quality> <tests> <integration> <smoke> <security>
 needs_json() {
   jq -cn \
-    --arg changes "$1" --arg api "$2" --arg relay "$3" \
-    --arg quality "$4" --arg rq "$5" --arg tests "$6" --arg integration "$7" --arg smoke "$8" --arg security "$9" '
+    --arg changes "$1" --arg api "$2" --arg relay "$3" --arg web "$4" \
+    --arg quality "$5" --arg rq "$6" --arg wq "$7" --arg tests "$8" --arg integration "$9" --arg smoke "${10}" --arg security "${11}" '
     {
-      changes: { result: $changes, outputs: { api: $api, relay: $relay } },
+      changes: { result: $changes, outputs: { api: $api, relay: $relay, web: $web } },
       quality: { result: $quality, outputs: {} },
       "sefaz-relay-quality": { result: $rq, outputs: {} },
+      "web-quality": { result: $wq, outputs: {} },
       tests: { result: $tests, outputs: {} },
       integration: { result: $integration, outputs: {} },
       "container-smoke": { result: $smoke, outputs: {} },
@@ -396,24 +437,31 @@ agg_case() {
 
 test_aggregate() {
   local S=success K=skipped
-  agg_case "tudo com sucesso" pass "$(needs_json $S true true $S $S $S $S $S $S)" "CI aprovada"
-  agg_case "so api (relay pulado com categoria false)" pass "$(needs_json $S true false $S $K $S $S $S $S)" "sefaz-relay-quality: skipped \(relay=false\)"
-  agg_case "so relay (jobs da api pulados com categoria false)" pass "$(needs_json $S false true $K $S $K $K $K $S)" "quality: skipped \(api=false\)"
-  agg_case "nada a rodar alem de workflow-security" pass "$(needs_json $S false false $K $K $K $K $K $S)" "CI aprovada"
-  agg_case "pulado com categoria true" fail "$(needs_json $S true true $S $K $S $S $S $S)" "sefaz-relay-quality: skipped \(relay=true\) -> FALHA: pulado"
-  agg_case "api pulada com categoria true" fail "$(needs_json $S true false $K $K $S $S $S $S)" "quality: skipped \(api=true\) -> FALHA"
-  agg_case "workflow-security pulado" fail "$(needs_json $S false false $K $K $K $K $K $K)" "workflow-security: skipped -> FALHA"
-  agg_case "falha em job" fail "$(needs_json $S true true $S $S $S $S failure $S)" "container-smoke: failure \(api=true\) -> FALHA"
-  agg_case "falha em job de categoria false" fail "$(needs_json $S false true $K $S failure $K $K $S)" "tests: failure \(api=false\) -> FALHA"
-  agg_case "cancelado" fail "$(needs_json $S true true $S $S cancelled $S $S $S)" "tests: cancelled \(api=true\) -> FALHA"
-  agg_case "changes falhou" fail "$(needs_json failure '' '' $K $K $K $K $K $S)" "changes: failure"
-  agg_case "changes cancelado" fail "$(needs_json cancelled '' '' $K $K $K $K $K $S)" "changes: cancelled"
-  agg_case "changes pulado" fail "$(needs_json skipped '' '' $K $K $K $K $K $S)" "changes: skipped"
+  agg_case "tudo com sucesso" pass "$(needs_json $S true true true $S $S $S $S $S $S $S)" "CI aprovada"
+  agg_case "so api (relay e web pulados com categoria false)" pass "$(needs_json $S true false false $S $K $K $S $S $S $S)" "sefaz-relay-quality: skipped \(relay=false\)"
+  agg_case "so relay (jobs da api e web pulados com categoria false)" pass "$(needs_json $S false true false $K $S $K $K $K $K $S)" "quality: skipped \(api=false\)"
+  agg_case "so web (jobs da api e relay pulados com categoria false)" pass "$(needs_json $S false false true $K $K $S $K $K $K $S)" "web-quality: success \(web=true\)"
+  agg_case "nada a rodar alem de workflow-security" pass "$(needs_json $S false false false $K $K $K $K $K $K $S)" "CI aprovada"
+  agg_case "web pulado com categoria false" pass "$(needs_json $S true true false $S $S $K $S $S $S $S)" "web-quality: skipped \(web=false\)"
+  agg_case "pulado com categoria true" fail "$(needs_json $S true true false $S $K $K $S $S $S $S)" "sefaz-relay-quality: skipped \(relay=true\) -> FALHA: pulado"
+  agg_case "web pulado com categoria true" fail "$(needs_json $S false false true $K $K $K $K $K $K $S)" "web-quality: skipped \(web=true\) -> FALHA: pulado"
+  agg_case "web falhou" fail "$(needs_json $S false false true $K $K failure $K $K $K $S)" "web-quality: failure \(web=true\) -> FALHA"
+  agg_case "web falhou com categoria false" fail "$(needs_json $S true true false $S $S failure $S $S $S $S)" "web-quality: failure \(web=false\) -> FALHA"
+  agg_case "web cancelado" fail "$(needs_json $S true true true $S $S cancelled $S $S $S $S)" "web-quality: cancelled \(web=true\) -> FALHA"
+  agg_case "web ausente de needs" fail "$(needs_json $S true true true $S $S $S $S $S $S $S | jq -c 'del(."web-quality")')" "web-quality: ausente de needs"
+  agg_case "api pulada com categoria true" fail "$(needs_json $S true false false $K $K $K $S $S $S $S)" "quality: skipped \(api=true\) -> FALHA"
+  agg_case "workflow-security pulado" fail "$(needs_json $S false false false $K $K $K $K $K $K $K)" "workflow-security: skipped -> FALHA"
+  agg_case "falha em job" fail "$(needs_json $S true true true $S $S $S $S $S failure $S)" "container-smoke: failure \(api=true\) -> FALHA"
+  agg_case "falha em job de categoria false" fail "$(needs_json $S false true false $K $S $K failure $K $K $S)" "tests: failure \(api=false\) -> FALHA"
+  agg_case "cancelado" fail "$(needs_json $S true true true $S $S $S cancelled $S $S $S)" "tests: cancelled \(api=true\) -> FALHA"
+  agg_case "changes falhou" fail "$(needs_json failure '' '' '' $K $K $K $K $K $K $S)" "changes: failure"
+  agg_case "changes cancelado" fail "$(needs_json cancelled '' '' '' $K $K $K $K $K $K $S)" "changes: cancelled"
+  agg_case "changes pulado" fail "$(needs_json skipped '' '' '' $K $K $K $K $K $K $S)" "changes: skipped"
   agg_case "changes ausente" fail '{"quality":{"result":"success","outputs":{}}}' "changes: ausente"
-  agg_case "saida da categoria vazia exige execucao" fail "$(needs_json $S '' '' $K $K $K $K $K $S)" "FALHA"
-  agg_case "job conhecido ausente de needs" fail "$(needs_json $S true true $S $S $S $S $S $S | jq -c 'del(.integration)')" "integration: ausente de needs"
-  agg_case "job novo desconhecido pulado" fail "$(needs_json $S true true $S $S $S $S $S $S | jq -c '. + {novo: {result: "skipped", outputs: {}}}')" "novo: skipped -> FALHA"
-  agg_case "job novo desconhecido com sucesso" pass "$(needs_json $S true true $S $S $S $S $S $S | jq -c '. + {novo: {result: "success", outputs: {}}}')" "novo: success"
+  agg_case "saida da categoria vazia exige execucao" fail "$(needs_json $S '' '' '' $K $K $K $K $K $K $S)" "FALHA"
+  agg_case "job conhecido ausente de needs" fail "$(needs_json $S true true true $S $S $S $S $S $S $S | jq -c 'del(.integration)')" "integration: ausente de needs"
+  agg_case "job novo desconhecido pulado" fail "$(needs_json $S true true true $S $S $S $S $S $S $S | jq -c '. + {novo: {result: "skipped", outputs: {}}}')" "novo: skipped -> FALHA"
+  agg_case "job novo desconhecido com sucesso" pass "$(needs_json $S true true true $S $S $S $S $S $S $S | jq -c '. + {novo: {result: "success", outputs: {}}}')" "novo: success"
   agg_case "json invalido" fail "isto nao e json" "NEEDS_JSON invalido"
   agg_case "json vazio" fail "{}" "changes: ausente"
 

@@ -4,6 +4,7 @@ type: operations
 status: current
 last_reviewed: 2026-12-23
 related:
+  - ../../specs/platform/repository-unification/specs/design.md
   - ../specs/platform/backend-ci/specs/requirements.md
   - ../specs/platform/backend-ci/specs/design.md
   - ./continuous-delivery.md
@@ -14,7 +15,7 @@ related:
 
 # Integração contínua
 
-A CI do backend valida código, testes e o artefato implantável sem publicar imagens nem acessar produção. Sua fonte executável é `.github/workflows/backend-ci.yml`.
+A CI valida o backend (`api/`), o relay (`sefaz-relay/`) e o frontend (`web/`): código, testes e o artefato implantável do backend, sem publicar imagens nem acessar produção. Sua fonte executável é `.github/workflows/backend-ci.yml`.
 
 ## Quando executa
 
@@ -26,21 +27,23 @@ O workflow `Backend CI` roda:
 
 O workflow não usa filtro `paths`. Ele sempre inicia, e o job `Detect changes` decide quais jobs executam pelos arquivos alterados. Assim o check agregado `CI` sempre reporta e pode ser exigido nas rulesets sem travar PRs somente de documentação. Uma execução mais nova da mesma referência cancela a anterior. O grupo de concorrência é `<workflow>-<ref>`: PRs (`refs/pull/N/merge`) e pushes (`refs/heads/develop`) têm grupos distintos e não se cancelam entre si.
 
-Pull requests criadas pelo Dependabot seguem a mesma pipeline. Isso cobre atualizações npm em `api/` e `sefaz-relay/`, imagens no Dockerfile ou Compose e qualquer Action usada em `.github/workflows/*.yml`. A rotina de triagem está em [Atualizações de dependências](./dependency-updates.md).
+Pull requests criadas pelo Dependabot seguem a mesma pipeline. Isso cobre atualizações npm em `api/`, `sefaz-relay/` e `web/`, imagens no Dockerfile ou Compose e qualquer Action usada em `.github/workflows/*.yml`. A rotina de triagem está em [Atualizações de dependências](./dependency-updates.md).
 
 ## Fluxo
 
 ```text
 pull request | push | execução manual
                     |
-             Detect changes  (outputs: api, relay)
+             Detect changes  (outputs: api, relay, web)
                     |
-   +----------------+----------------+------------------+------------------+
-   |                |                |                  |                  |
-Quality       SEFAZ Relay       Unit + E2E         Integration      Container smoke      Workflow security
-(api)         quality (relay)   (api)              (api)            (api)                (sempre)
-   |                |                |                  |                  |                  |
-   +----------------+----------------+------------------+------------------+------------------+
+   +---------+---------+---------+-----------+-------------+-------------------+
+   |         |         |         |           |             |                   |
+Quality   SEFAZ     Web       Unit + E2E  Integration  Container smoke   Workflow security
+(api)     Relay     quality   (api)       (api)        (api)             (sempre)
+          quality   (web)
+          (relay)
+   |         |         |         |           |             |                   |
+   +---------+---------+---------+-----------+-------------+-------------------+
                     |
                    CI  (sempre reporta; agrega o resultado)
 ```
@@ -49,20 +52,22 @@ Os jobs de verificação são independentes entre si: uma falha não esconde o r
 
 ## O que dispara cada categoria
 
-`.github/scripts/detect-changes.sh` compara os arquivos alterados e publica `api` e `relay` (`true` ou `false`):
+`.github/scripts/detect-changes.sh` compara os arquivos alterados e publica `api`, `relay` e `web` (`true` ou `false`):
 
 | Arquivo alterado | Categorias |
 | --- | --- |
-| `*.md` (em qualquer pasta, inclusive `api/`) | nenhuma |
-| `.github/workflows/**`, `.github/scripts/**`, `.github/compose/**`, `.github/actions/**`, `.github/dependabot.yml` | `api` e `relay` |
+| `*.md` (em qualquer pasta, inclusive `api/` e `web/`) | nenhuma |
+| `.github/workflows/**`, `.github/scripts/**`, `.github/compose/**`, `.github/actions/**`, `.github/dependabot.yml` | `api`, `relay` e `web` |
+| `api/.agents/**`, `api/.claude/**`, `web/.agents/**`, `web/.claude/**`, `web/.mcp.json`, `web/docs/**` | nenhuma |
 | `api/**` | `api` |
 | `sefaz-relay/**` | `relay` |
+| `web/**` | `web` |
 | `docker-compose*.yml`, `.env.exemple`, `.trivyignore` | `api` |
 | qualquer outro caminho (`docs/`, `.agents/`, `LICENSE`, `release-please-config.json`, `.release-please-manifest.json`, `scripts/`, `sql/`) | nenhuma |
 
 A base da comparação é o merge base com `base.sha` em pull requests e `before..after` em pushes. Renomeações contam origem e destino, e remoções contam. **Fail-safe:** em `workflow_dispatch`, `before` zerado ou ausente, commit desconhecido (por exemplo após force push) ou qualquer falha do git, todas as categorias ficam `true`.
 
-Jobs que dependem de caminhos fora de `api/` e `sefaz-relay/`: o smoke test lê `docker-compose.yml`, `docker-compose.dev.yml`, `.env.exemple` e `.github/compose/*`, e o Trivy lê `.trivyignore` (hoje removido). Todos estão na tabela acima.
+Jobs que dependem de caminhos fora de `api/`, `sefaz-relay/` e `web/`: o smoke test lê `docker-compose.yml`, `docker-compose.dev.yml`, `.env.exemple` e `.github/compose/*`, e o Trivy lê `.trivyignore` (hoje removido). Todos estão na tabela acima.
 
 ## O check `CI`
 
@@ -74,7 +79,7 @@ O job `ci` (nome `CI`) roda com `if: always()` depois de todos os outros e é o 
 
 Um job pulado porque a categoria não mudou conta como sucesso. `Workflow security` não tem categoria: sempre roda e é sempre obrigatório. O script imprime uma linha por job com o resultado e a categoria.
 
-Os nomes dos jobs de verificação (`Quality`, `SEFAZ Relay quality`, `Unit and E2E tests`, `Integration tests`, `Container smoke test`, `Workflow security`) não mudam: eles ainda aparecem como checks e, enquanto estiverem listados como obrigatórios na `main`, um job pulado por `if:` conta como sucesso para a ruleset. Ao ativar `CI` como único check, remova os individuais das rulesets.
+Os nomes dos jobs de verificação (`Quality`, `SEFAZ Relay quality`, `Web quality`, `Unit and E2E tests`, `Integration tests`, `Container smoke test`, `Workflow security`) não mudam: eles ainda aparecem como checks e, enquanto estiverem listados como obrigatórios na `main`, um job pulado por `if:` conta como sucesso para a ruleset. Ao ativar `CI` como único check, remova os individuais das rulesets.
 
 ### Checks exigidos nas rulesets
 
@@ -100,7 +105,7 @@ O workflow `PR title` (`.github/workflows/pr-title.yml`, job `PR title`) roda em
 O merge em `develop` é squash, então o título vira o commit que o Release Please lê para calcular a versão do produto ([Tipo da mudança e versão](../standards/commits-and-versioning.md)). O check:
 
 - exige `<tipo>(<escopo opcional>)!?: <descrição>`, com tipo em `feat fix perf revert refactor docs test build ci chore style`, escopo `[a-z0-9][a-z0-9-]*` (vários separados por vírgula ou barra) e descrição sem ponto final;
-- reprova `feat`, `fix` e `perf` quando nenhum arquivo alterado é do produto. Não são do produto: `*.md`, `docs/**`, `.github/**`, `.agents/**`, `.claude/**`, `.trivyignore`, `.env.exemple`, `docker-compose*.yml`, `.gitignore`, `.editorconfig`, `LICENSE`, `CHANGELOG.md`, `release-please-config.json`, `.release-please-manifest.json`, `api/test/**`, `sefaz-relay/test/**`, testes (`*.spec.ts(x)`, `*.test.ts(x)`, `*.e2e-spec.ts`, `*.integration-spec.ts`) e `scripts/**`. Todo o resto é produto;
+- reprova `feat`, `fix` e `perf` quando nenhum arquivo alterado é do produto. Não são do produto: `*.md`, `docs/**`, `.github/**`, `.agents/**`, `.claude/**`, `api/.agents/**`, `api/.claude/**`, `web/docs/**`, `web/.agents/**`, `web/.claude/**`, `web/.mcp.json`, `web/.env.example`, `.trivyignore`, `.env.exemple`, `docker-compose*.yml`, `.gitignore`, `.editorconfig`, `LICENSE`, `CHANGELOG.md`, `release-please-config.json`, `.release-please-manifest.json`, `api/test/**`, `sefaz-relay/test/**`, `web/src/tests/**`, testes (`*.spec.ts(x)`, `*.test.ts(x)`, `*.e2e-spec.ts`, `*.integration-spec.ts`) e `scripts/**`. Todo o resto é produto;
 - reprova `feat`, `fix` e `perf` com escopo de trabalho fora do produto: `ci cd actions docs specs agents skills review test tests release repository`;
 - apenas avisa (`::warning::`) quando `docs`, `test`, `ci` ou `style` alteram arquivos do produto (não geram versão sozinhos; `style` é formatação de código, não layout) e quando o título usa `!` (mudança incompatível exige confirmação explícita do usuário);
 - aceita os títulos automáticos: `chore(main): release X.Y.Z` (Release Please), `chore(deps): bump ...` (Dependabot) e `chore(release): promove develop para main`;
@@ -112,9 +117,11 @@ O título é tratado como entrada não confiável: chega ao script por variável
 
 `bash .github/scripts/tests/run.sh` cobre `detect-changes.sh` (em repositório git temporário), `check-pr-title.sh` (regras, títulos históricos e títulos maliciosos) e `aggregate-ci.sh` (amostras de `needs`), e roda ShellCheck quando disponível. O job `Workflow security` o executa a cada CI.
 
-## Como adicionar uma pasta nova (por exemplo `web/`)
+## Como adicionar uma pasta nova
 
-1. Em `.github/scripts/detect-changes.sh`, inclua a categoria em `CATEGORIES` e a regra `'web/*|web'` em `RULES`. Se arquivos compartilhados passarem a afetá-la, acrescente a categoria às regras compartilhadas.
+O exemplo segue a categoria `web`, que já existe.
+
+1. Em `.github/scripts/detect-changes.sh`, inclua a categoria em `CATEGORIES` e a regra `'web/*|web'` em `RULES`, antes das regras mais gerais. Se arquivos compartilhados passarem a afetá-la, acrescente a categoria às regras compartilhadas.
 2. Em `.github/workflows/backend-ci.yml`, exponha o output no job `changes` (`web: ${{ steps.detect.outputs.web }}`) e crie os jobs com `needs: changes` e `if: ${{ needs.changes.outputs.web == 'true' }}`.
 3. Inclua os jobs novos em `needs` do job `ci` e em `JOB_CATEGORIES` de `.github/scripts/aggregate-ci.sh` (job fora do mapa é sempre obrigatório).
 4. Em `.github/scripts/check-pr-title.sh`, confirme que os arquivos de teste e configuração da pasta estão em `NON_PRODUCT_PATHS`; tudo que não está lá conta como produto.
@@ -122,7 +129,7 @@ O título é tratado como entrada não confiável: chega ao script por variável
 
 ## 0. Detect changes
 
-Job `changes` (`Detect changes`), com checkout de histórico completo (`fetch-depth: 0`). Executa `.github/scripts/detect-changes.sh` e expõe os outputs `api` e `relay`. Ver [O que dispara cada categoria](#o-que-dispara-cada-categoria).
+Job `changes` (`Detect changes`), com checkout de histórico completo (`fetch-depth: 0`). Executa `.github/scripts/detect-changes.sh` e expõe os outputs `api`, `relay` e `web`. Ver [O que dispara cada categoria](#o-que-dispara-cada-categoria).
 
 ## 1. Quality
 
@@ -143,6 +150,16 @@ npm ci -> format:check -> lint:check -> typecheck -> build -> test
 ```
 
 Resultado esperado: formatação, lint (`scripts/lint-check.mjs`), tipos e build limpos e testes unitários (`node --test`) aprovados: autenticação timing-safe, allowlist/anti-SSRF, timeout, limite de 1 MiB, health e envelopes de erro. Roda sem secrets; o deploy do relay não pertence à CI (ver [Continuous Delivery](./continuous-delivery.md)).
+
+## 1c. Web quality
+
+Job `web-quality` (`Web quality`), com `working-directory: web`, Node.js 24, cache em `web/package-lock.json` e timeout de 15 minutos. Valida o frontend independentemente da API:
+
+```text
+npm ci -> lint -> test -> build
+```
+
+Resultado esperado: ESLint sem avisos (`--max-warnings 0`), testes do Vitest aprovados em execução única (`vitest run`, nunca `test:watch`) e `tsc && vite build` limpos. Roda sem secrets; `VITE_API_URL` não é necessária (o código usa um valor padrão local). A publicação do frontend não pertence à CI (ver [Continuous Delivery](./continuous-delivery.md)).
 
 ## 2. Unit and E2E tests
 
@@ -200,6 +217,7 @@ Job agregador descrito em [O check `CI`](#o-check-ci). Faz checkout apenas de `.
 | -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
 | Quality              | formatação, templates de e-mail, regra ESLint, erro TypeScript ou compilação                                                                 |
 | SEFAZ Relay quality  | formatação, lint, tipos, build ou teste unitário em `sefaz-relay/`                                                                           |
+| Web quality          | lint (ESLint), teste do Vitest ou `tsc`/`vite build` em `web/`                                                                               |
 | Unit and E2E tests   | suite e cenário indicados pelo Jest                                                                                                          |
 | Integration tests    | Docker disponível, startup dos Testcontainers e logs da dependência                                                                          |
 | Container smoke test | merge do Compose, portas fora de loopback, build da imagem, vulnerabilidades `HIGH`/`CRITICAL` corrigíveis no Trivy, migrations, logs de API/worker e health checks |
@@ -247,7 +265,7 @@ Atualize a CI quando:
 - uma suíte E2E ou de integração mudar dependências, provisionamento ou comando;
 - novas variáveis obrigatórias forem adicionadas;
 - novos arquivos passarem a influenciar build ou deploy (atualize as regras de `detect-changes.sh`);
-- scripts ou dependências de `sefaz-relay/package.json` mudarem;
+- scripts ou dependências de `sefaz-relay/package.json` ou `web/package.json` mudarem;
 - um novo manifest monitorado pelo Dependabot for adicionado.
 
 Ao alterar o fluxo:

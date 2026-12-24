@@ -12,9 +12,9 @@
 # desconhecido, falha do git) todas as categorias ficam `true`.
 set -euo pipefail
 
-# Para incluir uma pasta nova (ex.: web/), adicione a categoria aqui, uma regra
+# Para incluir uma pasta nova, adicione a categoria aqui, uma regra
 # em RULES e o job/mapeamento correspondente (ver docs/platform/ci-cd/continuous-integration.md).
-CATEGORIES=(api relay)
+CATEGORIES=(api relay web)
 
 # `padrao|categorias`: a primeira regra que casar vence; categorias vazias = nao dispara nada.
 # O padrao usa glob do bash, onde `*` tambem atravessa `/`.
@@ -22,14 +22,22 @@ RULES=(
   # Markdown nunca dispara a CI, mesmo dentro de api/.
   '*.md|'
   # Arquivos compartilhados disparam todas as categorias.
-  '.github/workflows/*|api relay'
-  '.github/scripts/*|api relay'
-  '.github/compose/*|api relay'
-  '.github/actions/*|api relay'
-  '.github/dependabot.yml|api relay'
+  '.github/workflows/*|api relay web'
+  '.github/scripts/*|api relay web'
+  '.github/compose/*|api relay web'
+  '.github/actions/*|api relay web'
+  '.github/dependabot.yml|api relay web'
+  # Instrucoes e skills de agentes e docs do frontend nao disparam nada.
+  'api/.agents/*|'
+  'api/.claude/*|'
+  'web/.agents/*|'
+  'web/.claude/*|'
+  'web/.mcp.json|'
+  'web/docs/*|'
   # Pastas de produto.
   'api/*|api'
   'sefaz-relay/*|relay'
+  'web/*|web'
   # Arquivos de raiz que o smoke test do container le.
   'docker-compose*.yml|api'
   '.env.exemple|api'
