@@ -31,7 +31,6 @@ export interface UpdateTransactionProps {
   accountId?: string;
   destinationAccountId?: string | null;
   categoryId?: string;
-  type?: TransactionType;
   amountCents?: number;
   date?: DateOnlyString;
   description?: string | null;
@@ -128,27 +127,19 @@ export class Transaction {
     return this.props.status === TransactionStatus.EFFECTIVE;
   }
 
-  static supportsAttachmentsForType(type: TransactionType): boolean {
-    return type === TransactionType.INCOME || type === TransactionType.EXPENSE;
-  }
-
   supportsAttachments(): boolean {
-    return Transaction.supportsAttachmentsForType(this.props.type);
-  }
-
-  static supportsFiscalNoteForType(type: TransactionType): boolean {
-    return type === TransactionType.EXPENSE;
+    return this.props.type === TransactionType.INCOME || this.props.type === TransactionType.EXPENSE;
   }
 
   supportsFiscalNote(): boolean {
-    return Transaction.supportsFiscalNoteForType(this.props.type);
+    return this.props.type === TransactionType.EXPENSE;
   }
 
   applyPatch(patch: UpdateTransactionProps): void {
-    const nextType = patch.type ?? this.props.type;
+    const type = this.props.type;
     const nextDestinationAccountId =
-      nextType === TransactionType.TRANSFER ? (patch.destinationAccountId ?? this.props.destinationAccountId) : null;
-    const nextDirection = nextType === TransactionType.ADJUSTMENT ? (patch.direction ?? this.props.direction) : null;
+      type === TransactionType.TRANSFER ? (patch.destinationAccountId ?? this.props.destinationAccountId) : null;
+    const nextDirection = type === TransactionType.ADJUSTMENT ? (patch.direction ?? this.props.direction) : null;
     const nextDescription = patch.description !== undefined ? patch.description : this.props.description;
 
     const nextProps: TransactionProps = {
@@ -156,7 +147,6 @@ export class Transaction {
       accountId: patch.accountId ?? this.props.accountId,
       destinationAccountId: nextDestinationAccountId,
       categoryId: patch.categoryId ?? this.props.categoryId,
-      type: nextType,
       amountCents: patch.amountCents ?? this.props.amountCents,
       date: patch.date ?? this.props.date,
       description: Transaction.normalizeDescription(nextDescription),
@@ -170,7 +160,6 @@ export class Transaction {
     applyIfDefined(patch.accountId, value => (this.props.accountId = value));
     this.props.destinationAccountId = nextDestinationAccountId;
     applyIfDefined(patch.categoryId, value => (this.props.categoryId = value));
-    this.props.type = nextType;
     applyIfDefined(patch.amountCents, value => (this.props.amountCents = value));
     applyIfDefined(patch.date, value => (this.props.date = value));
     this.props.description = nextProps.description;

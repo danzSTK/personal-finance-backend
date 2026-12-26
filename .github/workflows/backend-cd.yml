@@ -14,11 +14,58 @@ permissions:
 
 env:
   IMAGE_NAME: ghcr.io/danzstk/personal-finance-backend
+  # URL pública da API embutida no build do frontend (não é segredo).
+  WEB_API_URL: https://api.danfy.app
 
+# Ordem: plan -> builds (API, frontend) -> deploy do relay -> deploy da API -> deploy do frontend.
+# Cada sistema só é publicado se mudou desde o próprio último deploy (detect-deploy.sh).
+# Nenhum deploy ocorre sem que todos os builds necessários tenham passado, e cada deploy só
+# roda se todos os jobs anteriores necessários passaram (jobs pulados não bloqueiam; falha e
+# cancelamento, incluindo timeout, bloqueiam).
 jobs:
+  plan:
+    name: Plan deploy
+    if: ${{ !github.event.release.prerelease }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      deployments: read
+    outputs:
+      relay: ${{ steps.plan.outputs.relay }}
+      api: ${{ steps.plan.outputs.api }}
+      web: ${{ steps.plan.outputs.web }}
+
+    steps:
+      - name: Validate release tag
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          if [[ ! "$RELEASE_TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            echo "Invalid release tag: $RELEASE_TAG" >&2
+            exit 1
+          fi
+
+      - name: Checkout release tag with history
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.release.tag_name }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Detect systems to deploy
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: bash .github/scripts/detect-deploy.sh
+
   build-and-scan:
     name: Build and scan (${{ matrix.platform }})
-    if: ${{ !github.event.release.prerelease }}
+    needs:
+      - plan
+    if: ${{ needs.plan.outputs.api == 'true' }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
     permissions:
@@ -36,15 +83,6 @@ jobs:
             artifact-suffix: arm64
 
     steps:
-      - name: Validate release tag
-        env:
-          RELEASE_TAG: ${{ github.event.release.tag_name }}
-        run: |
-          if [[ ! "$RELEASE_TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
-            echo "Invalid release tag: $RELEASE_TAG" >&2
-            exit 1
-          fi
-
       - name: Checkout release tag
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -206,11 +244,71 @@ jobs:
             echo "- Platforms: \`linux/amd64\`, \`linux/arm64\`"
           } >> "$GITHUB_STEP_SUMMARY"
 
+  build-web:
+    name: Build frontend
+    needs:
+      - plan
+    if: ${{ needs.plan.outputs.web == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    env:
+      RELEASE_TAG: ${{ github.event.release.tag_name }}
+
+    steps:
+      - name: Validate release tag
+        run: |
+          if [[ ! "$RELEASE_TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            echo "Invalid release tag: $RELEASE_TAG" >&2
+            exit 1
+          fi
+
+      - name: Checkout release tag
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.release.tag_name }}
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: "24"
+          package-manager-cache: false
+
+      - name: Install frontend dependencies
+        working-directory: web
+        run: npm ci --ignore-scripts
+
+      - name: Build frontend
+        working-directory: web
+        env:
+          VITE_API_URL: ${{ env.WEB_API_URL }}
+        run: npm run build
+
+      - name: Verify build output
+        run: |
+          if [[ ! -f web/dist/index.html ]]; then
+            echo "Missing web/dist/index.html after build." >&2
+            exit 1
+          fi
+
+      - name: Upload frontend build
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: web-dist
+          path: web/dist
+          if-no-files-found: error
+          retention-days: 1
+
   deploy-sefaz-relay:
     name: Deploy SEFAZ BR Relay
     needs:
+      - plan
+      - build-and-scan
       - publish-manifest
-    if: ${{ !github.event.release.prerelease }}
+      - build-web
+    if: ${{ !cancelled() && needs.plan.outputs.relay == 'true' && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     concurrency:
@@ -314,9 +412,12 @@ jobs:
   deploy-production:
     name: Deploy to production
     needs:
+      - plan
+      - build-and-scan
       - publish-manifest
+      - build-web
       - deploy-sefaz-relay
-    if: ${{ !github.event.release.prerelease }}
+    if: ${{ !cancelled() && needs.plan.outputs.api == 'true' && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     concurrency:
@@ -471,4 +572,154 @@ jobs:
             echo "- Image: \`${IMAGE_REF}\`"
             echo "- Commit: \`${RELEASE_COMMIT}\`"
             echo "- URL: ${PRODUCTION_URL}"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  deploy-web:
+    name: Deploy frontend
+    needs:
+      - plan
+      - build-and-scan
+      - publish-manifest
+      - build-web
+      - deploy-sefaz-relay
+      - deploy-production
+    if: ${{ !cancelled() && needs.plan.outputs.web == 'true' && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    concurrency:
+      group: production-web-deploy
+      cancel-in-progress: false
+    permissions:
+      contents: read
+    environment:
+      name: web-production
+      url: ${{ vars.WEB_PRODUCTION_URL }}
+    env:
+      RELEASE_TAG: ${{ github.event.release.tag_name }}
+      WEB_PRODUCTION_URL: ${{ vars.WEB_PRODUCTION_URL }}
+
+    steps:
+      - name: Validate release tag and deployment configuration
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_PAGES_PROJECT: ${{ vars.CLOUDFLARE_PAGES_PROJECT }}
+        run: |
+          if [[ ! "$RELEASE_TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            echo "Invalid release tag: $RELEASE_TAG" >&2
+            exit 1
+          fi
+          if [[ -z "$CLOUDFLARE_API_TOKEN" ]]; then
+            echo "Missing CLOUDFLARE_API_TOKEN secret." >&2
+            exit 1
+          fi
+          if [[ ! "$CLOUDFLARE_ACCOUNT_ID" =~ ^[0-9a-f]{32}$ ]]; then
+            echo "Invalid or missing CLOUDFLARE_ACCOUNT_ID variable." >&2
+            exit 1
+          fi
+          if [[ ! "$CLOUDFLARE_PAGES_PROJECT" =~ ^[a-z0-9-]+$ ]]; then
+            echo "Invalid or missing CLOUDFLARE_PAGES_PROJECT variable." >&2
+            exit 1
+          fi
+          if [[ "$WEB_PRODUCTION_URL" != "https://app.danfy.app" ]]; then
+            echo "WEB_PRODUCTION_URL must be https://app.danfy.app." >&2
+            exit 1
+          fi
+
+      - name: Checkout release tag
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.release.tag_name }}
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: "24"
+          package-manager-cache: false
+
+      - name: Install deployment tooling
+        working-directory: web
+        run: npm ci --ignore-scripts
+
+      - name: Download frontend build
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: web-dist
+          path: web/dist
+
+      - name: Deploy frontend to Cloudflare Pages
+        working-directory: web
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_PAGES_PROJECT: ${{ vars.CLOUDFLARE_PAGES_PROJECT }}
+          WRANGLER_SEND_METRICS: "false"
+        run: |
+          release_commit="$(git rev-parse HEAD)"
+          npx --no-install wrangler pages deploy dist \
+            --project-name "$CLOUDFLARE_PAGES_PROJECT" \
+            --branch main \
+            --commit-hash "$release_commit" \
+            --commit-message "Release ${RELEASE_TAG}" \
+            --commit-dirty=true
+
+      - name: Verify published frontend
+        run: |
+          # Lista os arquivos /assets/... referenciados por um index.html.
+          list_assets() {
+            grep -Eo '/assets/[A-Za-z0-9._-]+' "$1" | sort -u
+          }
+
+          local_index="web/dist/index.html"
+          local_assets="$(list_assets "$local_index")"
+          if [[ -z "$local_assets" ]]; then
+            echo "No /assets files referenced by $local_index." >&2
+            exit 1
+          fi
+
+          base_url="${WEB_PRODUCTION_URL%/}"
+          served_index="$RUNNER_TEMP/served-index.html"
+          served_asset="$RUNNER_TEMP/served-asset"
+
+          verify_once() {
+            curl --fail --silent --show-error --max-time 20 \
+              --header 'Cache-Control: no-cache' \
+              --output "$served_index" "${base_url}/?deploy-check=${RELEASE_TAG}-${EPOCHSECONDS}" || return 1
+            if [[ "$(list_assets "$served_index")" != "$local_assets" ]]; then
+              echo "Served index.html does not reference the published assets yet." >&2
+              return 1
+            fi
+            local asset
+            while IFS= read -r asset; do
+              curl --fail --silent --show-error --max-time 30 \
+                --header 'Cache-Control: no-cache' \
+                --output "$served_asset" "${base_url}${asset}" || return 1
+              if ! cmp -s "$served_asset" "web/dist${asset}"; then
+                echo "Served ${asset} differs from the local build." >&2
+                return 1
+              fi
+            done <<<"$local_assets"
+          }
+
+          for attempt in $(seq 1 12); do
+            if verify_once; then
+              echo "Frontend verified on attempt ${attempt}."
+              exit 0
+            fi
+            echo "Verification attempt ${attempt}/12 failed; retrying in 10s." >&2
+            sleep 10
+          done
+          echo "Published frontend did not match the local build within 2 minutes." >&2
+          exit 1
+
+      - name: Write frontend deployment summary
+        if: ${{ success() }}
+        run: |
+          {
+            echo "### Deployed frontend"
+            echo ""
+            echo "- Version: \`${RELEASE_TAG}\`"
+            echo "- Production URL: ${WEB_PRODUCTION_URL}"
+            echo "- Rollback: Cloudflare Pages -> Deployments -> select the previous production deployment -> Rollback"
           } >> "$GITHUB_STEP_SUMMARY"

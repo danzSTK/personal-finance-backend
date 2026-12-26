@@ -12,6 +12,7 @@ export interface ListTransactionsInput {
   categoryIds?: string[];
   dateFrom?: DateOnlyString;
   dateTo?: DateOnlyString;
+  search?: string;
   page: number;
   limit: number;
   sort: TransactionListSort;

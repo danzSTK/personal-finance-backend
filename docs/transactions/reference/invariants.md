@@ -49,6 +49,7 @@ Elas não dependem de controller, endpoint, DTO ou caso de uso específico.
 - `EXPENSE` representa saída de dinheiro.
 - `TRANSFER` representa movimentação entre accounts próprias.
 - `ADJUSTMENT` representa correção técnica de saldo.
+- O type nunca muda depois da criação: update e confirm não aceitam `type`.
 - Novos types só devem ser adicionados quando houver regra de negócio clara.
 
 ## Status

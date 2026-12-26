@@ -28,7 +28,7 @@ Impact:
 
 ## DEC-003 - Nao Executar Em Mudancas Somente De Documentacao
 
-Status: accepted
+Status: superseded by DEC-010 (filtros `paths` substituidos por deteccao de mudancas)
 
 Decision:
 Usar filtros de caminho e excluir arquivos Markdown dos gatilhos automaticos.
@@ -80,7 +80,7 @@ A CI passa a validar o artefato implantavel sem publica-lo. O overlay adiciona u
 
 ## DEC-007 - Validar Alteracoes No Workflow De CD
 
-Status: accepted
+Status: superseded by DEC-010
 
 Decision:
 Incluir `.github/workflows/backend-cd.yml` nos filtros de caminho da Backend CI.
@@ -106,7 +106,7 @@ Mudancas no ambiente de desenvolvimento iniciam a Backend CI e falham cedo quand
 
 ## DEC-009 - Cobrir Todas As Pull Requests Do Dependabot
 
-Status: accepted
+Status: superseded by DEC-010 (a regra continua valendo: workflows e `dependabot.yml` disparam `api` e `relay`)
 
 Decision:
 Observar `.github/workflows/*.yml` e `.github/dependabot.yml` nos filtros da Backend CI.
@@ -116,3 +116,29 @@ O Dependabot pode atualizar qualquer Action versionada. A lista anterior cobria 
 
 Impact:
 Mudancas em qualquer workflow ou na politica do Dependabot executam a suite completa do backend.
+
+## DEC-010 - Check Unico `CI` Com Deteccao De Mudancas
+
+Status: accepted
+
+Decision:
+Remover os filtros `paths`, detectar categorias (`api`, `relay`) no job `changes` e publicar o check agregado `CI` (`if: always()`, depende de todos os jobs). Os ids e nomes dos jobs existentes nao mudam.
+
+Reason:
+Um job pulado por `if:` conta como sucesso para uma ruleset, e um workflow ignorado por `paths` fica pendente e trava o merge. O check agregado sempre reporta e falha quando um job exigido falha, e a deteccao evita executar o pipeline completo em PRs de documentacao. Fail-safe: sem base confiavel, tudo roda.
+
+Impact:
+As rulesets de `develop` e `main` exigem apenas `CI` e `PR title`. Incluir uma pasta nova exige atualizar `detect-changes.sh`, o `if:` dos jobs, `needs` do `ci` e `aggregate-ci.sh`. O `ci` faz sparse checkout de `.github/scripts` (em vez de embutir o `jq` no YAML) para que a logica seja testavel.
+
+## DEC-011 - Validar O Titulo Da PR Pelo Tipo E Pelos Arquivos
+
+Status: accepted
+
+Decision:
+Criar o workflow `PR title`, em `pull_request`, que valida o formato Conventional Commits e reprova `feat`, `fix` e `perf` sem arquivo de produto ou com escopo de trabalho fora do produto. Demais incoerencias e `!` sao avisos. Arquivos nao listados como nao-produto contam como produto.
+
+Reason:
+O merge e squash e o titulo da PR e o que o Release Please le para calcular a versao. Um `fix(ci)` em arquivo de pipeline gerou uma versao sem mudanca para o usuario. A regra falha aberta para produto para nunca esconder uma mudanca real.
+
+Impact:
+Usa `pull_request` (sem secrets, token somente leitura) e executa o script do checkout da propria PR, aceito neste repositorio de contribuidores confiaveis. O titulo e tratado como entrada nao confiavel.

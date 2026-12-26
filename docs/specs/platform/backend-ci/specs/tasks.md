@@ -15,7 +15,13 @@
 - [x] 13. Atualizar o exemplo didatico da pipeline.
 - [x] 14. Validar o smoke test sem interferir nos containers locais existentes.
 - [x] 15. Validar o novo job na draft PR contra `develop`.
-- [ ] 16. Decidir quando e como os jobs se tornarao checks obrigatorios.
+- [x] 16. Decidir quando e como os jobs se tornarao checks obrigatorios (DEC-010: `CI` e `PR title`).
 - [ ] 17. Planejar a fase de publicacao de imagem e deploy em workflow separado.
 - [x] 18. Disparar os checks obrigatorios quando o workflow de CD for alterado.
 - [x] 19. Cobrir todos os workflows e a configuracao do Dependabot nos filtros de caminho.
+- [x] 20. Remover os filtros de caminho e criar o job `changes` com `detect-changes.sh`.
+- [x] 21. Criar o job agregador `CI` com `aggregate-ci.sh`.
+- [x] 22. Criar o workflow `PR title` com `check-pr-title.sh`.
+- [x] 23. Cobrir os tres scripts em `.github/scripts/tests/run.sh` e executa-lo no job `Workflow security`.
+- [x] 24. Configurar as rulesets de `develop` e `main` com `CI` e `PR title` como unicos checks obrigatorios e remover os checks individuais.
+- [x] 25. Incluir a categoria `web` (job `Web quality`, regras de `detect-changes.sh`, caminhos nao-produto do `PR title`, testes dos scripts e Dependabot para `/web`).

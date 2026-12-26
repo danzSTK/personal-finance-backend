@@ -48,6 +48,7 @@ Esta spec cobre:
 - manter filtros por `dateFrom`, `dateTo`, `type`, `status`, `accountId` e `categoryId`;
 - manter paginação por `page` e `limit`;
 - adicionar query `sort`;
+- adicionar query `search` para busca textual na `description`;
 - quando `type` não for enviado, listar apenas `INCOME` e `EXPENSE`;
 - quando `type` não for enviado, retornar summary agrupado por `income`, `expense` e `balance`;
 - quando `type` for enviado, retornar summary simples com `pendingCents`, `effectiveCents` e `totalCents`;
@@ -59,8 +60,8 @@ Esta spec cobre:
 
 Esta spec não cobre:
 
-- novos filtros por descrição, valor, `createdAt`, `effectiveAt` ou `destinationAccountId`;
-- busca textual;
+- novos filtros por valor, `createdAt`, `effectiveAt` ou `destinationAccountId`;
+- busca textual fora da `description` (category, account, valor), busca sem acento e busca por relevância;
 - relatórios analíticos;
 - agrupamento por category, account, mês ou type;
 - snapshots ou cache de summary;
@@ -96,6 +97,15 @@ Esta spec não cobre:
 - `accountId` filtra transactions em que a account participa como origem ou destino.
 - `categoryId` filtra por category da transaction.
 - Os filtros devem ser combinados com semântica `AND`.
+
+### Busca Textual
+
+- `search` é opcional, tem `trim` aplicado e aceita no máximo `120` caracteres; texto em branco equivale a não enviar.
+- Casa quando `transactions.description` **contém** o texto, sem diferenciar maiúsculas de minúsculas e sem ignorar acentos.
+- `%`, `_` e `\` do texto buscado casam literalmente.
+- Transactions sem `description` nunca casam.
+- Combina por `AND` com todos os outros filtros e vale para `data`, `meta` e `summary`.
+- Não exige migration nem índice novo.
 
 ### Paginação
 
@@ -198,6 +208,21 @@ THE SYSTEM SHALL retornar somente transactions não deletadas do usuário que at
 IF `type` não for enviado
 THEN o sistema deve restringir a listagem a transactions `INCOME` e `EXPENSE`.
 
+### REQ-001A - Buscar por descrição
+
+WHEN `search` for enviado com texto não vazio
+THE SYSTEM SHALL retornar somente transactions cuja `description` contenha o texto, sem diferenciar maiúsculas de minúsculas, combinado por `AND` com os demais filtros.
+
+THE SYSTEM SHALL aplicar a mesma busca a `data`, `meta.total` e `summary`.
+
+THE SYSTEM SHALL tratar `%`, `_` e `\` do texto como caracteres literais.
+
+IF `search` for vazio ou só espaços
+THEN o sistema deve ignorá-lo.
+
+IF `search` tiver mais de `120` caracteres após o `trim`
+THEN o sistema deve responder erro de validação.
+
 ### REQ-002 - Filtrar por intervalo DateOnly
 
 WHEN `dateFrom` e/ou `dateTo` forem enviados
@@ -227,7 +252,7 @@ THE SYSTEM SHALL retornar `meta.total`, `meta.page`, `meta.limit`, `meta.totalPa
 WHEN a listagem for executada com `type` explícito
 THE SYSTEM SHALL retornar `summary.pendingCents`, `summary.effectiveCents` e `summary.totalCents`.
 
-THE SYSTEM SHALL calcular o summary simples com os mesmos filtros de `status`, `type`, `accountId`, `categoryId`, `dateFrom` e `dateTo`.
+THE SYSTEM SHALL calcular o summary simples com os mesmos filtros de `status`, `type`, `accountId`, `categoryId`, `dateFrom`, `dateTo` e `search`.
 
 THE SYSTEM SHALL ignorar `page`, `limit` e `sort` no cálculo do `summary`.
 
@@ -236,7 +261,7 @@ THE SYSTEM SHALL ignorar `page`, `limit` e `sort` no cálculo do `summary`.
 WHEN a listagem for executada sem `type`
 THE SYSTEM SHALL retornar `summary.income`, `summary.expense` e `summary.balance`.
 
-THE SYSTEM SHALL calcular `income` e `expense` com os mesmos filtros de `status`, `accountId`, `categoryId`, `dateFrom` e `dateTo`.
+THE SYSTEM SHALL calcular `income` e `expense` com os mesmos filtros de `status`, `accountId`, `categoryId`, `dateFrom`, `dateTo` e `search`.
 
 THE SYSTEM SHALL ignorar `page`, `limit` e `sort` no cálculo do summary agrupado.
 
@@ -265,7 +290,8 @@ THE SYSTEM SHALL calcular `balance.expectedBalanceCents` como `balance.effective
 - `GET /transactions?sort=date:asc` retorna a lista em ordem crescente por `date` e `id`.
 - `GET /transactions?sort=date:desc` mantém a ordem atual.
 - `dateFrom` e `dateTo` continuam sendo validados como `DateOnly`.
-- `summary` considera todos os filtros da consulta e ignora paginação.
+- `summary` considera todos os filtros da consulta, inclusive `search`, e ignora paginação.
+- `search` filtra por trecho da `description`, em `data`, `meta` e `summary`.
 - `summary.balance.expectedBalanceCents` representa o resultado líquido esperado da consulta, sem somar saldo atual.
 - Swagger e `docs/integrations/transactions/list-transactions.md` são atualizados.
 - Testes cobrem filtros, sort, paginação e summary por type/status.

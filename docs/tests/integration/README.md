@@ -2,7 +2,7 @@
 area: tests
 type: index
 status: current
-last_reviewed: 2026-12-17
+last_reviewed: 2026-12-24
 related:
   - ../README.md
   - ./session-limit-redis.md
@@ -40,6 +40,7 @@ Todas as suítes `api/test/*.integration-spec.ts` executam pelo comando agregado
 | [account-templates-postgres](./account-templates-postgres.md)                 |     1      |     não     |     não      |    não    |      não       |
 | [budgets-postgres](./budgets-postgres.md)                                     |     1      |     não     |     não      |    não    |      não       |
 | [transactions-account-amount-limits-postgres](./transactions-account-amount-limits-postgres.md) |     1      |     não     |     não      |    não    |      não       |
+| [transactions-list-search-postgres](./transactions-list-search-postgres.md) |     1      |     não     |     não      |    não    |      não       |
 | [categories-subcategories-postgres-redis](./categories-subcategories-postgres-redis.md) |     1      |      1      |     não      |    não    |      não       |
 | [users-password-hash-cache-postgres-redis](./users-password-hash-cache-postgres-redis.md) |     1      |      1      |     não      |    não    |      não       |
 | [v0-3-migrations-postgres](./v0-3-migrations-postgres.md)                     |     1      |     não     |     não      |    não    |      não       |

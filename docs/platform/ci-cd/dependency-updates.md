@@ -2,8 +2,9 @@
 area: platform
 type: operations
 status: current
-last_reviewed: 2026-12-17
+last_reviewed: 2026-12-23
 related:
+  - ../../specs/platform/repository-unification/specs/design.md
   - ../../specs/platform/dependency-updates/specs/requirements.md
   - ../../specs/platform/dependency-updates/specs/design.md
   - ./continuous-integration.md
@@ -11,7 +12,7 @@ related:
 
 # Atualizações de dependências
 
-O Dependabot monitora semanalmente as dependências npm, GitHub Actions e imagens Docker do Danfy Backend. A configuração executável está em [`.github/dependabot.yml`](../../../.github/dependabot.yml).
+O Dependabot monitora semanalmente as dependências npm (`api/`, `sefaz-relay/` e `web/`), GitHub Actions e imagens Docker do Danfy. A configuração executável está em [`.github/dependabot.yml`](../../../.github/dependabot.yml).
 
 O serviço propõe alterações por pull request; ele não aprova nem faz merge automaticamente.
 
@@ -23,6 +24,7 @@ As verificações acontecem às segundas-feiras em `America/Fortaleza`, com `coo
 | ------- | ----------------- | -------------------------------------------------------- | ------ |
 | 09:00   | npm (`/api`)      | `api/package.json` e `api/package-lock.json`             | 2 PRs  |
 | 09:15   | npm (`/sefaz-relay`) | `sefaz-relay/package.json` e `sefaz-relay/package-lock.json` | 2 PRs  |
+| 09:20   | npm (`/web`)      | `web/package.json` e `web/package-lock.json`             | 2 PRs  |
 | 09:30   | GitHub Actions    | `.github/workflows/*.yml`                                | 2 PRs  |
 | 10:00   | Docker            | `api/Dockerfile`                                         | 2 PRs  |
 | 10:30   | Docker Compose    | `docker-compose.yml` e demais Compose versionados        | 2 PRs  |
@@ -49,7 +51,7 @@ maintainer revisa changelogs e testes
 merge, ajuste, adiamento ou fechamento
 ```
 
-Atualizações minor e patch são reunidas em grupos dedicados (`npm-minor-and-patch` em `/api`, `sefaz-relay-npm-minor-and-patch` em `/sefaz-relay` — incluindo a Vercel CLI e demais devDependencies do relay —, `actions-minor-and-patch` para Actions e `compose-minor-and-patch` para Docker Compose). Atualizações `semver-major` são ignoradas nas version updates automáticas para receberem revisão e planejamento manual.
+Atualizações minor e patch são reunidas em grupos dedicados (`npm-minor-and-patch` em `/api`, `sefaz-relay-npm-minor-and-patch` em `/sefaz-relay` — incluindo a Vercel CLI e demais devDependencies do relay —, `web-npm-minor-and-patch` em `/web`, `actions-minor-and-patch` para Actions e `compose-minor-and-patch` para Docker Compose). Atualizações `semver-major` são ignoradas nas version updates automáticas para receberem revisão e planejamento manual.
 
 Imagens do `api/Dockerfile` permanecem em PRs individuais. Uma mudança de imagem pode afetar o build, o runtime ou o smoke test mesmo quando a tag parece pequena.
 
@@ -129,11 +131,12 @@ A migração de Node.js 22 para Node.js 24 foi realizada junto de `geoip-lite` 2
 | Origem                      | Prefixo          | Labels                           |
 | --------------------------- | ---------------- | -------------------------------- |
 | npm (`/api`, `/sefaz-relay`) | `chore(deps)`    | `dependencies`, `backend`        |
+| npm (`/web`)                | `chore(deps)`    | `dependencies`, `javascript`     |
 | GitHub Actions              | `chore(actions)` | `dependencies`, `github-actions` |
 | Dockerfile                  | `chore(docker)`  | `dependencies`, `docker`         |
 | Docker Compose              | `chore(compose)` | `dependencies`, `docker`         |
 
-As labels `dependencies`, `backend`, `github-actions` e `docker` estão provisionadas no repositório. Se a configuração for reutilizada em outro repositório, essas labels também precisam ser criadas; o GitHub ignora silenciosamente uma label inexistente.
+As labels `dependencies`, `backend`, `javascript`, `github-actions` e `docker` estão provisionadas no repositório. Se a configuração for reutilizada em outro repositório, essas labels também precisam ser criadas; o GitHub ignora silenciosamente uma label inexistente.
 
 ## Manutenção
 
@@ -148,7 +151,7 @@ Atualize `.github/dependabot.yml` quando:
 Depois do merge de uma alteração:
 
 1. abra **Insights → Dependency graph → Dependabot**;
-2. confirme que as cinco entradas configuradas (npm em `/api`, npm em `/sefaz-relay`, GitHub Actions, Docker e Docker Compose) foram reconhecidas;
+2. confirme que as seis entradas configuradas (npm em `/api`, `/sefaz-relay` e `/web`, GitHub Actions, Docker e Docker Compose) foram reconhecidas;
 3. verifique erros de configuração ou autenticação;
 4. acompanhe a primeira execução agendada;
 5. confirme que a PR gerada executa a Backend CI.

@@ -112,10 +112,10 @@ Decision:
 Usar a API de Dependabot Alerts como fonte do estado de segurança, considerando que os alerts refletem o dependency graph da branch padrão.
 
 Reason:
-Correções integradas somente em `develop` não encerram os alerts enquanto o lockfile corrigido não chegar à branch padrão e o GitHub não reprocessar o grafo.
+A branch padrão é `develop` desde 2026-12-23 (antes era `main`). O alert é encerrado quando o lockfile corrigido chega a `develop` e o GitHub reprocessa o grafo.
 
 Impact:
-A validação em `develop` confirma a árvore corrigida localmente; o fechamento automático do alert é conferido novamente após a promoção para a branch padrão.
+Alert encerrado não significa produção corrigida: a correção só é publicada na próxima release a partir de `main`. O estado do artefato publicado continua sendo o scan da imagem no Backend CD.
 
 ## DEC-010 - Aceitar A Resolução Transitiva De ip-address 10.5
 

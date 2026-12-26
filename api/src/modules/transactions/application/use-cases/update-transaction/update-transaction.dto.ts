@@ -1,4 +1,4 @@
-import { TransactionDirection, TransactionType } from '@/common/models/enums';
+import { TransactionDirection } from '@/common/models/enums';
 import { DateOnlyString } from '@/common/utils/date-only';
 import { Transaction } from '@/modules/transactions/domain/entities/transaction.entity';
 
@@ -6,7 +6,6 @@ export interface UpdateTransactionPatch {
   accountId?: string;
   destinationAccountId?: string | null;
   categoryId?: string;
-  type?: TransactionType;
   amountCents?: number;
   date?: DateOnlyString;
   description?: string | null;

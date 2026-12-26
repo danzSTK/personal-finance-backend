@@ -5,6 +5,7 @@ import {
   TRANSACTION_LIST_DEFAULT_SORT,
   TRANSACTION_LIST_MAX_LIMIT,
   TRANSACTION_LIST_MAX_PAGE,
+  TRANSACTION_LIST_SEARCH_MAX_LENGTH,
   TRANSACTION_LIST_SORT_VALUES,
 } from '@/common/models/constants';
 import type { TransactionListSort } from '@/common/models/constants';
@@ -12,8 +13,26 @@ import { TransactionStatus, TransactionType } from '@/common/models/enums';
 import type { DateOnlyString } from '@/common/utils/date-only';
 import { parseBooleanTransformValue } from '@/common/utils/parse-boolean-query-param';
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { Transform, Type } from 'class-transformer';
-import { IsBoolean, IsEnum, IsIn, IsInt, IsOptional, IsUUID, Max, Min } from 'class-validator';
+import { Transform, type TransformFnParams, Type } from 'class-transformer';
+import { IsBoolean, IsEnum, IsIn, IsInt, IsOptional, IsString, IsUUID, Max, MaxLength, Min } from 'class-validator';
+
+function extractRawQueryValue({ obj, key, value }: TransformFnParams): unknown {
+  if (obj && typeof obj === 'object' && key in obj) {
+    return (obj as Record<string, unknown>)[key];
+  }
+
+  return value;
+}
+
+function toOptionalTrimmedString(params: TransformFnParams): unknown {
+  const rawValue = extractRawQueryValue(params);
+  if (typeof rawValue !== 'string') {
+    return rawValue;
+  }
+
+  const trimmed = rawValue.trim();
+  return trimmed.length === 0 ? undefined : trimmed;
+}
 
 export class ListTransactionsQueryDto {
   @ApiPropertyOptional({ enum: TransactionStatus })
@@ -56,6 +75,18 @@ export class ListTransactionsQueryDto {
   @IsDateOnly()
   @IsOptional()
   dateTo?: DateOnlyString;
+
+  @ApiPropertyOptional({
+    example: 'mercado',
+    maxLength: TRANSACTION_LIST_SEARCH_MAX_LENGTH,
+    description:
+      'Busca textual case-insensitive (contém) na descrição. Aplicada junto com os demais filtros e também ao summary. Texto em branco equivale a não enviar.',
+  })
+  @Transform(toOptionalTrimmedString)
+  @IsString()
+  @MaxLength(TRANSACTION_LIST_SEARCH_MAX_LENGTH)
+  @IsOptional()
+  search?: string;
 
   @ApiPropertyOptional({
     example: TRANSACTION_LIST_DEFAULT_PAGE,

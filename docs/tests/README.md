@@ -29,7 +29,7 @@ diagnóstico local.
 
 - [E2E](./e2e/README.md): bordas HTTP e contratos NestJS (inclui [budgets](./e2e/budgets.md)).
 - [Integração](./integration/README.md): PostgreSQL, Redis, BullMQ, Toxiproxy,
-  processos e componentes reais (inclui [budgets-postgres](./integration/budgets-postgres.md) e [transactions-account-amount-limits-postgres](./integration/transactions-account-amount-limits-postgres.md)).
+  processos e componentes reais (inclui [budgets-postgres](./integration/budgets-postgres.md) e [transactions-account-amount-limits-postgres](./integration/transactions-account-amount-limits-postgres.md) e [transactions-list-search-postgres](./integration/transactions-list-search-postgres.md)).
 
 ## Regra de manutenção
 

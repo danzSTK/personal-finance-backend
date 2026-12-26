@@ -1,7 +1,7 @@
 import { IsOptionalButNotNull } from '@/common/decorators/is-optional-but-not-null.decorator';
 import { IsDateOnly } from '@/common/decorators/is-date-only.decorator';
 import { TRANSACTION_AMOUNT_CENTS_MAX, TRANSACTION_DESCRIPTION_MAX_LENGTH } from '@/common/models/constants';
-import { TransactionDirection, TransactionType } from '@/common/models/enums';
+import { TransactionDirection } from '@/common/models/enums';
 import type { DateOnlyString } from '@/common/utils/date-only';
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
@@ -22,11 +22,6 @@ export class UpdateTransactionDto {
   @IsUUID()
   @IsOptionalButNotNull()
   categoryId?: string;
-
-  @ApiPropertyOptional({ enum: TransactionType })
-  @IsEnum(TransactionType)
-  @IsOptionalButNotNull()
-  type?: TransactionType;
 
   @ApiPropertyOptional({ example: 1920, description: 'Valor absoluto em centavos' })
   @Type(() => Number)

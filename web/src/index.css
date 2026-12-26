@@ -1,0 +1,395 @@
+@import 'tailwindcss';
+
+@import 'tw-animate-css';
+@import 'shadcn/tailwind.css';
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@utility container {
+  width: 100%;
+  margin-inline: auto;
+  padding-inline: 2rem;
+  @media (width >= 1400px) {
+    max-width: 1400px;
+  }
+}
+
+@theme inline {
+  --font-sans: Inter Variable, Inter, ui-sans-serif, system-ui, sans-serif;
+
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+
+  --color-app-bg: var(--app-bg);
+  --color-app-surface: var(--app-surface);
+  --color-app-panel: var(--app-panel);
+  --color-app-elevated: var(--app-elevated);
+  --color-app-text: var(--app-text);
+  --color-app-muted: var(--app-muted);
+  --color-app-border: var(--app-border);
+
+  --color-brand: var(--brand);
+  --color-brand-intense: var(--brand-intense);
+  --color-brand-soft: var(--brand-soft);
+  --color-brand-foreground: var(--brand-foreground);
+
+  --color-state-income: var(--state-income);
+  --color-state-warning: var(--state-warning);
+  --color-state-expense: var(--state-expense);
+  --color-state-info: var(--state-info);
+
+  --color-account-lavender: var(--acct-lav);
+  --color-account-cyan: var(--acct-cyan);
+  --color-account-mint: var(--acct-mint);
+  --color-account-gold: var(--acct-gold);
+  --color-account-rose: var(--acct-rose);
+
+  --color-account-slate: var(--account-slate);
+  --color-account-gray: var(--account-gray);
+  --color-account-zinc: var(--account-zinc);
+  --color-account-red: var(--account-red);
+  --color-account-orange: var(--account-orange);
+  --color-account-amber: var(--account-amber);
+  --color-account-yellow: var(--account-yellow);
+  --color-account-lime: var(--account-lime);
+  --color-account-green: var(--account-green);
+  --color-account-emerald: var(--account-emerald);
+  --color-account-teal: var(--account-teal);
+  --color-account-cyan: var(--account-cyan);
+  --color-account-sky: var(--account-sky);
+  --color-account-blue: var(--account-blue);
+  --color-account-indigo: var(--account-indigo);
+  --color-account-violet: var(--account-violet);
+  --color-account-purple: var(--account-purple);
+  --color-account-fuchsia: var(--account-fuchsia);
+  --color-account-pink: var(--account-pink);
+  --color-account-rose-token: var(--account-rose-token);
+
+  --color-account-nubank: var(--account-nubank);
+  --color-account-inter: var(--account-inter);
+  --color-account-itau: var(--account-itau);
+  --color-account-bradesco: var(--account-bradesco);
+  --color-account-santander: var(--account-santander);
+  --color-account-banco-do-brasil: var(--account-banco-do-brasil);
+  --color-account-caixa: var(--account-caixa);
+  --color-account-c6: var(--account-c6);
+  --color-account-picpay: var(--account-picpay);
+  --color-account-mercado-pago: var(--account-mercado-pago);
+
+  --color-sidebar: var(--sidebar-background);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+
+  --radius-lg: var(--radius);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-sm: calc(var(--radius) - 4px);
+
+  --animate-accordion-down: accordion-down 0.2s ease-out;
+  --animate-accordion-up: accordion-up 0.2s ease-out;
+
+  @keyframes accordion-down {
+    from {
+      height: 0;
+    }
+    to {
+      height: var(--radix-accordion-content-height);
+    }
+  }
+  @keyframes accordion-up {
+    from {
+      height: var(--radix-accordion-content-height);
+    }
+    to {
+      height: 0;
+    }
+  }
+}
+
+@utility numeric {
+  font-variant-numeric: tabular-nums;
+}
+
+@utility account-detail-gradient {
+  background-color: var(--app-surface);
+  background-image: linear-gradient(
+    to top,
+    color-mix(
+        in srgb,
+        var(--account-detail-tone, var(--app-muted)) 24%,
+        var(--app-surface)
+      )
+      0%,
+    var(--app-surface) 72%
+  );
+}
+
+@layer utilities {
+  .account-detail-tone-slate {
+    --account-detail-tone: var(--account-slate);
+  }
+  .account-detail-tone-gray {
+    --account-detail-tone: var(--account-gray);
+  }
+  .account-detail-tone-zinc {
+    --account-detail-tone: var(--account-zinc);
+  }
+  .account-detail-tone-red {
+    --account-detail-tone: var(--account-red);
+  }
+  .account-detail-tone-orange {
+    --account-detail-tone: var(--account-orange);
+  }
+  .account-detail-tone-amber {
+    --account-detail-tone: var(--account-amber);
+  }
+  .account-detail-tone-yellow {
+    --account-detail-tone: var(--account-yellow);
+  }
+  .account-detail-tone-lime {
+    --account-detail-tone: var(--account-lime);
+  }
+  .account-detail-tone-green {
+    --account-detail-tone: var(--account-green);
+  }
+  .account-detail-tone-emerald {
+    --account-detail-tone: var(--account-emerald);
+  }
+  .account-detail-tone-teal {
+    --account-detail-tone: var(--account-teal);
+  }
+  .account-detail-tone-cyan {
+    --account-detail-tone: var(--account-cyan);
+  }
+  .account-detail-tone-sky {
+    --account-detail-tone: var(--account-sky);
+  }
+  .account-detail-tone-blue {
+    --account-detail-tone: var(--account-blue);
+  }
+  .account-detail-tone-indigo {
+    --account-detail-tone: var(--account-indigo);
+  }
+  .account-detail-tone-violet {
+    --account-detail-tone: var(--account-violet);
+  }
+  .account-detail-tone-purple {
+    --account-detail-tone: var(--account-purple);
+  }
+  .account-detail-tone-fuchsia {
+    --account-detail-tone: var(--account-fuchsia);
+  }
+  .account-detail-tone-pink {
+    --account-detail-tone: var(--account-pink);
+  }
+  .account-detail-tone-rose-token {
+    --account-detail-tone: var(--account-rose-token);
+  }
+  .account-detail-tone-nubank {
+    --account-detail-tone: var(--account-nubank);
+  }
+  .account-detail-tone-inter {
+    --account-detail-tone: var(--account-inter);
+  }
+  .account-detail-tone-itau {
+    --account-detail-tone: var(--account-itau);
+  }
+  .account-detail-tone-bradesco {
+    --account-detail-tone: var(--account-bradesco);
+  }
+  .account-detail-tone-santander {
+    --account-detail-tone: var(--account-santander);
+  }
+  .account-detail-tone-banco-do-brasil {
+    --account-detail-tone: var(--account-banco-do-brasil);
+  }
+  .account-detail-tone-caixa {
+    --account-detail-tone: var(--account-caixa);
+  }
+  .account-detail-tone-c6 {
+    --account-detail-tone: var(--account-c6);
+  }
+  .account-detail-tone-picpay {
+    --account-detail-tone: var(--account-picpay);
+  }
+  .account-detail-tone-mercado-pago {
+    --account-detail-tone: var(--account-mercado-pago);
+  }
+}
+
+:root,
+.dark {
+  color-scheme: dark;
+  --background: hsl(240 10% 4%);
+  --foreground: hsl(0 0% 96%);
+  --card: hsl(240 9% 7%);
+  --card-foreground: hsl(0 0% 96%);
+  --popover: hsl(240 9% 7%);
+  --popover-foreground: hsl(0 0% 96%);
+  --primary: hsl(258 90% 76%);
+  --primary-foreground: hsl(0 0% 6%);
+  --secondary: hsl(240 7% 10%);
+  --secondary-foreground: hsl(0 0% 96%);
+  --muted: hsl(240 6% 13%);
+  --muted-foreground: hsl(240 5% 65%);
+  --accent: hsl(240 6% 13%);
+  --accent-foreground: hsl(0 0% 96%);
+  --destructive: hsl(0 84% 60%);
+  --destructive-foreground: hsl(0 0% 98%);
+  --border: hsl(240 5% 18%);
+  --input: hsl(240 5% 18%);
+  --ring: hsl(258 90% 76%);
+  --radius: 0.5rem;
+
+  /* Danfy Dark design tokens */
+  --app-bg: var(--background);
+  --app-surface: var(--card);
+  --app-panel: var(--secondary);
+  --app-elevated: var(--accent);
+  --app-text: var(--foreground);
+  --app-muted: var(--muted-foreground);
+  --app-border: var(--border);
+
+  --brand: var(--primary);
+  --brand-intense: hsl(262 83% 58%);
+  --brand-soft: hsl(252 95% 85%);
+  --brand-foreground: var(--primary-foreground);
+
+  --state-income: hsl(158 64% 52%);
+  --state-warning: hsl(38 92% 50%);
+  --state-expense: hsl(0 84% 60%);
+  --state-info: hsl(221 83% 61%);
+
+  --acct-lav: hsl(258 90% 76%);
+  --acct-cyan: hsl(190 84% 58%);
+  --acct-mint: hsl(164 62% 56%);
+  --acct-gold: hsl(44 90% 58%);
+  --acct-rose: hsl(344 82% 68%);
+
+  /* Account template tokens. Values are resolved locally from backend keys. */
+  --account-slate: hsl(215 16% 47%);
+  --account-gray: hsl(220 9% 46%);
+  --account-zinc: hsl(240 5% 46%);
+  --account-red: hsl(0 84% 60%);
+  --account-orange: hsl(25 95% 53%);
+  --account-amber: hsl(38 92% 50%);
+  --account-yellow: hsl(48 96% 53%);
+  --account-lime: hsl(84 81% 44%);
+  --account-green: hsl(142 71% 45%);
+  --account-emerald: hsl(160 84% 39%);
+  --account-teal: hsl(173 80% 40%);
+  --account-cyan: hsl(189 94% 43%);
+  --account-sky: hsl(199 89% 48%);
+  --account-blue: hsl(217 91% 60%);
+  --account-indigo: hsl(239 84% 67%);
+  --account-violet: hsl(258 90% 66%);
+  --account-purple: hsl(271 91% 65%);
+  --account-fuchsia: hsl(292 84% 61%);
+  --account-pink: hsl(330 81% 60%);
+  --account-rose-token: hsl(350 89% 60%);
+
+  --account-nubank: hsl(276 91% 43%);
+  --account-inter: hsl(25 100% 50%);
+  --account-itau: hsl(28 100% 46%);
+  --account-bradesco: hsl(346 91% 42%);
+  --account-santander: hsl(0 100% 46%);
+  --account-banco-do-brasil: hsl(54 97% 51%);
+  --account-caixa: hsl(205 100% 33%);
+  --account-c6: hsl(0 0% 72%);
+  --account-picpay: hsl(145 72% 45%);
+  --account-mercado-pago: hsl(198 100% 45%);
+  --sidebar-background: var(--background);
+  --sidebar-foreground: var(--foreground);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-accent: var(--accent);
+  --sidebar-accent-foreground: var(--accent-foreground);
+  --sidebar-border: var(--border);
+  --sidebar-ring: var(--ring);
+}
+
+@layer base {
+  *,
+  ::after,
+  ::before,
+  ::backdrop,
+  ::file-selector-button {
+    @apply border-border;
+  }
+  body {
+    @apply bg-background font-sans text-foreground;
+    font-feature-settings:
+      'liga' 1,
+      'calt' 1;
+  }
+  button:not(:disabled),
+  [role='button']:not([aria-disabled='true']) {
+    cursor: pointer;
+  }
+  input[type='number'] {
+    appearance: textfield;
+    -moz-appearance: textfield;
+  }
+  input[type='number']::-webkit-outer-spin-button,
+  input[type='number']::-webkit-inner-spin-button {
+    margin: 0;
+    appearance: none;
+    -webkit-appearance: none;
+  }
+  @supports not selector(::-webkit-scrollbar) {
+    * {
+      scrollbar-width: thin;
+      scrollbar-color: color-mix(in srgb, var(--border) 90%, transparent) transparent;
+    }
+  }
+  *::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  *::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  *::-webkit-scrollbar-thumb {
+    border: 2px solid transparent;
+    border-radius: 9999px;
+    background-clip: padding-box;
+    background-color: color-mix(in srgb, var(--border) 95%, var(--muted-foreground) 15%);
+  }
+  *::-webkit-scrollbar-thumb:hover {
+    background-color: color-mix(in srgb, var(--muted-foreground) 65%, transparent);
+  }
+  *::-webkit-scrollbar-thumb:active {
+    background-color: color-mix(in srgb, var(--primary) 55%, var(--muted-foreground));
+  }
+  *::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+}

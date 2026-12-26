@@ -68,6 +68,7 @@ type?: INCOME | EXPENSE | TRANSFER | ADJUSTMENT
 status?: PENDING | EFFECTIVE
 accountId?: uuid
 categoryId?: uuid
+search?: string (trim, máx. 120)
 page?: number
 limit?: number
 sort?: date:desc | date:asc
@@ -184,7 +185,8 @@ Os valores são centavos inteiros no contrato HTTP. O cálculo não deve usar po
 - manter `@IsDateOnly()` em `dateFrom` e `dateTo`;
 - manter validação de enums e UUIDs;
 - adicionar validação de `sort` como enum/lista fechada;
-- documentar `sort` no Swagger.
+- documentar `sort` no Swagger;
+- aceitar `search` com `trim` (vazio vira ausente), `@IsString()` e `@MaxLength(TRANSACTION_LIST_SEARCH_MAX_LENGTH)` (`120`, em `common/models/constants`), no padrão de `ListFiscalNotesQueryDto`.
 
 `ListTransactionsResponseDto` deve:
 
@@ -222,6 +224,16 @@ A implementação TypeORM deve:
 - usar os mesmos filtros para calcular o `summary`, sem `skip/take/orderBy`.
 
 Pode ser usado um helper privado para aplicar filtros em query builders diferentes e evitar divergência entre listagem, count e summary.
+
+### Busca Textual
+
+`applyListFilters` é o único ponto que aplica `search`, então página, `total` e `summary` partilham o mesmo predicado:
+
+```text
+transaction.description ILIKE :searchPattern ESCAPE '\'
+```
+
+`searchPattern` é `%texto%` com `\`, `%` e `_` escapados por `toContainsLikePattern` (`api/src/common/utils/like-pattern.util.ts`), helper compartilhado com `categories` e `fiscal-notes`. `ILIKE` é case-insensitive mas não ignora acento. O texto vai sempre como parâmetro, nunca concatenado. Sem migration e sem índice: o filtro roda sobre as linhas já restritas por `user_id`/`deleted_at` e pelos demais filtros; se a busca ficar lenta com volume real, abrir spec própria (por exemplo `pg_trgm`).
 
 ## Query Strategy
 
@@ -347,6 +359,8 @@ Criar ou atualizar testes cobrindo:
 - filtro por `status`;
 - filtro por `accountId` incluindo origem e destino;
 - filtro por `categoryId`;
+- `search`: trim, vazio como ausente, limite de `120` e repasse ao repository para página e summary (unitários);
+- `search` em PostgreSQL real (`transactions-list-search-postgres.integration-spec.ts`): match além da primeira página, combinação com status e período, case-insensitive, `%`/`_`/`\` literais, isolamento por usuário e `summary` igual ao conjunto filtrado;
 - `summary` simples com `INCOME`;
 - `summary` simples com `EXPENSE`;
 - `summary` agrupado sem `type`;
@@ -360,7 +374,7 @@ Criar ou atualizar testes cobrindo:
 
 Atualizar durante a implementação:
 
-- `docs/integrations/transactions/list-transactions.md`;
+- `docs/integrations/transactions/list-transactions.md` (inclui `search`);
 - `docs/integrations/transactions/README.md`, se o modelo geral precisar mencionar summary;
 - Swagger em `ListTransactionsQueryDto` e `ListTransactionsResponseDto`.
 

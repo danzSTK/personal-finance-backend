@@ -181,7 +181,7 @@ Permitir que usuários autenticados da Danfy leiam uma **NFC-e** (Nota Fiscal de
 - `DeleteTransactionUseCase`:
   - ao realizar soft delete de uma transação, deve realizar soft delete (`deleted_at = now()`) de qualquer `FiscalNote` ativa vinculada a ela **dentro da mesma transação PostgreSQL**, liberando a `accessKey` para reimportação e preservando o histórico soft-deleted.
 - `UpdateTransactionUseCase` e `ConfirmTransactionUseCase`:
-  - se o patch tentar alterar `type` para um tipo diferente de `EXPENSE` enquanto houver `FiscalNote` ativa vinculada à transação, deve bloquear com `409 TRANSACTION_TYPE_DOES_NOT_SUPPORT_FISCAL_NOTE`.
+  - `hasActiveByTransactionId` alimenta apenas `hasFiscalNote` na resposta; o `type` é imutável (DEC-012 de `transactions/core`), então esses fluxos não aceitam mais `type` e a antiga troca bloqueada com `409` deixou de existir.
 - Multi-tenancy:
   - usuários diferentes podem importar e vincular a mesma `accessKey` de forma totalmente independente;
   - nenhum endpoint permite ler, vincular ou desvincular nota fiscal de transação de outro usuário.
@@ -241,7 +241,7 @@ Permitir que usuários autenticados da Danfy leiam uma **NFC-e** (Nota Fiscal de
 5. Tentativa de importar chave já ativa para o mesmo usuário retorna `409 FISCAL_NOTE_ALREADY_IMPORTED` com `details: { existingTransactionId, existingFiscalNoteId }`, enquanto outro usuário consegue importar a mesma chave normalmente.
 6. `DELETE /transactions/:id/fiscal-note` remove logicamente apenas a nota, mantendo a despesa ativa e liberando tanto a despesa quanto a chave de acesso.
 7. `DELETE /transactions/:id` realiza soft delete sincronizado da nota ativa na mesma transação PostgreSQL, liberando a chave para reimportação.
-8. Tentativa de alterar `type` de uma despesa com nota ativa via `PATCH /transactions/:id` ou `PATCH /transactions/:id/confirm` é bloqueada com `409`.
+8. `PATCH /transactions/:id` e `PATCH /transactions/:id/confirm` não aceitam `type` (`400 VALIDATION_ERROR`), então uma despesa com nota ativa nunca muda de tipo.
 9. Proteções anti-SSRF, limite de 1 MB, timeout, retry único transitório, rate limits (HTTP + Redis usuário + global UF), Circuit Breaker progressivo + alertas Telegram (`CRITICAL`/`WARN`/`RESOLVED`) e logs Zero-PII validados por testes automatizados.
 10. `format:check`, `lint:check`, `typecheck`, `build`, testes unitários, E2E e integração (Testcontainers PostgreSQL + Redis) passam integralmente em Node 24.
 11. `GET /fiscal-notes` lista com paginação, ordenação allowlisted, filtros (`issuedFrom`/`issuedTo`, `issuerCnpj`, `sourceUf`, `minAmountCents`/`maxAmountCents`, `search` por estabelecimento ou descrição de item sem duplicar notas), `itemsCount` e `summary` agregado por usuário autenticado; e `GET /fiscal-notes/:id` retorna o detalhe completo da nota com isolamento multi-tenant (`404` para notas inexistentes, deletadas ou de outro usuário).

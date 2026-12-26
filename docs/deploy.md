@@ -251,17 +251,18 @@ Definir apenas uma das duas variáveis impede a API de iniciar. O mesmo segredo 
 
 O caminho oficial começa com uma GitHub Release estável. O Backend CD:
 
-1. constrói e analisa as imagens AMD64 e ARM64;
-2. publica um manifest multi-arquitetura;
-3. em paralelo, publica o `sefaz-relay` na Vercel (`gru1`) com a mesma tag (job `deploy-sefaz-relay`: testes do relay, deploy via CLI e validação de `/api/v1/health`);
-4. aguarda aprovação do Environment `production` e só prossegue se o manifest **e** o relay estiverem prontos (`deploy-production` depende de ambos);
+1. compara `sefaz-relay/`, `api/` e `web/` com o último deploy de cada um e publica somente o que mudou;
+2. se `api/` mudou, constrói e analisa as imagens AMD64 e ARM64 e publica um manifest multi-arquitetura; se `web/` mudou, compila o frontend;
+3. depois de todos os builds, publica o `sefaz-relay` na Vercel (`gru1`), se ele mudou (job `deploy-sefaz-relay`: testes do relay, deploy via CLI e validação de `/api/v1/health`);
+4. valida a política do Environment `production` (somente `main` e `v*`, sem aprovadores: o merge da PR de release é a aprovação) e só prossegue se nenhum job anterior falhou;
 5. conecta ao host via Tailscale;
 6. chama o executor com imagem por digest, versão e commit;
 7. executa migrations e ativa API e worker;
 8. valida health checks internos e readiness pública;
-9. tenta rollback para `previous` quando apenas o check externo falha.
+9. tenta rollback para `previous` quando apenas o check externo falha;
+10. publica o frontend na Cloudflare Pages, se ele mudou, e confere o site público.
 
-Se o deploy ou o health do relay falhar, a VPS não é alterada. O relay mantém contrato `v1` aditivo, compatível com a versão anterior da API.
+Detalhes e critérios da comparação em [Releases e entrega contínua](./platform/ci-cd/continuous-delivery.md). Se o deploy ou o health do relay falhar, a VPS e o frontend não são alterados. O relay mantém contrato `v1` aditivo, compatível com a versão anterior da API.
 
 Não use `git pull`, `docker compose up --build` ou uma tag mutável como mecanismo de atualização. O host executa o artefato aprovado pelo pipeline e identificado por digest.
 
@@ -489,7 +490,7 @@ Para proteção contra falhas catastróficas de disco na VM Oracle:
 | Consultar o estado implantado  | `sudo -n /usr/local/sbin/danfy-backend-deploy status`                    |
 | Validar acesso do GitHub       | workflow manual `production-connectivity.yml`                            |
 | Consultar logs de uma release  | artifact `production-deploy-<versão>` no Backend CD                      |
-| Implantar uma versão           | publicar uma GitHub Release estável e aprovar o Environment `production` |
+| Implantar uma versão           | fazer merge da PR de release (é a aprovação); o Backend CD implanta o que mudou |
 | Restaurar a versão anterior    | executor `rollback previous`, seguindo o procedimento operacional        |
 | Investigar o PostgreSQL       | `docker compose exec postgres psql -U <user> -d <db>` no host            |
 

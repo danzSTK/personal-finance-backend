@@ -283,7 +283,7 @@ describe('CategoryRepository', () => {
       );
       expect(searchCall).toBeDefined();
       expect(searchCall?.[0]).not.toContain('child.is_archived = false');
-      expect(searchCall?.[1]).toEqual({ search: '%100!%!_test!!%' });
+      expect(searchCall?.[1]).toEqual({ search: '%100\\%\\_test!%' });
       expect(rootQb.skip).toHaveBeenCalledWith(10);
       expect(rootQb.take).toHaveBeenCalledWith(10);
     });

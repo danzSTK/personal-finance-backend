@@ -72,7 +72,7 @@ Nesta evolução, o processo também deve tratar em conjunto uma atualização d
 - O limite de pull requests abertas pode adiar novas version updates até que PRs existentes sejam concluídas.
 - Version updates recém-publicadas podem ser adiadas pelo cooldown padrão do GitHub; security updates não usam esse cooldown.
 - Uma atualização npm pode ser válida isoladamente no registry, mas impossível de instalar enquanto a CI e o engine raiz permanecerem em uma major anterior do Node.js.
-- Dependabot Alerts refletem o dependency graph da branch padrão; correções presentes somente em `develop` permanecem abertas até chegarem à branch padrão e o grafo ser reprocessado.
+- Dependabot Alerts refletem o dependency graph da branch padrão (`develop`); um alert fechado indica correção integrada em `develop`, não publicada em produção.
 
 ## Critérios De Aceite
 

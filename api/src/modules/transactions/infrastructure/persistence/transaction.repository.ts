@@ -1,4 +1,5 @@
 import { IRepositoryOptions } from '@/common/models/interfaces/repository-options.interface';
+import { toContainsLikePattern } from '@/common/utils/like-pattern.util';
 import { toSafeCents } from '@/common/utils/safe-cents.util';
 import { TRANSACTION_LIST_SORT_DATE_ASC, TransactionListSort } from '@/common/models/constants';
 import { TransactionStatus, TransactionType } from '@/common/models/enums';
@@ -131,7 +132,7 @@ export class TransactionRepository implements ITransactionRepository {
     queryBuilder: SelectQueryBuilder<TransactionOrmEntity>,
     input: Pick<
       ListTransactionsInput,
-      'userId' | 'status' | 'type' | 'accountId' | 'categoryIds' | 'dateFrom' | 'dateTo'
+      'userId' | 'status' | 'type' | 'accountId' | 'categoryIds' | 'dateFrom' | 'dateTo' | 'search'
     >,
   ): SelectQueryBuilder<TransactionOrmEntity> {
     queryBuilder
@@ -174,6 +175,12 @@ export class TransactionRepository implements ITransactionRepository {
 
     if (input.dateTo) {
       queryBuilder.andWhere('transaction.date <= :dateTo', { dateTo: input.dateTo });
+    }
+
+    if (input.search) {
+      queryBuilder.andWhere(`transaction.description ILIKE :searchPattern ESCAPE '\\'`, {
+        searchPattern: toContainsLikePattern(input.search),
+      });
     }
 
     return queryBuilder;

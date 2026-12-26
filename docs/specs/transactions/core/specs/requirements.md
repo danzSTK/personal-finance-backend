@@ -186,6 +186,8 @@ THEN o sistema deve responder como recurso não encontrado.
 WHEN o usuário atualizar uma transaction
 THE SYSTEM SHALL reaplicar as invariantes de type, status, amount, datas, account e category.
 
+THE SYSTEM SHALL manter o `type` da transaction imutável: update e confirm não aceitam `type` e respondem `400 VALIDATION_ERROR` quando ele é enviado (DEC-012).
+
 IF a transaction for `TRANSFER`
 THEN a atualização deve preservar atomicidade entre origem e destino.
 
@@ -197,7 +199,7 @@ THEN o sistema deve rejeitar a operação.
 WHEN o usuário confirmar uma transaction `PENDING`
 THE SYSTEM SHALL alterar o status para `EFFECTIVE` e preencher `effectiveAt`.
 
-THE SYSTEM MAY aceitar ajustes de valor, date e campos relevantes no momento da confirmação.
+THE SYSTEM MAY aceitar ajustes de valor, date e campos relevantes, exceto `type`, no momento da confirmação.
 
 IF a transaction já for `EFFECTIVE`
 THEN o sistema deve rejeitar a confirmação repetida.

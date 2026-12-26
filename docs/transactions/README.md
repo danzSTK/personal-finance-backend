@@ -61,7 +61,8 @@ Implementado:
 - tabela `transactions` no schema atual;
 - vínculo com `users`, `accounts` e `categories`;
 - `amount_cents > 0` protegido por constraint;
-- types `INCOME`, `EXPENSE`, `TRANSFER` e `ADJUSTMENT`;
+- types `INCOME`, `EXPENSE`, `TRANSFER` e `ADJUSTMENT`, imutáveis depois da criação;
+- listagem com filtros por status, type, account, category e período, e busca textual `search` na descrição (aplicada também ao `summary`);
 - status `PENDING` e `EFFECTIVE`;
 - soft delete técnico por `deleted_at`;
 - tabela `transaction_attachments` com galeria ordenada de até 3 comprovantes privados por transação (`INCOME`/`EXPENSE`), Presigned URLs e otimização assíncrona via BullMQ;
