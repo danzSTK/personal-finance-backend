@@ -3,7 +3,7 @@ area: platform
 feature: repository-unification
 type: spec-design
 status: current
-last_reviewed: 2026-12-23
+last_reviewed: 2026-12-26
 related:
   - ./requirements.md
   - ./tasks.md
@@ -96,7 +96,7 @@ Hoje o gatilho da CI filtra por `paths`, e a ruleset da `main` exige cinco check
 Versão única de produto, `vX.Y.Z`, para API e interface (DEC-002).
 
 - O Release Please continua com um componente e passa a atualizar também `web/package.json` e seu lockfile.
-- `last-release-sha` aponta para o merge da importação e é removido depois da primeira release.
+- `last-release-sha` apontou para o merge da importação até a primeira release unificada (`v0.4.4`) e foi removido em seguida. O Release Please volta a contar a partir da última tag.
 - A importação não gera versão sozinha. A primeira release unificada sai com o próximo `fix` ou `feat`, ou com `Release-As` por decisão do usuário.
 - O catálogo de novidades (`changelog.entries.ts`) já usa a versão do produto e não muda.
 - O tipo no título da PR define o número (DEC-009). O escopo indica o lado ou o módulo alterado, por exemplo `fix(web)`, e não influencia a versão.
