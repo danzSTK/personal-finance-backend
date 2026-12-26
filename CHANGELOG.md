@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.4.4](https://github.com/danzSTK/personal-finance-backend/compare/v0.4.3...v0.4.4) (2026-12-26)
+
+
+### Bug Fixes
+
+* **deps:** corrige vulnerabilidades das dependências do frontend ([#211](https://github.com/danzSTK/personal-finance-backend/issues/211)) ([c896722](https://github.com/danzSTK/personal-finance-backend/commit/c896722439cb57eed92ee2b63f226980fbd68b94))
+* **transactions:** busca em todo o período e impede trocar o tipo na edição ([#221](https://github.com/danzSTK/personal-finance-backend/issues/221)) ([7188fc6](https://github.com/danzSTK/personal-finance-backend/commit/7188fc6c752955718ce32e58155691f3a7d89941))
+* **web:** explica o link de confirmação incompleto e tira os avisos de cima do botão salvar ([#222](https://github.com/danzSTK/personal-finance-backend/issues/222)) ([3c697b2](https://github.com/danzSTK/personal-finance-backend/commit/3c697b2a870cbb45b4483e8afa68b5b3a126e915))
+* **web:** mantém a sessão com a api fora do ar e leva à página pedida depois do login ([#214](https://github.com/danzSTK/personal-finance-backend/issues/214)) ([944b227](https://github.com/danzSTK/personal-finance-backend/commit/944b2277fcb33785f3153ffca50be6484b4527a0))
+
 ## [0.4.3](https://github.com/danzSTK/personal-finance-backend/compare/v0.4.2...v0.4.3) (2026-12-22)
 
 
